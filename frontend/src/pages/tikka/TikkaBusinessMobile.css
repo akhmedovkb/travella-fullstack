@@ -36,3 +36,5 @@
   .tk-business-module [data-dialog-panel]>.p-4{padding:16px}
   .tk-business-module [data-dialog-panel] table[data-mobile-cards]>tbody>tr{background:#f8f9f1}
 }
+
+@media(max-width:1023px){.tk-business-module svg[viewBox][width][height]{max-width:100%;height:auto}.tk-business-module pre{max-width:100%;white-space:pre-wrap;overflow-wrap:anywhere}}

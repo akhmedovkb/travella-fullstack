@@ -41,7 +41,7 @@ function Sparkline({ values }) {
 
   return (
     <div className="space-y-1">
-      <svg width={w} height={h} className="block">
+      <svg viewBox={`0 0 ${w} ${h}`} width={w} height={h} className="block">
         <polyline points={pts} fill="none" stroke="black" strokeWidth="2" />
       </svg>
       <div className="text-xs text-gray-600 flex items-center justify-between">
