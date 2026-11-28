@@ -208,6 +208,7 @@ function AdminRoute({ children }) {
   }
 }
 
+const TikkaBusiness = lazy(() => import('./pages/tikka/TikkaBusiness'));
 const TikkaApp = lazy(() => import('./pages/tikka/TikkaApp').then(m=>({default:m.TikkaApp})));
 const TikkaPrivacy = lazy(() => import('./pages/tikka/TikkaApp').then(m=>({default:m.Privacy})));
 const TikkaNotFound = lazy(() => import('./pages/tikka/TikkaApp').then(m=>({default:m.TikkaNotFound})));
@@ -250,7 +251,7 @@ export default function App() {
           <Routes>
 <Route path="/tikka" element={<TikkaApp/>}>
 <Route index element={<TikkaMenu/>}/><Route path="cart" element={<TikkaCart/>}/><Route path="orders" element={<TikkaOrders/>}/><Route path="orders/:orderId" element={<TikkaOrder/>}/><Route path="privacy" element={<TikkaPrivacy/>}/>
-<Route path="manage" element={<TikkaStaffShell/>}><Route index element={<TikkaStaffOrders/>}/><Route path="menu" element={<TikkaStaffMenu/>}/><Route path="point" element={<TikkaStaffPoint/>}/><Route path="team" element={<TikkaStaffTeam/>}/><Route path="business" element={<TikkaStaffBusiness/>}/><Route path="*" element={<TikkaNotFound/>}/></Route><Route path="*" element={<TikkaNotFound/>}/></Route>
+<Route path="manage" element={<TikkaStaffShell/>}><Route index element={<TikkaStaffOrders/>}/><Route path="menu" element={<TikkaStaffMenu/>}/><Route path="point" element={<TikkaStaffPoint/>}/><Route path="team" element={<TikkaStaffTeam/>}/><Route path="business" element={<TikkaBusiness/>}><Route index element={<TikkaStaffBusiness/>}/><Route path="business-concept" element={<DonasKnowledge key="business-concept" kind="business-concept"/>}/><Route path="product-bible" element={<DonasKnowledge key="product-bible" kind="product-bible"/>}/><Route path="product-lab" element={<DonasProductLab/>}/><Route path="inventory" element={<DonasDosasInventory/>}/><Route path="menu" element={<DonasDosasMenuLayout/>}><Route index element={<Navigate to="ingredients" replace/>}/><Route path="ingredients" element={<DonasIngredients/>}/><Route path="items" element={<DonasMenuItems/>}/><Route path="builder" element={<DonasMenuBuilder/>}/></Route><Route path="finance" element={<DonasDosasFinanceLayout/>}><Route index element={<DonasDosasFinanceOverview/>}/><Route path="months" element={<DonasDosasFinanceMonths/>}/><Route path="sales" element={<DonasDosasFinanceSales/>}/><Route path="sales-margin" element={<DonasDosasMonthlySalesMargin/>}/><Route path="opex" element={<DonasOpex/>}/><Route path="capex" element={<DonasCapex/>}/><Route path="cogs" element={<DonasDosasCogsTab/>}/><Route path="profit" element={<DonasDosasProfitTab/>}/><Route path="investor" element={<DonasInvestor/>}/></Route><Route path="*" element={<TikkaNotFound/>}/></Route><Route path="*" element={<TikkaNotFound/>}/></Route><Route path="*" element={<TikkaNotFound/>}/></Route>
             {/* --- Главная: сразу MARKETPLACE --- */}
             <Route path="/" element={<Marketplace />} />
             <Route path="/community" element={<Community />} />

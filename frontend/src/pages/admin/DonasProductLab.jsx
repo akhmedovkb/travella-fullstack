@@ -1,3 +1,4 @@
+import {useDonasBase,useDonasShellLeaveGuard} from '../../utils/donasNavigation';
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { apiGet, apiPost } from '../../api';
@@ -23,11 +24,13 @@ function Calculation({data}){
 }
 
 export default function DonasProductLab(){
+  const base=useDonasBase();
   const [query,setQuery]=useSearchParams();
   const [sources,setSources]=useState([]),[ingredients,setIngredients]=useState([]),[recipes,setRecipes]=useState([]);
   const [menuItems,setMenuItems]=useState([]),[existing,setExisting]=useState(null),[existingError,setExistingError]=useState('');
   const [nextRecipe,setNextRecipe]=useState(null),[history,setHistory]=useState([]),[nextHistory,setNextHistory]=useState(null);
   const [current,setCurrent]=useState(null),[form,setForm]=useState(null),[editing,setEditing]=useState(false),[dirty,setDirty]=useState(false);
+  useDonasShellLeaveGuard(dirty);
   const [busy,setBusy]=useState(true),[error,setError]=useState(''),[notice,setNotice]=useState('');
   const [params,setParams]=useState({portion_qty:'1',portion_unit:'g',selling_price:''});
   const [preview,setPreview]=useState(null),[calculations,setCalculations]=useState([]),[nextCalculation,setNextCalculation]=useState(null),[historicalCalc,setHistoricalCalc]=useState(null);
@@ -77,7 +80,7 @@ export default function DonasProductLab(){
   const activeSourceValue=form?`${form.document_id}:${form.bible_revision}`:'';
   const sectionTitle=source?.sections.find(s=>s.key===form?.section_key)?.title||form?.section_key;
   return <main className="dk rd" aria-busy={busy}>
-    <header className="dk-header"><p className="dk-eyebrow">DONA’S TIKKA · PRODUCT LAB</p><h1>Рецептуры R&D и предварительный COGS</h1><nav aria-label="Разделы Dona’s"><Link to="/admin/donas-dosas/product-bible" onClick={e=>{if(!leave())e.preventDefault();}}>Product Bible</Link><Link to="/admin/donas-dosas/menu/ingredients" onClick={e=>{if(!leave())e.preventDefault();}}>Ingredients</Link></nav></header>
+    <header className="dk-header"><p className="dk-eyebrow">DONA’S TIKKA · PRODUCT LAB</p><h1>Рецептуры R&D и предварительный COGS</h1><nav aria-label="Разделы Dona’s"><Link to={`${base}/product-bible`} onClick={e=>{if(!leave())e.preventDefault();}}>Product Bible</Link><Link to={`${base}/menu/ingredients`} onClick={e=>{if(!leave())e.preventDefault();}}>Ingredients</Link></nav></header>
     <p className="dk-notice">Все рецептуры и расчёты здесь относятся к R&D. Сохранение и Approved не меняют действующее меню, продажи, склад или Finance. Цены — текущие цены упаковок Ingredients, а не фактическая себестоимость продаж.</p>
     {error?<p role="alert" className="dk-error">{error}</p>:null}{notice?<p role="status" className="dk-success">{notice}</p>:null}
     <div className="rd-layout"><aside className="dk-card"><h2>Продукты R&D</h2><button className="dk-primary" disabled={busy||!sources.length} onClick={newRecipe}>Новая R&D рецептура</button>

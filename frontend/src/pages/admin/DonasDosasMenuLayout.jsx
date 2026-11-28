@@ -1,16 +1,18 @@
+import {useDonasBase} from '../../utils/donasNavigation';
 // frontend/src/pages/admin/DonasDosasMenuLayout.jsx
 import { NavLink, Outlet } from "react-router-dom";
 
 export default function DonasDosasMenuLayout() {
+  const base=useDonasBase();
   const tabs = [
-    { to: "/admin/donas-dosas/menu/ingredients", label: "Ingredients" },
-    { to: "/admin/donas-dosas/menu/items", label: "Items" },
-    { to: "/admin/donas-dosas/menu/builder", label: "Builder" },
+    { to: `${base}/menu/ingredients`, label: "Ingredients" },
+    { to: `${base}/menu/items`, label: "Items" },
+    { to: `${base}/menu/builder`, label: "Builder" },
   ];
 
   return (
     <div className="max-w-6xl mx-auto">
-      <div className="flex items-center gap-2 mb-4">
+      <div className="flex flex-wrap items-center gap-2 mb-4">
         {tabs.map((t) => (
           <NavLink
             key={t.to}

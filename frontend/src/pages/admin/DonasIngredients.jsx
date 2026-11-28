@@ -1,3 +1,5 @@
+import {Link} from 'react-router-dom';
+import {useDonasBase} from '../../utils/donasNavigation';
 // frontend/src/pages/admin/DonasIngredients.jsx
 
 import { useEffect, useMemo, useState } from "react";
@@ -17,6 +19,7 @@ function fmt(n) {
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 export default function DonasIngredients() {
+  const base=useDonasBase();
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
 
@@ -310,7 +313,7 @@ export default function DonasIngredients() {
   function cogsLink(menuItemId) {
     // если в DonasCogs есть поддержка query-параметра — отлично.
     // если нет — хотя бы откроется страница COGS, и ты быстро найдёшь #ID в списке.
-    return `/admin/donas-dosas/cogs?menuItemId=${encodeURIComponent(menuItemId)}`;
+    return `${base}/finance/cogs?menuItemId=${encodeURIComponent(menuItemId)}`;
   }
 
   return (
@@ -442,13 +445,13 @@ export default function DonasIngredients() {
               {impactResult.below.slice(0, 10).map((x) => (
                 <div key={x.menu_item_id} className="flex flex-col md:flex-row md:items-center md:justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <a
-                      href={cogsLink(x.menu_item_id)}
+                    <Link
+                      to={cogsLink(x.menu_item_id)}
                       className="underline hover:opacity-80"
                       title="Открыть в Recipe/COGS"
                     >
                       #{x.menu_item_id} — <b>{x.name}</b>
-                    </a>
+                    </Link>
 
                     {/* 🧾 какие ингредиенты могли повлиять (bulk) */}
                     {Array.isArray(x.ingredients) && x.ingredients.length > 0 && (

@@ -1,3 +1,4 @@
+import {useDonasBase,useDonasShellLeaveGuard} from '../../utils/donasNavigation';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { apiGet, apiPost } from '../../api';
@@ -5,7 +6,6 @@ import './DonasKnowledge.css';
 import DonasBibleLinks from './DonasBibleLinks';
 
 const statuses = { draft: 'Draft', rd: 'R&D', approved: 'Approved' };
-const base = '/admin/donas-dosas';
 const date = value => new Date(value).toLocaleString('ru-RU', { timeZone: 'Asia/Tashkent' });
 const copy = value => JSON.parse(JSON.stringify(value));
 
@@ -44,6 +44,7 @@ function Content({ text }) {
 }
 
 export default function DonasKnowledge({ kind }) {
+  const base=useDonasBase();
   const [document, setDocument] = useState(null);
   const [form, setForm] = useState(null);
   const [history, setHistory] = useState([]);
@@ -52,6 +53,7 @@ export default function DonasKnowledge({ kind }) {
   const [past, setPast] = useState(null);
   const [editing, setEditing] = useState(false);
   const [dirty, setDirty] = useState(false);
+  useDonasShellLeaveGuard(dirty);
   const [busy, setBusy] = useState(true);
   const [missing, setMissing] = useState(false);
   const [error, setError] = useState('');

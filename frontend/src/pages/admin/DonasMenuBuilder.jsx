@@ -1,3 +1,5 @@
+import {Link} from 'react-router-dom';
+import {useDonasBase} from '../../utils/donasNavigation';
 // frontend/src/pages/admin/DonasMenuBuilder.jsx
 
 import { useEffect, useMemo, useState } from "react";
@@ -31,6 +33,7 @@ function marginBadge(m) {
 }
 
 export default function DonasMenuBuilder() {
+  const base=useDonasBase();
   const [menuItems, setMenuItems] = useState([]);
   const [ingredients, setIngredients] = useState([]);
   const [recipesByItem, setRecipesByItem] = useState({});
@@ -120,7 +123,7 @@ export default function DonasMenuBuilder() {
     updatePrice(mi.id, next);
   }
 
-  const menuBase = import.meta.env.VITE_API_BASE_URL.replace(/\/$/, "");
+  const menuBase = (import.meta.env.VITE_API_BASE_URL || "").replace(/\/$/, "");
 
   return (
     <div className="max-w-7xl mx-auto px-4 py-6 space-y-4">
@@ -132,6 +135,7 @@ export default function DonasMenuBuilder() {
         </div>
 
         <div className="flex gap-2">
+        {base.startsWith('/tikka/')?<Link className="px-3 py-2 rounded-xl border text-sm" to="/tikka/manage/menu">Меню покупателей</Link>:<>
         <a
           href={`${menuBase}/menu/donas-dosas`}
           target="_blank"
@@ -156,7 +160,7 @@ export default function DonasMenuBuilder() {
           className="px-3 py-2 rounded-xl border hover:bg-gray-50 text-sm"
         >
           QR
-        </a>
+        </a></>}
 
           <button
             onClick={loadAll}

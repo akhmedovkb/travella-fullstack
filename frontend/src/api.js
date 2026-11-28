@@ -1,3 +1,5 @@
+import {staffToken} from './pages/tikka/tikkaApi';
+import {isTikkaBusinessPath} from './utils/donasNavigation';
 // frontend/src/api.js
 
 export function getApiBase() {
@@ -113,7 +115,8 @@ function getTokenByRole(role) {
 
 
 export function getAuthHeaders(role = null) {
-  const token = getTokenByRole(role);
+  const inTikka=typeof window!=='undefined'&&isTikkaBusinessPath(window.location.pathname);
+  const token = inTikka&&role!=='client'?staffToken():getTokenByRole(role);
   return token ? { Authorization: `Bearer ${token}` } : {};
 }
 

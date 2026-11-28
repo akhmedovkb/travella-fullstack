@@ -1,3 +1,5 @@
+import {Link} from 'react-router-dom';
+import {useDonasBase} from '../../utils/donasNavigation';
 // frontend/src/pages/admin/DonasDosasFinanceOverview.jsx
 import { useEffect, useMemo, useState } from "react";
 import { apiGet, apiPut } from "../../api";
@@ -18,6 +20,7 @@ function ymFromDateLike(x) {
 }
 
 export default function DonasDosasFinanceOverview() {
+  const base=useDonasBase();
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -168,12 +171,12 @@ async function saveSettings() {
               Валюта: {currency}. Для Lock/Unlock/Preview/Audit и редактирования loan_paid/notes — открой Months.
             </div>
           </div>
-          <a
-            href="/admin/donas-dosas/finance/months"
+          <Link
+            to={`${base}/finance/months`}
             className="rounded-full border px-4 py-2 text-sm hover:bg-gray-50"
           >
             Open Months →
-          </a>
+          </Link>
         </div>
 
         <div className="mt-4 overflow-auto">

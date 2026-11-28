@@ -1,3 +1,4 @@
+import {useDonasBase} from '../../utils/donasNavigation';
 // frontend/src/pages/admin/DonasDosasFinanceLayout.jsx
 
 import { NavLink, Outlet } from "react-router-dom";
@@ -22,12 +23,13 @@ function Tab({ to, label, end }) {
 }
 
 export default function DonasDosasFinanceLayout() {
+  const base=useDonasBase();
   return (
     <div className="max-w-6xl mx-auto px-4 py-6 space-y-4">
       <div className="flex items-center justify-between">
         <div>
           <div className="text-xs text-gray-500">Admin</div>
-          <h1 className="text-2xl font-semibold">Dona’s Dosas — Finance</h1>
+          <h1 className="text-2xl font-semibold">{base.startsWith('/tikka/')?'Финансы · DONA’S TIKKA':'Dona’s Dosas — Finance'}</h1>
         </div>
       </div>
 
