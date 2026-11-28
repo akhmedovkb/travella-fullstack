@@ -126,7 +126,7 @@ async function saveSettings() {
         <div className="mt-4 grid gap-3 md:grid-cols-3">
           <div>
             <div className="text-xs text-gray-500">Currency</div>
-            <input
+            <input aria-label="Currency"
               className="mt-1 w-full rounded-xl border px-3 py-2"
               value={settings?.currency || "UZS"}
               onChange={(e) => setSettings((s) => ({ ...(s || {}), currency: e.target.value }))}
@@ -135,7 +135,7 @@ async function saveSettings() {
 
           <div>
             <div className="text-xs text-gray-500">Cash Start (Owner + Bank)</div>
-            <input
+            <input aria-label="Cash Start (Owner + Bank)"
               className="mt-1 w-full rounded-xl border px-3 py-2 bg-gray-50"
               value={cashStartComputed}
               disabled
@@ -144,7 +144,7 @@ async function saveSettings() {
 
           <div>
             <div className="text-xs text-gray-500">Owner capital (added to Cash Start)</div>
-            <input
+            <input aria-label="Owner capital (added to Cash Start)"
               className="mt-1 w-full rounded-xl border px-3 py-2"
               value={settings?.owner_capital ?? 0}
               onChange={(e) => setSettings((s) => ({ ...(s || {}), owner_capital: e.target.value }))}
@@ -153,7 +153,7 @@ async function saveSettings() {
 
           <div>
             <div className="text-xs text-gray-500">Bank loan (added to Cash Start)</div>
-            <input
+            <input aria-label="Bank loan (added to Cash Start)"
               className="mt-1 w-full rounded-xl border px-3 py-2"
               value={settings?.bank_loan ?? 0}
               onChange={(e) => setSettings((s) => ({ ...(s || {}), bank_loan: e.target.value }))}
@@ -180,42 +180,42 @@ async function saveSettings() {
         </div>
 
         <div className="mt-4 overflow-auto">
-          <table className="min-w-[900px] w-full text-sm">
-            <thead>
-              <tr className="text-left text-gray-500">
-                <th className="py-2 pr-4">Month</th>
-                <th className="py-2 pr-4">Revenue</th>
-                <th className="py-2 pr-4">COGS</th>
-                <th className="py-2 pr-4">OPEX</th>
-                <th className="py-2 pr-4">CAPEX</th>
-                <th className="py-2 pr-4">Loan</th>
-                <th className="py-2 pr-4">CF</th>
-                <th className="py-2 pr-4">Cash end</th>
-                <th className="py-2 pr-4">Notes</th>
+          <table role="table" data-mobile-cards="true" className="min-w-[900px] w-full text-sm">
+            <thead role="rowgroup">
+              <tr role="row" className="text-left text-gray-500">
+                <th role="columnheader" scope="col" className="py-2 pr-4">Month</th>
+                <th role="columnheader" scope="col" className="py-2 pr-4">Revenue</th>
+                <th role="columnheader" scope="col" className="py-2 pr-4">COGS</th>
+                <th role="columnheader" scope="col" className="py-2 pr-4">OPEX</th>
+                <th role="columnheader" scope="col" className="py-2 pr-4">CAPEX</th>
+                <th role="columnheader" scope="col" className="py-2 pr-4">Loan</th>
+                <th role="columnheader" scope="col" className="py-2 pr-4">CF</th>
+                <th role="columnheader" scope="col" className="py-2 pr-4">Cash end</th>
+                <th role="columnheader" scope="col" className="py-2 pr-4">Notes</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody role="rowgroup">
               {lastRows.map((m) => {
                 const month = ymFromDateLike(m.month) || String(m.month || "");
                 return (
-                  <tr key={month} className="border-t">
-                    <td className="py-2 pr-4">{month}</td>
-                    <td className="py-2 pr-4">{fmt(m.revenue)}</td>
-                    <td className="py-2 pr-4">{fmt(m.cogs)}</td>
-                    <td className="py-2 pr-4">{fmt(m.opex)}</td>
-                    <td className="py-2 pr-4">{fmt(m.capex)}</td>
-                    <td className="py-2 pr-4">{fmt(m.loan_paid)}</td>
-                    <td className="py-2 pr-4">
+                  <tr role="row" key={month} className="border-t">
+                    <td role="cell" data-label="Месяц" className="py-2 pr-4">{month}</td>
+                    <td role="cell" data-label="Выручка" className="py-2 pr-4">{fmt(m.revenue)}</td>
+                    <td role="cell" data-label="Себестоимость" className="py-2 pr-4">{fmt(m.cogs)}</td>
+                    <td role="cell" data-label="OPEX" className="py-2 pr-4">{fmt(m.opex)}</td>
+                    <td role="cell" data-label="CAPEX" className="py-2 pr-4">{fmt(m.capex)}</td>
+                    <td role="cell" data-label="Выплаты по кредиту" className="py-2 pr-4">{fmt(m.loan_paid)}</td>
+                    <td role="cell" data-label="Денежный поток" className="py-2 pr-4">
                       {fmt(toNum(m.revenue) - toNum(m.cogs) - toNum(m.opex) - toNum(m.capex) - toNum(m.loan_paid))}
                     </td>
-                    <td className="py-2 pr-4 font-semibold">{fmt(m.cash_end)}</td>
-                    <td className="py-2 pr-4">{String(m.notes || "")}</td>
+                    <td role="cell" data-label="Остаток денег" className="py-2 pr-4 font-semibold">{fmt(m.cash_end)}</td>
+                    <td role="cell" data-label="Примечание" className="py-2 pr-4">{String(m.notes || "")}</td>
                   </tr>
                 );
               })}
               {!lastRows.length && (
-                <tr>
-                  <td className="py-4 text-gray-500" colSpan={9}>
+                <tr role="row">
+                  <td role="cell" className="py-4 text-gray-500" colSpan={9}>
                     {loading ? "Loading..." : "No data"}
                   </td>
                 </tr>

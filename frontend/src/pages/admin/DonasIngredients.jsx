@@ -358,7 +358,7 @@ export default function DonasIngredients() {
             <option value="pcs">pcs</option>
           </select>
 
-          <input
+          <input aria-label="g ml pcs"
             className="border rounded-xl px-3 py-2"
             placeholder="Pack size"
             value={form.pack_size}
@@ -380,7 +380,7 @@ export default function DonasIngredients() {
             Добавить
           </button>
 
-          <input
+          <input aria-label="Добавить"
             className="border rounded-xl px-3 py-2 md:col-span-2"
             placeholder="Поставщик (опционально)"
             value={form.supplier}
@@ -420,7 +420,7 @@ export default function DonasIngredients() {
 
           <div className="flex items-center gap-2 text-sm">
             <span className="text-gray-600">Порог, %</span>
-            <input
+            <input aria-label="Порог, %"
               type="number"
               min="0"
               max="100"
@@ -502,23 +502,23 @@ export default function DonasIngredients() {
         </div>
 
         <div className="overflow-x-auto">
-          <table className="min-w-full text-sm">
-            <thead className="bg-gray-50 text-gray-700">
-              <tr>
-                <th className="text-left px-4 py-2">Название</th>
-                <th className="text-left px-4 py-2">Unit</th>
-                <th className="text-right px-4 py-2">Pack size</th>
-                <th className="text-right px-4 py-2">Pack price</th>
-                <th className="text-left px-4 py-2">Supplier</th>
-                <th className="text-left px-4 py-2">Notes</th>
-                <th className="text-right px-4 py-2">Действия</th>
+          <table role="table" data-mobile-cards="true" className="min-w-full text-sm">
+            <thead role="rowgroup" className="bg-gray-50 text-gray-700">
+              <tr role="row">
+                <th role="columnheader" scope="col" className="text-left px-4 py-2">Название</th>
+                <th role="columnheader" scope="col" className="text-left px-4 py-2">Unit</th>
+                <th role="columnheader" scope="col" className="text-right px-4 py-2">Pack size</th>
+                <th role="columnheader" scope="col" className="text-right px-4 py-2">Pack price</th>
+                <th role="columnheader" scope="col" className="text-left px-4 py-2">Supplier</th>
+                <th role="columnheader" scope="col" className="text-left px-4 py-2">Notes</th>
+                <th role="columnheader" scope="col" className="text-right px-4 py-2">Действия</th>
               </tr>
             </thead>
 
-            <tbody>
+            <tbody role="rowgroup">
               {!loading && items.length === 0 && (
-                <tr>
-                  <td className="px-4 py-6 text-gray-500" colSpan={7}>
+                <tr role="row">
+                  <td role="cell" className="px-4 py-6 text-gray-500" colSpan={7}>
                     Пока пусто — добавь ингредиенты сверху.
                   </td>
                 </tr>
@@ -529,10 +529,10 @@ export default function DonasIngredients() {
                 const archived = !!it.is_archived;
 
                 return (
-                  <tr key={it.id} className={`border-t ${archived ? "opacity-60" : ""}`}>
-                    <td className="px-4 py-2">
+                  <tr role="row" key={it.id} className={`border-t ${archived ? "opacity-60" : ""}`}>
+                    <td role="cell" data-label="Название" className="px-4 py-2">
                       {isEditing ? (
-                        <input
+                        <input aria-label="Название"
                           className="border rounded-xl px-2 py-1 w-full"
                           value={editForm?.name ?? ""}
                           onChange={(e) => setEditForm((s) => ({ ...s, name: e.target.value }))}
@@ -555,9 +555,9 @@ export default function DonasIngredients() {
                       )}
                     </td>
 
-                    <td className="px-4 py-2">
+                    <td role="cell" data-label="Единица" className="px-4 py-2">
                       {isEditing ? (
-                        <select
+                        <select aria-label="Единица"
                           className="border rounded-xl px-2 py-1"
                           value={editForm?.unit ?? "g"}
                           onChange={(e) => setEditForm((s) => ({ ...s, unit: e.target.value }))}
@@ -571,9 +571,9 @@ export default function DonasIngredients() {
                       )}
                     </td>
 
-                    <td className="px-4 py-2 text-right">
+                    <td role="cell" data-label="Размер упаковки" className="px-4 py-2 text-right">
                       {isEditing ? (
-                        <input
+                        <input aria-label="Размер упаковки"
                           className="border rounded-xl px-2 py-1 w-28 text-right"
                           value={editForm?.pack_size ?? ""}
                           onChange={(e) => setEditForm((s) => ({ ...s, pack_size: e.target.value }))}
@@ -583,9 +583,9 @@ export default function DonasIngredients() {
                       )}
                     </td>
 
-                    <td className="px-4 py-2 text-right">
+                    <td role="cell" data-label="Цена упаковки" className="px-4 py-2 text-right">
                       {isEditing ? (
-                        <input
+                        <input aria-label="Цена упаковки"
                           className="border rounded-xl px-2 py-1 w-32 text-right"
                           value={editForm?.pack_price ?? ""}
                           onChange={(e) => setEditForm((s) => ({ ...s, pack_price: e.target.value }))}
@@ -595,9 +595,9 @@ export default function DonasIngredients() {
                       )}
                     </td>
 
-                    <td className="px-4 py-2">
+                    <td role="cell" data-label="Поставщик" className="px-4 py-2">
                       {isEditing ? (
-                        <input
+                        <input aria-label="Поставщик"
                           className="border rounded-xl px-2 py-1 w-full"
                           value={editForm?.supplier ?? ""}
                           onChange={(e) => setEditForm((s) => ({ ...s, supplier: e.target.value }))}
@@ -607,9 +607,9 @@ export default function DonasIngredients() {
                       )}
                     </td>
 
-                    <td className="px-4 py-2">
+                    <td role="cell" data-label="Примечание" className="px-4 py-2">
                       {isEditing ? (
-                        <input
+                        <input aria-label="Примечание"
                           className="border rounded-xl px-2 py-1 w-full"
                           value={editForm?.notes ?? ""}
                           onChange={(e) => setEditForm((s) => ({ ...s, notes: e.target.value }))}
@@ -619,7 +619,7 @@ export default function DonasIngredients() {
                       )}
                     </td>
 
-                    <td className="px-4 py-2 text-right whitespace-nowrap">
+                    <td role="cell" data-label="Действия" className="px-4 py-2 text-right whitespace-nowrap">
                       {isEditing ? (
                         <form onSubmit={saveEdit} className="inline-flex gap-2">
                           <button

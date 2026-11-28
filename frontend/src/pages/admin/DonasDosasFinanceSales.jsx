@@ -463,7 +463,7 @@ async function remove(id) {
             <div className="md:col-span-2">
               <label className="text-xs text-gray-600 block">
                 <div className="mb-1">Menu item</div>
-                <select
+                <select aria-label="Menu item"
                   className="w-full border rounded-lg px-3 py-2 bg-white"
                   value={draft.menu_item_id}
                   onChange={(e) => onChangeMenuItem(e.target.value)}
@@ -521,7 +521,7 @@ async function remove(id) {
 
             <label className="text-xs text-gray-600">
               <div className="mb-1">Channel</div>
-              <select
+              <select aria-label="Channel"
                 className="w-full border rounded-lg px-3 py-2 bg-white"
                 value={draft.channel}
                 onChange={(e) => setDraft((d) => ({ ...d, channel: e.target.value }))}
@@ -558,23 +558,23 @@ async function remove(id) {
         </div>
 
         <div className="overflow-auto border rounded-xl">
-          <table className="min-w-[1200px] w-full text-sm">
-            <thead className="bg-gray-50 text-gray-600">
-              <tr>
-                <th className="text-left px-3 py-2">Sold at</th>
-                <th className="text-left px-3 py-2">Item</th>
-                <th className="text-right px-3 py-2">Qty</th>
-                <th className="text-right px-3 py-2">Unit</th>
-                <th className="text-right px-3 py-2">Revenue</th>
-                <th className="text-right px-3 py-2">COGS</th>
-                <th className="text-right px-3 py-2">Profit</th>
-                <th className="text-right px-3 py-2">Margin %</th>
-                <th className="text-left px-3 py-2">Channel</th>
-                <th className="text-left px-3 py-2">Notes</th>
-                <th className="text-right px-3 py-2">Actions</th>
+          <table role="table" data-mobile-cards="true" className="min-w-[1200px] w-full text-sm">
+            <thead role="rowgroup" className="bg-gray-50 text-gray-600">
+              <tr role="row">
+                <th role="columnheader" scope="col" className="text-left px-3 py-2">Sold at</th>
+                <th role="columnheader" scope="col" className="text-left px-3 py-2">Item</th>
+                <th role="columnheader" scope="col" className="text-right px-3 py-2">Qty</th>
+                <th role="columnheader" scope="col" className="text-right px-3 py-2">Unit</th>
+                <th role="columnheader" scope="col" className="text-right px-3 py-2">Revenue</th>
+                <th role="columnheader" scope="col" className="text-right px-3 py-2">COGS</th>
+                <th role="columnheader" scope="col" className="text-right px-3 py-2">Profit</th>
+                <th role="columnheader" scope="col" className="text-right px-3 py-2">Margin %</th>
+                <th role="columnheader" scope="col" className="text-left px-3 py-2">Channel</th>
+                <th role="columnheader" scope="col" className="text-left px-3 py-2">Notes</th>
+                <th role="columnheader" scope="col" className="text-right px-3 py-2">Actions</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody role="rowgroup">
               {sorted.map((r) => {
                 const sold = normalizeDateToIso(r.sold_at) || String(r.sold_at || "").slice(0, 10);
                 const name =
@@ -582,8 +582,8 @@ async function remove(id) {
                 const ym = ymFromDateLike(r.sold_at);
 
                 return (
-                  <tr key={r.id} className="border-t hover:bg-gray-50">
-                    <td className="px-3 py-2 whitespace-nowrap">
+                  <tr role="row" key={r.id} className="border-t hover:bg-gray-50">
+                    <td role="cell" data-label="Дата продажи" className="px-3 py-2 whitespace-nowrap">
                       <div className="flex items-center gap-2">
                         <span>{sold}</span>
                         {ym && (
@@ -592,17 +592,17 @@ async function remove(id) {
                       </div>
                     </td>
 
-                    <td className="px-3 py-2 font-medium">{name}</td>
-                    <td className="px-3 py-2 text-right">{toNum(r.qty)}</td>
-                    <td className="px-3 py-2 text-right">{money(r.unit_price)}</td>
-                    <td className="px-3 py-2 text-right">{money(r.revenue_total)}</td>
-                    <td className="px-3 py-2 text-right">{money(r.cogs_total)}</td>
-                    <td className="px-3 py-2 text-right font-semibold">{money(r.profit_total)}</td>
-                    <td className="px-3 py-2 text-right">{pct(r.margin_pct)}%</td>
-                    <td className="px-3 py-2">{r.channel || "-"}</td>
-                    <td className="px-3 py-2 text-xs text-gray-600 max-w-[260px] truncate">{String(r.notes || "")}</td>
+                    <td role="cell" data-label="Позиция" className="px-3 py-2 font-medium">{name}</td>
+                    <td role="cell" data-label="Количество" className="px-3 py-2 text-right">{toNum(r.qty)}</td>
+                    <td role="cell" data-label="Цена за единицу" className="px-3 py-2 text-right">{money(r.unit_price)}</td>
+                    <td role="cell" data-label="Выручка" className="px-3 py-2 text-right">{money(r.revenue_total)}</td>
+                    <td role="cell" data-label="Себестоимость" className="px-3 py-2 text-right">{money(r.cogs_total)}</td>
+                    <td role="cell" data-label="Прибыль" className="px-3 py-2 text-right font-semibold">{money(r.profit_total)}</td>
+                    <td role="cell" data-label="Маржа, %" className="px-3 py-2 text-right">{pct(r.margin_pct)}%</td>
+                    <td role="cell" data-label="Способ оплаты" className="px-3 py-2">{r.channel || "-"}</td>
+                    <td role="cell" data-label="Примечание" className="px-3 py-2 text-xs text-gray-600 max-w-[260px] truncate">{String(r.notes || "")}</td>
 
-                    <td className="px-3 py-2 text-right">
+                    <td role="cell" data-label="Действия" className="px-3 py-2 text-right">
                       <div className="inline-flex items-center gap-2">
                         <button
                           type="button"
@@ -627,16 +627,16 @@ async function remove(id) {
               })}
 
               {loading && (
-                <tr>
-                  <td colSpan={11} className="px-3 py-6 text-center text-gray-500">
+                <tr role="row">
+                  <td role="cell" colSpan={11} className="px-3 py-6 text-center text-gray-500">
                     Loading…
                   </td>
                 </tr>
               )}
 
               {!loading && !sorted.length && (
-                <tr>
-                  <td colSpan={11} className="px-3 py-6 text-center text-gray-400">
+                <tr role="row">
+                  <td role="cell" colSpan={11} className="px-3 py-6 text-center text-gray-400">
                     Нет продаж
                   </td>
                 </tr>

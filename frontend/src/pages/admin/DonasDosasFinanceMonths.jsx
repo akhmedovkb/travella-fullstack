@@ -645,43 +645,43 @@ export default function DonasDosasFinanceMonths() {
         </div>
 
         <div className="overflow-auto border rounded-xl">
-          <table className="min-w-[1100px] w-full text-sm">
-            <thead className="bg-gray-50 text-gray-600">
-              <tr>
-                <th className="text-left px-3 py-2" title="Месяц в формате YYYY-MM">
+          <table role="table" data-mobile-cards="true" className="min-w-[1100px] w-full text-sm">
+            <thead role="rowgroup" className="bg-gray-50 text-gray-600">
+              <tr role="row">
+                <th role="columnheader" scope="col" className="text-left px-3 py-2" title="Месяц в формате YYYY-MM">
                   Month
                 </th>
 
-                <th className="text-right px-3 py-2" title={TT.revenue}>
+                <th role="columnheader" scope="col" className="text-right px-3 py-2" title={TT.revenue}>
                   Revenue
                 </th>
-                <th className="text-right px-3 py-2" title={TT.cogs}>
+                <th role="columnheader" scope="col" className="text-right px-3 py-2" title={TT.cogs}>
                   COGS
                 </th>
-                <th className="text-right px-3 py-2" title={TT.opex}>
+                <th role="columnheader" scope="col" className="text-right px-3 py-2" title={TT.opex}>
                   OPEX
                 </th>
-                <th className="text-right px-3 py-2" title={TT.capex}>
+                <th role="columnheader" scope="col" className="text-right px-3 py-2" title={TT.capex}>
                   CAPEX
                 </th>
-                <th className="text-right px-3 py-2" title={TT.loan}>
+                <th role="columnheader" scope="col" className="text-right px-3 py-2" title={TT.loan}>
                   Loan
                 </th>
-                <th className="text-right px-3 py-2" title={TT.cf}>
+                <th role="columnheader" scope="col" className="text-right px-3 py-2" title={TT.cf}>
                   CF
                 </th>
-                <th className="text-right px-3 py-2" title={TT.cashEnd}>
+                <th role="columnheader" scope="col" className="text-right px-3 py-2" title={TT.cashEnd}>
                   Cash end
                 </th>
-                <th className="text-left px-3 py-2" title={TT.diff}>
+                <th role="columnheader" scope="col" className="text-left px-3 py-2" title={TT.diff}>
                   Diff (O/C)
                 </th>
-                <th className="text-left px-3 py-2" title={TT.notes}>
+                <th role="columnheader" scope="col" className="text-left px-3 py-2" title={TT.notes}>
                   Notes
                 </th>
               </tr>
             </thead>
-            <tbody>
+            <tbody role="rowgroup">
               {viewRows.map((r) => {
                 const ym = r._ym; // ✅ use normalized ym
                 const locked = r._locked;
@@ -690,7 +690,7 @@ export default function DonasDosasFinanceMonths() {
                 const dC = toNum(r?._diff?.capex);
 
                 return (
-                  <tr
+                  <tr role="row"
                     key={ym} // ✅ never empty now
                     className={[
                       "border-t hover:bg-gray-50 cursor-pointer",
@@ -699,9 +699,9 @@ export default function DonasDosasFinanceMonths() {
                     onClick={() => startEdit(r)}
                     title="Клик: открыть редактирование и действия (lock/unlock/resnapshot)."
                   >
-                    <td className="px-3 py-2 font-medium">
+                    <td role="cell" data-label="Месяц" className="px-3 py-2 font-medium">
                       <div className="flex items-center gap-2">
-                        <span>{ym}</span>
+                        <span>{ym}</span><button type="button" className="tk-mobile-row-action" onClick={event=>{event.stopPropagation();startEdit(r);}}>Редактировать месяц</button>
                         {locked && (
                           <span
                             className="text-[10px] px-2 py-0.5 rounded-full border bg-white"
@@ -712,14 +712,14 @@ export default function DonasDosasFinanceMonths() {
                         )}
                       </div>
                     </td>
-                    <td className="px-3 py-2 text-right">{money(r.revenue)}</td>
-                    <td className="px-3 py-2 text-right">{money(r.cogs)}</td>
-                    <td className="px-3 py-2 text-right">{money(r.opex)}</td>
-                    <td className="px-3 py-2 text-right">{money(r.capex)}</td>
-                    <td className="px-3 py-2 text-right">{money(r.loan_paid)}</td>
-                    <td className="px-3 py-2 text-right">{money(r._calc?.cf)}</td>
-                    <td className="px-3 py-2 text-right font-semibold">{money(r.cash_end)}</td>
-                    <td className="px-3 py-2">
+                    <td role="cell" data-label="Выручка" className="px-3 py-2 text-right">{money(r.revenue)}</td>
+                    <td role="cell" data-label="Себестоимость" className="px-3 py-2 text-right">{money(r.cogs)}</td>
+                    <td role="cell" data-label="OPEX" className="px-3 py-2 text-right">{money(r.opex)}</td>
+                    <td role="cell" data-label="CAPEX" className="px-3 py-2 text-right">{money(r.capex)}</td>
+                    <td role="cell" data-label="Выплаты по кредиту" className="px-3 py-2 text-right">{money(r.loan_paid)}</td>
+                    <td role="cell" data-label="Денежный поток" className="px-3 py-2 text-right">{money(r._calc?.cf)}</td>
+                    <td role="cell" data-label="Остаток денег" className="px-3 py-2 text-right font-semibold">{money(r.cash_end)}</td>
+                    <td role="cell" data-label="Отклонения OPEX / CAPEX" className="px-3 py-2">
                       <div className="flex items-center gap-2">
                         <span
                           className={[
@@ -741,7 +741,7 @@ export default function DonasDosasFinanceMonths() {
                         </span>
                       </div>
                     </td>
-                    <td className="px-3 py-2 text-xs text-gray-600 max-w-[260px] truncate">
+                    <td role="cell" data-label="Примечание" className="px-3 py-2 text-xs text-gray-600 max-w-[260px] truncate">
                       {String(r.notes || "")}
                     </td>
                   </tr>
@@ -749,16 +749,16 @@ export default function DonasDosasFinanceMonths() {
               })}
 
               {loading && (
-                <tr>
-                  <td colSpan={10} className="px-3 py-6 text-center text-gray-500">
+                <tr role="row">
+                  <td role="cell" colSpan={10} className="px-3 py-6 text-center text-gray-500">
                     Loading…
                   </td>
                 </tr>
               )}
 
               {!loading && viewRows.length === 0 && (
-                <tr>
-                  <td colSpan={10} className="px-3 py-6 text-center text-gray-500">
+                <tr role="row">
+                  <td role="cell" colSpan={10} className="px-3 py-6 text-center text-gray-500">
                     Нет месяцев. Добавь первый месяц сверху или нажми Sync.
                   </td>
                 </tr>
@@ -792,7 +792,7 @@ export default function DonasDosasFinanceMonths() {
                   </option>
                 </select>
 
-                <input
+                <input aria-label="All Selected month"
                   className="border rounded-lg px-2 py-2 text-sm bg-white w-24"
                   value={auditLimit}
                   onChange={(e) =>
@@ -834,39 +834,39 @@ export default function DonasDosasFinanceMonths() {
             )}
 
             <div className="overflow-auto border rounded-xl">
-              <table className="min-w-[900px] w-full text-sm">
-                <thead className="bg-gray-50 text-gray-600">
-                  <tr>
-                    <th className="text-left px-3 py-2">Time</th>
-                    <th className="text-left px-3 py-2">Action</th>
-                    <th className="text-left px-3 py-2">Month</th>
-                    <th className="text-left px-3 py-2">Actor</th>
-                    <th className="text-left px-3 py-2">Diff</th>
+              <table role="table" data-mobile-cards="true" className="min-w-[900px] w-full text-sm">
+                <thead role="rowgroup" className="bg-gray-50 text-gray-600">
+                  <tr role="row">
+                    <th role="columnheader" scope="col" className="text-left px-3 py-2">Time</th>
+                    <th role="columnheader" scope="col" className="text-left px-3 py-2">Action</th>
+                    <th role="columnheader" scope="col" className="text-left px-3 py-2">Month</th>
+                    <th role="columnheader" scope="col" className="text-left px-3 py-2">Actor</th>
+                    <th role="columnheader" scope="col" className="text-left px-3 py-2">Diff</th>
                   </tr>
                 </thead>
-                <tbody>
+                <tbody role="rowgroup">
                   {auditItems.map((it) => {
                     const actor = [it.actor_name, it.actor_email].filter(Boolean).join(" / ");
                     const diffKeys = Object.keys(it.diff || {});
                     return (
-                      <tr key={it.id || `${it.month}-${it.updated_at}`} className="border-t">
-                        <td className="px-3 py-2 whitespace-nowrap text-xs text-gray-500">
+                      <tr role="row" key={it.id || `${it.month}-${it.updated_at}`} className="border-t">
+                        <td role="cell" data-label="Время" className="px-3 py-2 whitespace-nowrap text-xs text-gray-500">
                           {String(it.created_at || it.updated_at || "")
                             .replace("T", " ")
                             .slice(0, 19)}
                         </td>
-                        <td className="px-3 py-2 font-medium">{it.action || "-"}</td>
-                        <td className="px-3 py-2">{it.ym || it.month || ""}</td>
-                        <td className="px-3 py-2 text-xs text-gray-600">{actor || "-"}</td>
-                        <td className="px-3 py-2 text-xs">
+                        <td role="cell" data-label="Действия" className="px-3 py-2 font-medium">{it.action || "-"}</td>
+                        <td role="cell" data-label="Месяц" className="px-3 py-2">{it.ym || it.month || ""}</td>
+                        <td role="cell" data-label="Автор" className="px-3 py-2 text-xs text-gray-600">{actor || "-"}</td>
+                        <td role="cell" data-label="Изменения" className="px-3 py-2 text-xs">
                           {diffKeys.length ? diffKeys.join(", ") : "-"}
                         </td>
                       </tr>
                     );
                   })}
                   {!auditItems.length && (
-                    <tr>
-                      <td colSpan={5} className="px-3 py-6 text-center text-gray-500">
+                    <tr role="row">
+                      <td role="cell" colSpan={5} className="px-3 py-6 text-center text-gray-500">
                         No audit rows.
                       </td>
                     </tr>

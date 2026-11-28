@@ -396,22 +396,22 @@ async function generatePublicLink() {
           </div>
 
           <div className="mt-3 overflow-auto">
-            <table className="min-w-[720px] w-full text-sm">
-              <thead>
-                <tr className="text-left text-gray-500">
-                  <th className="py-2 pr-4">+month</th>
-                  <th className="py-2 pr-4">Cash end</th>
-                  <th className="py-2 pr-4">Runway</th>
+            <table role="table" data-mobile-cards="true" className="min-w-[720px] w-full text-sm">
+              <thead role="rowgroup">
+                <tr role="row" className="text-left text-gray-500">
+                  <th role="columnheader" scope="col" className="py-2 pr-4">+month</th>
+                  <th role="columnheader" scope="col" className="py-2 pr-4">Cash end</th>
+                  <th role="columnheader" scope="col" className="py-2 pr-4">Runway</th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody role="rowgroup">
                 {forecast.proj.map((p) => (
-                  <tr key={p.i} className="border-t">
-                    <td className="py-2 pr-4">+{p.i}</td>
-                    <td className="py-2 pr-4">
+                  <tr role="row" key={p.i} className="border-t">
+                    <td role="cell" data-label="Горизонт" className="py-2 pr-4">+{p.i}</td>
+                    <td role="cell" data-label="Остаток денег" className="py-2 pr-4">
                       {fmt(p.cash)} {currency}
                     </td>
-                    <td className="py-2 pr-4">
+                    <td role="cell" data-label="Запас месяцев" className="py-2 pr-4">
                       {p.runway == null ? "—" : `${p.runway.toFixed(1)} mo`}
                     </td>
                   </tr>
@@ -433,7 +433,7 @@ async function generatePublicLink() {
           <div className="mt-4 grid gap-3 md:grid-cols-4">
             <div>
               <div className="text-xs text-gray-500">From (YYYY-MM)</div>
-              <input
+              <input aria-label="From (YYYY-MM)"
                 className="mt-1 w-full rounded-xl border px-3 py-2"
                 value={fromYm}
                 onChange={(e) => setFromYm(e.target.value)}
@@ -441,7 +441,7 @@ async function generatePublicLink() {
             </div>
             <div>
               <div className="text-xs text-gray-500">To (YYYY-MM)</div>
-              <input
+              <input aria-label="To (YYYY-MM)"
                 className="mt-1 w-full rounded-xl border px-3 py-2"
                 value={toYm}
                 onChange={(e) => setToYm(e.target.value)}
@@ -449,7 +449,7 @@ async function generatePublicLink() {
             </div>
             <div>
               <div className="text-xs text-gray-500">TTL_hours</div>
-              <input
+              <input aria-label="TTL_hours"
                 className="mt-1 w-full rounded-xl border px-3 py-2"
                 value={ttlHours}
                 onChange={(e) => setTtlHours(e.target.value)}
@@ -493,69 +493,69 @@ async function generatePublicLink() {
         </div>
 
         <div className="mt-4 overflow-auto">
-          <table className="min-w-[1100px] w-full text-sm">
-            <thead>
-              <tr className="text-left text-gray-500">
-                <th className="py-2 pr-4">Month</th>
-                <th className="py-2 pr-4">Revenue</th>
-                <th className="py-2 pr-4">COGS</th>
-                <th className="py-2 pr-4">OPEX</th>
-                <th className="py-2 pr-4">CAPEX</th>
-                <th className="py-2 pr-4">Loan</th>
-                <th className="py-2 pr-4">EBITDA</th>
-                <th className="py-2 pr-4">CF</th>
-                <th className="py-2 pr-4">DSCR</th>
-                <th className="py-2 pr-4">Cash end</th>
+          <table role="table" data-mobile-cards="true" className="min-w-[1100px] w-full text-sm">
+            <thead role="rowgroup">
+              <tr role="row" className="text-left text-gray-500">
+                <th role="columnheader" scope="col" className="py-2 pr-4">Month</th>
+                <th role="columnheader" scope="col" className="py-2 pr-4">Revenue</th>
+                <th role="columnheader" scope="col" className="py-2 pr-4">COGS</th>
+                <th role="columnheader" scope="col" className="py-2 pr-4">OPEX</th>
+                <th role="columnheader" scope="col" className="py-2 pr-4">CAPEX</th>
+                <th role="columnheader" scope="col" className="py-2 pr-4">Loan</th>
+                <th role="columnheader" scope="col" className="py-2 pr-4">EBITDA</th>
+                <th role="columnheader" scope="col" className="py-2 pr-4">CF</th>
+                <th role="columnheader" scope="col" className="py-2 pr-4">DSCR</th>
+                <th role="columnheader" scope="col" className="py-2 pr-4">Cash end</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody role="rowgroup">
               {rows.map((m) => {
                 const month = ymStr(m.month);
                 const c = m._calc || {};
                 return (
-                  <tr key={month} className="border-t">
-                    <td className="py-2 pr-4">{month}</td>
-                    <td className="py-2 pr-4">
+                  <tr role="row" key={month} className="border-t">
+                    <td role="cell" data-label="Месяц" className="py-2 pr-4">{month}</td>
+                    <td role="cell" data-label="Выручка" className="py-2 pr-4">
                       {fmt(c.revenue)} {currency}
                     </td>
-                    <td className="py-2 pr-4">
+                    <td role="cell" data-label="Себестоимость" className="py-2 pr-4">
                       {fmt(c.cogs)} {currency}
                     </td>
-                    <td className="py-2 pr-4">
+                    <td role="cell" data-label="OPEX" className="py-2 pr-4">
                       {fmt(c.opex)} {currency}
                     </td>
-                    <td className="py-2 pr-4">
+                    <td role="cell" data-label="CAPEX" className="py-2 pr-4">
                       {fmt(c.capex)} {currency}
                     </td>
-                    <td className="py-2 pr-4">
+                    <td role="cell" data-label="Выплаты по кредиту" className="py-2 pr-4">
                       {fmt(c.loan > 0 ? c.loan : c.loanPaymentDefault)} {currency}
                     </td>
-                    <td
+                    <td role="cell" data-label="EBITDA"
                       className={`py-2 pr-4 ${
                         toNum(c.ebitda) >= 0 ? "text-green-700" : "text-red-700"
                       }`}
                     >
                       {fmt(c.ebitda)} {currency}
                     </td>
-                    <td
+                    <td role="cell" data-label="Денежный поток"
                       className={`py-2 pr-4 ${
                         toNum(c.cashFlow) >= 0 ? "text-green-700" : "text-red-700"
                       }`}
                     >
                       {fmt(c.cashFlow)} {currency}
                     </td>
-                    <td className="py-2 pr-4">
+                    <td role="cell" data-label="DSCR" className="py-2 pr-4">
                       {c.dscr == null ? "—" : c.dscr.toFixed(2)}
                     </td>
-                    <td className="py-2 pr-4 font-semibold">
+                    <td role="cell" data-label="Остаток денег" className="py-2 pr-4 font-semibold">
                       {fmt(c.cashEnd)} {currency}
                     </td>
                   </tr>
                 );
               })}
               {!rows.length && (
-                <tr>
-                  <td className="py-4 text-gray-500" colSpan={10}>
+                <tr role="row">
+                  <td role="cell" className="py-4 text-gray-500" colSpan={10}>
                     {loading ? "Loading..." : "No months"}
                   </td>
                 </tr>

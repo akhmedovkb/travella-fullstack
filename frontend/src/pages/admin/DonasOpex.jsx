@@ -140,7 +140,7 @@ export default function DonasOpex() {
         <div className="flex gap-3 items-end">
           <div>
             <div className="text-xs text-gray-600 mb-1">Месяц</div>
-            <input
+            <input aria-label="Месяц"
               type="month"
               value={month}
               onChange={(e) => setMonth(e.target.value)}
@@ -154,7 +154,7 @@ export default function DonasOpex() {
         <div className="grid grid-cols-1 md:grid-cols-5 gap-2">
           <div className="md:col-span-2">
             <div className="text-xs text-gray-600 mb-1">Название</div>
-            <input
+            <input aria-label="Название"
               className="w-full border rounded-xl px-3 py-2"
               placeholder="Например: Аренда"
               value={title}
@@ -164,7 +164,7 @@ export default function DonasOpex() {
 
           <div>
             <div className="text-xs text-gray-600 mb-1">Категория</div>
-            <select
+            <select aria-label="Категория"
               className="w-full border rounded-xl px-3 py-2"
               value={category}
               onChange={(e) => setCategory(e.target.value)}
@@ -179,7 +179,7 @@ export default function DonasOpex() {
 
           <div>
             <div className="text-xs text-gray-600 mb-1">Сумма</div>
-            <input
+            <input aria-label="Сумма"
               className="w-full border rounded-xl px-3 py-2"
               placeholder="UZS"
               value={amount}
@@ -200,7 +200,7 @@ export default function DonasOpex() {
 
         <div className="grid grid-cols-1">
           <div className="text-xs text-gray-600 mb-1">Заметки (опционально)</div>
-          <input
+          <input aria-label="Заметки (опционально)"
             className="w-full border rounded-xl px-3 py-2"
             placeholder="Например: оплатили наличными"
             value={notes}
@@ -215,24 +215,24 @@ export default function DonasOpex() {
           </div>
 
           <div className="overflow-x-auto">
-            <table className="min-w-full text-sm">
-              <thead className="text-gray-600 border-b">
-                <tr>
-                  <th className="text-left py-2 px-4">Название</th>
-                  <th className="text-left py-2 px-4">Категория</th>
-                  <th className="text-left py-2 px-4">Заметки</th>
-                  <th className="text-right py-2 px-4">Сумма</th>
-                  <th className="py-2 px-4"></th>
+            <table role="table" data-mobile-cards="true" className="min-w-full text-sm">
+              <thead role="rowgroup" className="text-gray-600 border-b">
+                <tr role="row">
+                  <th role="columnheader" scope="col" className="text-left py-2 px-4">Название</th>
+                  <th role="columnheader" scope="col" className="text-left py-2 px-4">Категория</th>
+                  <th role="columnheader" scope="col" className="text-left py-2 px-4">Заметки</th>
+                  <th role="columnheader" scope="col" className="text-right py-2 px-4">Сумма</th>
+                  <th role="columnheader" scope="col" className="py-2 px-4"></th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody role="rowgroup">
                 {items.map((x) => (
-                  <tr key={x.id} className="border-b">
-                    <td className="py-2 px-4">{x.ingredient || "—"}</td>
-                    <td className="py-2 px-4">{x.category || "—"}</td>
-                    <td className="py-2 px-4 text-gray-600">{x.notes || "—"}</td>
-                    <td className="py-2 px-4 text-right">{money(x.total)}</td>
-                    <td className="py-2 px-4 text-right">
+                  <tr role="row" key={x.id} className="border-b">
+                    <td role="cell" data-label="Название" className="py-2 px-4">{x.ingredient || "—"}</td>
+                    <td role="cell" data-label="Категория" className="py-2 px-4">{x.category || "—"}</td>
+                    <td role="cell" data-label="Заметки" className="py-2 px-4 text-gray-600">{x.notes || "—"}</td>
+                    <td role="cell" data-label="Сумма" className="py-2 px-4 text-right">{money(x.total)}</td>
+                    <td role="cell" data-label="Действия" className="py-2 px-4 text-right">
                       <button className="text-red-600 hover:underline" onClick={() => del(x.id)}>
                         Удалить
                       </button>
@@ -241,8 +241,8 @@ export default function DonasOpex() {
                 ))}
 
                 {items.length === 0 && !loading && (
-                  <tr>
-                    <td colSpan={5} className="py-6 px-4 text-gray-500">
+                  <tr role="row">
+                    <td role="cell" colSpan={5} className="py-6 px-4 text-gray-500">
                       Пока пусто
                     </td>
                   </tr>

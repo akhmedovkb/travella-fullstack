@@ -171,7 +171,7 @@ export default function DonasDosasCogsTab() {
       <div className="bg-white rounded-2xl shadow p-4 space-y-4">
         <div className="space-y-2">
           <div className="text-sm font-medium">Выбери блюдо</div>
-          <select
+          <select aria-label="Выбери блюдо"
             className="w-full border rounded-xl px-3 py-2"
             value={menuItemId}
             onChange={(e) => setMenuItemId(e.target.value)}
@@ -219,29 +219,29 @@ export default function DonasDosasCogsTab() {
             <div className="text-sm text-gray-600">Загрузка рецепта...</div>
           ) : (
             <div className="overflow-x-auto">
-              <table className="min-w-full text-sm">
-                <thead className="text-gray-700 border-b">
-                  <tr>
-                    <th className="text-left py-2">Ингредиент</th>
-                    <th className="text-right py-2">Кол-во</th>
-                    <th className="text-right py-2">Цена / ед</th>
-                    <th className="text-right py-2">Сумма</th>
+              <table role="table" data-mobile-cards="true" className="min-w-full text-sm">
+                <thead role="rowgroup" className="text-gray-700 border-b">
+                  <tr role="row">
+                    <th role="columnheader" scope="col" className="text-left py-2">Ингредиент</th>
+                    <th role="columnheader" scope="col" className="text-right py-2">Кол-во</th>
+                    <th role="columnheader" scope="col" className="text-right py-2">Цена / ед</th>
+                    <th role="columnheader" scope="col" className="text-right py-2">Сумма</th>
                   </tr>
                 </thead>
-                <tbody>
+                <tbody role="rowgroup">
                   {rows.map((r, idx) => (
-                    <tr key={`${r.ingredient_id}-${idx}`} className="border-b">
-                      <td className="py-2">{r.name}</td>
-                      <td className="py-2 text-right">
+                    <tr role="row" key={`${r.ingredient_id}-${idx}`} className="border-b">
+                      <td role="cell" data-label="Ингредиент" className="py-2">{r.name}</td>
+                      <td role="cell" data-label="Кол-во" className="py-2 text-right">
                         {toNum(r.qty).toFixed(3)} {r.unit}
                       </td>
-                      <td className="py-2 text-right">{money(r.ppu)}</td>
-                      <td className="py-2 text-right">{money(r.cost)}</td>
+                      <td role="cell" data-label="Цена / ед" className="py-2 text-right">{money(r.ppu)}</td>
+                      <td role="cell" data-label="Сумма" className="py-2 text-right">{money(r.cost)}</td>
                     </tr>
                   ))}
                   {rows.length === 0 && (
-                    <tr>
-                      <td colSpan={4} className="py-4 text-gray-500">
+                    <tr role="row">
+                      <td role="cell" colSpan={4} className="py-4 text-gray-500">
                         Нет рецепта — добавь рецепт в Menu items → Recipe
                       </td>
                     </tr>

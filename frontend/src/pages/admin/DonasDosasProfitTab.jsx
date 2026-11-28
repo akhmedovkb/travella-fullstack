@@ -296,7 +296,7 @@ export default function DonasDosasProfitTab() {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="rounded-2xl bg-white border border-gray-200 p-4">
           <div className="text-sm font-medium mb-2">Блюдо</div>
-          <select
+          <select aria-label="Блюдо"
             className="w-full border rounded-lg px-3 py-2"
             value={menuItemId}
             onChange={(e) => setMenuItemId(e.target.value)}
@@ -381,26 +381,26 @@ export default function DonasDosasProfitTab() {
                 </div>
 
                 <div className="overflow-x-auto">
-                  <table className="min-w-full text-sm">
-                    <thead>
-                      <tr className="text-left text-gray-600">
-                        <th className="py-2 pr-4">Дата</th>
-                        <th className="py-2 pr-4 text-right">Цена</th>
-                        <th className="py-2 pr-4 text-right">COGS</th>
-                        <th className="py-2 pr-4 text-right">Маржа</th>
+                  <table role="table" data-mobile-cards="true" className="min-w-full text-sm">
+                    <thead role="rowgroup">
+                      <tr role="row" className="text-left text-gray-600">
+                        <th role="columnheader" scope="col" className="py-2 pr-4">Дата</th>
+                        <th role="columnheader" scope="col" className="py-2 pr-4 text-right">Цена</th>
+                        <th role="columnheader" scope="col" className="py-2 pr-4 text-right">COGS</th>
+                        <th role="columnheader" scope="col" className="py-2 pr-4 text-right">Маржа</th>
                       </tr>
                     </thead>
-                    <tbody>
+                    <tbody role="rowgroup">
                       {cogsHistory.slice(0, 10).map((h) => (
-                        <tr key={h.id} className="border-t">
-                          <td className="py-2 pr-4">
+                        <tr role="row" key={h.id} className="border-t">
+                          <td role="cell" data-label="Дата" className="py-2 pr-4">
                             {h.created_at ? new Date(h.created_at).toLocaleString("ru-RU") : "—"}
                           </td>
-                          <td className="py-2 pr-4 text-right">
+                          <td role="cell" data-label="Цена" className="py-2 pr-4 text-right">
                             {h.sell_price == null ? "—" : money(h.sell_price)}
                           </td>
-                          <td className="py-2 pr-4 text-right">{money(h.total_cost)}</td>
-                          <td
+                          <td role="cell" data-label="Себестоимость" className="py-2 pr-4 text-right">{money(h.total_cost)}</td>
+                          <td role="cell" data-label="Маржа"
                             className="py-2 pr-4 text-right"
                             title={(() => {
                               const sp = toNum(h.sell_price);
@@ -435,24 +435,24 @@ export default function DonasDosasProfitTab() {
             <div className="text-sm font-medium text-gray-900 mb-2">Разбор по ингредиентам</div>
 
             <div className="overflow-x-auto">
-              <table className="min-w-full text-sm">
-                <thead>
-                  <tr className="text-left text-gray-600">
-                    <th className="py-2 pr-4">Ингредиент</th>
-                    <th className="py-2 pr-4 text-right">Кол-во</th>
-                    <th className="py-2 pr-4 text-right">Цена / ед</th>
-                    <th className="py-2 pr-4 text-right">Сумма</th>
+              <table role="table" data-mobile-cards="true" className="min-w-full text-sm">
+                <thead role="rowgroup">
+                  <tr role="row" className="text-left text-gray-600">
+                    <th role="columnheader" scope="col" className="py-2 pr-4">Ингредиент</th>
+                    <th role="columnheader" scope="col" className="py-2 pr-4 text-right">Кол-во</th>
+                    <th role="columnheader" scope="col" className="py-2 pr-4 text-right">Цена / ед</th>
+                    <th role="columnheader" scope="col" className="py-2 pr-4 text-right">Сумма</th>
                   </tr>
                 </thead>
-                <tbody>
+                <tbody role="rowgroup">
                   {rows.map((r, idx) => (
-                    <tr key={idx} className="border-t">
-                      <td className="py-2 pr-4">{r.name}</td>
-                      <td className="py-2 pr-4 text-right">
+                    <tr role="row" key={idx} className="border-t">
+                      <td role="cell" data-label="Ингредиент" className="py-2 pr-4">{r.name}</td>
+                      <td role="cell" data-label="Кол-во" className="py-2 pr-4 text-right">
                         {fmtQty(r.qty)} {r.unit}
                       </td>
-                      <td className="py-2 pr-4 text-right">{money(r.ppu)}</td>
-                      <td className="py-2 pr-4 text-right">{money(r.cost)}</td>
+                      <td role="cell" data-label="Цена / ед" className="py-2 pr-4 text-right">{money(r.ppu)}</td>
+                      <td role="cell" data-label="Сумма" className="py-2 pr-4 text-right">{money(r.cost)}</td>
                     </tr>
                   ))}
                 </tbody>

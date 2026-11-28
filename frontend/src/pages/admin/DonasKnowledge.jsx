@@ -32,8 +32,8 @@ function Content({ text }) {
         i++;
       }
       i--;
-      blocks.push(<div className="dk-table" key={i}><table><thead><tr>{table[0]?.map((c,j) => <th key={j}><Inline text={c} /></th>)}</tr></thead>
-        <tbody>{table.slice(1).map((row,j) => <tr key={j}>{row.map((c,k) => <td key={k}><Inline text={c} /></td>)}</tr>)}</tbody></table></div>);
+      blocks.push(<div className="dk-table" key={i}><table role="table" data-mobile-cards="true"><thead role="rowgroup"><tr role="row">{table[0]?.map((c,j) => <th role="columnheader" scope="col" key={j}><Inline text={c} /></th>)}</tr></thead>
+        <tbody role="rowgroup">{table.slice(1).map((row,j) => <tr role="row" key={j}>{row.map((c,k) => <td role="cell" data-label={table[0]?.[k] || 'Значение'} key={k}><Inline text={c} /></td>)}</tr>)}</tbody></table></div>);
     } else if (/^#{1,6} /.test(line)) {
       blocks.push(<h3 key={i}><Inline text={line.replace(/^#+ /, '')} /></h3>);
     } else if (line !== '---') {

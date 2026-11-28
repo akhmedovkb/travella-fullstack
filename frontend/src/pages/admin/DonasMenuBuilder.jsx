@@ -192,25 +192,25 @@ export default function DonasMenuBuilder() {
 
       {/* TABLE */}
       <div className="bg-white rounded-2xl shadow overflow-hidden">
-        <table className="min-w-full text-sm">
-          <thead className="bg-gray-50">
-            <tr>
-              <th className="text-left px-4 py-2">Блюдо</th>
-              <th className="text-right px-4 py-2">Цена</th>
-              <th className="text-right px-4 py-2">COGS</th>
-              <th className="text-right px-4 py-2">Прибыль</th>
-              <th className="text-center px-4 py-2">Маржа</th>
-              <th className="text-right px-4 py-2">Действия</th>
+        <table role="table" data-mobile-cards="true" className="min-w-full text-sm">
+          <thead role="rowgroup" className="bg-gray-50">
+            <tr role="row">
+              <th role="columnheader" scope="col" className="text-left px-4 py-2">Блюдо</th>
+              <th role="columnheader" scope="col" className="text-right px-4 py-2">Цена</th>
+              <th role="columnheader" scope="col" className="text-right px-4 py-2">COGS</th>
+              <th role="columnheader" scope="col" className="text-right px-4 py-2">Прибыль</th>
+              <th role="columnheader" scope="col" className="text-center px-4 py-2">Маржа</th>
+              <th role="columnheader" scope="col" className="text-right px-4 py-2">Действия</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody role="rowgroup">
             {computed.map((mi) => {
               const badge = marginBadge(mi._margin);
               return (
-                <tr key={mi.id} className="border-t">
-                  <td className="px-4 py-3 font-medium">{mi.name}</td>
-                  <td className="px-4 py-3 text-right">
-                    <input
+                <tr role="row" key={mi.id} className="border-t">
+                  <td role="cell" data-label="Блюдо" className="px-4 py-3 font-medium">{mi.name}</td>
+                  <td role="cell" data-label="Цена" className="px-4 py-3 text-right">
+                    <input aria-label="Цена"
                       className="border rounded-xl px-2 py-1 w-28 text-right"
                       defaultValue={mi._price}
                       onKeyDown={(e) => {
@@ -218,18 +218,18 @@ export default function DonasMenuBuilder() {
                       }}
                     />
                   </td>
-                  <td className="px-4 py-3 text-right">
+                  <td role="cell" data-label="Себестоимость" className="px-4 py-3 text-right">
                     {mi._cogs === null ? "—" : fmtMoney(mi._cogs)}
                   </td>
-                  <td className="px-4 py-3 text-right">
+                  <td role="cell" data-label="Прибыль" className="px-4 py-3 text-right">
                     {mi._profit === null ? "—" : fmtMoney(mi._profit)}
                   </td>
-                  <td className="px-4 py-3 text-center">
+                  <td role="cell" data-label="Маржа" className="px-4 py-3 text-center">
                     <span className={`px-2 py-1 rounded-full text-xs ${badge.cls}`}>
                       {badge.label}
                     </span>
                   </td>
-                  <td className="px-4 py-3 text-right">
+                  <td role="cell" data-label="Действия" className="px-4 py-3 text-right">
                     <button
                       onClick={() => applyPct(mi)}
                       disabled={savingId === mi.id}

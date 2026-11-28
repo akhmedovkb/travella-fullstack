@@ -175,7 +175,7 @@ export default function DonasDosasMonthlySalesMargin() {
 
       <div className="flex items-center gap-3 flex-wrap">
         <div className="text-sm font-medium text-gray-700">Month (YYYY-MM)</div>
-        <input
+        <input aria-label="Month (YYYY-MM)"
           className="border rounded-lg px-3 py-2 text-sm"
           value={month}
           onChange={(e) => setMonth(e.target.value)}
@@ -231,35 +231,35 @@ export default function DonasDosasMonthlySalesMargin() {
           <div className="text-sm font-medium text-gray-900">By menu item</div>
 
           <div className="overflow-x-auto mt-3">
-            <table className="min-w-[900px] w-full text-sm">
-              <thead>
-                <tr className="text-left text-gray-600 border-b">
-                  <th className="py-2 pr-4">Item</th>
-                  <th className="py-2 pr-4 text-right">Qty</th>
-                  <th className="py-2 pr-4 text-right">Revenue</th>
-                  <th className="py-2 pr-4 text-right">COGS</th>
-                  <th className="py-2 pr-4 text-right">Profit</th>
-                  <th className="py-2 pr-4 text-right">Margin %</th>
+            <table role="table" data-mobile-cards="true" className="min-w-[900px] w-full text-sm">
+              <thead role="rowgroup">
+                <tr role="row" className="text-left text-gray-600 border-b">
+                  <th role="columnheader" scope="col" className="py-2 pr-4">Item</th>
+                  <th role="columnheader" scope="col" className="py-2 pr-4 text-right">Qty</th>
+                  <th role="columnheader" scope="col" className="py-2 pr-4 text-right">Revenue</th>
+                  <th role="columnheader" scope="col" className="py-2 pr-4 text-right">COGS</th>
+                  <th role="columnheader" scope="col" className="py-2 pr-4 text-right">Profit</th>
+                  <th role="columnheader" scope="col" className="py-2 pr-4 text-right">Margin %</th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody role="rowgroup">
                 {byItem.map((r) => (
-                  <tr key={r.menu_item_id} className="border-b last:border-b-0">
-                    <td className="py-2 pr-4">
+                  <tr role="row" key={r.menu_item_id} className="border-b last:border-b-0">
+                    <td role="cell" data-label="Позиция" className="py-2 pr-4">
                       <div className="font-medium text-gray-900">{r.menu_item_name}</div>
                       <div className="text-xs text-gray-500">#{r.menu_item_id}</div>
                     </td>
-                    <td className="py-2 pr-4 text-right">{money(r.qty)}</td>
-                    <td className="py-2 pr-4 text-right">{money(r.revenue)}</td>
-                    <td className="py-2 pr-4 text-right">{money(r.cogs)}</td>
-                    <td className="py-2 pr-4 text-right font-semibold">{money(r.profit)}</td>
-                    <td className="py-2 pr-4 text-right">{pct(r.margin)}</td>
+                    <td role="cell" data-label="Количество" className="py-2 pr-4 text-right">{money(r.qty)}</td>
+                    <td role="cell" data-label="Выручка" className="py-2 pr-4 text-right">{money(r.revenue)}</td>
+                    <td role="cell" data-label="Себестоимость" className="py-2 pr-4 text-right">{money(r.cogs)}</td>
+                    <td role="cell" data-label="Прибыль" className="py-2 pr-4 text-right font-semibold">{money(r.profit)}</td>
+                    <td role="cell" data-label="Маржа, %" className="py-2 pr-4 text-right">{pct(r.margin)}</td>
                   </tr>
                 ))}
 
                 {!byItem.length && (
-                  <tr>
-                    <td colSpan={6} className="py-6 text-center text-gray-500">
+                  <tr role="row">
+                    <td role="cell" colSpan={6} className="py-6 text-center text-gray-500">
                       Нет продаж за этот месяц.
                     </td>
                   </tr>
@@ -274,32 +274,32 @@ export default function DonasDosasMonthlySalesMargin() {
         <div className="text-sm font-medium text-gray-900">By day</div>
 
         <div className="overflow-x-auto mt-3">
-          <table className="min-w-[900px] w-full text-sm">
-            <thead>
-              <tr className="text-left text-gray-600 border-b">
-                <th className="py-2 pr-4">Day</th>
-                <th className="py-2 pr-4 text-right">Qty</th>
-                <th className="py-2 pr-4 text-right">Revenue</th>
-                <th className="py-2 pr-4 text-right">COGS</th>
-                <th className="py-2 pr-4 text-right">Profit</th>
-                <th className="py-2 pr-4 text-right">Margin %</th>
+          <table role="table" data-mobile-cards="true" className="min-w-[900px] w-full text-sm">
+            <thead role="rowgroup">
+              <tr role="row" className="text-left text-gray-600 border-b">
+                <th role="columnheader" scope="col" className="py-2 pr-4">Day</th>
+                <th role="columnheader" scope="col" className="py-2 pr-4 text-right">Qty</th>
+                <th role="columnheader" scope="col" className="py-2 pr-4 text-right">Revenue</th>
+                <th role="columnheader" scope="col" className="py-2 pr-4 text-right">COGS</th>
+                <th role="columnheader" scope="col" className="py-2 pr-4 text-right">Profit</th>
+                <th role="columnheader" scope="col" className="py-2 pr-4 text-right">Margin %</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody role="rowgroup">
               {byDay.map((r) => (
-                <tr key={r.day} className="border-b last:border-b-0">
-                  <td className="py-2 pr-4">{r.day}</td>
-                  <td className="py-2 pr-4 text-right">{money(r.qty)}</td>
-                  <td className="py-2 pr-4 text-right">{money(r.revenue)}</td>
-                  <td className="py-2 pr-4 text-right">{money(r.cogs)}</td>
-                  <td className="py-2 pr-4 text-right font-semibold">{money(r.profit)}</td>
-                  <td className="py-2 pr-4 text-right">{pct(r.margin)}</td>
+                <tr role="row" key={r.day} className="border-b last:border-b-0">
+                  <td role="cell" data-label="День" className="py-2 pr-4">{r.day}</td>
+                  <td role="cell" data-label="Количество" className="py-2 pr-4 text-right">{money(r.qty)}</td>
+                  <td role="cell" data-label="Выручка" className="py-2 pr-4 text-right">{money(r.revenue)}</td>
+                  <td role="cell" data-label="Себестоимость" className="py-2 pr-4 text-right">{money(r.cogs)}</td>
+                  <td role="cell" data-label="Прибыль" className="py-2 pr-4 text-right font-semibold">{money(r.profit)}</td>
+                  <td role="cell" data-label="Маржа, %" className="py-2 pr-4 text-right">{pct(r.margin)}</td>
                 </tr>
               ))}
 
               {!byDay.length && (
-                <tr>
-                  <td colSpan={6} className="py-6 text-center text-gray-500">
+                <tr role="row">
+                  <td role="cell" colSpan={6} className="py-6 text-center text-gray-500">
                     Нет продаж за этот месяц.
                   </td>
                 </tr>
