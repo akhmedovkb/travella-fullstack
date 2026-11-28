@@ -41,7 +41,7 @@ export default function DonasDosasFinanceOverview() {
       setMonths(arr);
     } catch (e) {
       console.error("[FinanceOverview] load error:", e);
-      setError(e?.message || "Failed to load");
+      setError(e?.message || "Не удалось загрузить данные");
     } finally {
       setLoading(false);
     }
@@ -85,7 +85,7 @@ async function saveSettings() {
     await load(); // этого достаточно
   } catch (e) {
     console.error("[FinanceOverview] saveSettings error:", e);
-    setError(e?.message || "Failed to save");
+    setError(e?.message || "Не удалось сохранить изменения");
   } finally {
     setSaving(false);
   }
@@ -98,10 +98,10 @@ async function saveSettings() {
       ) : null}
 
       <div>
-        <div className="text-sm text-gray-500">Admin</div>
-        <div className="text-2xl font-bold">Dona’s Dosas — Finance</div>
+        <div className="text-sm text-gray-500">Управление</div>
+        <div className="text-2xl font-bold">Dona’s Dosas — Финансы</div>
         <div className="text-sm text-gray-500">
-          Overview: реальные итоги по Months (snapshots) + демо-сценарии через Cash Start
+          Итоги по месяцам и прогнозы на основе начального остатка денег.
         </div>
       </div>
 
@@ -109,9 +109,9 @@ async function saveSettings() {
       <div className="rounded-2xl border bg-white p-5 shadow-sm">
         <div className="flex items-center justify-between">
           <div>
-            <div className="text-lg font-semibold">Settings</div>
+            <div className="text-lg font-semibold">Настройки</div>
             <div className="text-sm text-gray-500">
-              Cash Start = Owner capital + Bank loan. Это влияет на cash_end, runway и визуализацию для инвестора.
+              Начальный остаток — собственные вложения плюс полученный кредит. Он используется для расчёта остатка денег и запаса средств.
             </div>
           </div>
           <button
@@ -119,14 +119,14 @@ async function saveSettings() {
             onClick={saveSettings}
             disabled={saving || loading}
           >
-            {saving ? "Saving..." : "Save"}
+            {saving ? "Сохранение…" : "Сохранить"}
           </button>
         </div>
 
         <div className="mt-4 grid gap-3 md:grid-cols-3">
           <div>
-            <div className="text-xs text-gray-500">Currency</div>
-            <input aria-label="Currency"
+            <div className="text-xs text-gray-500">Валюта</div>
+            <input aria-label="Валюта"
               className="mt-1 w-full rounded-xl border px-3 py-2"
               value={settings?.currency || "UZS"}
               onChange={(e) => setSettings((s) => ({ ...(s || {}), currency: e.target.value }))}
@@ -134,8 +134,8 @@ async function saveSettings() {
           </div>
 
           <div>
-            <div className="text-xs text-gray-500">Cash Start (Owner + Bank)</div>
-            <input aria-label="Cash Start (Owner + Bank)"
+            <div className="text-xs text-gray-500">Начальный остаток денег</div>
+            <input aria-label="Начальный остаток денег"
               className="mt-1 w-full rounded-xl border px-3 py-2 bg-gray-50"
               value={cashStartComputed}
               disabled
@@ -143,8 +143,8 @@ async function saveSettings() {
           </div>
 
           <div>
-            <div className="text-xs text-gray-500">Owner capital (added to Cash Start)</div>
-            <input aria-label="Owner capital (added to Cash Start)"
+            <div className="text-xs text-gray-500">Собственные вложения</div>
+            <input aria-label="Собственные вложения"
               className="mt-1 w-full rounded-xl border px-3 py-2"
               value={settings?.owner_capital ?? 0}
               onChange={(e) => setSettings((s) => ({ ...(s || {}), owner_capital: e.target.value }))}
@@ -152,8 +152,8 @@ async function saveSettings() {
           </div>
 
           <div>
-            <div className="text-xs text-gray-500">Bank loan (added to Cash Start)</div>
-            <input aria-label="Bank loan (added to Cash Start)"
+            <div className="text-xs text-gray-500">Полученный кредит</div>
+            <input aria-label="Полученный кредит"
               className="mt-1 w-full rounded-xl border px-3 py-2"
               value={settings?.bank_loan ?? 0}
               onChange={(e) => setSettings((s) => ({ ...(s || {}), bank_loan: e.target.value }))}
@@ -166,16 +166,16 @@ async function saveSettings() {
       <div className="rounded-2xl border bg-white p-5 shadow-sm">
         <div className="flex items-center justify-between">
           <div>
-            <div className="text-lg font-semibold">Months</div>
+            <div className="text-lg font-semibold">Месяцы</div>
             <div className="text-sm text-gray-500">
-              Валюта: {currency}. Для Lock/Unlock/Preview/Audit и редактирования loan_paid/notes — открой Months.
+              Валюта: {currency}. Чтобы закрыть месяц, разрешить правки, посмотреть историю или изменить выплату по кредиту и примечание, откройте «Месяцы».
             </div>
           </div>
           <Link
             to={`${base}/finance/months`}
             className="rounded-full border px-4 py-2 text-sm hover:bg-gray-50"
           >
-            Open Months →
+            Открыть месяцы →
           </Link>
         </div>
 
@@ -183,15 +183,15 @@ async function saveSettings() {
           <table role="table" data-mobile-cards="true" className="min-w-[900px] w-full text-sm">
             <thead role="rowgroup">
               <tr role="row" className="text-left text-gray-500">
-                <th role="columnheader" scope="col" className="py-2 pr-4">Month</th>
-                <th role="columnheader" scope="col" className="py-2 pr-4">Revenue</th>
-                <th role="columnheader" scope="col" className="py-2 pr-4">COGS</th>
-                <th role="columnheader" scope="col" className="py-2 pr-4">OPEX</th>
-                <th role="columnheader" scope="col" className="py-2 pr-4">CAPEX</th>
-                <th role="columnheader" scope="col" className="py-2 pr-4">Loan</th>
-                <th role="columnheader" scope="col" className="py-2 pr-4">CF</th>
-                <th role="columnheader" scope="col" className="py-2 pr-4">Cash end</th>
-                <th role="columnheader" scope="col" className="py-2 pr-4">Notes</th>
+                <th role="columnheader" scope="col" className="py-2 pr-4">Месяц</th>
+                <th role="columnheader" scope="col" className="py-2 pr-4">Выручка</th>
+                <th role="columnheader" scope="col" className="py-2 pr-4">Себестоимость</th>
+                <th role="columnheader" scope="col" className="py-2 pr-4">Текущие расходы</th>
+                <th role="columnheader" scope="col" className="py-2 pr-4">Капитальные расходы</th>
+                <th role="columnheader" scope="col" className="py-2 pr-4">Выплаты по кредиту</th>
+                <th role="columnheader" scope="col" className="py-2 pr-4">Денежный поток</th>
+                <th role="columnheader" scope="col" className="py-2 pr-4">Остаток на конец месяца</th>
+                <th role="columnheader" scope="col" className="py-2 pr-4">Примечание</th>
               </tr>
             </thead>
             <tbody role="rowgroup">
@@ -202,8 +202,8 @@ async function saveSettings() {
                     <td role="cell" data-label="Месяц" className="py-2 pr-4">{month}</td>
                     <td role="cell" data-label="Выручка" className="py-2 pr-4">{fmt(m.revenue)}</td>
                     <td role="cell" data-label="Себестоимость" className="py-2 pr-4">{fmt(m.cogs)}</td>
-                    <td role="cell" data-label="OPEX" className="py-2 pr-4">{fmt(m.opex)}</td>
-                    <td role="cell" data-label="CAPEX" className="py-2 pr-4">{fmt(m.capex)}</td>
+                    <td role="cell" data-label="Текущие расходы" className="py-2 pr-4">{fmt(m.opex)}</td>
+                    <td role="cell" data-label="Капитальные расходы" className="py-2 pr-4">{fmt(m.capex)}</td>
                     <td role="cell" data-label="Выплаты по кредиту" className="py-2 pr-4">{fmt(m.loan_paid)}</td>
                     <td role="cell" data-label="Денежный поток" className="py-2 pr-4">
                       {fmt(toNum(m.revenue) - toNum(m.cogs) - toNum(m.opex) - toNum(m.capex) - toNum(m.loan_paid))}
@@ -216,7 +216,7 @@ async function saveSettings() {
               {!lastRows.length && (
                 <tr role="row">
                   <td role="cell" className="py-4 text-gray-500" colSpan={9}>
-                    {loading ? "Loading..." : "No data"}
+                    {loading ? "Загрузка…" : "Данных пока нет"}
                   </td>
                 </tr>
               )}
@@ -225,7 +225,7 @@ async function saveSettings() {
         </div>
 
         <div className="mt-3 text-xs text-gray-400">
-          Подсказка: фиксация месяца делается кнопкой Lock во вкладке Months (а не ручным вводом #locked).
+          Чтобы зафиксировать итоги, используйте кнопку «Закрыть месяц» во вкладке «Месяцы».
         </div>
       </div>
     </div>

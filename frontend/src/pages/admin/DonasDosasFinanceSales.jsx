@@ -1,3 +1,4 @@
+import {donasLabel} from '../../utils/donasLabels';
 // frontend/src/pages/admin/DonasDosasFinanceSales.jsx
 import { useEffect, useMemo, useState } from "react";
 import { apiDelete, apiGet, apiPost, apiPut } from "../../api";
@@ -114,7 +115,7 @@ export default function DonasDosasFinanceSales() {
 
   async function loadSales() {
     if (month && !isYm(month)) {
-      setErr("Месяц должен быть в формате YYYY-MM");
+      setErr("Укажите месяц в формате ГГГГ-ММ, например 2026-11.");
       return;
     }
     setLoading(true);
@@ -124,7 +125,7 @@ export default function DonasDosasFinanceSales() {
       const r = await apiGet(`/api/admin/donas/sales${q}`);
       setRows(Array.isArray(r) ? r : []);
     } catch (e) {
-      setErr(e?.data?.error || e?.message || "Failed to load sales");
+      setErr(e?.data?.error || e?.message || "Не удалось загрузить продажи");
     } finally {
       setLoading(false);
     }
@@ -232,7 +233,7 @@ export default function DonasDosasFinanceSales() {
 
   async function save() {
     const sold_at = normalizeDateToIso(draft.sold_at);
-    if (!sold_at) return setErr("Sold at должен быть в формате YYYY-MM-DD (например 2026-02-08)");
+    if (!sold_at) return setErr("Укажите корректную дату продажи, например 2026-02-08.");
 
     const menu_item_id = Number(draft.menu_item_id);
     const qty = toNum(draft.qty);
@@ -240,8 +241,8 @@ export default function DonasDosasFinanceSales() {
     const channel = String(draft.channel || "cash").trim() || "cash";
     const notes = draft.notes == null ? null : String(draft.notes);
 
-    if (!Number.isFinite(menu_item_id) || menu_item_id <= 0) return setErr("Выбери блюдо (menu_item)");
-    if (qty <= 0) return setErr("qty должно быть > 0");
+    if (!Number.isFinite(menu_item_id) || menu_item_id <= 0) return setErr("Выберите блюдо.");
+    if (qty <= 0) return setErr("Количество должно быть больше нуля.");
 
     try {
       setSaving(true);
@@ -273,7 +274,7 @@ export default function DonasDosasFinanceSales() {
       resetDraft();
       await loadSales();
     } catch (e) {
-      setErr(e?.data?.error || e?.message || "Failed to save sale");
+      setErr(e?.data?.error || e?.message || "Не удалось сохранить продажу");
     } finally {
       setSaving(false);
     }
@@ -300,7 +301,7 @@ async function remove(id) {
     // ✅ обновить с сервера можно, но НЕ блокировать UI
     loadSales(); // без await
   } catch (e) {
-    setErr(e?.data?.error || e?.message || "Failed to delete sale");
+    setErr(e?.data?.error || e?.message || "Не удалось удалить продажу");
   } finally {
     setSaving(false);
   }
@@ -309,10 +310,10 @@ async function remove(id) {
 
   async function recalcCogsMonth() {
     if (!month || !isYm(month)) {
-      setErr("Укажи месяц YYYY-MM для Recalc COGS");
+      setErr("Выберите месяц в формате ГГГГ-ММ для пересчёта себестоимости.");
       return;
     }
-    if (!confirm(`Recalc COGS для ${month}? Это обновит COGS/Profit/Margin у продаж месяца.`)) return;
+    if (!confirm(`Пересчитать себестоимость за ${month}? Это обновит себестоимость, прибыль и маржу продаж выбранного месяца.`)) return;
 
     try {
       setSaving(true);
@@ -322,11 +323,11 @@ async function remove(id) {
         {}
       );
       const updated = r?.updated ?? r?.data?.updated ?? 0;
-      setOk(`Recalc COGS ✅ updated: ${updated}`);
+      setOk(`Себестоимость пересчитана ✅ Продаж обновлено: ${updated}`);
       setTimeout(() => setOk(""), 2000);
       await loadSales();
     } catch (e) {
-      setErr(e?.data?.error || e?.message || "Failed to recalc cogs");
+      setErr(e?.data?.error || e?.message || "Не удалось пересчитать себестоимость");
     } finally {
       setSaving(false);
     }
@@ -336,9 +337,9 @@ async function remove(id) {
     <div className="max-w-6xl mx-auto space-y-4">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold">Dona’s Dosas — Sales</h1>
+          <h1 className="text-xl font-semibold">Dona’s Dosas — Продажи</h1>
           <p className="text-sm text-gray-600">
-            Продажи по дате. Revenue/COGS/Profit/Margin считаются на сервере. Месяц #locked блокирует изменения.
+            Продажи по датам. Выручка, себестоимость, прибыль и маржа рассчитываются автоматически. В закрытом месяце правки ограничены.
           </p>
         </div>
 
@@ -349,7 +350,7 @@ async function remove(id) {
             onClick={recalcCogsMonth}
             disabled={loading || saving}
           >
-            Recalc COGS (month)
+            Пересчитать себестоимость за месяц
           </button>
 
           <button
@@ -374,7 +375,7 @@ async function remove(id) {
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div className="flex items-end gap-3">
             <label className="text-xs text-gray-600">
-              <div className="mb-1">Month</div>
+              <div className="mb-1">Месяц</div>
               <input
                 type="month"
                 className="border rounded-lg px-3 py-2 bg-white"
@@ -406,23 +407,23 @@ async function remove(id) {
               }}
               disabled={saving}
             >
-              All
+              Все
             </button>
 
           </div>
 
           <div className="text-sm text-gray-700 flex flex-wrap gap-4">
             <div>
-              <span className="text-gray-500">Revenue:</span> <b>{money(totals.revenue)}</b>
+              <span className="text-gray-500">Выручка:</span> <b>{money(totals.revenue)}</b>
             </div>
             <div>
-              <span className="text-gray-500">COGS:</span> <b>{money(totals.cogs)}</b>
+              <span className="text-gray-500">Себестоимость:</span> <b>{money(totals.cogs)}</b>
             </div>
             <div>
-              <span className="text-gray-500">Profit:</span> <b>{money(totals.profit)}</b>
+              <span className="text-gray-500">Прибыль:</span> <b>{money(totals.profit)}</b>
             </div>
             <div>
-              <span className="text-gray-500">Margin:</span> <b>{pct(totals.margin)}%</b>
+              <span className="text-gray-500">Маржа:</span> <b>{pct(totals.margin)}%</b>
             </div>
           </div>
         </div>
@@ -430,9 +431,9 @@ async function remove(id) {
         <div className="border rounded-2xl p-4 bg-white space-y-3">
           <div className="flex items-start justify-between gap-3">
             <div>
-              <div className="text-sm font-semibold">{editingId ? `Edit sale #${editingId}` : "Add sale"}</div>
+              <div className="text-sm font-semibold">{editingId ? `Редактировать продажу №${editingId}` : "Добавить продажу"}</div>
               <div className="text-xs text-gray-500">
-                Sold at выбирается календарём и хранится как строка YYYY-MM-DD (без Date/toISOString).
+                Выберите дату продажи в календаре.
               </div>
             </div>
 
@@ -443,14 +444,14 @@ async function remove(id) {
                 onClick={resetDraft}
                 disabled={saving}
               >
-                Cancel edit
+                Отменить правки
               </button>
             )}
           </div>
 
           <div className="grid grid-cols-2 md:grid-cols-6 gap-3">
             <label className="text-xs text-gray-600 md:col-span-1">
-              <div className="mb-1">Sold at</div>
+              <div className="mb-1">Дата продажи</div>
               <input
                 type="date"
                 className="w-full border rounded-lg px-3 py-2 bg-white"
@@ -462,14 +463,14 @@ async function remove(id) {
 
             <div className="md:col-span-2">
               <label className="text-xs text-gray-600 block">
-                <div className="mb-1">Menu item</div>
-                <select aria-label="Menu item"
+                <div className="mb-1">Блюдо</div>
+                <select aria-label="Блюдо"
                   className="w-full border rounded-lg px-3 py-2 bg-white"
                   value={draft.menu_item_id}
                   onChange={(e) => onChangeMenuItem(e.target.value)}
                   disabled={saving}
                 >
-                  <option value="">— select —</option>
+                  <option value="">— выберите —</option>
                   {(menuItems || []).map((it) => (
                     <option key={it.id} value={it.id}>
                       {it.name}
@@ -480,7 +481,7 @@ async function remove(id) {
 
               <div className="mt-1 flex items-center justify-between gap-2">
                 <div className="text-[11px] text-gray-500">
-                  Menu price:{" "}
+                  Цена в меню:{" "}
                   <span className="font-semibold text-gray-700">
                     {selectedMenuItem ? (selectedMenuPrice > 0 ? money(selectedMenuPrice) : "—") : "—"}
                   </span>
@@ -492,13 +493,13 @@ async function remove(id) {
                   onClick={resetToMenuPrice}
                   disabled={saving || !selectedMenuItem || selectedMenuPrice <= 0}
                 >
-                  ↺ Reset to menu price
+                  Вернуть цену из меню
                 </button>
               </div>
             </div>
 
             <label className="text-xs text-gray-600">
-              <div className="mb-1">Qty</div>
+              <div className="mb-1">Количество</div>
               <input
                 className="w-full border rounded-lg px-3 py-2 bg-white"
                 value={draft.qty}
@@ -509,7 +510,7 @@ async function remove(id) {
             </label>
 
             <label className="text-xs text-gray-600">
-              <div className="mb-1">Unit price</div>
+              <div className="mb-1">Цена за единицу</div>
               <input
                 className="w-full border rounded-lg px-3 py-2 bg-white"
                 value={draft.unit_price}
@@ -520,22 +521,22 @@ async function remove(id) {
             </label>
 
             <label className="text-xs text-gray-600">
-              <div className="mb-1">Channel</div>
-              <select aria-label="Channel"
+              <div className="mb-1">Способ оплаты</div>
+              <select aria-label="Способ оплаты"
                 className="w-full border rounded-lg px-3 py-2 bg-white"
                 value={draft.channel}
                 onChange={(e) => setDraft((d) => ({ ...d, channel: e.target.value }))}
                 disabled={saving}
               >
-                <option value="cash">cash</option>
-                <option value="card">card</option>
-                <option value="delivery">delivery</option>
-                <option value="online">online</option>
+                <option value="cash">Наличные</option>
+                <option value="card">Карта</option>
+                <option value="delivery">Доставка</option>
+                <option value="online">Онлайн</option>
               </select>
             </label>
 
             <label className="text-xs text-gray-600 col-span-2 md:col-span-6">
-              <div className="mb-1">Notes</div>
+              <div className="mb-1">Примечание</div>
               <input
                 className="w-full border rounded-lg px-3 py-2 bg-white"
                 value={draft.notes || ""}
@@ -552,7 +553,7 @@ async function remove(id) {
               onClick={save}
               disabled={saving}
             >
-              {saving ? "Saving…" : editingId ? "Save" : "Add"}
+              {saving ? "Сохранение…" : editingId ? "Сохранить" : "Добавить"}
             </button>
           </div>
         </div>
@@ -561,17 +562,17 @@ async function remove(id) {
           <table role="table" data-mobile-cards="true" className="min-w-[1200px] w-full text-sm">
             <thead role="rowgroup" className="bg-gray-50 text-gray-600">
               <tr role="row">
-                <th role="columnheader" scope="col" className="text-left px-3 py-2">Sold at</th>
-                <th role="columnheader" scope="col" className="text-left px-3 py-2">Item</th>
-                <th role="columnheader" scope="col" className="text-right px-3 py-2">Qty</th>
-                <th role="columnheader" scope="col" className="text-right px-3 py-2">Unit</th>
-                <th role="columnheader" scope="col" className="text-right px-3 py-2">Revenue</th>
-                <th role="columnheader" scope="col" className="text-right px-3 py-2">COGS</th>
-                <th role="columnheader" scope="col" className="text-right px-3 py-2">Profit</th>
-                <th role="columnheader" scope="col" className="text-right px-3 py-2">Margin %</th>
-                <th role="columnheader" scope="col" className="text-left px-3 py-2">Channel</th>
-                <th role="columnheader" scope="col" className="text-left px-3 py-2">Notes</th>
-                <th role="columnheader" scope="col" className="text-right px-3 py-2">Actions</th>
+                <th role="columnheader" scope="col" className="text-left px-3 py-2">Дата продажи</th>
+                <th role="columnheader" scope="col" className="text-left px-3 py-2">Позиция</th>
+                <th role="columnheader" scope="col" className="text-right px-3 py-2">Количество</th>
+                <th role="columnheader" scope="col" className="text-right px-3 py-2">Единица</th>
+                <th role="columnheader" scope="col" className="text-right px-3 py-2">Выручка</th>
+                <th role="columnheader" scope="col" className="text-right px-3 py-2">Себестоимость</th>
+                <th role="columnheader" scope="col" className="text-right px-3 py-2">Прибыль</th>
+                <th role="columnheader" scope="col" className="text-right px-3 py-2">Маржа, %</th>
+                <th role="columnheader" scope="col" className="text-left px-3 py-2">Способ оплаты</th>
+                <th role="columnheader" scope="col" className="text-left px-3 py-2">Примечание</th>
+                <th role="columnheader" scope="col" className="text-right px-3 py-2">Действия</th>
               </tr>
             </thead>
             <tbody role="rowgroup">
@@ -599,7 +600,7 @@ async function remove(id) {
                     <td role="cell" data-label="Себестоимость" className="px-3 py-2 text-right">{money(r.cogs_total)}</td>
                     <td role="cell" data-label="Прибыль" className="px-3 py-2 text-right font-semibold">{money(r.profit_total)}</td>
                     <td role="cell" data-label="Маржа, %" className="px-3 py-2 text-right">{pct(r.margin_pct)}%</td>
-                    <td role="cell" data-label="Способ оплаты" className="px-3 py-2">{r.channel || "-"}</td>
+                    <td role="cell" data-label="Способ оплаты" className="px-3 py-2">{donasLabel(r.channel || "-")}</td>
                     <td role="cell" data-label="Примечание" className="px-3 py-2 text-xs text-gray-600 max-w-[260px] truncate">{String(r.notes || "")}</td>
 
                     <td role="cell" data-label="Действия" className="px-3 py-2 text-right">
@@ -610,7 +611,7 @@ async function remove(id) {
                           onClick={() => startEdit(r)}
                           disabled={saving}
                         >
-                          Edit
+                          Редактировать
                         </button>
                         <button
                           type="button"
@@ -618,7 +619,7 @@ async function remove(id) {
                           onClick={() => remove(r.id)}
                           disabled={saving}
                         >
-                          Delete
+                          Удалить
                         </button>
                       </div>
                     </td>
@@ -629,7 +630,7 @@ async function remove(id) {
               {loading && (
                 <tr role="row">
                   <td role="cell" colSpan={11} className="px-3 py-6 text-center text-gray-500">
-                    Loading…
+                    Загрузка…
                   </td>
                 </tr>
               )}
@@ -646,8 +647,7 @@ async function remove(id) {
         </div>
 
         <div className="text-[11px] text-gray-400">
-          Подсказка: если изменился рецепт/COGS — нажми Recalc COGS (month), тогда Profit/Margin в Sales и агрегации в
-          Months станут консистентными.
+          Если изменились рецептура или себестоимость, пересчитайте себестоимость за месяц, чтобы обновить прибыль, маржу и месячные итоги.
         </div>
       </div>
     </div>

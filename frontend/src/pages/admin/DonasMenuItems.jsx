@@ -1,3 +1,4 @@
+import {donasLabel} from '../../utils/donasLabels';
 // frontend/src/pages/admin/DonasMenuItems.jsx
 
 import { useEffect, useMemo, useState } from "react";
@@ -282,9 +283,9 @@ export default function DonasMenuItems() {
   return (
     <div className="max-w-6xl mx-auto space-y-6">
       <div>
-        <h1 className="text-2xl font-bold">Dona’s Dosas — Menu items</h1>
+        <h1 className="text-2xl font-bold">Dona’s Dosas — Блюда и рецептуры</h1>
         <p className="text-sm text-gray-600">
-          Создание/редактирование блюд и рецептов. COGS/Profit/Margin считаются на лету по ингредиентам и рецепту.
+          Создание и редактирование блюд и рецептур. Себестоимость, прибыль и маржа рассчитываются по составу и ценам ингредиентов.
         </p>
       </div>
 
@@ -309,7 +310,7 @@ export default function DonasMenuItems() {
 
           <input
             className="border rounded-xl px-3 py-2"
-            placeholder="Цена (UZS)"
+            placeholder="Цена, сум"
             value={form.price}
             onChange={(e) => setForm((s) => ({ ...s, price: e.target.value }))}
           />
@@ -353,7 +354,7 @@ export default function DonasMenuItems() {
                 onClick={() => openRecipe(editingId)}
                 className="px-3 py-2 rounded-xl border hover:bg-gray-50"
               >
-                Рецепт / COGS
+                Рецептура и себестоимость
               </button>
             </div>
           )}
@@ -369,8 +370,8 @@ export default function DonasMenuItems() {
 
         {/* Margin threshold control (UI-only) */}
         <div className="flex items-center gap-3 px-4 py-3 border-b bg-gray-50">
-          <div className="text-sm text-gray-700 font-medium">⚠️ Margin threshold</div>
-          <input aria-label="⚠️ Margin threshold"
+          <div className="text-sm text-gray-700 font-medium">⚠️ Минимальная маржа</div>
+          <input aria-label="⚠️ Минимальная маржа"
             type="number"
             min={0}
             max={100}
@@ -396,8 +397,8 @@ export default function DonasMenuItems() {
 
                 <th role="columnheader" scope="col" className="text-right px-4 py-2">
                   <span className="inline-flex items-center justify-end w-full">
-                    COGS
-                    <Tip text="COGS считается на лету: Σ (pack_price / pack_size) × qty по рецепту (components). Цена за единицу берётся из Ingredients." />
+                    Себестоимость
+                    <Tip text="Себестоимость — сумма затрат на ингредиенты по рецептуре. Для каждого ингредиента цена упаковки делится на её размер и умножается на нужное количество." />
                   </span>
                 </th>
 
@@ -442,7 +443,7 @@ export default function DonasMenuItems() {
                     className={"border-t transition-colors " + (flashCls || rowBg ? `${flashCls} ${rowBg}` : "")}
                   >
                     <td role="cell" data-label="Название" className="px-4 py-2 font-medium">{it.name}</td>
-                    <td role="cell" data-label="Категория" className="px-4 py-2">{it.category || "—"}</td>
+                    <td role="cell" data-label="Категория" className="px-4 py-2">{donasLabel(it.category || "—")}</td>
 
                     <td role="cell" data-label="Цена" className="px-4 py-2 text-right">
                       {it.sell_price != null || it.price != null ? fmt(it.sell_price ?? it.price) : "—"}
@@ -452,7 +453,7 @@ export default function DonasMenuItems() {
                       {it.has_recipe ? (
                         <span className="inline-flex items-center justify-end gap-1">
                           {fmt(it.cogs)}
-                          <Tip text="Формула: Σ (pack_price / pack_size) × qty. Открой Recipe, чтобы увидеть состав и вклад каждого ингредиента." />
+                          <Tip text="Откройте рецептуру, чтобы увидеть состав и стоимость каждого ингредиента." />
                         </span>
                       ) : (
                         "—"
@@ -472,7 +473,7 @@ export default function DonasMenuItems() {
                       )}
                     </td>
 
-                    <td role="cell" data-label="Статус" className="px-4 py-2">{it.is_active ? "active" : "inactive"}</td>
+                    <td role="cell" data-label="Статус" className="px-4 py-2">{it.is_active ? "Активно" : "Неактивно"}</td>
 
                     <td role="cell" data-label="Действия" className="px-4 py-2 text-right whitespace-nowrap">
                       <div className="inline-flex gap-2">
@@ -480,19 +481,19 @@ export default function DonasMenuItems() {
                           onClick={() => startEdit(it.id)}
                           className="px-3 py-1.5 rounded-xl border hover:bg-gray-50"
                         >
-                          Edit
+                          Редактировать
                         </button>
                         <button
                           onClick={() => openRecipe(it.id)}
                           className="px-3 py-1.5 rounded-xl border hover:bg-gray-50"
                         >
-                          Recipe
+                          Рецептура
                         </button>
                         <button
                           onClick={() => remove(it.id)}
                           className="px-3 py-1.5 rounded-xl border border-red-200 text-red-700 hover:bg-red-50"
                         >
-                          Archive
+                          В архив
                         </button>
                       </div>
                     </td>
@@ -510,13 +511,13 @@ export default function DonasMenuItems() {
           <div className="w-full max-w-4xl bg-white rounded-2xl shadow-lg overflow-hidden">
             <div className="px-4 py-3 border-b flex items-center justify-between">
               <div>
-                <div className="font-semibold">Рецепт / COGS</div>
+                <div className="font-semibold">Рецептура и себестоимость</div>
                 <div className="text-xs text-gray-600">
                   {recipeItem ? `Блюдо: ${recipeItem.name} (#${recipeItem.id})` : ""}
                 </div>
               </div>
               <button onClick={closeRecipe} className="px-3 py-1.5 rounded-xl border hover:bg-gray-50">
-                Close
+                Закрыть
               </button>
             </div>
 
@@ -527,7 +528,7 @@ export default function DonasMenuItems() {
                 <>
                   <div className="flex items-center justify-between gap-2">
                     <button onClick={addRecipeRow} className="px-3 py-2 rounded-xl border hover:bg-gray-50">
-                      + Add row
+                      + Добавить строку
                     </button>
 
                     <div className="flex gap-2">
@@ -536,7 +537,7 @@ export default function DonasMenuItems() {
                         disabled={recipeSaving || !recipeItem?.id}
                         className="px-4 py-2 rounded-xl bg-black text-white hover:opacity-90 disabled:opacity-60"
                       >
-                        Save
+                        Сохранить
                       </button>
                     </div>
                   </div>
@@ -545,10 +546,10 @@ export default function DonasMenuItems() {
                     <table role="table" data-mobile-cards="true" className="min-w-full text-sm">
                       <thead role="rowgroup" className="bg-gray-50 text-gray-700">
                         <tr role="row">
-                          <th role="columnheader" scope="col" className="text-left px-3 py-2">Ingredient</th>
-                          <th role="columnheader" scope="col" className="text-right px-3 py-2">Qty</th>
-                          <th role="columnheader" scope="col" className="text-left px-3 py-2">Unit</th>
-                          <th role="columnheader" scope="col" className="text-right px-3 py-2">Action</th>
+                          <th role="columnheader" scope="col" className="text-left px-3 py-2">Ингредиент</th>
+                          <th role="columnheader" scope="col" className="text-right px-3 py-2">Количество</th>
+                          <th role="columnheader" scope="col" className="text-left px-3 py-2">Единица</th>
+                          <th role="columnheader" scope="col" className="text-right px-3 py-2">Действие</th>
                         </tr>
                       </thead>
                       <tbody role="rowgroup">
@@ -568,10 +569,10 @@ export default function DonasMenuItems() {
                                 value={row.ingredient_id ?? ""}
                                 onChange={(e) => onSelectIngredient(idx, e.target.value)}
                               >
-                                <option value="">— choose ingredient —</option>
+                                <option value="">— выберите ингредиент —</option>
                                 {ingredients.map((ing) => (
                                   <option key={ing.id} value={ing.id}>
-                                    #{ing.id} — {ing.name} ({ing.unit || "g"})
+                                    #{ing.id} — {ing.name} ({donasLabel(ing.unit || "г")})
                                   </option>
                                 ))}
                               </select>
@@ -591,9 +592,9 @@ export default function DonasMenuItems() {
                                 value={row.unit ?? "g"}
                                 onChange={(e) => updateRecipeRow(idx, { unit: e.target.value })}
                               >
-                                <option value="g">g</option>
-                                <option value="ml">ml</option>
-                                <option value="pcs">pcs</option>
+                                <option value="g">г</option>
+                                <option value="ml">мл</option>
+                                <option value="pcs">шт.</option>
                               </select>
                             </td>
 
@@ -602,7 +603,7 @@ export default function DonasMenuItems() {
                                 onClick={() => deleteRecipeRow(row)}
                                 className="px-3 py-1.5 rounded-xl border border-red-200 text-red-700 hover:bg-red-50"
                               >
-                                Remove
+                                Убрать
                               </button>
                             </td>
                           </tr>
@@ -612,7 +613,7 @@ export default function DonasMenuItems() {
                   </div>
 
                   <div className="text-xs text-gray-500">
-                    Ингредиенты берутся из <b>Dona’s Dosas — Ingredients</b>. Unit подставляется автоматически.
+                    Ингредиенты берутся из <b>Dona’s Dosas — Ингредиенты</b>. Единица подставляется автоматически.
                   </div>
                 </>
               )}

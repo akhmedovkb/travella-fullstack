@@ -28,21 +28,21 @@ export default function DonasDosasFinanceLayout() {
     <div className="max-w-6xl mx-auto px-4 py-6 space-y-4">
       <div className="flex items-center justify-between">
         <div>
-          <div className="text-xs text-gray-500">Admin</div>
-          <h1 className="text-2xl font-semibold">{base.startsWith('/tikka/')?'Финансы · DONA’S TIKKA':'Dona’s Dosas — Finance'}</h1>
+          <div className="text-xs text-gray-500">Управление</div>
+          <h1 className="text-2xl font-semibold">{base.startsWith('/tikka/')?'Финансы · DONA’S TIKKA':"Dona’s Dosas — Финансы"}</h1>
         </div>
       </div>
 
       <div className="flex flex-wrap gap-2">
-        <Tab to="" end label="Overview" />
-        <Tab to="months" label="Months" />
-        <Tab to="sales" label="Sales" />
-        <Tab to="sales-margin" label="Monthly Sales Margin" />
-        <Tab to="opex" label="OPEX" />
-        <Tab to="capex" label="CAPEX" />
-        <Tab to="cogs" label="COGS" />
-        <Tab to="profit" label="Profit / Margin by menu item" />
-        <Tab to="investor" label="Investor" />
+        <Tab to="" end label="Обзор" />
+        <Tab to="months" label="Месяцы" />
+        <Tab to="sales" label="Продажи" />
+        <Tab to="sales-margin" label="Маржа за месяц" />
+        <Tab to="opex" label="Текущие расходы" />
+        <Tab to="capex" label="Капитальные расходы" />
+        <Tab to="cogs" label="Себестоимость" />
+        <Tab to="profit" label="Прибыль и маржа" />
+        <Tab to="investor" label="Для инвестора" />
       </div>
 
       <Outlet />

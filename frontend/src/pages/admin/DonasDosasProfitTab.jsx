@@ -1,3 +1,4 @@
+import {donasLabel} from '../../utils/donasLabels';
 // frontend/src/pages/admin/DonasDosasProfitTab.jsx
 
 import { useEffect, useMemo, useState } from "react";
@@ -60,7 +61,7 @@ function SparklinePct({ values }) {
 
   return (
     <div className="space-y-1">
-      <svg viewBox={`0 0 ${w} ${h}`} width={w} height={h} className="block" role="img" aria-label="Margin history">
+      <svg viewBox={`0 0 ${w} ${h}`} width={w} height={h} className="block" role="img" aria-label="История маржи">
         <polyline points={pts} fill="none" stroke="black" strokeWidth="2" />
       </svg>
       <div className="text-xs text-gray-600 flex items-center justify-between">
@@ -106,7 +107,7 @@ export default function DonasDosasProfitTab() {
         }
         setIngredients(i?.items || []);
       } catch (e) {
-        setErr(e?.response?.data?.error || e?.message || "Failed to load data");
+        setErr(e?.response?.data?.error || e?.message || "Не удалось загрузить данные");
       } finally {
         setLoading(false);
       }
@@ -159,7 +160,7 @@ export default function DonasDosasProfitTab() {
           "";
         setSellPrice(String(p ?? ""));
       } catch (e) {
-        setErr(e?.response?.data?.error || e?.message || "Failed to load recipe");
+        setErr(e?.response?.data?.error || e?.message || "Не удалось загрузить рецептуру");
       } finally {
         setLoading(false);
       }
@@ -225,7 +226,7 @@ export default function DonasDosasProfitTab() {
 
       setOkMsg("Цена продажи сохранена");
     } catch (e) {
-      setErr(e?.response?.data?.error || e?.message || "Failed to save price");
+      setErr(e?.response?.data?.error || e?.message || "Не удалось сохранить цену");
     } finally {
       setLoading(false);
     }
@@ -251,12 +252,12 @@ export default function DonasDosasProfitTab() {
         })),
       });
 
-      setOkMsg("COGS сохранён");
+      setOkMsg("Себестоимость сохранена");
 
       const h = await apiGet(`/api/admin/donas/cogs?menu_item_id=${menuItemId}&limit=30`);
       setCogsHistory(Array.isArray(h?.items) ? h.items : []);
     } catch (e) {
-      setErr(e?.response?.data?.error || e?.message || "Failed to save COGS");
+      setErr(e?.response?.data?.error || e?.message || "Не удалось сохранить себестоимость");
     } finally {
       setLoading(false);
     }
@@ -266,8 +267,8 @@ export default function DonasDosasProfitTab() {
     <div className="rounded-2xl bg-white border border-gray-200 p-5 space-y-5">
       <div className="flex items-center justify-between flex-wrap gap-2">
         <div>
-          <div className="text-xl font-semibold">Profit / Margin</div>
-          <div className="text-sm text-gray-600">Цена продажи, COGS и маржа по рецепту</div>
+          <div className="text-xl font-semibold">Прибыль и маржа</div>
+          <div className="text-sm text-gray-600">Цена продажи, себестоимость и маржа по рецептуре</div>
         </div>
         <button
           type="button"
@@ -309,7 +310,7 @@ export default function DonasDosasProfitTab() {
             ))}
           </select>
 
-          {menuItemId && <div className="text-xs text-gray-500 mt-2">ID: #{menuItemId}</div>}
+          {menuItemId && <div className="text-xs text-gray-500 mt-2">Номер: №{menuItemId}</div>}
         </div>
 
         <div className="lg:col-span-2 rounded-2xl bg-white border border-gray-200 p-4">
@@ -338,22 +339,22 @@ export default function DonasDosasProfitTab() {
 
             <div className="rounded-xl bg-white border border-gray-200 p-3">
               <div className="flex items-center justify-between gap-2">
-                <div className="text-xs text-gray-600">COGS (себестоимость)</div>
+                <div className="text-xs text-gray-600">Себестоимость</div>
                 <button
                   type="button"
                   className="px-3 py-2 rounded-lg bg-black text-white hover:bg-gray-900 disabled:opacity-50"
                   onClick={saveCogsSnapshot}
                   disabled={loading || !menuItemId}
-                  title="Сохранит текущий расчёт COGS в историю"
+                  title="Сохранить текущий расчёт себестоимости в историю."
                 >
-                  Сохранить COGS
+                  Сохранить себестоимость
                 </button>
               </div>
               <div className="text-2xl font-semibold mt-2 text-gray-900">{money(cogs)}</div>
             </div>
 
             <div className="rounded-xl bg-white border border-gray-200 p-3">
-              <div className="text-xs text-gray-600">Прибыль (Price - COGS)</div>
+              <div className="text-xs text-gray-600">Прибыль (цена минус себестоимость)</div>
               <div className="text-2xl font-semibold mt-2 text-gray-900">{money(profit)}</div>
             </div>
 
@@ -365,7 +366,7 @@ export default function DonasDosasProfitTab() {
 
           <div className="mt-5 rounded-2xl bg-white border border-gray-200 p-4">
             <div className="flex items-center justify-between gap-3">
-              <div className="text-sm font-medium text-gray-900">История (COGS / Маржа)</div>
+              <div className="text-sm font-medium text-gray-900">История себестоимости и маржи</div>
               {historyLoading && <div className="text-xs text-gray-500">Загрузка…</div>}
             </div>
 
@@ -376,7 +377,7 @@ export default function DonasDosasProfitTab() {
             ) : (
               <div className="mt-3 space-y-3">
                 <div className="border rounded-xl p-3">
-                  <div className="text-xs text-gray-600 mb-2">Маржа (sparkline)</div>
+                  <div className="text-xs text-gray-600 mb-2">График маржи</div>
                   <SparklinePct values={marginHistoryValues} />
                 </div>
 
@@ -386,7 +387,7 @@ export default function DonasDosasProfitTab() {
                       <tr role="row" className="text-left text-gray-600">
                         <th role="columnheader" scope="col" className="py-2 pr-4">Дата</th>
                         <th role="columnheader" scope="col" className="py-2 pr-4 text-right">Цена</th>
-                        <th role="columnheader" scope="col" className="py-2 pr-4 text-right">COGS</th>
+                        <th role="columnheader" scope="col" className="py-2 pr-4 text-right">Себестоимость</th>
                         <th role="columnheader" scope="col" className="py-2 pr-4 text-right">Маржа</th>
                       </tr>
                     </thead>
@@ -449,7 +450,7 @@ export default function DonasDosasProfitTab() {
                     <tr role="row" key={idx} className="border-t">
                       <td role="cell" data-label="Ингредиент" className="py-2 pr-4">{r.name}</td>
                       <td role="cell" data-label="Кол-во" className="py-2 pr-4 text-right">
-                        {fmtQty(r.qty)} {r.unit}
+                        {fmtQty(r.qty)} {donasLabel(r.unit)}
                       </td>
                       <td role="cell" data-label="Цена / ед" className="py-2 pr-4 text-right">{money(r.ppu)}</td>
                       <td role="cell" data-label="Сумма" className="py-2 pr-4 text-right">{money(r.cost)}</td>
@@ -460,7 +461,7 @@ export default function DonasDosasProfitTab() {
             </div>
 
             <div className="text-xs text-gray-500 mt-2">
-              COGS считается из: (pack_price / pack_size) × qty
+              Себестоимость = цена упаковки ÷ размер упаковки × количество по рецептуре.
             </div>
           </div>
         </div>

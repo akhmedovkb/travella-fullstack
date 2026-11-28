@@ -1,3 +1,4 @@
+import {donasLabel} from '../../utils/donasLabels';
 // frontend/src/pages/admin/DonasDosasCogsTab.jsx
 
 import { useEffect, useMemo, useState } from "react";
@@ -153,7 +154,7 @@ export default function DonasDosasCogsTab() {
       })),
     });
 
-    setSavedMsg("COGS сохранён ✅");
+    setSavedMsg("Себестоимость сохранена ✅");
     setTimeout(() => setSavedMsg(""), 2500);
 
     await loadHistory(menuItemId);
@@ -188,7 +189,7 @@ export default function DonasDosasCogsTab() {
         {menuItemId && (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="border rounded-2xl p-3">
-              <div className="font-semibold mb-2">История COGS</div>
+              <div className="font-semibold mb-2">История себестоимости</div>
               {historyLoading ? (
                 <div className="text-sm text-gray-600">Загрузка истории...</div>
               ) : (
@@ -206,7 +207,7 @@ export default function DonasDosasCogsTab() {
                 onClick={saveSnapshot}
                 className="rounded-xl bg-black text-white px-4 py-2 hover:opacity-90"
               >
-                Сохранить COGS
+                Сохранить себестоимость
               </button>
             </div>
           </div>
@@ -233,7 +234,7 @@ export default function DonasDosasCogsTab() {
                     <tr role="row" key={`${r.ingredient_id}-${idx}`} className="border-b">
                       <td role="cell" data-label="Ингредиент" className="py-2">{r.name}</td>
                       <td role="cell" data-label="Кол-во" className="py-2 text-right">
-                        {toNum(r.qty).toFixed(3)} {r.unit}
+                        {toNum(r.qty).toFixed(3)} {donasLabel(r.unit)}
                       </td>
                       <td role="cell" data-label="Цена / ед" className="py-2 text-right">{money(r.ppu)}</td>
                       <td role="cell" data-label="Сумма" className="py-2 text-right">{money(r.cost)}</td>
@@ -242,7 +243,7 @@ export default function DonasDosasCogsTab() {
                   {rows.length === 0 && (
                     <tr role="row">
                       <td role="cell" colSpan={4} className="py-4 text-gray-500">
-                        Нет рецепта — добавь рецепт в Menu items → Recipe
+                        Рецептуры пока нет. Добавьте её в разделе «Блюда и рецептуры».
                       </td>
                     </tr>
                   )}

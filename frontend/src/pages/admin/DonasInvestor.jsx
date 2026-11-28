@@ -99,22 +99,22 @@ function computeDerived(months, settings) {
 
     if (toNum(cashEnd) <= 0) {
       alerts.push({
-        title: "cash_end ≤ 0",
+        title: "Деньги закончились",
         text: "Денежный остаток не положительный — нужен план действий.",
       });
     }
 
     if (runway != null && reserveTarget > 0 && runway < reserveTarget) {
       alerts.push({
-        title: "Runway ниже цели",
-        text: `Runway=${(runway * 100).toFixed(1)}%, target=${reserveTarget}м.`,
+        title: "Запас денег ниже цели",
+        text: `Запас денег: ${runway.toFixed(1)} мес.; цель: ${reserveTarget} мес.`,
       });
     }
 
     if (dscr != null && dscr < 1) {
       alerts.push({
-        title: "DSCR < 1",
-        text: `DSCR=${dscr.toFixed(2)}. Это значит EBITDA (операционная прибыль) не покрывает платёж по займу.`,
+        title: "Прибыль не покрывает выплату по кредиту",
+        text: `Покрытие кредита: ${dscr.toFixed(2)}. Операционная прибыль не покрывает выплату по кредиту.`,
       });
     }
   }
@@ -124,13 +124,13 @@ function computeDerived(months, settings) {
 
 function Kpi({ title, value, sub, right }) {
   return (
-    <div className="rounded-2xl border bg-white px-4 py-3 shadow-sm flex items-center justify-between gap-4">
+    <div className="rounded-2xl border bg-white px-4 py-3 shadow-sm flex flex-col items-stretch gap-3">
       <div>
         <div className="text-xs text-gray-500">{title}</div>
         <div className="text-xl font-semibold">{value}</div>
         {sub ? <div className="mt-1 text-xs text-gray-500">{sub}</div> : null}
       </div>
-      {right ? <div className="shrink-0">{right}</div> : null}
+      {right ? <div className="min-w-0 w-full">{right}</div> : null}
     </div>
   );
 }
@@ -180,7 +180,7 @@ export default function DonasInvestor() {
       setMonths(arr);
     } catch (e) {
       console.error("[DonasInvestor] load error:", e);
-      setError(e?.message || "Не удалось загрузить данные Investor");
+      setError(e?.message || "Не удалось загрузить данные для инвестора");
     } finally {
       setLoading(false);
     }
@@ -281,10 +281,10 @@ async function generatePublicLink() {
       ) : null}
 
       <div>
-        <div className="text-sm text-gray-500">{isPublic ? "Investor" : "Admin"}</div>
-        <div className="text-2xl font-bold">Dona’s Dosas — Investor</div>
+        <div className="text-sm text-gray-500">{isPublic ? "Для инвестора" : "Управление"}</div>
+        <div className="text-2xl font-bold">Dona’s Dosas — Для инвестора</div>
         <div className="text-sm text-gray-500">
-          Admin view: DSCR / runway / cash_end · plan/fact на базе actuals
+          Остаток денег, покрытие кредита и запас средств по фактическим данным.
         </div>
       </div>
 
@@ -303,38 +303,38 @@ async function generatePublicLink() {
       {/* KPIs */}
       <div className="grid gap-3 md:grid-cols-3">
         <Kpi
-          title="Last month cash_end"
+          title="Остаток денег за последний месяц"
           value={last ? `${fmt(last._calc.cashEnd)} ${currency}` : "—"}
           sub={
             last && last._calc.runway != null
-              ? `Runway: ${last._calc.runway.toFixed(1)} mo`
+              ? `Запас денег: ${last._calc.runway.toFixed(1)} мес.`
               : last
-              ? "Runway: —"
+              ? "Запас денег: —"
               : ""
           }
           right={
-            <div className="h-[44px] w-[220px] rounded-lg border bg-white px-2 py-1 text-[11px] text-gray-500 flex items-center">
-              runway ~ cash_end / (opex + loan)
+            <div className="min-h-[44px] max-w-full rounded-lg border bg-white px-3 py-2 text-xs text-gray-600">
+              Запас денег ≈ остаток ÷ (текущие расходы + выплаты по кредиту)
             </div>
           }
         />
 
         <Kpi
-          title="Last month EBITDA"
+          title="Операционная прибыль за последний месяц"
           value={last ? `${fmt(last._calc.ebitda)} ${currency}` : "—"}
-          sub={last ? `DSCR: ${last._calc.dscr == null ? "—" : last._calc.dscr.toFixed(2)}` : ""}
+          sub={last ? `Покрытие кредита: ${last._calc.dscr == null ? "—" : last._calc.dscr.toFixed(2)}` : ""}
           right={
-            <div className="h-[44px] w-[220px] rounded-lg border bg-white px-2 py-1 text-[11px] text-gray-500 flex items-center">
-              EBITDA = revenue − cogs − opex
+            <div className="min-h-[44px] max-w-full rounded-lg border bg-white px-3 py-2 text-xs text-gray-600">
+              Операционная прибыль = выручка − себестоимость − текущие расходы.
             </div>
           }
         />
 
         <Kpi
-          title="3-mo avg (cashflow / DSCR median)"
+          title="Средние показатели за 3 месяца"
           value={
             forecast
-              ? `${fmt(forecast.avgCf)} ${currency} · DSCR ${(() => {
+              ? `${fmt(forecast.avgCf)} ${currency} · Покрытие кредита ${(() => {
                   const ds = rows
                     .slice(Math.max(0, rows.length - 3))
                     .map((r) => r._calc?.dscr)
@@ -350,12 +350,12 @@ async function generatePublicLink() {
           }
           sub={
             forecast && forecast.monthsToZero != null
-              ? `months to zero (если CF<0): ${forecast.monthsToZero.toFixed(1)} mo`
-              : "months to zero (если CF<0): —"
+              ? `Месяцев до исчерпания денег при оттоке: ${forecast.monthsToZero.toFixed(1)} мес.`
+              : "До исчерпания денег при оттоке: —"
           }
           right={
-            <div className="h-[44px] w-[220px] rounded-lg border bg-white px-2 py-1 text-[11px] text-gray-500 flex items-center">
-              avg(opex+loan): {forecast ? `${fmt(forecast.avgBurn)} ${currency}` : "—"}
+            <div className="min-h-[44px] max-w-full rounded-lg border bg-white px-3 py-2 text-xs text-gray-600">
+              Средние расходы и выплаты по кредиту: {forecast ? `${fmt(forecast.avgBurn)} ${currency}` : "—"}
             </div>
           }
         />
@@ -364,44 +364,44 @@ async function generatePublicLink() {
       {/* Forecast table */}
       {forecast ? (
         <div className="rounded-2xl border bg-white p-5 shadow-sm">
-          <div className="text-lg font-semibold">Auto-forecast runway</div>
+          <div className="text-lg font-semibold">Прогноз запаса денег</div>
           <div className="text-sm text-gray-500">
-            Если CF = avg(последние 3 месяца) · прогноз на 6 месяцев вперёд
+            Прогноз на 6 месяцев при среднем денежном потоке за последние 3 месяца.
           </div>
 
           <div className="mt-4 grid gap-3 md:grid-cols-3">
             <div className="rounded-2xl border bg-white px-4 py-3">
-              <div className="text-xs text-gray-500">avg cashflow / month</div>
+              <div className="text-xs text-gray-500">Средний денежный поток за месяц</div>
               <div className="text-xl font-semibold">
                 {fmt(forecast.avgCf)} {currency}
               </div>
             </div>
             <div className="rounded-2xl border bg-white px-4 py-3">
-              <div className="text-xs text-gray-500">avg (opex+loan) / month</div>
+              <div className="text-xs text-gray-500">Средние расходы и выплаты за месяц</div>
               <div className="text-xl font-semibold">
                 {fmt(forecast.avgBurn)} {currency}
               </div>
             </div>
             <div className="rounded-2xl border bg-white px-4 py-3">
-              <div className="text-xs text-gray-500">months to zero (если CF&lt;0)</div>
+              <div className="text-xs text-gray-500">Месяцев до исчерпания денег при оттоке</div>
               <div className="text-xl font-semibold">
-                {forecast.monthsToZero == null ? "—" : `${forecast.monthsToZero.toFixed(1)} mo`}
+                {forecast.monthsToZero == null ? "—" : `${forecast.monthsToZero.toFixed(1)} мес.`}
               </div>
             </div>
           </div>
 
           <div className="mt-4 text-sm text-gray-500">
-            Target runway: {forecast.target} mo · est. months to drop below target:{" "}
-            {forecast.targetDrop == null ? "—" : `${forecast.targetDrop.toFixed(1)} mo`}
+            Целевой запас денег: {forecast.target} мес. · до снижения ниже цели:{" "}
+            {forecast.targetDrop == null ? "—" : `${forecast.targetDrop.toFixed(1)} мес.`}
           </div>
 
           <div className="mt-3 overflow-auto">
             <table role="table" data-mobile-cards="true" className="min-w-[720px] w-full text-sm">
               <thead role="rowgroup">
                 <tr role="row" className="text-left text-gray-500">
-                  <th role="columnheader" scope="col" className="py-2 pr-4">+month</th>
-                  <th role="columnheader" scope="col" className="py-2 pr-4">Cash end</th>
-                  <th role="columnheader" scope="col" className="py-2 pr-4">Runway</th>
+                  <th role="columnheader" scope="col" className="py-2 pr-4">Через месяцев</th>
+                  <th role="columnheader" scope="col" className="py-2 pr-4">Остаток на конец месяца</th>
+                  <th role="columnheader" scope="col" className="py-2 pr-4">Запас денег, мес.</th>
                 </tr>
               </thead>
               <tbody role="rowgroup">
@@ -412,7 +412,7 @@ async function generatePublicLink() {
                       {fmt(p.cash)} {currency}
                     </td>
                     <td role="cell" data-label="Запас месяцев" className="py-2 pr-4">
-                      {p.runway == null ? "—" : `${p.runway.toFixed(1)} mo`}
+                      {p.runway == null ? "—" : `${p.runway.toFixed(1)} мес.`}
                     </td>
                   </tr>
                 ))}
@@ -425,31 +425,31 @@ async function generatePublicLink() {
       {/* Public link */}
       {!isPublic ? (
         <div className="rounded-2xl border bg-white p-5 shadow-sm">
-          <div className="text-lg font-semibold">Public share link (token)</div>
+          <div className="text-lg font-semibold">Ссылка для инвестора</div>
           <div className="text-sm text-gray-500">
             Сгенерируй токен на диапазон месяцев. Ссылка будет работать без логина.
           </div>
 
           <div className="mt-4 grid gap-3 md:grid-cols-4">
             <div>
-              <div className="text-xs text-gray-500">From (YYYY-MM)</div>
-              <input aria-label="From (YYYY-MM)"
+              <div className="text-xs text-gray-500">Начальный месяц (ГГГГ-ММ)</div>
+              <input aria-label="Начальный месяц (ГГГГ-ММ)"
                 className="mt-1 w-full rounded-xl border px-3 py-2"
                 value={fromYm}
                 onChange={(e) => setFromYm(e.target.value)}
               />
             </div>
             <div>
-              <div className="text-xs text-gray-500">To (YYYY-MM)</div>
-              <input aria-label="To (YYYY-MM)"
+              <div className="text-xs text-gray-500">Конечный месяц (ГГГГ-ММ)</div>
+              <input aria-label="Конечный месяц (ГГГГ-ММ)"
                 className="mt-1 w-full rounded-xl border px-3 py-2"
                 value={toYm}
                 onChange={(e) => setToYm(e.target.value)}
               />
             </div>
             <div>
-              <div className="text-xs text-gray-500">TTL_hours</div>
-              <input aria-label="TTL_hours"
+              <div className="text-xs text-gray-500">Срок действия ссылки, часов</div>
+              <input aria-label="Срок действия ссылки, часов"
                 className="mt-1 w-full rounded-xl border px-3 py-2"
                 value={ttlHours}
                 onChange={(e) => setTtlHours(e.target.value)}
@@ -461,14 +461,14 @@ async function generatePublicLink() {
                 onClick={generatePublicLink}
                 disabled={busy || loading}
               >
-                {busy ? "Generating..." : "Generate link"}
+                {busy ? "Создание…" : "Создать ссылку"}
               </button>
             </div>
           </div>
 
           {publicLink ? (
             <div className="mt-4 rounded-xl border bg-gray-50 p-3">
-              <div className="text-xs text-gray-500">Link</div>
+              <div className="text-xs text-gray-500">Ссылка</div>
               <div className="break-all text-sm">{publicLink}</div>
             </div>
           ) : null}
@@ -478,34 +478,34 @@ async function generatePublicLink() {
       {/* Months */}
       <div className="rounded-2xl border bg-white p-5 shadow-sm">
         <div className="flex items-center justify-between">
-          <div className="text-lg font-semibold">Months</div>
+          <div className="text-lg font-semibold">Месяцы</div>
           <button
             className="rounded-xl border px-4 py-2 text-sm hover:bg-gray-50 disabled:opacity-50"
             onClick={load}
             disabled={loading}
           >
-            Refresh
+            Обновить данные
           </button>
         </div>
 
         <div className="mt-2 text-xs text-gray-500">
-          Формулы: GP=revenue−cogs · EBITDA=GP−opex · CF=EBITDA−loan−capex · DSCR=EBITDA/loan · Runway=cash_end/(opex+loan)
+          Расчёты: валовая прибыль = выручка − себестоимость; операционная прибыль = валовая прибыль − текущие расходы; денежный поток = операционная прибыль − выплаты по кредиту − капитальные расходы. Покрытие кредита — отношение операционной прибыли к выплате. Запас денег — остаток, делённый на сумму текущих расходов и выплат.
         </div>
 
         <div className="mt-4 overflow-auto">
           <table role="table" data-mobile-cards="true" className="min-w-[1100px] w-full text-sm">
             <thead role="rowgroup">
               <tr role="row" className="text-left text-gray-500">
-                <th role="columnheader" scope="col" className="py-2 pr-4">Month</th>
-                <th role="columnheader" scope="col" className="py-2 pr-4">Revenue</th>
-                <th role="columnheader" scope="col" className="py-2 pr-4">COGS</th>
-                <th role="columnheader" scope="col" className="py-2 pr-4">OPEX</th>
-                <th role="columnheader" scope="col" className="py-2 pr-4">CAPEX</th>
-                <th role="columnheader" scope="col" className="py-2 pr-4">Loan</th>
-                <th role="columnheader" scope="col" className="py-2 pr-4">EBITDA</th>
-                <th role="columnheader" scope="col" className="py-2 pr-4">CF</th>
-                <th role="columnheader" scope="col" className="py-2 pr-4">DSCR</th>
-                <th role="columnheader" scope="col" className="py-2 pr-4">Cash end</th>
+                <th role="columnheader" scope="col" className="py-2 pr-4">Месяц</th>
+                <th role="columnheader" scope="col" className="py-2 pr-4">Выручка</th>
+                <th role="columnheader" scope="col" className="py-2 pr-4">Себестоимость</th>
+                <th role="columnheader" scope="col" className="py-2 pr-4">Текущие расходы</th>
+                <th role="columnheader" scope="col" className="py-2 pr-4">Капитальные расходы</th>
+                <th role="columnheader" scope="col" className="py-2 pr-4">Выплаты по кредиту</th>
+                <th role="columnheader" scope="col" className="py-2 pr-4">Операционная прибыль</th>
+                <th role="columnheader" scope="col" className="py-2 pr-4">Денежный поток</th>
+                <th role="columnheader" scope="col" className="py-2 pr-4">Покрытие кредита</th>
+                <th role="columnheader" scope="col" className="py-2 pr-4">Остаток на конец месяца</th>
               </tr>
             </thead>
             <tbody role="rowgroup">
@@ -521,16 +521,16 @@ async function generatePublicLink() {
                     <td role="cell" data-label="Себестоимость" className="py-2 pr-4">
                       {fmt(c.cogs)} {currency}
                     </td>
-                    <td role="cell" data-label="OPEX" className="py-2 pr-4">
+                    <td role="cell" data-label="Текущие расходы" className="py-2 pr-4">
                       {fmt(c.opex)} {currency}
                     </td>
-                    <td role="cell" data-label="CAPEX" className="py-2 pr-4">
+                    <td role="cell" data-label="Капитальные расходы" className="py-2 pr-4">
                       {fmt(c.capex)} {currency}
                     </td>
                     <td role="cell" data-label="Выплаты по кредиту" className="py-2 pr-4">
                       {fmt(c.loan > 0 ? c.loan : c.loanPaymentDefault)} {currency}
                     </td>
-                    <td role="cell" data-label="EBITDA"
+                    <td role="cell" data-label="Операционная прибыль"
                       className={`py-2 pr-4 ${
                         toNum(c.ebitda) >= 0 ? "text-green-700" : "text-red-700"
                       }`}
@@ -544,7 +544,7 @@ async function generatePublicLink() {
                     >
                       {fmt(c.cashFlow)} {currency}
                     </td>
-                    <td role="cell" data-label="DSCR" className="py-2 pr-4">
+                    <td role="cell" data-label="Покрытие кредита" className="py-2 pr-4">
                       {c.dscr == null ? "—" : c.dscr.toFixed(2)}
                     </td>
                     <td role="cell" data-label="Остаток денег" className="py-2 pr-4 font-semibold">
@@ -556,7 +556,7 @@ async function generatePublicLink() {
               {!rows.length && (
                 <tr role="row">
                   <td role="cell" className="py-4 text-gray-500" colSpan={10}>
-                    {loading ? "Loading..." : "No months"}
+                    {loading ? "Загрузка…" : "Месяцев пока нет"}
                   </td>
                 </tr>
               )}
@@ -565,7 +565,7 @@ async function generatePublicLink() {
         </div>
 
         <div className="mt-3 text-xs text-gray-400">
-          cash_start: {fmt(settings?.cash_start)} {currency} · reserve_target_months:{" "}
+          Начальный остаток: {fmt(settings?.cash_start)} {currency} · целевой запас, мес.:{" "}
           {toNum(settings?.reserve_target_months)}
         </div>
       </div>

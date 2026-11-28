@@ -68,7 +68,7 @@ export default function DonasDosasMonthlySalesMargin() {
       const arr = Array.isArray(ms) ? ms : Array.isArray(ms?.months) ? ms.months : [];
       setMonths(arr);
     } catch (e) {
-      setErr(e?.response?.data?.error || e?.message || "Failed to load monthly sales margin");
+      setErr(e?.response?.data?.error || e?.message || "Не удалось загрузить маржу за месяц");
     } finally {
       setLoading(false);
     }
@@ -151,9 +151,9 @@ export default function DonasDosasMonthlySalesMargin() {
     <div className="rounded-2xl bg-white border border-gray-200 p-5 space-y-5">
       <div className="flex items-center justify-between flex-wrap gap-2">
         <div>
-          <div className="text-xl font-semibold">Monthly Sales Margin</div>
+          <div className="text-xl font-semibold">Маржа за месяц</div>
           <div className="text-sm text-gray-600">
-            Агрегация из Sales за месяц (Revenue / COGS / Profit / Margin). {locked ? "Месяц locked." : ""}
+            Итоги продаж за месяц: выручка, себестоимость, прибыль и маржа. {locked ? "Месяц закрыт." : ""}
           </div>
         </div>
 
@@ -174,72 +174,72 @@ export default function DonasDosasMonthlySalesMargin() {
       )}
 
       <div className="flex items-center gap-3 flex-wrap">
-        <div className="text-sm font-medium text-gray-700">Month (YYYY-MM)</div>
-        <input aria-label="Month (YYYY-MM)"
+        <div className="text-sm font-medium text-gray-700">Месяц (ГГГГ-ММ)</div>
+        <input aria-label="Месяц (ГГГГ-ММ)"
           className="border rounded-lg px-3 py-2 text-sm"
           value={month}
           onChange={(e) => setMonth(e.target.value)}
-          placeholder="YYYY-MM"
+          placeholder="ГГГГ-ММ"
         />
 
         {locked && (
           <span className="text-xs px-2 py-1 rounded-full border bg-white">
-            locked (#locked)
+            Месяц закрыт
           </span>
         )}
 
         <div className="ml-auto text-sm text-gray-700 flex items-center gap-3 flex-wrap">
           <span>
-            Revenue: <b>{money(totals.revenue)}</b>
+            Выручка: <b>{money(totals.revenue)}</b>
           </span>
           <span>
-            COGS: <b>{money(totals.cogs)}</b>
+            Себестоимость: <b>{money(totals.cogs)}</b>
           </span>
           <span>
-            Profit: <b>{money(totals.profit)}</b>
+            Прибыль: <b>{money(totals.profit)}</b>
           </span>
           <span>
-            Margin: <b>{pct(totals.margin)}</b>
+            Маржа: <b>{pct(totals.margin)}</b>
           </span>
         </div>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         <div className="rounded-2xl border border-gray-200 p-4">
-          <div className="text-sm font-medium text-gray-900">Summary</div>
+          <div className="text-sm font-medium text-gray-900">Итоги</div>
           <div className="mt-3 space-y-2 text-sm text-gray-700">
             <div className="flex justify-between">
-              <span>Sales rows</span>
+              <span>Продаж</span>
               <b>{totals.count}</b>
             </div>
             <div className="flex justify-between">
-              <span>Total qty</span>
+              <span>Общее количество</span>
               <b>{money(totals.qty)}</b>
             </div>
             <div className="flex justify-between">
-              <span>Avg margin</span>
+              <span>Средняя маржа</span>
               <b>{pct(totals.margin)}</b>
             </div>
           </div>
 
           <div className="mt-4 text-xs text-gray-500">
-            Источник: <code>donas_sales</code>. COGS берётся из снапшота продажи (<code>cogs_unit</code>/<code>cogs_total</code>).
+            Источник: <code>продажи</code>. Себестоимость берётся из сохранённых данных продажи (<code>себестоимость единицы</code>/<code>себестоимость продажи</code>).
           </div>
         </div>
 
         <div className="lg:col-span-2 rounded-2xl border border-gray-200 p-4">
-          <div className="text-sm font-medium text-gray-900">By menu item</div>
+          <div className="text-sm font-medium text-gray-900">По блюдам</div>
 
           <div className="overflow-x-auto mt-3">
             <table role="table" data-mobile-cards="true" className="min-w-[900px] w-full text-sm">
               <thead role="rowgroup">
                 <tr role="row" className="text-left text-gray-600 border-b">
-                  <th role="columnheader" scope="col" className="py-2 pr-4">Item</th>
-                  <th role="columnheader" scope="col" className="py-2 pr-4 text-right">Qty</th>
-                  <th role="columnheader" scope="col" className="py-2 pr-4 text-right">Revenue</th>
-                  <th role="columnheader" scope="col" className="py-2 pr-4 text-right">COGS</th>
-                  <th role="columnheader" scope="col" className="py-2 pr-4 text-right">Profit</th>
-                  <th role="columnheader" scope="col" className="py-2 pr-4 text-right">Margin %</th>
+                  <th role="columnheader" scope="col" className="py-2 pr-4">Позиция</th>
+                  <th role="columnheader" scope="col" className="py-2 pr-4 text-right">Количество</th>
+                  <th role="columnheader" scope="col" className="py-2 pr-4 text-right">Выручка</th>
+                  <th role="columnheader" scope="col" className="py-2 pr-4 text-right">Себестоимость</th>
+                  <th role="columnheader" scope="col" className="py-2 pr-4 text-right">Прибыль</th>
+                  <th role="columnheader" scope="col" className="py-2 pr-4 text-right">Маржа, %</th>
                 </tr>
               </thead>
               <tbody role="rowgroup">
@@ -271,18 +271,18 @@ export default function DonasDosasMonthlySalesMargin() {
       </div>
 
       <div className="rounded-2xl border border-gray-200 p-4">
-        <div className="text-sm font-medium text-gray-900">By day</div>
+        <div className="text-sm font-medium text-gray-900">По дням</div>
 
         <div className="overflow-x-auto mt-3">
           <table role="table" data-mobile-cards="true" className="min-w-[900px] w-full text-sm">
             <thead role="rowgroup">
               <tr role="row" className="text-left text-gray-600 border-b">
-                <th role="columnheader" scope="col" className="py-2 pr-4">Day</th>
-                <th role="columnheader" scope="col" className="py-2 pr-4 text-right">Qty</th>
-                <th role="columnheader" scope="col" className="py-2 pr-4 text-right">Revenue</th>
-                <th role="columnheader" scope="col" className="py-2 pr-4 text-right">COGS</th>
-                <th role="columnheader" scope="col" className="py-2 pr-4 text-right">Profit</th>
-                <th role="columnheader" scope="col" className="py-2 pr-4 text-right">Margin %</th>
+                <th role="columnheader" scope="col" className="py-2 pr-4">День</th>
+                <th role="columnheader" scope="col" className="py-2 pr-4 text-right">Количество</th>
+                <th role="columnheader" scope="col" className="py-2 pr-4 text-right">Выручка</th>
+                <th role="columnheader" scope="col" className="py-2 pr-4 text-right">Себестоимость</th>
+                <th role="columnheader" scope="col" className="py-2 pr-4 text-right">Прибыль</th>
+                <th role="columnheader" scope="col" className="py-2 pr-4 text-right">Маржа, %</th>
               </tr>
             </thead>
             <tbody role="rowgroup">
@@ -309,7 +309,7 @@ export default function DonasDosasMonthlySalesMargin() {
         </div>
 
         <div className="mt-3 text-xs text-gray-500">
-          Дальше сюда можно добавить “каналы” (cash/card/delivery) и “скидки”.
+          Итоги сгруппированы по блюдам и дням.
         </div>
       </div>
     </div>

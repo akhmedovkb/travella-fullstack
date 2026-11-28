@@ -1,3 +1,4 @@
+import {donasLabel} from '../../utils/donasLabels';
 import {useDonasBase} from '../../utils/donasNavigation';
 // frontend/src/pages/admin/DonasDosasInventory.jsx
 import { useEffect, useMemo, useState } from "react";
@@ -113,7 +114,7 @@ export default function DonasDosasInventory() {
       setLHasMore(arr.length >= lLimit);
     } catch (e) {
       console.error(e);
-      setLError("Не удалось загрузить ledger");
+      setLError("Не удалось загрузить движения склада");
       if (!append) setLedger([]);
       setLHasMore(false);
     } finally {
@@ -320,7 +321,7 @@ export default function DonasDosasInventory() {
 
     const qty = toNum(mQty);
     if (!(qty > 0)) return tError("Укажи количество > 0");
-    if (!isISODate(mDate)) return tError("Дата должна быть YYYY-MM-DD");
+    if (!isISODate(mDate)) return tError("Укажите дату в формате ГГГГ-ММ-ДД.");
 
     setBusyId(item.id);
     try {
@@ -410,17 +411,17 @@ export default function DonasDosasInventory() {
     <div className="max-w-6xl mx-auto px-4 py-6 space-y-4">
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
         <div>
-          <div className="text-xs text-gray-500">Admin • Dona’s Dosas</div>
-          <h1 className="text-2xl font-semibold">{inApp?'Склад':'Inventory'}</h1>
+          <div className="text-xs text-gray-500">Учёт Dona’s Dosas</div>
+          <h1 className="text-2xl font-semibold">{inApp?'Склад':"Склад"}</h1>
           <div className="text-sm text-gray-600">
-            {inApp?'Поступления, списания и текущие остатки.':<>Склад (ledger) • <span className="font-mono">/api/admin/donas/inventory</span></>}
+            Поступления, списания и текущие остатки.
           </div>
         </div>
 
         <div className="flex items-center gap-2">
-          <TabBtn id="stock" label={inApp?'Остатки':'Stock'} />
-          <TabBtn id="purchases" label={inApp?'Закупки':'Purchases'} />
-          <TabBtn id="ledger" label={inApp?'Движения':'Ledger'} />
+          <TabBtn id="stock" label={inApp?'Остатки':"Остатки"} />
+          <TabBtn id="purchases" label={inApp?'Закупки':"Закупки"} />
+          <TabBtn id="ledger" label={inApp?'Движения':"Движения"} />
           <button
             type="button"
             onClick={() => refreshTab(tab)}
@@ -452,7 +453,7 @@ export default function DonasDosasInventory() {
                 <input aria-label="Новая позиция"
                   value={newName}
                   onChange={(e) => setNewName(e.target.value)}
-                  placeholder="Напр: Rice flour"
+                  placeholder="Например: рисовая мука"
                   className="w-full px-3 py-2 rounded-xl border bg-white"
                 />
               </div>
@@ -463,7 +464,7 @@ export default function DonasDosasInventory() {
                   value={newUnit}
                   onChange={(e) => setNewUnit(e.target.value)}
                   className="w-28 px-3 py-2 rounded-xl border bg-white"
-                  placeholder="pcs/kg/l"
+                  placeholder="шт. / кг / л"
                 />
               </div>
 
@@ -479,7 +480,7 @@ export default function DonasDosasInventory() {
               </div>
 
               <label className="inline-flex items-center gap-2 px-3 py-2 rounded-xl border bg-white text-sm">
-                <input type="checkbox" checked={newActive} onChange={(e) => setNewActive(e.target.checked)} />{inApp?'Активно':'Active'}</label>
+                <input type="checkbox" checked={newActive} onChange={(e) => setNewActive(e.target.checked)} />{inApp?'Активно':"Активно"}</label>
 
               <button
                 type="button"
@@ -579,14 +580,14 @@ export default function DonasDosasInventory() {
               <div className="absolute inset-0 bg-black/40" onClick={closeModal} />
               <div data-dialog-panel="true" className="relative w-full max-w-lg bg-white rounded-2xl border shadow-xl overflow-hidden">
                 <div data-dialog-head="true" className="p-4 border-b bg-gray-50">
-                  <div className="text-xs text-gray-500">Inventory</div>
+                  <div className="text-xs text-gray-500">Склад</div>
                   <div className="text-lg font-semibold">
                     {mode === "in" ? "Поступление" : "Списание"} —{" "}
                     <span className="text-gray-800">{activeItem.name}</span>
                   </div>
                   <div className="text-sm text-gray-600">
                     Текущий остаток: <span className="font-semibold">{fmtQty(activeItem.on_hand)}</span>{" "}
-                    {activeItem.unit}
+                    {donasLabel(activeItem.unit)}
                   </div>
                 </div>
 
@@ -613,7 +614,7 @@ export default function DonasDosasInventory() {
                           placeholder="Напр. 2.5"
                         />
                         <div className="px-3 py-2 rounded-xl border bg-gray-50 text-gray-700 whitespace-nowrap">
-                          {activeItem.unit || "unit"}
+                          {donasLabel(activeItem.unit || "ед.")}
                         </div>
                       </div>
                     </div>
@@ -637,14 +638,14 @@ export default function DonasDosasInventory() {
                   ) : (
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                       <div>
-                        <div className="text-xs text-gray-500 mb-1">Тип (Finance)</div>
-                        <select aria-label="Тип (Finance)"
+                        <div className="text-xs text-gray-500 mb-1">Вид расходов</div>
+                        <select aria-label="Вид расходов"
                           value={mFinanceType}
                           onChange={(e) => setMFinanceType(e.target.value)}
                           className="w-full px-3 py-2 rounded-xl border bg-white"
                         >
-                          <option value="opex">OPEX</option>
-                          <option value="capex">CAPEX</option>
+                          <option value="opex">Текущие расходы</option>
+                          <option value="capex">Капитальные расходы</option>
                         </select>
                       </div>
                       <div>
@@ -663,7 +664,7 @@ export default function DonasDosasInventory() {
                           value={mVendor}
                           onChange={(e) => setMVendor(e.target.value)}
                           className="w-full px-3 py-2 rounded-xl border"
-                          placeholder="Напр: Makro / поставщик X"
+                          placeholder="Например: название поставщика"
                         />
                       </div>
                     </div>
@@ -716,11 +717,11 @@ export default function DonasDosasInventory() {
                 <thead role="rowgroup" className="bg-gray-50 text-gray-700">
                   <tr role="row">
                     <th role="columnheader" scope="col" className="text-left p-3">Дата</th>
-                    <th role="columnheader" scope="col" className="text-left p-3">Vendor</th>
-                    <th role="columnheader" scope="col" className="text-left p-3">Type</th>
-                    <th role="columnheader" scope="col" className="text-right p-3">Lines</th>
-                    <th role="columnheader" scope="col" className="text-right p-3">Total</th>
-                    <th role="columnheader" scope="col" className="text-left p-3">Notes</th>
+                    <th role="columnheader" scope="col" className="text-left p-3">Поставщик</th>
+                    <th role="columnheader" scope="col" className="text-left p-3">Тип</th>
+                    <th role="columnheader" scope="col" className="text-right p-3">Позиций</th>
+                    <th role="columnheader" scope="col" className="text-right p-3">Итого</th>
+                    <th role="columnheader" scope="col" className="text-left p-3">Примечание</th>
                     <th role="columnheader" scope="col" className="text-right p-3">Действия</th>
                   </tr>
                 </thead>
@@ -753,7 +754,7 @@ export default function DonasDosasInventory() {
                               : "bg-emerald-50 border-emerald-200 text-emerald-700"
                           }`}
                         >
-                          {(p.finance_type || "opex").toUpperCase()}
+                          {donasLabel((p.finance_type || "opex").toUpperCase())}
                         </span>
                       </td>
                       <td role="cell" data-label="Позиций" className="p-3 text-right">{p.lines}</td>
@@ -767,7 +768,7 @@ export default function DonasDosasInventory() {
                           onClick={() => openPurchase(p)}
                           className="px-3 py-1.5 rounded-lg border bg-white hover:bg-gray-50"
                         >
-                          View
+                          Подробнее
                         </button>
                       </td>
                     </tr>
@@ -809,7 +810,7 @@ export default function DonasDosasInventory() {
               <div data-dialog-panel="true" className="relative w-full max-w-3xl bg-white rounded-2xl border shadow-xl overflow-hidden">
                 <div data-dialog-head="true" className="p-4 border-b bg-gray-50 flex items-start justify-between gap-3">
                   <div>
-                    <div className="text-xs text-gray-500">Purchase details</div>
+                    <div className="text-xs text-gray-500">Состав закупки</div>
                     <div className="text-lg font-semibold">
                       {pActive?.id ? (
                         <>
@@ -821,11 +822,11 @@ export default function DonasDosasInventory() {
                       )}
                     </div>
                     <div className="text-sm text-gray-600">
-                      Vendor: <span className="font-semibold">{pActive?.vendor || "—"}</span>
+                      Поставщик: <span className="font-semibold">{pActive?.vendor || "—"}</span>
                       {pActive?.notes ? (
                         <>
                           {" "}
-                          • Notes: <span className="font-semibold">{pActive.notes}</span>
+                          • Примечание: <span className="font-semibold">{pActive.notes}</span>
                         </>
                       ) : null}
                     </div>
@@ -849,11 +850,11 @@ export default function DonasDosasInventory() {
                         <table role="table" data-mobile-cards="true" className="min-w-full text-sm">
                           <thead role="rowgroup" className="bg-gray-50 text-gray-700">
                             <tr role="row">
-                              <th role="columnheader" scope="col" className="text-left p-3">Item</th>
-                              <th role="columnheader" scope="col" className="text-left p-3">Unit</th>
-                              <th role="columnheader" scope="col" className="text-right p-3">Qty</th>
-                              <th role="columnheader" scope="col" className="text-right p-3">Unit price</th>
-                              <th role="columnheader" scope="col" className="text-right p-3">Total</th>
+                              <th role="columnheader" scope="col" className="text-left p-3">Позиция</th>
+                              <th role="columnheader" scope="col" className="text-left p-3">Единица</th>
+                              <th role="columnheader" scope="col" className="text-right p-3">Количество</th>
+                              <th role="columnheader" scope="col" className="text-right p-3">Цена за единицу</th>
+                              <th role="columnheader" scope="col" className="text-right p-3">Итого</th>
                             </tr>
                           </thead>
                           <tbody role="rowgroup">
@@ -868,7 +869,7 @@ export default function DonasDosasInventory() {
                             {pLines.map((ln) => (
                               <tr role="row" key={ln.id} className="border-t">
                                 <td role="cell" data-label="Позиция" className="p-3">{ln.name || `#${ln.item_id}`}</td>
-                                <td role="cell" data-label="Единица" className="p-3">{ln.unit || "—"}</td>
+                                <td role="cell" data-label="Единица" className="p-3">{donasLabel(ln.unit || "—")}</td>
                                 <td role="cell" data-label="Количество" className="p-3 text-right">{fmtQty(ln.qty)}</td>
                                 <td role="cell" data-label="Цена за единицу" className="p-3 text-right">{fmtMoney(ln.unit_price)}</td>
                                 <td role="cell" data-label="Итого" className="p-3 text-right font-semibold">{fmtMoney(ln.total)}</td>
@@ -921,11 +922,11 @@ export default function DonasDosasInventory() {
                 <thead role="rowgroup" className="bg-gray-50 text-gray-700">
                   <tr role="row">
                     <th role="columnheader" scope="col" className="p-3 text-left">Дата</th>
-                    <th role="columnheader" scope="col" className="p-3 text-left">Item</th>
-                    <th role="columnheader" scope="col" className="p-3 text-left">Type</th>
-                    <th role="columnheader" scope="col" className="p-3 text-right">Qty</th>
-                    <th role="columnheader" scope="col" className="p-3 text-left">Reason</th>
-                    <th role="columnheader" scope="col" className="p-3 text-left">Notes</th>
+                    <th role="columnheader" scope="col" className="p-3 text-left">Позиция</th>
+                    <th role="columnheader" scope="col" className="p-3 text-left">Тип</th>
+                    <th role="columnheader" scope="col" className="p-3 text-right">Количество</th>
+                    <th role="columnheader" scope="col" className="p-3 text-left">Причина</th>
+                    <th role="columnheader" scope="col" className="p-3 text-left">Примечание</th>
                   </tr>
                 </thead>
                 <tbody role="rowgroup">
@@ -967,7 +968,7 @@ export default function DonasDosasInventory() {
                             <span>{row.item_name || row.item_id}</span>
                             {clickable && (
                               <span className="px-2 py-0.5 rounded-lg text-xs border bg-indigo-50 border-indigo-200 text-indigo-700">
-                                purchase #{purchaseId}
+                                Закупка №{purchaseId}
                               </span>
                             )}
                           </div>
@@ -981,7 +982,7 @@ export default function DonasDosasInventory() {
                                 : "bg-rose-50 border-rose-200 text-rose-700"
                             }`}
                           >
-                            {isIn ? "IN" : "OUT"}
+                            {isIn ? "Поступление" : "Списание"}
                           </span>
                         </td>
 
@@ -990,7 +991,7 @@ export default function DonasDosasInventory() {
                           {fmtQty(row.qty)}
                         </td>
 
-                        <td role="cell" data-label="Причина" className="p-3">{row.reason || "—"}</td>
+                        <td role="cell" data-label="Причина" className="p-3">{donasLabel(row.reason || "—")}</td>
 
                         <td role="cell" data-label="Примечание" className="p-3 max-w-[300px]">
                           <div className="truncate">{row.notes || "—"}</div>
@@ -1062,21 +1063,21 @@ function Row({
                 checked={isActive}
                 onChange={(e) => onToggleActive?.(e.target.checked)}
                 disabled={busy}
-              />{inApp?'Активно':'Active'}</label>
+              />{inApp?'Активно':"Активно"}</label>
 
             <button
               type="button"
               onClick={() => onRename?.(editName)}
               disabled={busy}
               className="px-2 py-1 rounded-lg border bg-white hover:bg-gray-50 disabled:opacity-60"
-            >{inApp?'Сохранить название':'Save name'}</button>
+            >{inApp?'Сохранить название':"Сохранить название"}</button>
 
             <button
               type="button"
               onClick={onDeactivate}
               disabled={busy}
               className="px-2 py-1 rounded-lg border bg-white hover:bg-gray-50 text-rose-700 disabled:opacity-60"
-            >{inApp?'Отключить':'Deactivate'}</button>
+            >{inApp?'Отключить':"Отключить"}</button>
           </div>
         </div>
       </td>
@@ -1086,7 +1087,7 @@ function Row({
           value={editUnit}
           onChange={(e) => setEditUnit(e.target.value)}
           className="w-24 px-2 py-1 rounded-lg border bg-white text-gray-800"
-          placeholder="pcs/kg/l…"
+          placeholder="Например: шт., кг или л"
           disabled={busy}
         />
       </td>
@@ -1095,7 +1096,7 @@ function Row({
         <span className={low ? "font-bold text-rose-700" : "font-semibold text-gray-900"}>
           {fmtQty(qty)}
         </span>{" "}
-        <span className="text-gray-500">{unit}</span>
+        <span className="text-gray-500">{donasLabel(unit)}</span>
       </td>
 
       <td role="cell" data-label="Минимальный остаток" className="p-3 text-right">
@@ -1116,21 +1117,21 @@ function Row({
             onClick={onIn}
             disabled={busy || !isActive}
             className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 disabled:opacity-60"
-            title={!isActive ? "Inactive item" : ""}
-          >{inApp?'Поступление':'IN'}</button>
+            title={!isActive ? "Позиция отключена" : ""}
+          >{inApp?'Поступление':"Поступление"}</button>
           <button
             type="button"
             onClick={onOut}
             disabled={busy || !isActive}
             className="px-3 py-1.5 rounded-lg bg-rose-600 text-white hover:bg-rose-700 disabled:opacity-60"
-            title={!isActive ? "Inactive item" : ""}
-          >{inApp?'Списание':'OUT'}</button>
+            title={!isActive ? "Позиция отключена" : ""}
+          >{inApp?'Списание':"Списание"}</button>
           <button
             type="button"
             disabled={busy}
             onClick={() => onSaveMeta?.(item, { min_qty: editMin, unit: editUnit })}
             className="px-3 py-1.5 rounded-lg border bg-white hover:bg-gray-50 disabled:opacity-60"
-          >{inApp?'Сохранить параметры':'Save meta'}</button>
+          >{inApp?'Сохранить параметры':"Сохранить параметры"}</button>
         </div>
       </td>
     </tr>

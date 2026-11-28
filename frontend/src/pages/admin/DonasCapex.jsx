@@ -1,3 +1,4 @@
+import {donasLabel} from '../../utils/donasLabels';
 // frontend/src/pages/admin/DonasCapex.jsx
 
 import { useEffect, useMemo, useState } from "react";
@@ -105,7 +106,7 @@ export default function DonasCapex() {
 
   async function del(id) {
     if (!id) return;
-    if (!confirm("Удалить расход (CAPEX)?")) return;
+    if (!confirm("Удалить капитальный расход?")) return;
 
     // ✅ optimistic UI: remove row immediately
     const prev = items;
@@ -128,7 +129,7 @@ export default function DonasCapex() {
     <div className="max-w-5xl mx-auto px-4 py-6 space-y-5">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-xl font-semibold">Donas — CAPEX</h1>
+          <h1 className="text-xl font-semibold">Donas — Капитальные расходы</h1>
           <div className="text-sm text-gray-500">Капитальные расходы (оборудование/активы)</div>
         </div>
 
@@ -172,7 +173,7 @@ export default function DonasCapex() {
             >
               {CATS.map((c) => (
                 <option key={c} value={c}>
-                  {c}
+                  {donasLabel(c)}
                 </option>
               ))}
             </select>
@@ -211,8 +212,8 @@ export default function DonasCapex() {
 
         <div className="border rounded-2xl overflow-hidden">
           <div className="px-4 py-3 bg-gray-50 text-sm font-medium flex items-center justify-between">
-            <span>Список CAPEX</span>
-            <span className="text-gray-600">Total: {money(total)}</span>
+            <span>Капитальные расходы</span>
+            <span className="text-gray-600">Итого: {money(total)}</span>
           </div>
 
           <div className="overflow-x-auto">
@@ -230,7 +231,7 @@ export default function DonasCapex() {
                 {items.map((x) => (
                   <tr role="row" key={x.id} className="border-b">
                     <td role="cell" data-label="Название" className="py-2 px-4">{x.ingredient || "—"}</td>
-                    <td role="cell" data-label="Категория" className="py-2 px-4">{x.category || "—"}</td>
+                    <td role="cell" data-label="Категория" className="py-2 px-4">{donasLabel(x.category || "—")}</td>
                     <td role="cell" data-label="Заметки" className="py-2 px-4 text-gray-600">{x.notes || "—"}</td>
                     <td role="cell" data-label="Сумма" className="py-2 px-4 text-right">{money(x.total)}</td>
                     <td role="cell" data-label="Действия" className="py-2 px-4 text-right">
@@ -253,8 +254,7 @@ export default function DonasCapex() {
           </div>
 
           <div className="px-4 py-3 text-xs text-gray-500">
-            Примечание: CAPEX хранится в <code>donas_purchases</code> с <code>type='capex'</code>,
-            сумма считается как <code>qty × price</code> (здесь qty=1).
+            Капитальные расходы учитываются по закупкам. Сумма равна количеству, умноженному на цену; здесь количество равно 1.
           </div>
         </div>
       </div>

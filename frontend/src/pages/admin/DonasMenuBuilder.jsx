@@ -130,8 +130,8 @@ export default function DonasMenuBuilder() {
       {/* HEADER */}
       <div className="flex items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold">Dona’s Dosas — Menu Builder</h1>
-          <p className="text-sm text-gray-600">Цена • COGS • Маржа</p>
+          <h1 className="text-2xl font-bold">Dona’s Dosas — Цены и маржа</h1>
+          <p className="text-sm text-gray-600">Цена • Себестоимость • Маржа</p>
         </div>
 
         <div className="flex gap-2">
@@ -141,7 +141,7 @@ export default function DonasMenuBuilder() {
           target="_blank"
           className="px-3 py-2 rounded-xl border hover:bg-gray-50 text-sm"
         >
-          Меню (HTML)
+          Открыть меню
         </a>
         
         <a
@@ -149,7 +149,7 @@ export default function DonasMenuBuilder() {
           target="_blank"
           className="px-3 py-2 rounded-xl border hover:bg-gray-50 text-sm"
         >
-          PDF
+          Скачать PDF
         </a>
         
         <a
@@ -159,7 +159,7 @@ export default function DonasMenuBuilder() {
           target="_blank"
           className="px-3 py-2 rounded-xl border hover:bg-gray-50 text-sm"
         >
-          QR
+          QR-код
         </a></>}
 
           <button
@@ -187,7 +187,7 @@ export default function DonasMenuBuilder() {
           className="border rounded-xl px-3 py-2 text-sm w-24 text-right"
         />
 
-        <span className="text-sm text-gray-600">% → Enter по строке</span>
+        <span className="text-sm text-gray-600">Процент изменения цены; примените к нужному блюду.</span>
       </div>
 
       {/* TABLE */}
@@ -197,7 +197,7 @@ export default function DonasMenuBuilder() {
             <tr role="row">
               <th role="columnheader" scope="col" className="text-left px-4 py-2">Блюдо</th>
               <th role="columnheader" scope="col" className="text-right px-4 py-2">Цена</th>
-              <th role="columnheader" scope="col" className="text-right px-4 py-2">COGS</th>
+              <th role="columnheader" scope="col" className="text-right px-4 py-2">Себестоимость</th>
               <th role="columnheader" scope="col" className="text-right px-4 py-2">Прибыль</th>
               <th role="columnheader" scope="col" className="text-center px-4 py-2">Маржа</th>
               <th role="columnheader" scope="col" className="text-right px-4 py-2">Действия</th>

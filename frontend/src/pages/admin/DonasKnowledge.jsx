@@ -5,7 +5,7 @@ import { apiGet, apiPost } from '../../api';
 import './DonasKnowledge.css';
 import DonasBibleLinks from './DonasBibleLinks';
 
-const statuses = { draft: 'Draft', rd: 'R&D', approved: 'Approved' };
+const statuses = { draft: "Черновик", rd: "Разработка", approved: "Утверждено" };
 const date = value => new Date(value).toLocaleString('ru-RU', { timeZone: 'Asia/Tashkent' });
 const copy = value => JSON.parse(JSON.stringify(value));
 
@@ -60,7 +60,7 @@ export default function DonasKnowledge({ kind }) {
   const [message, setMessage] = useState('');
   const alive = useRef(true);
   const endpoint = `/api/admin/donas/knowledge/${kind}`;
-  const label = kind === 'business-concept' ? 'Business Concept' : 'Product Bible';
+  const label = kind === 'business-concept' ? "Бизнес-концепция" : "Продуктовая библия";
 
   function accept(doc) {
     setDocument(doc); setForm({ ...copy(doc), change_note: '' });
@@ -136,17 +136,17 @@ export default function DonasKnowledge({ kind }) {
       <p className="dk-eyebrow">DONA’S TIKKA · РАЗВИТИЕ КОНЦЕПЦИИ</p>
       <h1>{label}</h1>
       <p>Стратегия и продуктовые стандарты с историей решений.</p>
-      <nav aria-label="Разделы Dona’s"><Link to={`${base}/business-concept`} onClick={e => { if (!canLeave()) e.preventDefault(); }} aria-current={kind === 'business-concept' ? 'page' : undefined}>Business Concept</Link>
-        <Link to={`${base}/product-bible`} onClick={e => { if (!canLeave()) e.preventDefault(); }} aria-current={kind === 'product-bible' ? 'page' : undefined}>Product Bible</Link>
-        <Link to={`${base}/menu/ingredients`} onClick={e => { if (!canLeave()) e.preventDefault(); }}>Ingredients / Recipes</Link>
-        <Link to={`${base}/inventory`} onClick={e => { if (!canLeave()) e.preventDefault(); }}>Inventory</Link>
-        <Link to={`${base}/finance`} onClick={e => { if (!canLeave()) e.preventDefault(); }}>Finance</Link></nav>
+      <nav aria-label="Разделы бизнеса"><Link to={`${base}/business-concept`} onClick={e => { if (!canLeave()) e.preventDefault(); }} aria-current={kind === 'business-concept' ? 'page' : undefined}>Бизнес-концепция</Link>
+        <Link to={`${base}/product-bible`} onClick={e => { if (!canLeave()) e.preventDefault(); }} aria-current={kind === 'product-bible' ? 'page' : undefined}>Продуктовая библия</Link>
+        <Link to={`${base}/menu/ingredients`} onClick={e => { if (!canLeave()) e.preventDefault(); }}>Ингредиенты и рецептуры</Link>
+        <Link to={`${base}/inventory`} onClick={e => { if (!canLeave()) e.preventDefault(); }}>Склад</Link>
+        <Link to={`${base}/finance`} onClick={e => { if (!canLeave()) e.preventDefault(); }}>Финансы</Link></nav>
     </header>
     <p className="dk-notice">Материалы из обсуждения — гипотезы для проверки. Цены, выход и сроки хранения требуют подтверждения. Утверждение документа не запускает производство и не изменяет рецепты или расчёты.</p>
     {error ? <div role="alert" className="dk-error">{error} {!missing && <button disabled={busy} onClick={() => { if (canLeave()) load(); }}>Загрузить актуальную версию</button>}</div> : null}
     {message ? <p role="status" className="dk-success">{message}</p> : null}
     {busy && !shown ? <p role="status">Загрузка документа…</p> : null}
-    {missing ? <section className="dk-card"><h2>Начальное содержание готово</h2><p>Создайте документ из обсуждения: {label} {kind === 'business-concept' ? '2.0 · Draft' : '1.0 · R&D'}. Существующие данные сохраняются.</p><button className="dk-primary" disabled={busy} onClick={initialize}>Создать документ из обсуждения</button></section> : null}
+    {missing ? <section className="dk-card"><h2>Начальное содержание готово</h2><p>Создайте документ из обсуждения: {label} {kind === 'business-concept' ? "2.0 · Черновик" : "1.0 · Разработка"}. Существующие данные сохраняются.</p><button className="dk-primary" disabled={busy} onClick={initialize}>Создать документ из обсуждения</button></section> : null}
     {shown ? <div className="dk-grid">
       <aside className="dk-card dk-sidebar"><h2>Содержание</h2><nav aria-label="Разделы документа">{shown.sections.map((s,i) => <button key={s.key} disabled={busy} aria-current={selected === i ? 'true' : undefined} onClick={() => setSelected(i)}><span>{String(i+1).padStart(2,'0')} · {s.title}</span><small>{statuses[s.status]}</small></button>)}</nav>
         {editing && !locked ? <button disabled={busy || shown.sections.length >= 40} onClick={() => {
@@ -173,7 +173,7 @@ export default function DonasKnowledge({ kind }) {
           {editing && !locked ? <>
             <label className="dk-field">Название раздела<input maxLength={200} value={section.title} disabled={busy} onChange={e => changeSection({ title: e.target.value })} /></label>
             <StatusSelect label="Статус раздела" value={section.status} disabled={busy} onChange={status => changeSection({ status })} />
-            <label className="dk-field">Содержание (текст, заголовки и таблицы Markdown)<textarea rows={18} maxLength={30000} value={section.content} disabled={busy} onChange={e => changeSection({ content: e.target.value })} /></label>
+            <label className="dk-field">Содержание (текст, заголовки и таблицы)<textarea rows={18} maxLength={30000} value={section.content} disabled={busy} onChange={e => changeSection({ content: e.target.value })} /></label>
           </> : <><div className="dk-meta"><span className={`dk-badge dk-${section.status}`}>{statuses[section.status]}</span></div><h2>{section.title}</h2><Content text={section.content} /></>}
           {kind === 'product-bible' ? <DonasBibleLinks documentId={shown.document_id} revision={shown.revision} sectionKey={section.key} disabled={dirty} /> : null}
         </section> : null}

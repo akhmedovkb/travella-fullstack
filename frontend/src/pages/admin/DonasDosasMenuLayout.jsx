@@ -5,9 +5,9 @@ import { NavLink, Outlet } from "react-router-dom";
 export default function DonasDosasMenuLayout() {
   const base=useDonasBase();
   const tabs = [
-    { to: `${base}/menu/ingredients`, label: "Ingredients" },
-    { to: `${base}/menu/items`, label: "Items" },
-    { to: `${base}/menu/builder`, label: "Builder" },
+    { to: `${base}/menu/ingredients`, label: "Ингредиенты" },
+    { to: `${base}/menu/items`, label: "Блюда и рецептуры" },
+    { to: `${base}/menu/builder`, label: "Цены и маржа" },
   ];
 
   return (

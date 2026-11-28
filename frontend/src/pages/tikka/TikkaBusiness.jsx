@@ -4,7 +4,7 @@ import {Link,NavLink,Outlet} from 'react-router-dom';
 import {ArrowLeft} from 'lucide-react';
 import {TIKKA_BUSINESS_BASE as base} from '../../utils/donasNavigation';
 
-const sections=[['business-concept','Концепция'],['product-bible','Bible'],['product-lab','Рецептуры R&D'],['menu','Ингредиенты и блюда'],['inventory','Склад'],['finance','Финансы']];
+const sections=[['business-concept','Концепция'],['product-bible',"Библия"],['product-lab',"Разработка рецептур"],['menu','Ингредиенты и блюда'],['inventory','Склад'],['finance','Финансы']];
 export default function TikkaBusiness(){
   const shell=useRef(null);
   useEffect(()=>{const viewport=window.visualViewport;const update=()=>shell.current?.style.setProperty('--tk-visual-height',`${Math.round(viewport?.height||window.innerHeight)}px`);update();viewport?.addEventListener('resize',update);window.addEventListener('resize',update);return()=>{viewport?.removeEventListener('resize',update);window.removeEventListener('resize',update);};},[]);

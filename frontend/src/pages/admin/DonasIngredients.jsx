@@ -89,7 +89,7 @@ export default function DonasIngredients() {
   function warnIfPackSizeZero(packSize, name) {
     const ps = toNum(packSize);
     if (!ps || ps <= 0) {
-      tWarn(`Pack size = 0 у "${name || "ингредиента"}" — COGS может считаться неверно`);
+      tWarn(`Размер упаковки не задан у «${name || "ингредиента"}» — себестоимость может рассчитываться неверно.`);
       return true;
     }
     return false;
@@ -217,7 +217,7 @@ export default function DonasIngredients() {
       });
     } catch {
       setImpactResult(null);
-      tWarn("COGS / маржа: отчёт не построился");
+      tWarn("Не удалось построить отчёт по себестоимости и марже.");
     } finally {
       setImpactLoading(false);
     }
@@ -320,7 +320,7 @@ export default function DonasIngredients() {
     <div className="max-w-6xl mx-auto space-y-6">
       <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
         <div>
-          <h1 className="text-2xl font-bold">Dona’s Dosas — Ingredients</h1>
+          <h1 className="text-2xl font-bold">Dona’s Dosas — Ингредиенты</h1>
           <p className="text-sm text-gray-600">
             База ингредиентов (упаковка, цена, единица измерения) — используется в рецептах.
           </p>
@@ -343,7 +343,7 @@ export default function DonasIngredients() {
         <form onSubmit={createIngredient} className="grid grid-cols-1 md:grid-cols-6 gap-3">
           <input
             className="border rounded-xl px-3 py-2 md:col-span-2"
-            placeholder="Название (например: Rice flour)"
+            placeholder="Название, например рисовая мука"
             value={form.name}
             onChange={(e) => setForm((s) => ({ ...s, name: e.target.value }))}
           />
@@ -353,21 +353,21 @@ export default function DonasIngredients() {
             value={form.unit}
             onChange={(e) => setForm((s) => ({ ...s, unit: e.target.value }))}
           >
-            <option value="g">g</option>
-            <option value="ml">ml</option>
-            <option value="pcs">pcs</option>
+            <option value="g">г</option>
+            <option value="ml">мл</option>
+            <option value="pcs">шт.</option>
           </select>
 
-          <input aria-label="g ml pcs"
+          <input aria-label="г, мл или шт."
             className="border rounded-xl px-3 py-2"
-            placeholder="Pack size"
+            placeholder="Размер упаковки"
             value={form.pack_size}
             onChange={(e) => setForm((s) => ({ ...s, pack_size: e.target.value }))}
           />
 
           <input
             className="border rounded-xl px-3 py-2"
-            placeholder="Pack price (UZS)"
+            placeholder="Цена упаковки, сум"
             value={form.pack_price}
             onChange={(e) => setForm((s) => ({ ...s, pack_price: e.target.value }))}
           />
@@ -448,7 +448,7 @@ export default function DonasIngredients() {
                     <Link
                       to={cogsLink(x.menu_item_id)}
                       className="underline hover:opacity-80"
-                      title="Открыть в Recipe/COGS"
+                      title="Открыть рецептуру и себестоимость"
                     >
                       #{x.menu_item_id} — <b>{x.name}</b>
                     </Link>
@@ -474,7 +474,7 @@ export default function DonasIngredients() {
                   </div>
 
                   <div className="whitespace-nowrap">
-                    маржа: <b>{Math.round(toNum(x.margin) * 10) / 10}%</b> • COGS:{" "}
+                    маржа: <b>{Math.round(toNum(x.margin) * 10) / 10}%</b> • Себестоимость:{" "}
                     <b>{fmt(x.cogs)}</b> • цена: <b>{fmt(x.price)}</b>
                   </div>
                 </div>
@@ -506,11 +506,11 @@ export default function DonasIngredients() {
             <thead role="rowgroup" className="bg-gray-50 text-gray-700">
               <tr role="row">
                 <th role="columnheader" scope="col" className="text-left px-4 py-2">Название</th>
-                <th role="columnheader" scope="col" className="text-left px-4 py-2">Unit</th>
-                <th role="columnheader" scope="col" className="text-right px-4 py-2">Pack size</th>
-                <th role="columnheader" scope="col" className="text-right px-4 py-2">Pack price</th>
-                <th role="columnheader" scope="col" className="text-left px-4 py-2">Supplier</th>
-                <th role="columnheader" scope="col" className="text-left px-4 py-2">Notes</th>
+                <th role="columnheader" scope="col" className="text-left px-4 py-2">Единица</th>
+                <th role="columnheader" scope="col" className="text-right px-4 py-2">Размер упаковки</th>
+                <th role="columnheader" scope="col" className="text-right px-4 py-2">Цена упаковки</th>
+                <th role="columnheader" scope="col" className="text-left px-4 py-2">Поставщик</th>
+                <th role="columnheader" scope="col" className="text-left px-4 py-2">Примечание</th>
                 <th role="columnheader" scope="col" className="text-right px-4 py-2">Действия</th>
               </tr>
             </thead>
@@ -542,13 +542,13 @@ export default function DonasIngredients() {
                           {it.name}{" "}
                           {archived && (
                             <span className="ml-2 text-xs bg-gray-100 border px-2 py-0.5 rounded-full">
-                              archived
+                              В архиве
                             </span>
                           )}
                           {/* 🟡 визуальный хинт если pack_size = 0 */}
                           {toNum(it.pack_size) <= 0 && (
                             <span className="ml-2 text-xs bg-yellow-50 border border-yellow-200 px-2 py-0.5 rounded-full text-yellow-800">
-                              pack size = 0
+                              Размер упаковки не задан
                             </span>
                           )}
                         </div>
@@ -562,9 +562,9 @@ export default function DonasIngredients() {
                           value={editForm?.unit ?? "g"}
                           onChange={(e) => setEditForm((s) => ({ ...s, unit: e.target.value }))}
                         >
-                          <option value="g">g</option>
-                          <option value="ml">ml</option>
-                          <option value="pcs">pcs</option>
+                          <option value="g">г</option>
+                          <option value="ml">мл</option>
+                          <option value="pcs">шт.</option>
                         </select>
                       ) : (
                         it.unit || "—"
@@ -626,14 +626,14 @@ export default function DonasIngredients() {
                             type="submit"
                             className="px-3 py-1.5 rounded-xl bg-black text-white hover:opacity-90"
                           >
-                            Save
+                            Сохранить
                           </button>
                           <button
                             type="button"
                             onClick={cancelEdit}
                             className="px-3 py-1.5 rounded-xl border hover:bg-gray-50"
                           >
-                            Cancel
+                            Отмена
                           </button>
                         </form>
                       ) : (
@@ -642,14 +642,14 @@ export default function DonasIngredients() {
                             onClick={() => startEdit(it.id)}
                             className="px-3 py-1.5 rounded-xl border hover:bg-gray-50"
                           >
-                            Edit
+                            Редактировать
                           </button>
                           {!archived && (
                             <button
                               onClick={() => archive(it.id)}
                               className="px-3 py-1.5 rounded-xl border border-red-200 text-red-700 hover:bg-red-50"
                             >
-                              Archive
+                              В архив
                             </button>
                           )}
                         </div>
@@ -664,7 +664,7 @@ export default function DonasIngredients() {
       </div>
 
       <div className="text-xs text-gray-500">
-        Unit: g/ml/pcs. Pack size/price нужны для расчёта себестоимости (COGS) по рецепту.
+        Единицы: г, мл или шт. Размер и цена упаковки нужны для расчёта себестоимости по рецептуре.
       </div>
     </div>
   );

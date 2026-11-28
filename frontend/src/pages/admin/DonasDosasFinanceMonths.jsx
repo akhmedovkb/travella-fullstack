@@ -1,3 +1,4 @@
+import {donasLabel} from '../../utils/donasLabels';
 // frontend/src/pages/admin/DonasDosasFinanceMonths.jsx
 
 import { useEffect, useMemo, useState } from "react";
@@ -172,7 +173,7 @@ export default function DonasDosasFinanceMonths() {
       const arr = Array.isArray(m) ? m : Array.isArray(m?.months) ? m.months : [];
       setRows(arr);
     } catch (e) {
-      setErr(e?.data?.error || e?.message || "Failed to load months");
+      setErr(e?.data?.error || e?.message || "Не удалось загрузить месяцы");
     } finally {
       setLoading(false);
     }
@@ -200,11 +201,11 @@ export default function DonasDosasFinanceMonths() {
       setSaving(true);
       setErr("");
       await apiPost("/api/admin/donas/finance/months/sync", {});
-      setOk("Sync ✅ диапазон месяцев обновлён.");
+      setOk("Итоги по месяцам обновлены ✅");
       setTimeout(() => setOk(""), 2000);
       await load();
     } catch (e) {
-      setErr(e?.data?.error || e?.message || "Failed to sync months");
+      setErr(e?.data?.error || e?.message || "Не удалось собрать итоги");
     } finally {
       setSaving(false);
     }
@@ -216,10 +217,10 @@ export default function DonasDosasFinanceMonths() {
       setErr("");
       const name = `donas_finance_months_${new Date().toISOString().slice(0, 10)}.csv`;
       await downloadCsv("/api/admin/donas/finance/months/export.csv", name);
-      setOk("Export CSV ✅");
+      setOk("Таблица скачана ✅");
       setTimeout(() => setOk(""), 1500);
     } catch (e) {
-      setErr(e?.message || "Failed to export CSV");
+      setErr(e?.message || "Не удалось скачать таблицу");
     } finally {
       setExporting(false);
     }
@@ -237,10 +238,10 @@ export default function DonasDosasFinanceMonths() {
           : `/api/admin/donas/finance/audit/export.csv?limit=${encodeURIComponent(auditLimit)}`;
       const name = `donas_finance_audit_${new Date().toISOString().slice(0, 10)}.csv`;
       await downloadCsv(q, name);
-      setOk("Export audit ✅");
+      setOk("История скачана ✅");
       setTimeout(() => setOk(""), 1500);
     } catch (e) {
-      setErr(e?.message || "Failed to export audit");
+      setErr(e?.message || "Не удалось скачать историю");
     } finally {
       setExporting(false);
     }
@@ -256,7 +257,7 @@ export default function DonasDosasFinanceMonths() {
       // бэк в текущем контроллере возвращает array, не {items}
       setAuditItems(Array.isArray(r) ? r : Array.isArray(r?.items) ? r.items : []);
     } catch (e) {
-      setAuditErr(e?.data?.error || e?.message || "Failed to load audit");
+      setAuditErr(e?.data?.error || e?.message || "Не удалось загрузить историю");
     } finally {
       setAuditLoading(false);
     }
@@ -273,7 +274,7 @@ export default function DonasDosasFinanceMonths() {
       );
       setAuditItems(Array.isArray(r) ? r : Array.isArray(r?.items) ? r.items : []);
     } catch (e) {
-      setAuditErr(e?.data?.error || e?.message || "Failed to load month audit");
+      setAuditErr(e?.data?.error || e?.message || "Не удалось загрузить историю месяца");
     } finally {
       setAuditLoading(false);
     }
@@ -288,7 +289,7 @@ export default function DonasDosasFinanceMonths() {
 
   async function addMonth() {
     if (!newMonth || !/^\d{4}-\d{2}$/.test(newMonth)) {
-      setErr("Введите месяц в формате YYYY-MM");
+      setErr("Введите месяц в формате ГГГГ-ММ, например 2026-11.");
       return;
     }
     try {
@@ -306,7 +307,7 @@ export default function DonasDosasFinanceMonths() {
       setTimeout(() => setOk(""), 2000);
       await load();
     } catch (e) {
-      setErr(e?.data?.error || e?.message || "Failed to add month");
+      setErr(e?.data?.error || e?.message || "Не удалось добавить месяц");
     } finally {
       setSaving(false);
     }
@@ -346,12 +347,12 @@ export default function DonasDosasFinanceMonths() {
 
     // locked — read-only
     if (isLocked(draft.notes)) {
-      setErr("Locked месяц read-only. Сначала Unlock, либо используй Re-snapshot.");
+      setErr("Закрытый месяц доступен только для просмотра. Откройте его для правок или пересчитайте итоги.");
       return;
     }
 
     if (String(draft.notes || "").toLowerCase().includes("#locked")) {
-      setErr("Нельзя добавлять #locked руками. Используй Lock кнопку.");
+      setErr("Чтобы закрыть месяц, используйте кнопку «Закрыть месяц», а не служебную отметку в примечании.");
       return;
     }
 
@@ -369,7 +370,7 @@ export default function DonasDosasFinanceMonths() {
       setTimeout(() => setOk(""), 1500);
       await load();
     } catch (e) {
-      setErr(e?.data?.error || e?.message || "Failed to save month");
+      setErr(e?.data?.error || e?.message || "Не удалось сохранить месяц");
     } finally {
       setSaving(false);
     }
@@ -381,12 +382,12 @@ export default function DonasDosasFinanceMonths() {
       setSaving(true);
       setErr("");
       await apiPost(`/api/admin/donas/finance/months/${editYm}/lock`, {});
-      setOk("Locked ✅ Снепшот сохранён.");
+      setOk("Месяц закрыт, итоги зафиксированы ✅");
       setTimeout(() => setOk(""), 1500);
       await load();
       stopEdit();
     } catch (e) {
-      setErr(e?.data?.error || e?.message || "Failed to lock month");
+      setErr(e?.data?.error || e?.message || "Не удалось закрыть месяц");
     } finally {
       setSaving(false);
     }
@@ -400,12 +401,12 @@ export default function DonasDosasFinanceMonths() {
       const r = await apiPost(`/api/admin/donas/finance/months/${editYm}/lock-up-to`, {});
       // ✅ бэк возвращает { locked: N }
       const cnt = r?.locked ?? r?.lockedCount ?? 0;
-      setOk(`Lock ≤ ✅ locked месяцев: ${cnt}`);
+      setOk(`Месяцев закрыто ✅: ${cnt}`);
       setTimeout(() => setOk(""), 1500);
       await load();
       stopEdit();
     } catch (e) {
-      setErr(e?.data?.error || e?.message || "Failed to lock months up to selected");
+      setErr(e?.data?.error || e?.message || "Не удалось закрыть период");
     } finally {
       setSaving(false);
     }
@@ -417,12 +418,12 @@ export default function DonasDosasFinanceMonths() {
       setSaving(true);
       setErr("");
       await apiPost(`/api/admin/donas/finance/months/${editYm}/unlock`, {});
-      setOk("Unlocked ✅ Теперь месяц снова auto.");
+      setOk("Месяц открыт для правок и автоматического обновления ✅");
       setTimeout(() => setOk(""), 1500);
       await load();
       stopEdit();
     } catch (e) {
-      setErr(e?.data?.error || e?.message || "Failed to unlock month");
+      setErr(e?.data?.error || e?.message || "Не удалось открыть месяц для правок");
     } finally {
       setSaving(false);
     }
@@ -434,12 +435,12 @@ export default function DonasDosasFinanceMonths() {
       setSaving(true);
       setErr("");
       await apiPost(`/api/admin/donas/finance/months/${editYm}/resnapshot`, {});
-      setOk("Re-snapshot ✅ обновлено по Purchases/Sales.");
+      setOk("Итоги пересчитаны по закупкам и продажам ✅");
       setTimeout(() => setOk(""), 1500);
       await load();
       stopEdit();
     } catch (e) {
-      setErr(e?.data?.error || e?.message || "Failed to resnapshot month");
+      setErr(e?.data?.error || e?.message || "Не удалось пересчитать месяц");
     } finally {
       setSaving(false);
     }
@@ -453,12 +454,12 @@ export default function DonasDosasFinanceMonths() {
       setErr("");
       const r = await apiPost(`/api/admin/donas/finance/months/${editYm}/resnapshot-up-to`, {});
       const cnt = r?.updatedCount ?? r?.updated ?? 0;
-      setOk(`Re-snapshot ≤ ✅ обновлено locked месяцев: ${cnt}`);
+      setOk(`Закрытых месяцев пересчитано ✅: ${cnt}`);
       setTimeout(() => setOk(""), 1500);
       await load();
       stopEdit();
     } catch (e) {
-      setErr(e?.data?.error || e?.message || "Failed to bulk resnapshot");
+      setErr(e?.data?.error || e?.message || "Не удалось пересчитать период");
     } finally {
       setSaving(false);
     }
@@ -474,7 +475,7 @@ export default function DonasDosasFinanceMonths() {
       );
       setPreview(r || null);
     } catch (e) {
-      setErr(e?.data?.error || e?.message || "Failed to load lock preview");
+      setErr(e?.data?.error || e?.message || "Не удалось подготовить проверку закрытия");
     } finally {
       setPreviewLoading(false);
     }
@@ -490,7 +491,7 @@ export default function DonasDosasFinanceMonths() {
       );
       setPreview(r || null);
     } catch (e) {
-      setErr(e?.data?.error || e?.message || "Failed to load resnapshot preview");
+      setErr(e?.data?.error || e?.message || "Не удалось подготовить проверку пересчёта");
     } finally {
       setPreviewLoading(false);
     }
@@ -527,27 +528,27 @@ export default function DonasDosasFinanceMonths() {
 
   // ✅ tooltips for table headers (red rectangle #1)
   const TT = {
-    revenue: "Revenue — выручка за месяц. Автоматически считается из Sales (sum revenue_total).",
-    cogs: "COGS — себестоимость проданного. Автоматически считается из Sales (sum cogs_total).",
-    opex: "OPEX — операционные расходы. Автоматически считается из Purchases (type=OPEX).",
-    capex: "CAPEX — капитальные расходы. Автоматически считается из Purchases (type=CAPEX).",
-    loan: "Loan — выплаты по займу/кредиту за месяц. Вводится вручную (loan_paid).",
-    cf: "CF (Cash Flow) = Revenue − COGS − OPEX − CAPEX − Loan.",
+    revenue: "Выручка за месяц автоматически суммируется по продажам.",
+    cogs: "Себестоимость проданного автоматически суммируется по продажам.",
+    opex: "Текущие расходы автоматически суммируются по соответствующим закупкам.",
+    capex: "Капитальные расходы автоматически суммируются по соответствующим закупкам.",
+    loan: "Выплаты по кредиту за месяц вводятся вручную.",
+    cf: "Денежный поток = выручка − себестоимость − текущие расходы − капитальные расходы − выплаты по кредиту.",
     cashEnd:
-      "Cash end — остаток на конец месяца. Считается цепочкой: cash_end(prev_month) + CF.",
+      "Остаток на конец месяца = остаток предыдущего месяца плюс денежный поток текущего.",
     diff:
-      "Diff (O/C) — индикатор расхождений/контроля. O: diff по OPEX, C: diff по CAPEX (если backend отдаёт _diff).",
+      "Отклонения по текущим и капитальным расходам, если для них доступна проверка.",
     notes:
-      "Notes — комментарий к месяцу. Если содержит #locked — месяц закрыт (snapshot) и редактирование/пересчёт ограничены.",
+      "Примечание к месяцу. У закрытого месяца итоги зафиксированы, а правки и пересчёт ограничены.",
   };
 
   return (
     <div className="max-w-6xl mx-auto space-y-4">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold">Dona’s Dosas — Months</h1>
+          <h1 className="text-xl font-semibold">Dona’s Dosas — Месяцы</h1>
           <p className="text-sm text-gray-600">
-            План/факт по месяцам и цепочка cash_end (валюта: {currency})
+            Итоги по месяцам и остаток денег (валюта: {currency})
           </p>
         </div>
 
@@ -557,9 +558,9 @@ export default function DonasDosasFinanceMonths() {
             className="px-3 py-2 rounded-lg border bg-white hover:bg-gray-50"
             onClick={syncFromPurchases}
             disabled={loading || saving}
-            title="Sync: создаёт/обновляет месяцы по данным Sales + Purchases и пересчитывает цепочку cash_end."
+            title="Создаёт и обновляет месяцы по продажам и закупкам, затем пересчитывает остатки денег."
           >
-            Sync
+            Собрать итоги
           </button>
 
           <button
@@ -567,9 +568,9 @@ export default function DonasDosasFinanceMonths() {
             className="px-3 py-2 rounded-lg border bg-white hover:bg-gray-50 disabled:opacity-50"
             onClick={exportMonthsCsv}
             disabled={loading || saving || exporting}
-            title="Экспорт CSV по месяцам (revenue/cogs/opex/capex/loan/cash_end + notes)."
+            title="Скачать таблицу месяцев: выручка, себестоимость, расходы, выплаты по кредиту, остаток денег и примечания."
           >
-            {exporting ? "Export…" : "Export CSV"}
+            {exporting ? "Подготовка файла…" : "Скачать CSV"}
           </button>
 
           <button
@@ -580,9 +581,9 @@ export default function DonasDosasFinanceMonths() {
             ].join(" ")}
             onClick={() => setAuditOpen((v) => !v)}
             disabled={loading || saving}
-            title="Audit: журнал изменений (lock/unlock/update/resnapshot/sync)."
+            title="История правок, закрытия и открытия месяцев, пересчёта и обновления итогов."
           >
-            Audit
+            История изменений
           </button>
 
           <button
@@ -615,12 +616,12 @@ export default function DonasDosasFinanceMonths() {
       <div className="border rounded-2xl bg-white p-4 space-y-3">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div className="text-sm text-gray-600">
-            Auto: <b>Revenue/COGS</b> из Sales, <b>OPEX/CAPEX</b> из Purchases. Snapshot: #locked.
+            Автоматически: <b>Выручка и себестоимость</b> из продаж, <b>Текущие и капитальные расходы</b> из закупок. Закрытые месяцы сохраняют зафиксированные итоги.
           </div>
 
           <div className="flex items-center gap-2">
             <label className="text-xs text-gray-600">
-              <div className="mb-1">Add month (YYYY-MM)</div>
+              <div className="mb-1">Добавить месяц (ГГГГ-ММ)</div>
               <div className="flex items-center gap-2">
                 <input
                   className="border rounded-lg px-3 py-2 bg-white"
@@ -628,16 +629,16 @@ export default function DonasDosasFinanceMonths() {
                   onChange={(e) => setNewMonth(e.target.value)}
                   placeholder="2026-01"
                   disabled={saving}
-                  title="Добавляет месяц в справочник (без ручного ввода revenue/cogs/opex/capex — они подтянутся автоматически)."
+                  title="Добавляет месяц. Выручка, себестоимость и расходы подставляются автоматически."
                 />
                 <button
                   type="button"
                   className="px-3 py-2 rounded-lg bg-black text-white hover:bg-gray-900 disabled:opacity-50"
                   onClick={addMonth}
                   disabled={saving}
-                  title="Создать пустой месяц. Затем Sync/Resnapshot подтянет суммы и пересчитает cash_end."
+                  title="Создать месяц. Затем можно собрать или пересчитать итоги по продажам и закупкам."
                 >
-                  Add
+                  Добавить
                 </button>
               </div>
             </label>
@@ -648,36 +649,36 @@ export default function DonasDosasFinanceMonths() {
           <table role="table" data-mobile-cards="true" className="min-w-[1100px] w-full text-sm">
             <thead role="rowgroup" className="bg-gray-50 text-gray-600">
               <tr role="row">
-                <th role="columnheader" scope="col" className="text-left px-3 py-2" title="Месяц в формате YYYY-MM">
-                  Month
+                <th role="columnheader" scope="col" className="text-left px-3 py-2" title="Месяц в формате ГГГГ-ММ">
+                  Месяц
                 </th>
 
                 <th role="columnheader" scope="col" className="text-right px-3 py-2" title={TT.revenue}>
-                  Revenue
+                  Выручка
                 </th>
                 <th role="columnheader" scope="col" className="text-right px-3 py-2" title={TT.cogs}>
-                  COGS
+                  Себестоимость
                 </th>
                 <th role="columnheader" scope="col" className="text-right px-3 py-2" title={TT.opex}>
-                  OPEX
+                  Текущие расходы
                 </th>
                 <th role="columnheader" scope="col" className="text-right px-3 py-2" title={TT.capex}>
-                  CAPEX
+                  Капитальные расходы
                 </th>
                 <th role="columnheader" scope="col" className="text-right px-3 py-2" title={TT.loan}>
-                  Loan
+                  Выплаты по кредиту
                 </th>
                 <th role="columnheader" scope="col" className="text-right px-3 py-2" title={TT.cf}>
-                  CF
+                  Денежный поток
                 </th>
                 <th role="columnheader" scope="col" className="text-right px-3 py-2" title={TT.cashEnd}>
-                  Cash end
+                  Остаток на конец месяца
                 </th>
                 <th role="columnheader" scope="col" className="text-left px-3 py-2" title={TT.diff}>
-                  Diff (O/C)
+                  Отклонения по расходам
                 </th>
                 <th role="columnheader" scope="col" className="text-left px-3 py-2" title={TT.notes}>
-                  Notes
+                  Примечание
                 </th>
               </tr>
             </thead>
@@ -697,7 +698,7 @@ export default function DonasDosasFinanceMonths() {
                       locked ? "bg-gray-50/40" : "",
                     ].join(" ")}
                     onClick={() => startEdit(r)}
-                    title="Клик: открыть редактирование и действия (lock/unlock/resnapshot)."
+                    title="Открыть правки, закрытие месяца и пересчёт итогов."
                   >
                     <td role="cell" data-label="Месяц" className="px-3 py-2 font-medium">
                       <div className="flex items-center gap-2">
@@ -705,39 +706,39 @@ export default function DonasDosasFinanceMonths() {
                         {locked && (
                           <span
                             className="text-[10px] px-2 py-0.5 rounded-full border bg-white"
-                            title="Месяц закрыт (notes содержит #locked)."
+                            title="Месяц закрыт: итоги зафиксированы."
                           >
-                            locked
+                            Закрыт
                           </span>
                         )}
                       </div>
                     </td>
                     <td role="cell" data-label="Выручка" className="px-3 py-2 text-right">{money(r.revenue)}</td>
                     <td role="cell" data-label="Себестоимость" className="px-3 py-2 text-right">{money(r.cogs)}</td>
-                    <td role="cell" data-label="OPEX" className="px-3 py-2 text-right">{money(r.opex)}</td>
-                    <td role="cell" data-label="CAPEX" className="px-3 py-2 text-right">{money(r.capex)}</td>
+                    <td role="cell" data-label="Текущие расходы" className="px-3 py-2 text-right">{money(r.opex)}</td>
+                    <td role="cell" data-label="Капитальные расходы" className="px-3 py-2 text-right">{money(r.capex)}</td>
                     <td role="cell" data-label="Выплаты по кредиту" className="px-3 py-2 text-right">{money(r.loan_paid)}</td>
                     <td role="cell" data-label="Денежный поток" className="px-3 py-2 text-right">{money(r._calc?.cf)}</td>
                     <td role="cell" data-label="Остаток денег" className="px-3 py-2 text-right font-semibold">{money(r.cash_end)}</td>
-                    <td role="cell" data-label="Отклонения OPEX / CAPEX" className="px-3 py-2">
+                    <td role="cell" data-label="Отклонения по расходам" className="px-3 py-2">
                       <div className="flex items-center gap-2">
                         <span
                           className={[
                             "text-[11px] px-2 py-0.5 rounded-full border",
                             diffBadgeClass(dO),
                           ].join(" ")}
-                          title="Diff O: разница/контроль по OPEX (если backend отдаёт _diff.opex)."
+                          title="Проверка отклонений по текущим расходам."
                         >
-                          O {dO === 0 ? "0" : (dO > 0 ? "+" : "") + money(dO)}
+                          Текущие {dO === 0 ? "0" : (dO > 0 ? "+" : "") + money(dO)}
                         </span>
                         <span
                           className={[
                             "text-[11px] px-2 py-0.5 rounded-full border",
                             diffBadgeClass(dC),
                           ].join(" ")}
-                          title="Diff C: разница/контроль по CAPEX (если backend отдаёт _diff.capex)."
+                          title="Проверка отклонений по капитальным расходам."
                         >
-                          C {dC === 0 ? "0" : (dC > 0 ? "+" : "") + money(dC)}
+                          Капитальные {dC === 0 ? "0" : (dC > 0 ? "+" : "") + money(dC)}
                         </span>
                       </div>
                     </td>
@@ -751,7 +752,7 @@ export default function DonasDosasFinanceMonths() {
               {loading && (
                 <tr role="row">
                   <td role="cell" colSpan={10} className="px-3 py-6 text-center text-gray-500">
-                    Loading…
+                    Загрузка…
                   </td>
                 </tr>
               )}
@@ -759,7 +760,7 @@ export default function DonasDosasFinanceMonths() {
               {!loading && viewRows.length === 0 && (
                 <tr role="row">
                   <td role="cell" colSpan={10} className="px-3 py-6 text-center text-gray-500">
-                    Нет месяцев. Добавь первый месяц сверху или нажми Sync.
+                    Месяцев пока нет. Добавьте месяц или нажмите «Собрать итоги».
                   </td>
                 </tr>
               )}
@@ -773,9 +774,9 @@ export default function DonasDosasFinanceMonths() {
           <div className="border rounded-2xl bg-white p-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <div className="text-sm font-semibold">Audit log</div>
+                <div className="text-sm font-semibold">История изменений</div>
                 <div className="text-xs text-gray-500">
-                  {auditMode === "month" && editYm ? `Month: ${editYm}` : "All months"}
+                  {auditMode === "month" && editYm ? `Месяц: ${editYm}` : "Все месяцы"}
                 </div>
               </div>
 
@@ -784,23 +785,23 @@ export default function DonasDosasFinanceMonths() {
                   className="border rounded-lg px-2 py-2 text-sm bg-white"
                   value={auditMode}
                   onChange={(e) => setAuditMode(e.target.value)}
-                  title="Показывать audit по всем месяцам или только по выбранному."
+                  title="Показать историю всех месяцев или только выбранного."
                 >
-                  <option value="all">All</option>
+                  <option value="all">Все</option>
                   <option value="month" disabled={!editYm}>
-                    Selected month
+                    Выбранный месяц
                   </option>
                 </select>
 
-                <input aria-label="All Selected month"
+                <input aria-label="Все или выбранный месяц"
                   className="border rounded-lg px-2 py-2 text-sm bg-white w-24"
                   value={auditLimit}
                   onChange={(e) =>
                     setAuditLimit(Math.min(500, Math.max(1, Number(e.target.value || 200))))
                   }
                   inputMode="numeric"
-                  placeholder="limit"
-                  title="Сколько строк audit загружать (макс 500)."
+                  placeholder="Количество записей"
+                  title="Количество записей истории, не более 500."
                 />
 
                 <button
@@ -810,9 +811,9 @@ export default function DonasDosasFinanceMonths() {
                     auditMode === "month" && editYm ? loadAuditForMonth(editYm) : loadAuditAll()
                   }
                   disabled={auditLoading}
-                  title="Обновить audit."
+                  title="Обновить историю изменений."
                 >
-                  {auditLoading ? "Loading…" : "Refresh"}
+                  {auditLoading ? "Загрузка…" : "Обновить данные"}
                 </button>
 
                 <button
@@ -820,9 +821,9 @@ export default function DonasDosasFinanceMonths() {
                   className="px-3 py-2 rounded-lg border bg-white hover:bg-gray-50 disabled:opacity-50"
                   onClick={exportAuditCsv}
                   disabled={exporting}
-                  title="Экспорт audit в CSV."
+                  title="Скачать историю изменений в CSV."
                 >
-                  Export audit CSV
+                  Скачать историю (CSV)
                 </button>
               </div>
             </div>
@@ -837,11 +838,11 @@ export default function DonasDosasFinanceMonths() {
               <table role="table" data-mobile-cards="true" className="min-w-[900px] w-full text-sm">
                 <thead role="rowgroup" className="bg-gray-50 text-gray-600">
                   <tr role="row">
-                    <th role="columnheader" scope="col" className="text-left px-3 py-2">Time</th>
-                    <th role="columnheader" scope="col" className="text-left px-3 py-2">Action</th>
-                    <th role="columnheader" scope="col" className="text-left px-3 py-2">Month</th>
-                    <th role="columnheader" scope="col" className="text-left px-3 py-2">Actor</th>
-                    <th role="columnheader" scope="col" className="text-left px-3 py-2">Diff</th>
+                    <th role="columnheader" scope="col" className="text-left px-3 py-2">Время</th>
+                    <th role="columnheader" scope="col" className="text-left px-3 py-2">Действие</th>
+                    <th role="columnheader" scope="col" className="text-left px-3 py-2">Месяц</th>
+                    <th role="columnheader" scope="col" className="text-left px-3 py-2">Автор</th>
+                    <th role="columnheader" scope="col" className="text-left px-3 py-2">Изменения</th>
                   </tr>
                 </thead>
                 <tbody role="rowgroup">
@@ -855,11 +856,11 @@ export default function DonasDosasFinanceMonths() {
                             .replace("T", " ")
                             .slice(0, 19)}
                         </td>
-                        <td role="cell" data-label="Действия" className="px-3 py-2 font-medium">{it.action || "-"}</td>
+                        <td role="cell" data-label="Действия" className="px-3 py-2 font-medium">{donasLabel(it.action || "-")}</td>
                         <td role="cell" data-label="Месяц" className="px-3 py-2">{it.ym || it.month || ""}</td>
                         <td role="cell" data-label="Автор" className="px-3 py-2 text-xs text-gray-600">{actor || "-"}</td>
                         <td role="cell" data-label="Изменения" className="px-3 py-2 text-xs">
-                          {diffKeys.length ? diffKeys.join(", ") : "-"}
+                          {diffKeys.length ? diffKeys.map(donasLabel).join(", ") : "-"}
                         </td>
                       </tr>
                     );
@@ -867,7 +868,7 @@ export default function DonasDosasFinanceMonths() {
                   {!auditItems.length && (
                     <tr role="row">
                       <td role="cell" colSpan={5} className="px-3 py-6 text-center text-gray-500">
-                        No audit rows.
+                        Изменений пока нет.
                       </td>
                     </tr>
                   )}
@@ -881,11 +882,11 @@ export default function DonasDosasFinanceMonths() {
           <div className="border rounded-2xl p-4 space-y-4 bg-white">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
-                <div className="text-sm font-semibold">Edit month: {editYm}</div>
+                <div className="text-sm font-semibold">Редактирование месяца: {editYm}</div>
                 <div className="text-xs text-gray-500">
                   {draftLocked
-                    ? "Locked месяц нельзя менять через Save. Unlock или Re-snapshot."
-                    : "Editable: loan_paid, notes. Revenue/COGS auto из Sales. OPEX/CAPEX auto из Purchases."}
+                    ? "Закрытый месяц нельзя изменить обычным сохранением. Откройте его для правок или пересчитайте итоги."
+                    : "Можно изменить выплату по кредиту и примечание. Выручка и себестоимость берутся из продаж, расходы — из закупок."}
                 </div>
               </div>
 
@@ -899,9 +900,9 @@ export default function DonasDosasFinanceMonths() {
                     loadLockPreview("single");
                   }}
                   disabled={saving || previewLoading}
-                  title="Preview Lock: покажет, что произойдёт при Lock month (обычно добавится #locked). Ничего не меняет в базе."
+                  title="Показывает результат закрытия месяца без изменения данных."
                 >
-                  {previewLoading && previewScope === "single" ? "Preview…" : "Preview Lock"}
+                  {previewLoading && previewScope === "single" ? "Подготовка…" : "Проверить закрытие месяца"}
                 </button>
 
                 <button
@@ -912,9 +913,9 @@ export default function DonasDosasFinanceMonths() {
                     loadLockPreview("upto");
                   }}
                   disabled={saving || previewLoading}
-                  title="Preview Lock ≤: покажет список месяцев, которые будут закрыты при Lock all ≤ (все месяцы до выбранного включительно). Без изменений в базе."
+                  title="Показывает месяцы, которые будут закрыты до выбранного включительно. Данные не меняются."
                 >
-                  {previewLoading && previewScope === "upto" ? "Preview…" : "Preview Lock ≤"}
+                  {previewLoading && previewScope === "upto" ? "Подготовка…" : "Проверить закрытие периода"}
                 </button>
 
                 <button
@@ -922,9 +923,9 @@ export default function DonasDosasFinanceMonths() {
                   className="px-3 py-2 rounded-lg border bg-white hover:bg-gray-50"
                   onClick={loadResnapshotPreview}
                   disabled={saving || previewLoading}
-                  title="Preview Re-snapshot ≤: покажет, какие месяцы попадут в пересчёт из Sales+Purchases при Re-snapshot ≤. Без изменений в базе."
+                  title="Показывает месяцы, которые будут пересчитаны по продажам и закупкам. Данные не меняются."
                 >
-                  {previewLoading ? "Preview…" : "Preview Re-snapshot ≤"}
+                  {previewLoading ? "Подготовка…" : "Проверить пересчёт периода"}
                 </button>
 
                 <div className="w-px h-6 bg-gray-200 mx-1" />
@@ -936,9 +937,9 @@ export default function DonasDosasFinanceMonths() {
                       className="px-3 py-2 rounded-lg border bg-white hover:bg-gray-50"
                       onClick={resnapshotMonth}
                       disabled={saving}
-                      title="Re-snapshot: пересчитать агрегаты месяца из Sales+Purchases и пересчитать цепочку cash_end дальше (если месяц не locked)."
+                      title="Пересчитывает итоги месяца по продажам и закупкам, затем обновляет последующие остатки денег."
                     >
-                      Re-snapshot
+                      Пересчитать итоги
                     </button>
 
                     <button
@@ -946,10 +947,10 @@ export default function DonasDosasFinanceMonths() {
                       className="px-3 py-2 rounded-lg border bg-white hover:bg-gray-50"
                       onClick={resnapshotUpTo}
                       disabled={saving}
-                      title="Re-snapshot ≤: пересчитать месяцы ≤ выбранного (обычно используется для закрытых периодов/пакетного пересчёта)."
+                      title="Пересчитывает итоги всех месяцев до выбранного включительно."
                     >
-                      Re-snapshot ≤
-                      <div className="text-[11px] text-gray-400">locked only</div>
+                      Пересчитать до этого месяца
+                      <div className="text-[11px] text-gray-400">Только для закрытого месяца</div>
                     </button>
 
                     <button
@@ -957,9 +958,9 @@ export default function DonasDosasFinanceMonths() {
                       className="px-3 py-2 rounded-lg border bg-white hover:bg-gray-50"
                       onClick={unlockMonth}
                       disabled={saving}
-                      title="Unlock month: снять #locked и вернуть авто-режим (после этого можно сохранить loan_paid/notes и делать resnapshot)."
+                      title="Разрешает правки и автоматическое обновление месяца. После этого можно изменить выплату по кредиту, примечание и пересчитать итоги."
                     >
-                      Unlock month
+                      Открыть для правок
                     </button>
                   </>
                 ) : (
@@ -969,9 +970,9 @@ export default function DonasDosasFinanceMonths() {
                       className="px-3 py-2 rounded-lg border bg-white hover:bg-gray-50"
                       onClick={lockMonth}
                       disabled={saving}
-                      title="Lock month: закрыть месяц (добавить #locked). Месяц становится снепшотом и не должен меняться автоматически."
+                      title="Закрывает месяц и фиксирует его итоги. Автоматическое обновление закрытого месяца ограничено."
                     >
-                      Lock month
+                      Закрыть месяц
                     </button>
 
                     <button
@@ -979,9 +980,9 @@ export default function DonasDosasFinanceMonths() {
                       className="px-3 py-2 rounded-lg border bg-white hover:bg-gray-50"
                       onClick={lockUpTo}
                       disabled={saving}
-                      title="Lock all ≤: закрыть все месяцы до выбранного включительно (массовое закрытие периода)."
+                      title="Закрывает все месяцы до выбранного включительно."
                     >
-                      Lock all ≤
+                      Закрыть до этого месяца
                     </button>
                   </>
                 )}
@@ -990,7 +991,7 @@ export default function DonasDosasFinanceMonths() {
 
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
               <label className="text-xs text-gray-600" title={TT.revenue}>
-                <div className="mb-1">Revenue (auto from Sales)</div>
+                <div className="mb-1">Выручка (из продаж)</div>
                 <input
                   className="w-full border rounded-lg px-3 py-2 bg-white"
                   value={draft.revenue}
@@ -999,12 +1000,12 @@ export default function DonasDosasFinanceMonths() {
               </label>
 
               <label className="text-xs text-gray-600" title={TT.cogs}>
-                <div className="mb-1">COGS (auto from Sales)</div>
+                <div className="mb-1">Себестоимость (из продаж)</div>
                 <input className="w-full border rounded-lg px-3 py-2 bg-white" value={draft.cogs} disabled />
               </label>
 
               <label className="text-xs text-gray-600" title={TT.loan}>
-                <div className="mb-1">Loan paid</div>
+                <div className="mb-1">Выплачено по кредиту</div>
                 <input
                   className="w-full border rounded-lg px-3 py-2 bg-white"
                   value={draft.loan_paid}
@@ -1016,7 +1017,7 @@ export default function DonasDosasFinanceMonths() {
               </label>
 
               <label className="text-xs text-gray-600" title={TT.opex}>
-                <div className="mb-1">OPEX (computed)</div>
+                <div className="mb-1">Текущие расходы (расчётные)</div>
                 <input
                   className="w-full border rounded-lg px-3 py-2 bg-white"
                   value={draft.opex}
@@ -1025,7 +1026,7 @@ export default function DonasDosasFinanceMonths() {
               </label>
 
               <label className="text-xs text-gray-600" title={TT.capex}>
-                <div className="mb-1">CAPEX (computed)</div>
+                <div className="mb-1">Капитальные расходы (расчётные)</div>
                 <input
                   className="w-full border rounded-lg px-3 py-2 bg-white"
                   value={draft.capex}
@@ -1034,7 +1035,7 @@ export default function DonasDosasFinanceMonths() {
               </label>
 
               <label className="text-xs text-gray-600" title={TT.cashEnd}>
-                <div className="mb-1">Cash end (computed / snapshot)</div>
+                <div className="mb-1">Остаток денег (расчётный)</div>
                 <input
                   className="w-full border rounded-lg px-3 py-2 bg-white"
                   value={draft.cash_end}
@@ -1043,13 +1044,13 @@ export default function DonasDosasFinanceMonths() {
               </label>
 
               <label className="text-xs text-gray-600 col-span-2 md:col-span-3" title={TT.notes}>
-                <div className="mb-1">Notes</div>
+                <div className="mb-1">Примечание</div>
                 <input
                   className="w-full border rounded-lg px-3 py-2 bg-white"
                   value={draft.notes}
                   onChange={(e) => setDraft((d) => ({ ...d, notes: e.target.value }))}
                   disabled={saving || draftLocked}
-                  placeholder="комментарий (без #locked)"
+                  placeholder="Примечание к месяцу"
                 />
               </label>
             </div>
@@ -1072,8 +1073,8 @@ export default function DonasDosasFinanceMonths() {
                 disabled={saving || draftLocked}
                 title={
                   draftLocked
-                    ? "Месяц закрыт (#locked) — сохранять нельзя. Сначала Unlock или Re-snapshot."
-                    : "Сохранить loan_paid и notes (Revenue/COGS/OPEX/CAPEX не редактируются вручную)."
+                    ? "Месяц закрыт. Для сохранения откройте его для правок или пересчитайте итоги."
+                    : "Сохранить выплату по кредиту и примечание. Автоматические итоги не меняются вручную."
                 }
               >
                 {saving ? "Сохраняю…" : "Сохранить"}
@@ -1085,7 +1086,7 @@ export default function DonasDosasFinanceMonths() {
         {/* preview вывод (если есть) оставляем как есть — у тебя ниже по файлу */}
         {preview && (
           <div className="mt-3 p-3 rounded-xl border bg-gray-50 text-sm text-gray-700">
-            <div className="font-semibold mb-1">Preview</div>
+            <div className="font-semibold mb-1">Предпросмотр</div>
             <pre className="text-xs whitespace-pre-wrap">{JSON.stringify(preview, null, 2)}</pre>
           </div>
         )}
