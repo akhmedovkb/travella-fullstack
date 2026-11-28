@@ -155,7 +155,7 @@ app.use(express.json({ limit: "10mb" }));
 app.use(express.urlencoded({ extended: true }));
 const activityAudit = activityAuditMiddleware();
 // OIDC request queries may contain one-time codes; keep them out of generic activity logs.
-app.use((req, res, next) => req.path.startsWith('/api/sso/') ? next() : activityAudit(req, res, next));
+app.use((req, res, next) => req.path.startsWith('/api/sso/') || req.path.startsWith('/api/tikka/') ? next() : activityAudit(req, res, next));
 
 // ✅ static для /api (в т.ч. /api/telegram/placeholder/*.png если нужно отдавать файлы из public)
 app.use("/api", express.static(path.join(__dirname, "public")));
@@ -1017,6 +1017,7 @@ app.use("/api/admin", adminJobsRoutes);
 /** ===================== Donas Dosas ===================== */
 app.use("/api/admin/donas/knowledge", require("./routes/adminDonasKnowledgeRoutes"));
 app.use("/api/admin/donas/rd", require("./routes/adminDonasRdRoutes"));
+app.use("/api/tikka", require("./routes/donasMobileRoutes"));
 app.use("/api/admin/donas", adminDonasShiftRoutes);
 app.use("/api/admin/donas", adminDonasPurchasesRoutes);
 app.use("/api/admin/donas", adminDonasRecipeRoutes);

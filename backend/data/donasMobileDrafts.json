@@ -1,0 +1,8 @@
+[
+  {"key":"tikka-stick","title":"Tikka Stick","description":"Chicken Tikka на шпажке, фирменный соус и красный лук.","category":"Tikka","portion":"130 г — целевой вес","price":19000},
+  {"key":"tikka-roll","title":"Tikka Roll","description":"Курица Tikka, слоёная paratha, маринованный лук, овощи и фирменный соус.","category":"Роллы","portion":"300 г — целевой вес","price":35000},
+  {"key":"tikka-rice-bowl","title":"Tikka Rice Bowl","description":"Курица Tikka с рисом, свежими овощами и соусом.","category":"Боулы","portion":"380 г — целевой вес","price":45000},
+  {"key":"tikka-box","title":"Tikka Box","description":"Курица Tikka, лепёшка, овощи и фирменный соус.","category":"Боксы","portion":"340 г — целевой вес","price":49000},
+  {"key":"tikka-mix","title":"Tikka Mix","description":"Четыре вкуса Tikka, лепёшка, овощи и соусы для знакомства с меню.","category":"Боксы","portion":"440 г — целевой вес","price":59000},
+  {"key":"tikka-family","title":"Tikka Family","description":"Большой набор Tikka, лепёшек, овощей и соусов для компании.","category":"Боксы","portion":"1110 г — целевой вес","price":139000}
+]

@@ -19,7 +19,7 @@ export function SeoHead() {
   const location = useLocation(); const { i18n } = useTranslation();
   const lang = String(i18n.resolvedLanguage || 'ru').split('-')[0];
   useEffect(() => {
-    if (/^\/services\/\d+/.test(location.pathname)) return;
+    if (/^\/(?:services\/\d+|tikka(?:\/|$))/.test(location.pathname)) return;
     const meta = metadata(location.pathname, lang);
     meta.indexable = meta.indexable && (staticPages.includes(location.pathname) || publicShell(location.pathname)) && ![...new URLSearchParams(location.search).keys()].some(key => !/^utm_|^(gclid|fbclid)$/.test(key));
     if (!meta.indexable) meta.languages = [];

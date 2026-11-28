@@ -134,6 +134,7 @@ function send(payload) {
 }
 
 export function trackActivity(eventName, extra = {}) {
+  if (/^\/(?:ru\/|uz\/|en\/)?tikka(?:\/|$)/.test(window.location.pathname)) return;
   const actor = getActor();
   send({
     eventType: extra.eventType || "event",

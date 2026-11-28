@@ -208,11 +208,26 @@ function AdminRoute({ children }) {
   }
 }
 
+const TikkaApp = lazy(() => import('./pages/tikka/TikkaApp').then(m=>({default:m.TikkaApp})));
+const TikkaPrivacy = lazy(() => import('./pages/tikka/TikkaApp').then(m=>({default:m.Privacy})));
+const TikkaNotFound = lazy(() => import('./pages/tikka/TikkaApp').then(m=>({default:m.TikkaNotFound})));
+const TikkaMenu = lazy(() => import('./pages/tikka/TikkaCustomer').then(m=>({default:m.Menu})));
+const TikkaCart = lazy(() => import('./pages/tikka/TikkaCustomer').then(m=>({default:m.Cart})));
+const TikkaOrders = lazy(() => import('./pages/tikka/TikkaCustomer').then(m=>({default:m.Orders})));
+const TikkaOrder = lazy(() => import('./pages/tikka/TikkaCustomer').then(m=>({default:m.Order})));
+const TikkaStaffShell = lazy(() => import('./pages/tikka/TikkaStaff').then(m=>({default:m.StaffShell})));
+const TikkaStaffOrders = lazy(() => import('./pages/tikka/TikkaStaff').then(m=>({default:m.StaffOrders})));
+const TikkaStaffMenu = lazy(() => import('./pages/tikka/TikkaStaff').then(m=>({default:m.StaffMenu})));
+const TikkaStaffPoint = lazy(() => import('./pages/tikka/TikkaStaff').then(m=>({default:m.StaffPoint})));
+const TikkaStaffTeam = lazy(() => import('./pages/tikka/TikkaStaff').then(m=>({default:m.StaffTeam})));
+const TikkaStaffBusiness = lazy(() => import('./pages/tikka/TikkaStaff').then(m=>({default:m.StaffBusiness})));
+function RouteAwareHeader(){const {pathname}=useLocation();return /^\/tikka(?:\/|$)/.test(pathname)?null:<Header/>;}
+function RouteAwareMain({children}){const {pathname}=useLocation();return <main className={/^\/tikka(?:\/|$)/.test(pathname)?'flex-1':'flex-1 p-4'}>{children}</main>;}
 function RouteAwareFooter() {
   const { pathname } = useLocation();
   const isPublicProviderProfile = /^\/(?:profile\/)?provider\/\d+\/?$/.test(pathname);
 
-  return isPublicProviderProfile ? null : <Footer />;
+  return isPublicProviderProfile || /^\/tikka(?:\/|$)/.test(pathname) ? null : <Footer />;
 }
 
 export default function App() {
@@ -229,10 +244,13 @@ export default function App() {
       <SeoHead />
       <ToastMount />
       <div className="min-h-screen bg-gray-100 flex flex-col">
-        <Header />
-        <main className="flex-1 p-4">
+        <RouteAwareHeader />
+        <RouteAwareMain>
           <React.Suspense fallback={<div className="py-12 text-center text-sm text-gray-500">{t("app_audit.loading")}</div>}>
           <Routes>
+<Route path="/tikka" element={<TikkaApp/>}>
+<Route index element={<TikkaMenu/>}/><Route path="cart" element={<TikkaCart/>}/><Route path="orders" element={<TikkaOrders/>}/><Route path="orders/:orderId" element={<TikkaOrder/>}/><Route path="privacy" element={<TikkaPrivacy/>}/>
+<Route path="manage" element={<TikkaStaffShell/>}><Route index element={<TikkaStaffOrders/>}/><Route path="menu" element={<TikkaStaffMenu/>}/><Route path="point" element={<TikkaStaffPoint/>}/><Route path="team" element={<TikkaStaffTeam/>}/><Route path="business" element={<TikkaStaffBusiness/>}/><Route path="*" element={<TikkaNotFound/>}/></Route><Route path="*" element={<TikkaNotFound/>}/></Route>
             {/* --- Главная: сразу MARKETPLACE --- */}
             <Route path="/" element={<Marketplace />} />
             <Route path="/community" element={<Community />} />
@@ -799,7 +817,7 @@ export default function App() {
 
           </Routes>
           </React.Suspense>
-        </main>
+        </RouteAwareMain>
         <RouteAwareFooter />
       </div>
       <LeadModal

@@ -20,16 +20,24 @@ function sendHtml(res,{status=200,lang='ru',page='/',item=null,items=[],indexabl
  source=source.replace('</head>',head+'</head>').replace('<div id="root"></div>','<div id="root">'+body+'</div>');
  res.status(status).setHeader('Content-Type','text/html; charset=utf-8');res.setHeader('Content-Language',lang);res.setHeader('X-Robots-Tag',meta.indexable?'index, follow':'noindex, follow');res.setHeader('Cache-Control',status===200?'public, max-age=0, s-maxage=60, stale-while-revalidate=120':'no-store');if(status===503)res.setHeader('Retry-After','60');res.send(source);
 }
+function sendTikkaHtml(res, page){
+ const title='DONA’S TIKKA · Indian Fire Grill';
+ let source=htmlTemplate().replace(/<html\s+lang="[^"]*"/,'<html lang="ru"').replace(/<title>[\s\S]*?<\/title>/,'');
+ source=source.replace('</head>', '<title>'+title+'</title><meta name="description" content="DONA’S TIKKA. Четыре мира индийского вкуса. Готовимся к открытию в Ташкенте."><meta name="robots" content="noindex, nofollow"><link rel="manifest" href="/tikka/manifest.webmanifest"><link rel="apple-touch-icon" href="/tikka/icon-192.png"><meta name="theme-color" content="#1e211d"></head>');
+ source=source.replace('<div id="root"></div>','<div id="root"><main style="min-height:100vh;background:#f6f2e8;color:#1e211d;padding:48px 24px;font-family:system-ui"><strong>DONA’S TIKKA</strong><p>Indian Fire Grill</p><p>Открываем приложение…</p></main></div>');
+ res.status(knownSpa(page)?200:404).setHeader('Content-Type','text/html; charset=utf-8');res.setHeader('Cache-Control','no-store');res.setHeader('X-Robots-Tag','noindex, nofollow');res.send(source);
+}
 export default async function handler(req,res){
  let requested=String(req.query.path||new URL(req.url,SITE).pathname||'/');if(!requested.startsWith('/'))requested='/'+requested;
  if(requested.includes('..')||requested.length>2048)return sendHtml(res,{status:404,indexable:false,error:'notFound'});
  const params=new URLSearchParams();for(const[k,v]of Object.entries(req.query||{}))if(k!=='path')for(const value of Array.isArray(v)?v:[v])params.append(k,String(value));
  const suffix=params.size?'?'+params.toString():'';
  if(String(req.headers.host||'').split(':')[0]==='www.travella.uz')return redirect(res,SITE+requested+suffix);
+ if(/^\/tikka(?:\/|$)/.test(requested))return sendTikkaHtml(res,requested);
  if(requested.endsWith('/')&&requested!=='/')return redirect(res,requested.slice(0,-1)+suffix);
  try{
   if(requested==='/robots.txt'){
-   const rules=['User-agent: *',...['admin','dashboard','client','login','register','donas-dosas'].flatMap(section=>['','/ru','/uz','/en'].map(prefix=>'Disallow: '+prefix+'/'+section)), 'Disallow: /api/admin/','Disallow: /api/telegram/','', 'Sitemap: '+SITE+'/sitemap.xml'];
+   const rules=['User-agent: *',...['admin','dashboard','client','login','register','donas-dosas','tikka'].flatMap(section=>['','/ru','/uz','/en'].map(prefix=>'Disallow: '+prefix+'/'+section)), 'Disallow: /api/admin/','Disallow: /api/telegram/','', 'Sitemap: '+SITE+'/sitemap.xml'];
    return res.status(200).setHeader('Content-Type','text/plain; charset=utf-8').setHeader('Cache-Control','public, max-age=300').send(rules.join('\n')+'\n');
   }
   if(requested==='/sitemap.xml'){
