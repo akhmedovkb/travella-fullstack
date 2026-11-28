@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { apiGet, apiPost } from '../../api';
 import './DonasKnowledge.css';
+import DonasBibleLinks from './DonasBibleLinks';
 
 const statuses = { draft: 'Draft', rd: 'R&D', approved: 'Approved' };
 const base = '/admin/donas-dosas';
@@ -172,6 +173,7 @@ export default function DonasKnowledge({ kind }) {
             <StatusSelect label="Статус раздела" value={section.status} disabled={busy} onChange={status => changeSection({ status })} />
             <label className="dk-field">Содержание (текст, заголовки и таблицы Markdown)<textarea rows={18} maxLength={30000} value={section.content} disabled={busy} onChange={e => changeSection({ content: e.target.value })} /></label>
           </> : <><div className="dk-meta"><span className={`dk-badge dk-${section.status}`}>{statuses[section.status]}</span></div><h2>{section.title}</h2><Content text={section.content} /></>}
+          {kind === 'product-bible' ? <DonasBibleLinks documentId={shown.document_id} revision={shown.revision} sectionKey={section.key} disabled={dirty} /> : null}
         </section> : null}
         {!past && !locked && dirty ? <section className="dk-card dk-save"><label className="dk-field">Что изменилось?<input maxLength={1000} value={form.change_note} disabled={busy} onChange={e => change({ change_note: e.target.value })} placeholder="Кратко опишите решение для истории версий" /></label>
           {form.status === 'approved' && form.sections.some(s => s.status !== 'approved') ? <p>Для утверждения документа сначала утвердите каждый раздел.</p> : null}
