@@ -1,8 +1,18 @@
 /* Scoped to /tikka/. Never cache API, contacts, credentials or order submissions. */
-const CACHE='donas-tikka-static-v1';
+const CACHE='donas-tikka-static-__TIKKA_RELEASE__';
 const OFFLINE='/tikka/offline.html';
 self.addEventListener('install',event=>{event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll([OFFLINE,'/tikka/icon-192.png','/tikka/icon-512.png'])));self.skipWaiting();});
-self.addEventListener('activate',event=>{event.waitUntil((async()=>{for(const key of await caches.keys())if(key.startsWith('donas-tikka-static-')&&key!==CACHE)await caches.delete(key);await self.clients.claim();})());});
+self.addEventListener('activate',event=>{event.waitUntil((async()=>{
+ const old=(await caches.keys()).filter(key=>key.startsWith('donas-tikka-static-')&&key!==CACHE);
+ for(const key of old)await caches.delete(key);
+ await self.clients.claim();
+ // Upgrade old installed shells only on a read-only landing page. Never reload editors.
+ if(old.length)for(const client of await self.clients.matchAll({type:'window'})){
+  const url=new URL(client.url);
+  // Do not await navigation here: its fetch waits for this activation to finish.
+  if(url.origin===self.location.origin&&url.pathname.replace(/\/$/,'')==='/tikka/manage/business')client.navigate(client.url).catch(()=>{});
+ }
+})());});
 self.addEventListener('fetch',event=>{
  const request=event.request,url=new URL(request.url);
  if(request.method!=='GET'||url.origin!==self.location.origin||request.headers.has('authorization')||url.pathname.startsWith('/api/'))return;

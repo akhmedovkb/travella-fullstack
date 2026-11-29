@@ -1,6 +1,8 @@
 // frontend/vite.config.js
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
+import {readFileSync} from "node:fs";
+const tikkaRelease=Date.now().toString(36);
 
 export default defineConfig({
   build: {
@@ -22,7 +24,12 @@ export default defineConfig({
       },
     },
   },
-  plugins: [react()],
+  plugins: [react(),{
+    name:'tikka-release-worker',
+    generateBundle(){
+      this.emitFile({type:'asset',fileName:'tikka/sw.js',source:readFileSync(new URL('./public/tikka/sw.js',import.meta.url),'utf8').replace('__TIKKA_RELEASE__',tikkaRelease)});
+    },
+  }],
   server: {
     proxy: {
       "/api": {
