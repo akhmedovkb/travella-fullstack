@@ -13,6 +13,11 @@ export function StaffShell(){
   const {pathname}=useLocation();
   async function session(){if(!staffToken()){setStaff(null);setLoading(false);return;}try{const r=await staffApi('/session');setStaff(r.staff);setError('');}catch(e){setStaff(null);if(e.status!==401)setError(e.message);}finally{setLoading(false);}}
   useEffect(()=>{session();const interval=setInterval(()=>{if(document.visibilityState==='visible')session();},30000);const focus=()=>session();window.addEventListener('focus',focus);return()=>{clearInterval(interval);window.removeEventListener('focus',focus);};},[]);
+  useEffect(()=>{
+    const expired=()=>{setStaff(null);setError('Сессия завершилась. Войдите снова, чтобы продолжить.');};
+    window.addEventListener('tikka:session-expired',expired);
+    return()=>window.removeEventListener('tikka:session-expired',expired);
+  },[]);
   async function login(e){e.preventDefault();setBusy(true);setError('');try{
     const response=await fetch('/api/providers/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:email.trim().toLowerCase(),password}),credentials:'same-origin'});const data=await response.json();
     if(!response.ok||!data.token)throw new Error(data.message||"Проверьте почту и пароль");

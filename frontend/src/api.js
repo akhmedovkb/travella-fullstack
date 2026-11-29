@@ -129,6 +129,9 @@ async function handle(res) {
     data = null;
   }
   if (!res.ok) {
+    if(res.status===401&&typeof window!=='undefined'&&isTikkaBusinessPath(window.location.pathname)){
+      window.dispatchEvent(new Event('tikka:session-expired'));
+    }
     const message = formatApiError(data?.message || data?.error || data) || res.statusText || `HTTP ${res.status}`;
     const err = new Error(message);
     err.status = res.status;

@@ -4,6 +4,7 @@ import {ArrowLeft,ArrowRight,Check,ChefHat,Flame,Home,LockKeyhole,ShoppingBag,Wi
 import {api,CART,read,write} from './tikkaApi';
 import './tikka.css';
 import {useTikkaUpdate} from './useTikkaUpdate';
+import {useTikkaBusinessNavigation} from '../../utils/donasNavigation';
 const Context=createContext(null);
 export const useTikka=()=>useContext(Context);
 export function Mark(){return <span className="tk-mark" aria-hidden="true"><Flame strokeWidth={2.4}/></span>;}
@@ -12,6 +13,7 @@ export function Notice({children,error=false}){return <div className={error?'tk-
 export function Empty({title,children,icon:Icon=ShoppingBag}){return <div className="tk-empty"><span className="tk-empty-icon"><Icon/></span><h2>{title}</h2><p>{children}</p></div>;}
 export function Sheet({title,children,onClose}){const dialog=useRef();useEffect(()=>{const node=dialog.current;node.showModal();const handle=e=>{e.preventDefault();onClose();};node.addEventListener('cancel',handle);return()=>{node.removeEventListener('cancel',handle);node.close();};},[]);return <dialog ref={dialog} className="tk-sheet" aria-label={title} onClick={e=>{if(e.target===e.currentTarget)onClose();}}><div className="tk-sheet-head"><h2>{title}</h2><button type="button" className="tk-icon-button" aria-label="Закрыть" onClick={onClose}><X/></button></div>{children}</dialog>;}
 export function TikkaApp(){
+  useTikkaBusinessNavigation();
   const update=useTikkaUpdate();
   const [catalog,setCatalog]=useState(null),[error,setError]=useState(''),[loading,setLoading]=useState(true);
   const [cart,setCart]=useState(()=>{const saved=read(CART,[]);return(Array.isArray(saved)?saved:[]).filter(r=>r&&typeof r.key==='string'&&typeof r.product_id==='string'&&Number.isInteger(r.quantity)&&r.quantity>0&&r.quantity<=20&&r.selected&&typeof r.selected==='object'&&!Array.isArray(r.selected)&&Object.values(r.selected).every(v=>Array.isArray(v)&&v.every(k=>typeof k==='string'))).slice(0,30);});
