@@ -5,7 +5,7 @@ test('public field whitelist never includes colleague price, contacts or proof',
 test('pagination advances past filtered rows',async()=>{const pool={query:async(sql)=>sql.includes('MAX(id)')?{rows:[{id:125}]}:{rows:[{...row,id:124,status:'draft'},{...row,id:125}]}};const result=await createSeoPublicServices(pool).list({limit:2});assert.equal(result.nextCursor,125);assert.equal(result.items.length,1);});
 
 test('provider SEO data contains identity and approved offers, never contacts or drafts',async()=>{
- const pool={query:async sql=>sql.includes('FROM providers')?{rows:[{id:53,name:'Different Supplier',type:'guide',location:{city:'Tashkent'},languages:[{code:'en'}],phone:'PRIVATE_PHONE',email:'PRIVATE_EMAIL',social:'PRIVATE_SOCIAL'}]}:{rows:[row,{...row,id:124,status:'draft'}]}};
+ const pool={query:async sql=>sql.startsWith('SELECT id,name')?{rows:[{id:53,name:'Different Supplier',type:'guide',location:{city:'Tashkent'},languages:[{code:'en'}],phone:'PRIVATE_PHONE',email:'PRIVATE_EMAIL',social:'PRIVATE_SOCIAL'}]}:{rows:[row,{...row,id:124,status:'draft'}]}};
  const item=await createSeoPublicServices(pool).provider(53);
  assert.equal(item.name,'Different Supplier');assert.equal(item.location,'Tashkent');assert.deepEqual(item.languages,['en']);assert.equal(item.services.length,1);
  assert.doesNotMatch(JSON.stringify(item),/PRIVATE_|4010|private|proof/);
@@ -14,4 +14,22 @@ test('provider SEO data contains identity and approved offers, never contacts or
 test('excursion SEO retains public characteristics and redacts contact and internal program lines',()=>{
  const item=publicService({...row,category:'author_tour',details:{...row.details,location:'Tashkent',duration:'1 day',guideLanguage:'English',program:'Old city walk\nTelegram @private\nNetto 4010 USD\nVisit the museum'}});
  assert.equal(item.location,'Tashkent');assert.equal(item.duration,'1 day');assert.equal(item.guideLanguage,'English');assert.match(item.program,/Old city walk/);assert.match(item.program,/Visit the museum/);assert.doesNotMatch(item.program,/private|4010|Telegram|Netto/);
+});
+
+test('public pricing calculates tourist supplements without leaking colleague prices or assuming a total',()=>{
+ const d={...row.details,priceBasis:'total',pricePeriod:'full',surchargesStatus:'known',adt:2,chd:1,surcharges:[{name:'Transfer',amount:20,currency:'USD',required:true,basis:'total',period:'once'},{name:'Excursion',amount:50,currency:'USD',required:false,basis:'total',period:'once'}]};
+ const item=publicService({...row,provider_id:53,provider_name:'Public Supplier',details:d});
+ assert.equal(item.total,4200);assert.equal(item.adults,2);assert.equal(item.children,1);assert.equal(item.providerId,53);assert.equal(item.providerName,'Public Supplier');assert.equal(item.surcharges.length,2);assert.doesNotMatch(JSON.stringify(item),/4010|netPrice|proof|secret|private/);
+ assert.equal(publicService({...row,details:{...d,surcharges:[{...d.surcharges[0],currency:'EUR'}]}}).total,null);
+ assert.equal(publicService({...row,details:{...d,surchargesStatus:'unknown'}}).total,null);
+ assert.equal(publicService({...row,details:{...d,pricePeriod:'night'}}).total,29280);
+ for(const status of ['none','unknown'])assert.equal(publicService({...row,details:{...d,galaDinner:{status}}}).gala,null);
+ assert.equal(publicService({...row,details:{...d,galaDinner:{status:'mandatory',adultPrice:100,currency:'USD'}}}).total,null);
+});
+
+test('hotel nightly and flight full-trip prices use only explicit public units',()=>{
+ const base={...row.details,priceBasis:'room',pricePeriod:'night',grossPrice:'100',surchargesStatus:'none',roomCategory:'Deluxe',food:'BB'};
+ const hotel=publicService({...row,category:'refused_hotel',details:base});assert.equal(hotel.total,700);assert.equal(hotel.food,'BB');
+ const flight=publicService({...row,category:'refused_flight',details:{...base,priceBasis:'person',pricePeriod:'full'}});assert.equal(flight.total,100);
+ assert.equal(publicService({...row,category:'refused_flight',details:base}).total,null);
 });

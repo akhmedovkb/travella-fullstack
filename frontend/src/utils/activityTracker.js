@@ -1,3 +1,4 @@
+import {seoEventPayload,seoChannel} from './seoEvents';
 // frontend/src/utils/activityTracker.js
 
 import { apiPost } from "../api";
@@ -97,6 +98,11 @@ function inferEventName(el) {
   if (text.includes("сохранить")) return "click_save";
   if (text.includes("удалить")) return "click_delete";
   if (text.includes("архив")) return "click_archive";
+  const ids=extractIds(el);
+  if(ids.serviceId||ids.providerId){
+    if(/^tel:/i.test(href))return 'seo_contact_phone';
+    if(/^https:\/\/t\.me\//i.test(href))return 'seo_contact_telegram';
+  }
   if (href) return "link_click";
   return "click";
 }
@@ -135,6 +141,16 @@ function send(payload) {
 
 export function trackActivity(eventName, extra = {}) {
   if (/^\/(?:ru\/|uz\/|en\/)?tikka(?:\/|$)/.test(window.location.pathname)) return;
+  let channel='direct';
+  if(eventName.startsWith('seo_')){try{channel=sessionStorage.getItem('travella:seo_channel')||seoChannel(document.referrer);sessionStorage.setItem('travella:seo_channel',channel);}catch{channel=seoChannel(document.referrer);}}
+  const seo=seoEventPayload(eventName,{...extra,meta:{language:document.documentElement.lang,channel,...extra.meta}},window.location.pathname);
+  if(seo){
+    seo.sessionId=getSessionId();
+    // Only event name, public IDs, language and pathname; no contacts, query strings or form data.
+    try{fetch('/api/activity/track',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(seo),keepalive:true}).catch(()=>{});}catch{}
+    try{if(typeof window.gtag==='function')window.gtag('event',eventName,{service_id:seo.serviceId,provider_id:seo.providerId,language:seo.meta.language,channel:seo.meta.channel});}catch{}
+    return;
+  }
   const actor = getActor();
   send({
     eventType: extra.eventType || "event",

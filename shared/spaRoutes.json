@@ -74,6 +74,7 @@
   "/dashboard/tour-packages",
   "/dashboard/tour-packages/:id",
   "/dashboard/tour-packages/:id/document/:kind",
+  "/destinations/:destination",
   "/donas-dosas/finance",
   "/donas-dosas/investor",
   "/hotels",

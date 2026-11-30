@@ -541,13 +541,13 @@ export default function Header() {
             </button>
               <Link
                 to="/"
-                className="mr-4 flex shrink-0 items-center transition-all duration-200 hover:opacity-90"
+                className="mr-0 flex shrink-0 items-center transition-all sm:mr-4 duration-200 hover:opacity-90"
                 aria-label="Travella Home"
               >
                 <img
                   src="/logo-travella-dark.png"
                   alt="Travella"
-                  className="h-11 w-auto object-contain"
+                  className="h-8 w-auto object-contain sm:h-11"
                   loading="eager"
                 />
               </Link>

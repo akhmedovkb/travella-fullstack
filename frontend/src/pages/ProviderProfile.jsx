@@ -3,6 +3,10 @@ import React, { useEffect, useMemo, useState } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
 import { apiGet } from "../api";
 import { useTranslation } from "react-i18next";
+import PublicOfferLinks from '../components/PublicOfferLinks';
+import usePublicOffers from '../hooks/usePublicOffers';
+import {offerCopy} from '../../../shared/offerPresentation';
+import {trackActivity} from '../utils/activityTracker';
 import RatingStars from "../components/RatingStars";
 import ReviewForm from "../components/ReviewForm";
 import { getProviderReviews, addProviderReview } from "../api/reviews";
@@ -196,9 +200,10 @@ const getLangLabel = (code, uiLang = "en") => {
   return LANGUAGE_OPTIONS.find(o => o.value === c)?.label || c;
 };
 
-const getLevelLabel = (lvl) => {
+const getLevelLabel = (lvl,uiLang="en") => {
   const v = normalizeLevel(lvl);
-  return LEVEL_OPTIONS.find(o => o.value === v)?.label || (lvl ? String(lvl).toUpperCase() : "");
+  const labels={ru:{basic:'A2 · Базовый',intermediate:'B1/B2 · Средний',advanced:'C1/C2 · Продвинутый',native:'Родной'},uz:{basic:'A2 · Boshlang‘ich',intermediate:'B1/B2 · O‘rta',advanced:'C1/C2 · Yuqori',native:'Ona tili'}};
+  return labels[uiLang]?.[v]||LEVEL_OPTIONS.find(o=>o.value===v)?.label||(lvl?String(lvl).toUpperCase():'');
 };
 
 
@@ -306,6 +311,9 @@ export default function ProviderProfile() {
   const [params] = useSearchParams();
   const pid = Number(id);
   const { t, i18n } = useTranslation();
+  const uiLang=(i18n.resolvedLanguage||'ru').split('-')[0];
+  const p=offerCopy(uiLang).profile;
+  const publicOffers=usePublicOffers(pid);
   const serviceIdParam = params.get("service");
   const serviceId = serviceIdParam ? Number(serviceIdParam) : null;
 
@@ -608,9 +616,9 @@ arr = arr
   };
 
   useEffect(() => {
-    if (canBook) loadCalendar();
+    if (canBook && activeTab === "availability") loadCalendar();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [canBook, pid]);
+  }, [canBook, pid, activeTab]);
 
  const toggleDay = (day) => {
   // не даём выбрать прошлое
@@ -650,6 +658,7 @@ arr = arr
       if (serviceId) payload.service_id = serviceId;
 
       const { data } = await axios.post(`${API_BASE}/api/bookings`, payload, { headers });
+      trackActivity('seo_booking_submit',{providerId:pid,serviceId,meta:{language:uiLang}});
       tSuccess(t("booking.sent", { defaultValue: "Заявка на бронирование отправлена" }));
       setModalOpen(false);
       setSelectedYMD([]);
@@ -672,44 +681,45 @@ arr = arr
     );
   }
 
-  if (!prov) return <div className="mx-auto max-w-5xl p-4"><div className="rounded-xl border border-slate-200 bg-white p-8 text-center shadow-sm"><h1 className="text-xl font-bold text-slate-950">Поставщик не найден</h1><p className="mt-2 text-sm text-slate-500">Проверьте ссылку или вернитесь в каталог.</p><a href="/" className="mt-4 inline-flex rounded-lg bg-slate-950 px-4 py-2 text-sm font-bold text-white">В каталог</a></div></div>;
+  if (!prov) return <div className="mx-auto max-w-5xl p-4"><div className="rounded-xl border border-slate-200 bg-white p-8 text-center shadow-sm"><h1 className="text-xl font-bold text-slate-950">{p.notFound}</h1><p className="mt-2 text-sm text-slate-500">{p.notFoundHint}</p><a href={'/'+uiLang} className="mt-4 inline-flex rounded-lg bg-slate-950 px-4 py-2 text-sm font-bold text-white">{p.catalog}</a></div></div>;
 
   const regionLabel = formatRegion(details.region);
   const telegram = telegramContact(details.telegram);
-  const tabs = [["profile", "О профиле"], ["reviews", `Отзывы (${reviewsAgg.count || 0})`], ...(canBook ? [["availability", "Свободные даты"]] : [])];
+  const tabs = [["profile",p.aboutTab],["reviews",`${p.reviews} (${reviewsAgg.count||0})`],...(canBook?[["availability",p.availability]]:[])];
 
   return (
-    <div className="mx-auto w-full max-w-6xl space-y-3 px-3 py-3 sm:px-4">
+    <div data-provider-id={pid} className="mx-auto w-full max-w-6xl space-y-3 break-words px-3 py-3 sm:px-4">
       <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
         <div className="flex min-w-0 flex-col gap-4 sm:flex-row sm:items-center">
-          <div className="h-24 w-24 shrink-0 overflow-hidden rounded-lg bg-slate-100 ring-1 ring-slate-200">{details.logo ? <img src={details.logo} alt={details.name || ""} className="h-full w-full object-cover" /> : <div className="flex h-full items-center justify-center text-sm font-semibold text-slate-400">Нет фото</div>}</div>
-          <div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-x-3 gap-y-1"><h1 className="truncate text-xl font-black text-slate-950">{details.name || "Поставщик"}</h1><div className="flex items-center gap-2 text-sm text-slate-500"><RatingStars value={reviewsAgg.avg} size={16} /><span className="font-bold text-slate-700">{(reviewsAgg.avg || 0).toFixed(1)}</span><span>· {t("reviews.count", { count: reviewsAgg.count || 0 })}</span></div></div>
+          <div className="h-24 w-24 shrink-0 overflow-hidden rounded-lg bg-slate-100 ring-1 ring-slate-200">{details.logo ? <img src={details.logo} alt={details.name || ""} className="h-full w-full object-cover" /> : <div className="flex h-full items-center justify-center text-sm font-semibold text-slate-400">{p.noPhoto}</div>}</div>
+          <div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-x-3 gap-y-1"><h1 className="break-words text-xl font-bold text-slate-950">{details.name || p.supplier}</h1><div className="flex items-center gap-2 text-sm text-slate-500"><RatingStars value={reviewsAgg.avg} size={16} /><span className="font-bold text-slate-700">{(reviewsAgg.avg || 0).toFixed(1)}</span><span>· {t("reviews.count", { count: reviewsAgg.count || 0 })}</span></div></div>
             <div className="mt-2 flex flex-wrap gap-2 text-sm">{details.type ? <span className="rounded-md bg-slate-100 px-2.5 py-1 font-semibold text-slate-700">{providerTypeLabel(details.type, t)}</span> : null}{regionLabel ? <span className="rounded-md bg-slate-100 px-2.5 py-1 font-semibold text-slate-700">{regionLabel}</span> : null}{details.address ? <span className="rounded-md bg-slate-100 px-2.5 py-1 font-semibold text-slate-700">{details.address}</span> : null}</div>
           </div>
         </div>
       </section>
-      <nav className="flex gap-1 overflow-x-auto rounded-xl border border-slate-200 bg-white p-1 shadow-sm" aria-label="Разделы публичного профиля">{tabs.map(([key, label]) => <button key={key} type="button" onClick={() => setActiveTab(key)} className={`h-9 shrink-0 rounded-lg px-4 text-sm font-bold transition ${activeTab === key ? "bg-slate-950 text-white" : "text-slate-600 hover:bg-slate-100"}`} aria-current={activeTab === key ? "page" : undefined}>{label}</button>)}</nav>
+      <nav className="flex flex-wrap gap-1 rounded-xl border border-slate-200 bg-white p-1 shadow-sm" aria-label={p.sections}>{tabs.map(([key, label]) => <button key={key} type="button" onClick={() => setActiveTab(key)} className={`h-9 shrink-0 rounded-lg px-4 text-sm font-bold focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#FF5722] transition ${activeTab === key ? "bg-slate-950 text-white" : "text-slate-600 hover:bg-slate-100"}`} aria-current={activeTab === key ? "page" : undefined}>{label}</button>)}</nav>
 
       {activeTab === "profile" && <section className="grid gap-3 lg:grid-cols-[1.2fr_0.8fr]">
-        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"><h2 className="font-black text-slate-950">Контакты</h2><div className="mt-3 grid gap-2 sm:grid-cols-2">
-          {details.phone ? <a href={`tel:${String(details.phone).replace(/\s+/g, "")}`} className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm font-bold text-slate-800 hover:border-orange-300">Телефон<br /><span className="font-medium text-blue-700">{details.phone}</span></a> : null}
-          {telegram ? <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm font-bold text-slate-800">Telegram<br />{telegram.href ? <a href={telegram.href} target="_blank" rel="noreferrer" className="font-medium text-blue-700">{telegram.label}</a> : <span className="font-medium text-slate-600">{telegram.label}</span>}</div> : null}
+        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"><h2 className="font-bold text-slate-950">{p.contacts}</h2><div className="mt-3 grid gap-2 sm:grid-cols-2">
+          {details.phone ? <a data-track="seo_contact_phone" href={`tel:${String(details.phone).replace(/\s+/g, "")}`} className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm font-bold text-slate-800 hover:border-orange-300">{p.phone}<br /><span className="font-medium text-blue-700">{details.phone}</span></a> : null}
+          {telegram ? <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm font-bold text-slate-800">Telegram<br />{telegram.href ? <a data-track="seo_contact_telegram" href={telegram.href} target="_blank" rel="noreferrer" className="font-medium text-blue-700">{telegram.label}</a> : <span className="font-medium text-slate-600">{telegram.label}</span>}</div> : null}
           {details.email ? <a href={`mailto:${details.email}`} className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm font-bold text-slate-800 hover:border-orange-300">Email<br /><span className="font-medium text-blue-700">{details.email}</span></a> : null}
-          {details.website ? <a href={makeAbsolute(details.website)} target="_blank" rel="noreferrer" className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm font-bold text-slate-800 hover:border-orange-300">Сайт<br /><span className="font-medium text-blue-700">Открыть сайт</span></a> : null}
-          {!details.phone && !telegram && !details.email && !details.website ? <div className="text-sm text-slate-500">Контакты не указаны.</div> : null}
-        </div>{details.about ? <div className="mt-4 border-t border-slate-200 pt-3"><h2 className="font-black text-slate-950">О поставщике</h2><p className="mt-1 whitespace-pre-line text-sm leading-6 text-slate-600">{details.about}</p></div> : null}</div>
-        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"><h2 className="font-black text-slate-950">Языки</h2>{langs.length ? <div className="mt-3 flex flex-wrap gap-2">{langs.map((lang) => <span key={`${lang.code}-${lang.level || "na"}`} className="rounded-lg bg-slate-100 px-3 py-2 text-sm font-semibold text-slate-700">{getLangLabel(lang.code, i18n.language)}{lang.level ? ` · ${getLevelLabel(lang.level)}` : ""}</span>)}</div> : <p className="mt-3 text-sm text-slate-500">Не указаны.</p>}<div className="mt-4 border-t border-slate-200 pt-3 text-sm text-slate-600">{regionLabel ? <div><b className="text-slate-900">Регион:</b> {regionLabel}</div> : null}{details.address ? <div className="mt-1"><b className="text-slate-900">Адрес:</b> {details.address}</div> : null}</div></div>
+          {details.website ? <a href={makeAbsolute(details.website)} target="_blank" rel="noreferrer" className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm font-bold text-slate-800 hover:border-orange-300">{p.website}<br /><span className="font-medium text-blue-700">{p.openWebsite}</span></a> : null}
+          {!details.phone && !telegram && !details.email && !details.website ? <div className="text-sm text-slate-500">{p.noContacts}</div> : null}
+        </div>{details.about ? <div className="mt-4 border-t border-slate-200 pt-3"><h2 className="font-bold text-slate-950">{p.aboutSupplier}</h2><p className="mt-1 whitespace-pre-line text-sm leading-6 text-slate-600">{details.about}</p></div> : null}</div>
+        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"><h2 className="font-bold text-slate-950">{p.languages}</h2>{langs.length ? <div className="mt-3 flex flex-wrap gap-2">{langs.map((lang) => <span key={`${lang.code}-${lang.level || "na"}`} className="rounded-lg bg-slate-100 px-3 py-2 text-sm font-semibold text-slate-700">{getLangLabel(lang.code, i18n.language)}{lang.level ? ` · ${getLevelLabel(lang.level,uiLang)}` : ""}</span>)}</div> : <p className="mt-3 text-sm text-slate-500">{p.notProvided}</p>}<div className="mt-4 border-t border-slate-200 pt-3 text-sm text-slate-600">{regionLabel ? <div><b className="text-slate-900">{p.region}</b> {regionLabel}</div> : null}{details.address ? <div className="mt-1"><b className="text-slate-900">{p.address}</b> {details.address}</div> : null}</div></div>
       </section>}
 
       {activeTab === "reviews" && <section className="grid gap-3 lg:grid-cols-[1.3fr_0.7fr]">
-        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"><div className="flex items-center justify-between gap-3"><h2 className="font-black text-slate-950">Отзывы</h2><div className="flex items-center gap-2 text-sm text-slate-500"><RatingStars value={reviewsAgg.avg} size={16} /><span>{(reviewsAgg.avg || 0).toFixed(1)} / 5</span></div></div>{!reviews.length ? <p className="mt-3 text-sm text-slate-500">Пока нет отзывов.</p> : <ul className="mt-3 max-h-[430px] space-y-2 overflow-y-auto pr-1">{reviews.map((review) => { const avatar=firstImageFrom(review.author?.avatar_url); return <li key={review.id} className="rounded-lg border border-slate-200 p-3"><div className="flex items-start justify-between gap-3"><div className="flex min-w-0 items-center gap-2">{avatar ? <img src={avatar} alt="" className="h-9 w-9 rounded-full border object-cover" /> : <div className="flex h-9 w-9 items-center justify-center rounded-full bg-slate-100 text-xs font-bold text-slate-400">{String(review.author?.name || "А").slice(0,1)}</div>}<div className="min-w-0"><div className="truncate text-sm font-bold text-slate-800">{review.author?.name || "Аноним"} <span className="font-normal text-slate-400">({review.author?.role === "provider" ? authorProvTypes[review.author.id] || "Поставщик" : "Клиент"})</span></div><div className="text-xs text-slate-400">{new Date(review.created_at || Date.now()).toLocaleString()}</div>{review.verified_booking ? <div className="mt-1 inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">✓ {t("reviews.verified_booking", { defaultValue: "Подтверждённая поездка" })}</div> : null}</div></div><RatingStars value={review.rating || 0} size={15} /></div>{review.text ? <p className="mt-2 whitespace-pre-line text-sm leading-5 text-slate-700">{review.text}</p> : null}</li>})}</ul>}</div>
-        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"><h2 className="font-black text-slate-950">Оставить отзыв</h2>{canReview ? <div className="mt-3"><ReviewForm onSubmit={submitReview} submitLabel={t("reviews.send", { defaultValue: "Отправить" })} /></div> : <p className="mt-3 text-sm leading-5 text-slate-500">Войдите как клиент или поставщик, чтобы оставить отзыв.</p>}</div>
+        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"><div className="flex items-center justify-between gap-3"><h2 className="font-bold text-slate-950">{p.reviews}</h2><div className="flex items-center gap-2 text-sm text-slate-500"><RatingStars value={reviewsAgg.avg} size={16} /><span>{(reviewsAgg.avg || 0).toFixed(1)} / 5</span></div></div>{!reviews.length ? <p className="mt-3 text-sm text-slate-500">{p.noReviews}</p> : <ul className="mt-3 max-h-[430px] space-y-2 overflow-y-auto pr-1">{reviews.map((review) => { const avatar=firstImageFrom(review.author?.avatar_url); return <li key={review.id} className="rounded-lg border border-slate-200 p-3"><div className="flex items-start justify-between gap-3"><div className="flex min-w-0 items-center gap-2">{avatar ? <img src={avatar} alt="" className="h-9 w-9 rounded-full border object-cover" /> : <div className="flex h-9 w-9 items-center justify-center rounded-full bg-slate-100 text-xs font-bold text-slate-400">{String(review.author?.name || "А").slice(0,1)}</div>}<div className="min-w-0"><div className="truncate text-sm font-bold text-slate-800">{review.author?.name || p.anonymous} <span className="font-normal text-slate-400">({review.author?.role === "provider" ? authorProvTypes[review.author.id] || p.supplier : p.customer})</span></div><div className="text-xs text-slate-400">{new Date(review.created_at || Date.now()).toLocaleString(uiLang)}</div>{review.verified_booking ? <div className="mt-1 inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">✓ {t("reviews.verified_booking", { defaultValue: "Подтверждённая поездка" })}</div> : null}</div></div><RatingStars value={review.rating || 0} size={15} /></div>{review.text ? <p className="mt-2 whitespace-pre-line text-sm leading-5 text-slate-700">{review.text}</p> : null}</li>})}</ul>}</div>
+        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"><h2 className="font-bold text-slate-950">{p.writeReview}</h2>{canReview ? <div className="mt-3"><ReviewForm onSubmit={submitReview} submitLabel={t("reviews.send", { defaultValue: "Отправить" })} /></div> : <p className="mt-3 text-sm leading-5 text-slate-500">{p.reviewLogin}</p>}</div>
       </section>}
 
       {activeTab === "availability" && canBook && <section id="book" className="grid gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm lg:grid-cols-[auto_1fr]">
-        <div className={calendarLoading ? "pointer-events-none opacity-60" : ""}><DayPicker locale={dpLocale} weekStartsOn={weekStartsOn} mode="multiple" onDayClick={toggleDay} selected={selectedDates} disabled={disabledDays} modifiers={{ past: pastMatcher, busy: busyDates }} modifiersStyles={{ selected:{backgroundColor:"#f97316",color:"#fff"},busy:{backgroundColor:"#d1d5db",color:"#fff",opacity:1},past:{color:"#9ca3af",background:"transparent"} }} /></div>
-        <div className="flex flex-col justify-center border-t border-slate-200 pt-4 lg:border-l lg:border-t-0 lg:pl-6 lg:pt-0"><h2 className="text-lg font-black text-slate-950">Свободные даты</h2><p className="mt-1 text-sm leading-5 text-slate-500">Выберите доступные даты и отправьте заявку поставщику.</p><div className="mt-4 flex gap-3 text-sm text-slate-600"><span><i className="mr-1 inline-block h-3 w-3 rounded-sm bg-gray-300" />Занято</span><span><i className="mr-1 inline-block h-3 w-3 rounded-sm bg-orange-500" />Выбрано</span></div><div className="mt-5 rounded-lg bg-slate-50 p-3 text-sm">Выбрано дат: <b>{selectedYMD.length}</b></div><button type="button" onClick={openBookingModal} disabled={!selectedYMD.length} className="mt-3 h-11 rounded-lg bg-orange-500 px-4 font-bold text-white hover:bg-orange-600 disabled:opacity-50">Отправить заявку</button>{!token ? <p className="mt-2 text-xs text-slate-500">Для отправки заявки необходимо войти.</p> : null}</div>
+        <div className={calendarLoading ? "pointer-events-none opacity-60" : ""}><DayPicker locale={dpLocale} weekStartsOn={weekStartsOn} mode="multiple" onDayClick={toggleDay} selected={selectedDates} disabled={disabledDays} modifiers={{ past: pastMatcher, busy: busyDates }} modifiersStyles={{ selected:{backgroundColor:"#FF5722",color:"#111827"},busy:{backgroundColor:"#d1d5db",color:"#fff",opacity:1},past:{color:"#9ca3af",background:"transparent"} }} /></div>
+        <div className="flex flex-col justify-center border-t border-slate-200 pt-4 lg:border-l lg:border-t-0 lg:pl-6 lg:pt-0"><h2 className="text-lg font-bold text-slate-950">{p.availability}</h2><p className="mt-1 text-sm leading-5 text-slate-500">{p.availabilityHint}</p><div className="mt-4 flex gap-3 text-sm text-slate-600"><span><i className="mr-1 inline-block h-3 w-3 rounded-sm bg-gray-300" />{p.busy}</span><span><i className="mr-1 inline-block h-3 w-3 rounded-sm bg-[#FF5722]" />{p.selected}</span></div><div className="mt-5 rounded-lg bg-slate-50 p-3 text-sm">{p.selectedDates}: <b>{selectedYMD.length}</b></div><button type="button" onClick={openBookingModal} disabled={!selectedYMD.length} className="mt-3 h-11 rounded-lg bg-[#FF5722] px-4 font-bold text-slate-950 hover:bg-[#FFAD7A] disabled:opacity-50">{p.sendRequest}</button>{!token ? <p className="mt-2 text-xs text-slate-500">{p.bookingLogin}</p> : null}</div>
       </section>}
+      <PublicOfferLinks items={publicOffers} title={p.published} lang={uiLang} />
       <BookingModal open={modalOpen} onClose={() => setModalOpen(false)} onSubmit={submitBooking} selectedYmd={selectedYMD} />
     </div>
   );

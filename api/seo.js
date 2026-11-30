@@ -1,3 +1,4 @@
+import {relatedOffers,destinationKey} from '../shared/offerPresentation.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import {SITE,LANGUAGES,copy,staticPages,publicShell,languagePath,localized,servicePath,metadata,headTags,structuredData,renderBody,providerMetadata,renderProviderBody,esc,json} from '../shared/seo.js';
@@ -15,7 +16,7 @@ function sendHtml(res,{status=200,lang='ru',page='/',item=null,items=[],provider
  const meta=provider?providerMetadata(provider,lang):metadata(page,lang,item);meta.indexable=indexable&&meta.indexable;if(canonical)meta.url=canonical;if(!meta.indexable)meta.languages=[];
  if(error){meta.title=copy[lang][error]+' | Travella';meta.description=copy[lang][error==='notFound'?'notFoundHint':'retry'];meta.languages=[];}
  let source=htmlTemplate().replace(/<html\s+lang="[^"]*"/,'<html lang="'+lang+'"').replace(/<title>[\s\S]*?<\/title>/,'');
- const head=headTags(meta,lang,item?servicePath(item):page)+`<script type="application/ld+json">${json(structuredData(meta,lang,item))}</script><script type="application/json" id="travella-seo-data">${json({service:item,provider,meta,language:lang,path:page})}</script>`;
+ const head=headTags(meta,lang,item?servicePath(item):page)+`<script type="application/ld+json">${json(structuredData(meta,lang,item))}</script><script type="application/json" id="travella-seo-data">${json({service:item,provider,offers:items,meta,language:lang,path:page})}</script>`;
  const body=error?`<main style="max-width:800px;margin:60px auto;padding:24px;font-family:system-ui"><h1>${esc(copy[lang][error])}</h1><p>${esc(meta.description)}</p><a href="${localized('/',lang)}">${esc(copy[lang].back)}</a></main>`:provider?renderProviderBody(meta,lang,provider):renderBody(meta,lang,item?servicePath(item):page,item,items);
  source=source.replace('</head>',head+'</head>').replace('<div id="root"></div>','<div id="root">'+body+'</div>');
  res.status(status).setHeader('Content-Type','text/html; charset=utf-8');res.setHeader('Content-Language',lang);res.setHeader('X-Robots-Tag',meta.indexable?'index, follow':'noindex, follow');res.setHeader('Cache-Control',status===200?'public, max-age=0, s-maxage=60, stale-while-revalidate=120':'no-store');if(status===503)res.setHeader('Retry-After','60');res.send(source);
@@ -59,11 +60,12 @@ export default async function handler(req,res){
   if(page==='/marketplace')return redirect(res,localized('/',lang)+suffix);
   if(page==='/india')return redirect(res,localized('/india/inside',lang)+suffix);
   const service=page.match(/^\/services\/(\d+)(?:-[a-z0-9-]+)?$/);
-  if(service){const found=await data('services/'+service[1]);if(!found?.item)return sendHtml(res,{status:404,lang,indexable:false,error:'notFound'});const target=localized(servicePath(found.item),lang);if(requested!==target)return redirect(res,target);return sendHtml(res,{lang,page:servicePath(found.item),item:found.item});}
+  if(service){const [found,list]=await Promise.all([data('services/'+service[1]),data('services?limit=500').catch(()=>null)]);if(!found?.item)return sendHtml(res,{status:404,lang,indexable:false,error:'notFound'});const target=localized(servicePath(found.item),lang);if(requested!==target)return redirect(res,target);return sendHtml(res,{lang,page:servicePath(found.item),item:found.item,items:relatedOffers(found.item,list?.items||[])});}
+  if(page.startsWith('/destinations/')&&!staticPages.includes(page))return sendHtml(res,{status:404,lang,indexable:false,error:'notFound'});
   if(staticPages.includes(page)){
    if(!parsed.prefix)return redirect(res,localized(page,lang)+suffix);
-   const list=['/','/hotels'].includes(page)?await data('services?limit=500'):null;
-   const items=(list?.items||[]).filter(s=>page!=='/hotels'||s.category==='refused_hotel');
+   const list=(['/','/hotels'].includes(page)||page.startsWith('/destinations/'))?await data('services?limit=500'):null;
+   const items=(list?.items||[]).filter(s=>page!=='/hotels'||s.category==='refused_hotel').filter(s=>!page.startsWith('/destinations/')||destinationKey(s)===page.split('/').at(-1));
    return sendHtml(res,{lang,page,items,indexable:![...params.keys()].some(k=>!/^utm_|^(gclid|fbclid)$/.test(k))});
   }
   const providerPage=page.match(/^\/profile\/provider\/(\d+)$/);

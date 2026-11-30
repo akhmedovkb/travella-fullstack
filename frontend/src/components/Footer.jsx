@@ -1,6 +1,7 @@
 // frontend/src/components/Footer.jsx
 import React, { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import {destinationPages,destinationContent,offerCopy} from '../../../shared/offerPresentation';
 import { apiGet } from "../api";
 
 export default function Footer() {
@@ -78,7 +79,7 @@ export default function Footer() {
           {/* RIGHT: phone + apps */}
           <div className="flex flex-col gap-5 md:items-end">
             <a
-              href="tel:+998901234567"
+              href="tel:+998908087339"
               className="inline-flex items-center gap-2 text-base font-semibold text-white hover:text-[#FF5722] transition"
             >
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
@@ -105,7 +106,7 @@ export default function Footer() {
           {items.map(it => (
             <a
               key={it.slug}
-              href={`/page/${it.slug}`}
+              href={`/${lang}/page/${it.slug}`}
               className="text-neutral-200 hover:text-white hover:underline underline-offset-4 transition"
             >
               {map[it.slug] || it.fallback[lang] || it.fallback.ru}
@@ -113,6 +114,9 @@ export default function Footer() {
           ))}
         </div>
 
+        <nav className="mt-8 border-t border-neutral-800 pt-6" aria-label={offerCopy(lang).destinations}>
+          <h2 className="font-bold">{offerCopy(lang).destinations}</h2><div className="mt-3 flex flex-wrap gap-x-6 gap-y-3 text-sm">{Object.keys(destinationPages).map(key=><a key={key} href={`/${lang}/destinations/${key}`} className="underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#FF5722]">{destinationContent(key,lang).name}</a>)}</div>
+        </nav>
         {/* payments */}
         <div className="mt-10 flex flex-wrap items-center justify-center gap-6 opacity-90">
           <img src="/payments/visa-mastercard.png" alt="Visa / MasterCard" loading="lazy" className="h-9 sm:h-10 object-contain" />

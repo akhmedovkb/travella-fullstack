@@ -86,6 +86,7 @@ const SsoAuthorize = lazy(() => import("./pages/SsoAuthorize"));
 const Register = lazy(() => import("./pages/Register"));
 const Login = lazy(() => import("./pages/Login"));
 const Dashboard = lazy(() => import("./pages/Dashboard"));
+const DestinationOffers = lazy(() => import("./pages/DestinationOffers"));
 const Marketplace = lazy(() => import("./pages/Marketplace"));
 const Community = lazy(() => import("./pages/Community"));
 const ProviderFavorites = lazy(() => import("./pages/ProviderFavorites"));
@@ -813,6 +814,7 @@ export default function App() {
             <Route path="/public/donas/investor" element={<DonasInvestor />} />
 
             {/* Fallback — всегда последним */}
+            <Route path="/destinations/:destination" element={<DestinationOffers />} />
             <Route path="/services/:idSlug" element={<ServiceDetails />} />
             <Route path="*" element={<SeoNotFound />} />
 

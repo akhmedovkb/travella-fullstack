@@ -16,7 +16,7 @@ const LanguageSelector = () => {
   };
 
   return (
-    <div className="flex h-9 items-center gap-2" aria-label="Language">
+    <div className="flex h-9 shrink-0 items-center gap-1 sm:gap-2" aria-label="Language">
       {["ru", "uz", "en"].map((language) => {
         const isActive = activeLanguage === language;
         return (
@@ -24,9 +24,9 @@ const LanguageSelector = () => {
             key={language}
             type="button"
             onClick={() => changeLanguage(language)}
-            className={`inline-flex h-8 min-w-10 items-center justify-center rounded-md px-3 text-sm font-bold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950 ${
+            className={`inline-flex h-8 min-w-9 sm:min-w-10 items-center justify-center rounded-md px-2 sm:px-3 text-sm font-bold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950 ${
               isActive
-                ? "bg-orange-500 text-white shadow-sm hover:bg-orange-600"
+                ? "bg-[#FF5722] text-slate-950 shadow-sm hover:bg-[#FFAD7A]"
                 : "bg-slate-100 text-slate-800 ring-1 ring-inset ring-slate-200 hover:bg-white hover:text-slate-950"
             }`}
             aria-pressed={isActive}

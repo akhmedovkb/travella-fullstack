@@ -1,3 +1,4 @@
+import {trackActivity} from '../utils/activityTracker';
 // frontend/src/components/LeadModal.jsx
 
 import { useState, useRef, useEffect, useMemo } from "react";
@@ -186,6 +187,7 @@ export default function LeadModal({
         ...utm,
       });
 
+      trackActivity('seo_lead_submit',{meta:{language:lang}});
       onSuccess?.(lead);
 
       // Сообщаем приложению (для бейджа у плавающей кнопки)

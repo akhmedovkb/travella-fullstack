@@ -19,7 +19,9 @@ export default defineConfig({
           if (/node_modules[\\/](leaflet|react-leaflet)[\\/]/.test(id)) return "vendor-maps";
           if (/node_modules[\\/](jspdf|html2canvas)[\\/]/.test(id)) return "vendor-pdf";
           if (id.includes("node_modules/xlsx")) return "vendor-xlsx";
-          return "vendor-misc";
+          if (/node_modules[\\/](exceljs|jszip)[\\/]/.test(id)) return "vendor-spreadsheets";
+          if (/node_modules[\\/](quill|react-quill|parchment|quill-delta)[\\/]/.test(id)) return "vendor-editor";
+          return undefined;
         },
       },
     },

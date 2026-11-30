@@ -22,3 +22,23 @@ test('a temporary service refresh failure preserves valid content; only confirme
  const {serviceFailureState}=await import('../frontend/src/utils/serviceSeoState.js');
  const before={item};assert.equal(serviceFailureState(before,503).item,item);assert.equal(serviceFailureState(before,undefined).item,item);assert.deepEqual(serviceFailureState(before,404),{error:'notFound'});assert.deepEqual(serviceFailureState({},503),{error:'unavailable'});
 });
+
+test('offer presentation localizes known codes and never duplicates the current service',async()=>{
+ const {displayValue,relatedOffers,destinationKey}=await import('../shared/offerPresentation.js');
+ assert.equal(displayValue('group','en','format'),'Group');assert.equal(displayValue('group','uz','format'),'Guruhli');assert.match(displayValue('BB','ru','food'),/Завтраки/);assert.match(displayValue('DBL','en','accommodation'),/Double/);assert.equal(displayValue('Custom','en','food'),'Custom');
+ assert.equal(destinationKey({destination:'ФУКУОК'}),'phu-quoc');
+ const related=relatedOffers({...item,destination:'Phu Quoc'},[{...item,destination:'Phu Quoc'},{...item,id:1238,destination:'PQC'},{...item,id:1239,destination:'Dubai'}]);assert.deepEqual(related.map(s=>s.id),[1238]);
+});
+test('destination pages have useful localized HTML, canonical, reciprocal languages and sitemap links',async()=>{
+ for(const lang of LANGUAGES){const result=await request('/'+lang+'/destinations/phu-quoc');assert.equal(result.code,200);assert.match(result.body,/hreflang="en"/);assert.match(result.body,new RegExp('https://travella.uz/'+lang+'/destinations/phu-quoc'));assert.ok(result.body.includes('<dl>'));}
+ assert.ok((await request('/sitemaps/pages.xml')).body.includes('/en/destinations/phuket'));assert.equal((await request('/ru/destinations/unknown')).code,404);
+});
+test('SEO conversion events whitelist public identifiers and exclude private contact, query and form data',async()=>{
+ const {seoEventPayload}=await import('../frontend/src/utils/seoEvents.js');const e=seoEventPayload('seo_contact_telegram',{serviceId:'1237',providerId:53,phone:'PRIVATE_PHONE',email:'PRIVATE_EMAIL',meta:{language:'en',comment:'PRIVATE_COMMENT'}},'/en/services/1237?token=PRIVATE_TOKEN');
+ assert.equal(e.serviceId,1237);assert.equal(e.meta.language,'en');assert.equal(e.pagePath,'/en/services/1237');assert.doesNotMatch(JSON.stringify(e),/PRIVATE/);assert.equal(seoEventPayload('unknown'),null);
+});
+
+test('search attribution stores only a channel, never the search query or referrer',async()=>{
+ const {seoChannel,seoEventPayload}=await import('../frontend/src/utils/seoEvents.js');assert.equal(seoChannel('https://www.google.com/search?q=PRIVATE_QUERY'),'organic_google');assert.equal(seoChannel('https://yandex.ru/search/?text=PRIVATE_QUERY'),'organic_yandex');assert.equal(seoChannel('https://google.com.attacker.invalid/?q=PRIVATE_QUERY'),'referral');assert.equal(seoChannel(''), 'direct');
+ const e=seoEventPayload('seo_offer_open',{meta:{language:'uz',channel:'organic_yandex',referrer:'PRIVATE_QUERY'}});assert.equal(e.meta.channel,'organic_yandex');assert.doesNotMatch(JSON.stringify(e),/PRIVATE_QUERY/);
+});
