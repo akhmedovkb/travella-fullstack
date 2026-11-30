@@ -598,6 +598,10 @@ function normalizeAuthorTourDetailsForSave(details = {}) {
   if (d.guideIncluded && !included.some((x) => isSameText(x, "Услуги гида"))) included.push("Услуги гида");
   if (d.transportIncluded && !included.some((x) => isSameText(x, "Транспорт по маршруту тура"))) included.push("Транспорт по маршруту тура");
 
+  for(const [key,label] of [['visaIncluded','Виза'],['insuranceIncluded','Страховка'],['earlyCheckIn','Раннее заселение'],['arrivalFastTrack','Arrival Fast Track']]) {
+    if(d[key]&&!included.some(x=>isSameText(x,label)))included.push(label);
+  }
+  if(d.transfer && !['none','нет','no'].includes(String(d.transfer).toLowerCase())&&!included.some(x=>/трансфер|transfer/i.test(x)))included.push('Трансфер');
   delete d.guideIncluded;
   delete d.transportIncluded;
   delete d.transport;
@@ -626,6 +630,7 @@ function normalizeAuthorTourDetailsForSave(details = {}) {
     }
   }
 
+  d.duration=calcAuthorDurationFromDates(d.startDate,d.endDate)||d.duration||(programDays.length?`${programDays.length} ${pluralRu(programDays.length,"день","дня","дней")}`:"");
   return d;
 }
 
@@ -957,6 +962,7 @@ function buildReadinessItems({ category, title, images, details, isExtended, t }
   const net = parseMoney(details.netPrice);
 
   const dateOk = (() => {
+    if(category === "author_tour" && details.flexibleDates)return true;
     if (isEventTicketCategory(category)) return hasFilled(details.startDate);
     if (category === "refused_flight") return hasFilled(details.startDate) || hasFilled(details.startFlightDate);
     return hasFilled(details.startDate) && hasFilled(details.endDate);
@@ -970,7 +976,7 @@ function buildReadinessItems({ category, title, images, details, isExtended, t }
   })();
 
   const specificOk = (() => {
-    if (category === "author_tour") return hasFilled(authorProgramText(details)) && authorLines(details.included).length > 0 && hasFilled(details.duration) && getAuthorProgramValidationIssues(details).length === 0;
+    if (category === "author_tour") return hasFilled(authorProgramText(details)) && normalizeAuthorTourDetailsForSave(details).included.length > 0 && hasFilled(normalizeAuthorTourDetailsForSave(details).duration) && getAuthorProgramValidationIssues(details).length === 0;
     if (category === "refused_tour") return hasFilled(details.hotel);
     if (category === "refused_flight") return hasFilled(details.flightDetails);
     if (category === "refused_hotel") return hasFilled(details.accommodationCategory) || hasFilled(details.accommodation);
@@ -991,6 +997,7 @@ function buildReadinessItems({ category, title, images, details, isExtended, t }
 
 
 function buildValidationIssues({ category, title, description, price, images, details, isExtended, t, requireProof = false }) {
+  if(category === "author_tour") details=normalizeAuthorTourDetailsForSave(details);
   const issues = [];
   const add = (ok, label) => {
     if (!ok) issues.push(label);
@@ -2003,6 +2010,11 @@ export default function DashboardServices({ viewMode = "create" }) {
       includedText: included.join("\n"),
       notIncluded,
       notIncludedText: notIncluded.join("\n"),
+      visaIncluded:included.some(x=>isSameText(x,"Виза")),
+      insuranceIncluded:included.some(x=>isSameText(x,"Страховка")),
+      earlyCheckIn:included.some(x=>isSameText(x,"Раннее заселение")),
+      arrivalFastTrack:included.some(x=>isSameText(x,"Arrival Fast Track")),
+      transfer:undefined,guideIncluded:false,transportIncluded:false,
     });
   };
 
@@ -2040,7 +2052,8 @@ export default function DashboardServices({ viewMode = "create" }) {
       navigate(`/dashboard/services/marketplace?service=${service.id}`);
       return;
     }
-    const d = asDetails(service);
+    const rawDetails = asDetails(service);
+    const d = service.category === "author_tour" ? normalizeAuthorTourDetailsForSave(rawDetails) : rawDetails;
     const hydratedDetails = {
       ...DEFAULT_DETAILS,
       ...d,
@@ -2104,6 +2117,10 @@ export default function DashboardServices({ viewMode = "create" }) {
   };
 
   const validate = () => {
+    if(category === "author_tour" && (!selectedService || getServiceStatus(selectedService) === "draft")) {
+      if(hasFilled(title))return true;
+      tWarn(t("validation.title_required",{defaultValue:"Укажите название услуги"}));return false;
+    }
     if (currentValidationIssues.length > 0) {
       tWarn(currentValidationIssues[0]);
       return false;
@@ -2422,7 +2439,7 @@ export default function DashboardServices({ viewMode = "create" }) {
   const dateRangeText = formatServiceDateRange(details);
   const rawPreviewPrice = isExtended ? details.grossPrice || details.netPrice : price;
   const priceText = rawPreviewPrice ? `${rawPreviewPrice} ${firstText(details.currency, profile?.currency, "USD")}` : "";
-  const includedPreview = [
+  const includedPreview = category === "author_tour" ? normalizeAuthorTourDetailsForSave(details).included : [
     details.insuranceIncluded ? t("insurance_included", { defaultValue: "Страховка" }) : null,
     details.earlyCheckIn ? t("early_check_in", { defaultValue: "Раннее заселение" }) : null,
     details.arrivalFastTrack ? t("arrival_fast_track", { defaultValue: "Fast Track" }) : null,
@@ -2989,7 +3006,7 @@ export default function DashboardServices({ viewMode = "create" }) {
 
                 <div className="min-w-0">
                 <div className="space-y-5">
-                  {category === "author_tour" && <AuthorTourInlineWorkflow key={selectedService?.id || 'new-author-tour'} step={step} service={selectedService} seed={{title,country:details.directionCountry||'',currency:details.currency||profile?.currency||'USD',pax:Number(details.pax||details.maxPax||14),days:normalizeAuthorProgramDays(details.programDays?.length?details.programDays:parseAuthorProgramDays(authorProgramText(details))).map(d=>({city:d.location||details.directionFrom||'',daytime:d.items.filter(Boolean).join('\n'),evening:''})),images,included:normalizeAuthorTourDetailsForSave(details).includedText||'',excluded:normalizeAuthorTourDetailsForSave(details).notIncludedText||''}} cardDetails={normalizeAuthorTourDetailsForSave(details)} onCurrencyChange={currency=>patchDetails({currency})} onPaxChange={pax=>patchDetails({pax})} onProjectCreated={id=>patchDetails({authorProjectId:id})} onCardSaved={async id=>{const res=await api.get('/api/providers/services');const saved=(Array.isArray(res.data)?res.data:[]).find(s=>Number(s.id)===Number(id));if(!saved)throw new Error('Saved tour card could not be loaded');setServices(res.data);loadServiceToEdit(saved,{stayOnPage:true});setStep(4);navigate('/dashboard/services/marketplace?service='+id,{replace:true});}}/>}
+                  {category === "author_tour" && <AuthorTourInlineWorkflow key={selectedService?.id || 'new-author-tour'} step={step} service={selectedService} seed={{title,country:details.directionCountry||'',currency:details.currency||profile?.currency||'USD',pax:Number(details.maxPax||details.pax||14),days:normalizeAuthorProgramDays(details.programDays?.length?details.programDays:parseAuthorProgramDays(authorProgramText(details))).map(d=>({city:d.location||details.directionFrom||'',daytime:d.items.filter(Boolean).join('\n'),evening:''})),images,included:normalizeAuthorTourDetailsForSave(details).includedText||'',excluded:normalizeAuthorTourDetailsForSave(details).notIncludedText||''}} cardDetails={normalizeAuthorTourDetailsForSave(details)} onCurrencyChange={currency=>patchDetails({currency})} onPaxChange={pax=>patchDetails({pax})} onProjectCreated={id=>patchDetails({authorProjectId:id})} onCardSaved={async id=>{const res=await api.get('/api/providers/services');const saved=(Array.isArray(res.data)?res.data:[]).find(s=>Number(s.id)===Number(id));if(!saved)throw new Error('Saved tour card could not be loaded');setServices(res.data);loadServiceToEdit(saved,{stayOnPage:true});setStep(4);navigate('/dashboard/services/marketplace?service='+id,{replace:true});}}/>}
                   {!isExtended ? (
                     <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
                       <div className="flex items-center gap-3 border-b border-slate-100 px-5 py-4">
@@ -3293,7 +3310,7 @@ export default function DashboardServices({ viewMode = "create" }) {
                             {category === "author_tour" && (
                               <>
                                 <Field label={t("service_form.author_duration", { defaultValue: "Длительность" })} hint={t("service_form.hint_author_duration_auto", { defaultValue: "Считается автоматически по датам. Если даты по запросу — можно оставить пустым." })}>
-                                  <TextInput value={details.duration} readOnly placeholder={t("service_form.ph_author_duration_auto", { defaultValue: "Автоматически после выбора дат" })} className="bg-slate-50 text-slate-500" />
+                                  <TextInput value={normalizeAuthorTourDetailsForSave(details).duration} readOnly placeholder={t("service_form.ph_author_duration_auto", { defaultValue: "Автоматически после выбора дат" })} className="bg-slate-50 text-slate-500" />
                                 </Field>
                                 <Field label={t("service_form.author_format", { defaultValue: "Формат тура" })}>
                                   <SelectInput value={details.tourFormat || "group"} onChange={(e) => patchDetails({ tourFormat: e.target.value })}>
@@ -3306,7 +3323,7 @@ export default function DashboardServices({ viewMode = "create" }) {
                                   <TextInput value={details.minPax} onChange={(e) => patchDetails({ minPax: e.target.value })} placeholder="2" />
                                 </Field>
                                 <Field label={t("service_form.author_max_pax", { defaultValue: "Макс. человек" })}>
-                                  <TextInput value={details.maxPax} onChange={(e) => patchDetails({ maxPax: e.target.value })} placeholder="10" />
+                                  <TextInput value={details.maxPax} onChange={(e) => patchDetails({ maxPax: e.target.value, pax: Number(e.target.value) })} placeholder="14" />
                                 </Field>
                                 <Field label={t("service_form.guide_language", { defaultValue: "Язык гида" })}>
                                   <TextInput value={details.guideLanguage} onChange={(e) => patchDetails({ guideLanguage: e.target.value })} placeholder={t("service_form.ph_guide_language", { defaultValue: "Русский / английский / узбекский" })} />
@@ -3326,16 +3343,6 @@ export default function DashboardServices({ viewMode = "create" }) {
                                     t={t}
                                   />
                                 </div>
-                                <AuthorTourIncludedBuilder
-                                  values={details.included}
-                                  otherValue={getAuthorOtherChecklistText()}
-                                  searchValue={authorInclusionSearch}
-                                  onSearchChange={setAuthorInclusionSearch}
-                                  onToggle={patchAuthorChecklist}
-                                  onApplyTemplate={applyAuthorTemplate}
-                                  onOtherChange={patchAuthorChecklistOther}
-                                  t={t}
-                                />
                                 {getAuthorProgramValidationIssues(details).length ? (
                                   <div className="sm:col-span-2 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm font-bold leading-6 text-amber-900">
                                     <div className="mb-1 text-xs font-black uppercase tracking-wide text-amber-700">
@@ -3350,6 +3357,7 @@ export default function DashboardServices({ viewMode = "create" }) {
                                   <Field label={t("service_form.cancellation_policy", { defaultValue: "Условия отмены / важные условия" })}>
                                     <TextArea value={details.cancellationPolicy} onChange={(e) => patchDetails({ cancellationPolicy: e.target.value })} />
                                   </Field>
+                                  <Toggle checked={details.changeable} onChange={v=>patchDetails({changeable:v})} label={t("changeable",{defaultValue:"Можно вносить изменения"})}/>
                                 </div>
                               </>
                             )}
@@ -3453,6 +3461,18 @@ export default function DashboardServices({ viewMode = "create" }) {
                               <div className="text-lg font-black text-slate-950">{t("service_form.step_value", { defaultValue: "Ценность" })}</div>
                               <div className="text-sm font-medium text-slate-500">{t("service_form.step_value_hint", { defaultValue: "Что включено и proof" })}</div>
                             </div>
+                            {category === "author_tour" ? <div className="grid gap-3 sm:grid-cols-2">
+                                <AuthorTourIncludedBuilder
+                                  values={details.included}
+                                  otherValue={getAuthorOtherChecklistText()}
+                                  searchValue={authorInclusionSearch}
+                                  onSearchChange={setAuthorInclusionSearch}
+                                  onToggle={patchAuthorChecklist}
+                                  onApplyTemplate={applyAuthorTemplate}
+                                  onOtherChange={patchAuthorChecklistOther}
+                                  t={t}
+                                />
+                            </div> : (
                             <div className="grid gap-3 sm:grid-cols-2">
                               <Field label={t("transfer", { defaultValue: "Трансфер" })}>
                                 <OptionTextInput listId="svc-transfer-options" options={transferOptions} value={details.transfer} onChange={(e) => patchDetails({ transfer: e.target.value })} placeholder={t("food_options.select", { defaultValue: "individual / group / none или свой вариант" })} />
@@ -3463,6 +3483,7 @@ export default function DashboardServices({ viewMode = "create" }) {
                               <Toggle checked={details.arrivalFastTrack} onChange={(v) => patchDetails({ arrivalFastTrack: v })} label={t("arrival_fast_track", { defaultValue: "Arrival Fast Track" })} />
                               <Toggle checked={details.changeable} onChange={(v) => patchDetails({ changeable: v })} label={t("changeable", { defaultValue: "Можно вносить изменения" })} />
                             </div>
+                            )}
                           </div>
                           <div id="provider-proof-images"><ProviderCorrectionNote group="proof"/></div>
                           <ImageUploader
@@ -3586,7 +3607,7 @@ export default function DashboardServices({ viewMode = "create" }) {
                       </button>
                     ) : (
                       <button type="button" onClick={saveService} disabled={saving} className="w-full rounded-lg bg-orange-500 py-3 text-sm font-black text-white shadow-sm transition hover:bg-orange-600 disabled:opacity-60">
-                        {saving ? t("saving", { defaultValue: "Сохраняю…" }) : t("save_service", { defaultValue: "Сохранить услугу" })}
+                        {saving ? t("saving", { defaultValue: "Сохраняю…" }) : category === "author_tour" && (!selectedService || getServiceStatus(selectedService) === "draft") ? (i18n.language.startsWith("ru")?"Сохранить черновик":"Save draft") : t("save_service", { defaultValue: "Сохранить услугу" })}
                       </button>
                     )}
                     {selectedService?.id && isDeletedService(selectedService) && (

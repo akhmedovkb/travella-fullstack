@@ -160,7 +160,7 @@ function createAuthorTourRouter({pool, authenticate}) {
       const program=p.days.map((d,i)=>`Day ${i+1}: ${d.city}\nDaytime: ${d.daytime}\nEvening: ${d.evening}`).join('\n\n');
       const oldDetails=p.marketplace_service_id?(await db.query('SELECT details FROM services WHERE id=$1 AND provider_id=$2',[p.marketplace_service_id,req.user.id])).rows[0]?.details:{};
       const details={...oldDetails,...(req.body.card_details&&typeof req.body.card_details==='object'?req.body.card_details:{}),authorProjectId:p.id,authorProjectRevision:p.revision,program,programDaysText:program,programDays:p.days.map((d,i)=>({day:i+1,location:d.city,items:[d.daytime,d.evening].filter(Boolean)})),
-        directionCountry:p.country,directionFrom:p.days[0].city,directionTo:p.days[p.days.length-1].city,flexibleDates:true,durationDays:p.days.length,pax:p.pax,currency:p.currency,expire_at:`${validity}T23:59:59Z`,
+        directionCountry:p.country,directionFrom:p.days[0].city,directionTo:p.days[p.days.length-1].city,flexibleDates:req.body.card_details?.flexibleDates??oldDetails?.flexibleDates??true,durationDays:p.days.length,pax:p.pax,currency:p.currency,expire_at:`${validity}T23:59:59Z`,
         // Marketplace NET is the organiser's supplier-facing selling tariff, not its private component costs.
         netPrice:calc.per_person,grossPrice:calc.per_person,price:calc.per_person,priceBasis:'person',includedText:p.included,notIncludedText:p.excluded};
       let serviceId=p.marketplace_service_id;
