@@ -1,3 +1,5 @@
+const {recordContent}=require('../utils/authorTourContentHistory');
+const {validKey:validContentKey}=require('../ai/authorTourTranslation');
 const {createAuthorTourTranslator}=require('../ai/authorTourTranslation');
 const express = require('express');
 const {randomUUID} = require('crypto');
@@ -110,18 +112,22 @@ function createAuthorTourRouter({pool, authenticate, translate=createAuthorTourT
       const validity=requests.filter(r=>r.selected&&r.valid_until).map(r=>isoDate(r.valid_until)).sort()[0]||null;
       const snapshot=calc.ready&&p.images.length?{title:p.title,country:p.country,currency:p.currency,pax:p.pax,days:p.days,images:p.images,included:p.included,excluded:p.excluded,price:calc.per_person,price_basis:'person',valid_until:validity,translations:cardDetails.authorTranslations||null,programDays}:null;
       const program=p.days.map((d,i)=>`Day ${i+1}: ${d.city}\nDaytime: ${d.daytime}\nEvening: ${d.evening}`).join('\n\n');
-      const oldDetails=p.marketplace_service_id?(await db.query('SELECT details FROM services WHERE id=$1 AND provider_id=$2',[p.marketplace_service_id,ownerId])).rows[0]?.details:{};
+      const oldService=p.marketplace_service_id?(await db.query('SELECT title,description,details FROM services WHERE id=$1 AND provider_id=$2',[p.marketplace_service_id,ownerId])).rows[0]:null;
+      const oldDetails=oldService?.details||{};
+      if(oldService)await recordContent(db,p,oldService,ownerId,{baseline:true});
+      const sourceDescription=typeof cardDetails.authorRootDescription==='string'?cardDetails.authorRootDescription:program;
       const details={...oldDetails,...(cardDetails&&typeof cardDetails==='object'?cardDetails:{}),authorProjectId:p.id,authorProjectRevision:p.revision,program,programDaysText:program,programDays,
         directionCountry:p.country,directionFrom:cardDetails.directionFrom||oldDetails?.directionFrom||p.days[0]?.city||'',directionTo:cardDetails.directionTo||oldDetails?.directionTo||p.days[p.days.length-1]?.city||'',flexibleDates:cardDetails?.flexibleDates??oldDetails?.flexibleDates??true,durationDays:p.days.length,pax:p.pax,currency:p.currency,expire_at:validity?`${validity}T23:59:59Z`:null,
         // Marketplace NET is the organiser's supplier-facing selling tariff, not its private component costs.
-        netPrice:calc.per_person,grossPrice:calc.per_person,price:calc.per_person,priceBasis:'person',includedText:p.included,notIncludedText:p.excluded};
+        authorContentRestore:undefined,netPrice:calc.per_person,grossPrice:calc.per_person,price:calc.per_person,priceBasis:'person',includedText:p.included,notIncludedText:p.excluded};
       let serviceId=p.marketplace_service_id;
       if(serviceId){
-        const updated=await db.query(`UPDATE services SET title=$3,description=$4,images=$5::jsonb,details=$6::jsonb,status='draft',moderation_status='draft',submitted_at=NULL,updated_at=NOW() WHERE id=$1 AND provider_id=$2 AND deleted_at IS NULL RETURNING id`,[serviceId,ownerId,p.title,program,JSON.stringify(p.images),JSON.stringify(details)]);
+        const updated=await db.query(`UPDATE services SET title=$3,description=$4,images=$5::jsonb,details=$6::jsonb,status='draft',moderation_status='draft',submitted_at=NULL,updated_at=NOW() WHERE id=$1 AND provider_id=$2 AND deleted_at IS NULL RETURNING id`,[serviceId,ownerId,p.title,sourceDescription,JSON.stringify(p.images),JSON.stringify(details)]);
         if(!updated.rowCount)fail('Marketplace card unavailable');
       }else{
-        const r=await db.query(`INSERT INTO services(provider_id,title,description,price,category,images,availability,details,status,moderation_status,submitted_at,updated_at) VALUES($1,$2,$3,NULL,'author_tour',$4::jsonb,'[]'::jsonb,$5::jsonb,'draft','draft',NULL,NOW()) RETURNING id`,[ownerId,p.title,program,JSON.stringify(p.images),JSON.stringify(details)]);serviceId=r.rows[0].id;
+        const r=await db.query(`INSERT INTO services(provider_id,title,description,price,category,images,availability,details,status,moderation_status,submitted_at,updated_at) VALUES($1,$2,$3,NULL,'author_tour',$4::jsonb,'[]'::jsonb,$5::jsonb,'draft','draft',NULL,NOW()) RETURNING id`,[ownerId,p.title,sourceDescription,JSON.stringify(p.images),JSON.stringify(details)]);serviceId=r.rows[0].id;
       }
+      await recordContent(db,p,{title:p.title,description:sourceDescription,details},ownerId,{restore:cardDetails.authorContentRestore});
       await db.query(`UPDATE author_tour_projects SET marketplace_service_id=$2,publication_snapshot=$3::jsonb,published_revision=$4 WHERE id=$1`,[p.id,serviceId,snapshot?JSON.stringify(snapshot):null,snapshot?p.revision:null]);
       return {service_id:serviceId,status:'draft',revision:p.revision};
   }
@@ -192,6 +198,22 @@ function createAuthorTourRouter({pool, authenticate, translate=createAuthorTourT
       const card=await writeMarketplaceDraft(db,p,requests,draft&&!unchangedDraft?{...calculation,ready:false,per_person:0}:calculation,req.user.id,{...req.body.card_details,...(draft?{authorDraftStep:Math.max(1,Math.min(7,Number(req.body.draft_step)||1))}:{authorDraftStep:4})});
       return {...card,project_id:projectId,calculation};
     });res.json(result);
+  }));
+  router.get('/:id/content-history-fields',run(async(req,res)=>{
+    await owned(pool,req.params.id,req.user.id);
+    const rows=(await pool.query("SELECT DISTINCT jsonb_object_keys(content->'fields') AS field FROM author_tour_content_versions WHERE project_id=$1 ORDER BY field",[req.params.id])).rows;res.json(rows.map(x=>x.field));
+  }));
+  router.get('/:id/content-history',run(async(req,res)=>{
+    await owned(pool,req.params.id,req.user.id);const field=String(req.query.field||''),language=String(req.query.language||'ru'),before=req.query.before||null;
+    if(!validContentKey(field)||!['ru','en','uz'].includes(language)||(before&&!/^[1-9]\d{0,17}$/.test(before)))fail('Invalid history query');
+    const rows=(await pool.query(`WITH changes AS (
+      SELECT v.*,jsonb_build_object('source',content->'fields'->$2,'text',COALESCE(content->'translations'->'fields'->$2->'manual'->$3->'text',content->'translations'->'fields'->$2->'translations'->$3),'manual',content->'translations'->'fields'->$2->'manual'->$3) AS value,
+      LAG(jsonb_build_object('source',content->'fields'->$2,'text',COALESCE(content->'translations'->'fields'->$2->'manual'->$3->'text',content->'translations'->'fields'->$2->'translations'->$3),'manual',content->'translations'->'fields'->$2->'manual'->$3)) OVER(ORDER BY id) AS previous
+      FROM author_tour_content_versions v WHERE project_id=$1)
+      SELECT c.id,c.created_at,c.kind,c.restored_from,c.project_revision,c.content,p.name AS actor FROM changes c JOIN providers p ON p.id=c.actor_provider_id
+      WHERE c.value IS DISTINCT FROM c.previous AND EXISTS(SELECT 1 FROM author_tour_content_versions h WHERE h.project_id=$1 AND (h.content->'fields' ? $2 OR h.content->'translations'->'fields' ? $2)) AND ($4::bigint IS NULL OR c.id<$4::bigint) ORDER BY c.id DESC LIMIT 31`,[req.params.id,field,language,before])).rows;
+    const hasMore=rows.length>30,versions=rows.slice(0,30).map(row=>{const e=row.content.translations?.fields?.[field];return {id:String(row.id),project_id:req.params.id,created_at:row.created_at,kind:row.kind,restored_from:row.restored_from,revision:row.project_revision,actor:row.actor,source:row.content.fields?.[field]??'',source_language:e?.sourceLanguage||e?.editedLanguage||null,translation:e?.manual?.[language]?.text??e?.translations?.[language]??null,manual:!!e?.manual?.[language],baseline_source:e?.manual?.[language]?.sourceText??row.content.fields?.[field]??''};});
+    res.json({versions,next:hasMore?versions.at(-1)?.id:null});
   }));
   router.get('/for-service/:serviceId',run(async(req,res)=>{
     if(!/^\d+$/.test(req.params.serviceId))fail('Invalid service ID');

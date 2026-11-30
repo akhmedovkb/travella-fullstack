@@ -52,3 +52,17 @@ ALTER TABLE author_tour_requests ADD COLUMN IF NOT EXISTS request_context JSONB,
 ALTER TABLE author_tour_projects ADD COLUMN IF NOT EXISTS sourcing_context JSONB;
 
 ALTER TABLE author_tour_projects ADD COLUMN IF NOT EXISTS draft_state JSONB;
+
+CREATE TABLE IF NOT EXISTS author_tour_content_versions (
+ id BIGSERIAL PRIMARY KEY,
+ project_id UUID NOT NULL REFERENCES author_tour_projects(id) ON DELETE CASCADE,
+ project_revision INTEGER NOT NULL,
+ actor_provider_id BIGINT NOT NULL REFERENCES providers(id),
+ created_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(),
+ kind TEXT NOT NULL DEFAULT 'saved',
+ restored_from BIGINT REFERENCES author_tour_content_versions(id),
+ restore_token UUID UNIQUE,
+ content JSONB NOT NULL,
+ fingerprint TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS author_tour_content_versions_project_idx ON author_tour_content_versions(project_id,id DESC);

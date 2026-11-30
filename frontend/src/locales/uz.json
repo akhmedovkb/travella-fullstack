@@ -3880,5 +3880,34 @@
       "directionTo": "Kelish shahri",
       "includedOtherText": "Boshqa kiritilgan xizmatlar"
     }
+  },
+  "author_history": {
+    "title": "Barcha maydonlar tarixi",
+    "field_title": "Ushbu maydon tarixi",
+    "hint": "Asl matn va tarjimaning saqlangan versiyalari. Tiklash yangi yozuv qoʻshadi, keyingi versiyalar saqlanadi.",
+    "field": "Maydon",
+    "refresh": "Tarixni yangilash",
+    "first_save": "Tarix qoralama birinchi marta saqlangandan keyin paydo boʻladi.",
+    "loading": "Tarix yuklanmoqda…",
+    "empty": "Hozircha saqlangan versiyalar yoʻq.",
+    "error": "Versiyani yuklash yoki saqlash imkoni boʻlmadi. Joriy oʻzgarishlar qoralamada qoladi.",
+    "changed": "Tiklash vaqtida matn oʻzgardi. Qayta urinib koʻring.",
+    "busy": "Saqlash tugashini kuting.",
+    "restored": "Versiya tiklandi va qoralamada saqlandi. Keyingi versiyalar tarixda qoldi.",
+    "version": "{{id}}-versiya",
+    "blank": "Boʻsh matn",
+    "unavailable": "Bu tilda hali tarjima mavjud boʻlmagan",
+    "manual": "Qoʻlda tahrirlangan",
+    "automatic": "Avtomatik tarjima",
+    "restore_source": "Asl matnni tiklash",
+    "restore_translation": "{{language}} tarjimasini tiklash",
+    "more": "Oldingi versiyalar",
+    "card_description": "Kartochka tavsifi",
+    "kind": {
+      "baseline": "Boshlangʻich holat",
+      "saved": "Saqlandi",
+      "restore_source": "Asl matn tiklandi",
+      "restore_translation": "Tarjima tiklandi"
+    }
   }
 }

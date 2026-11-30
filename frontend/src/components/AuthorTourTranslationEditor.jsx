@@ -1,3 +1,4 @@
+import AuthorTourContentHistory from './AuthorTourContentHistory';
 import {textChanges} from '../utils/textChanges.mjs';
 import React,{useState,useMemo} from 'react';
 import {useTranslation} from 'react-i18next';
@@ -17,7 +18,7 @@ export default function AuthorTourTranslationEditor({fields,meta,controller}){
  const label=key=>{
   const match=/^program\.(\d+)\.(location|item\.(\d+))$/.exec(key);
   if(match)return t('author_manual.day')+' '+(Number(match[1])+1)+' · '+(match[2]==='location'?t('author_manual.location'):t('author_manual.item')+' '+(Number(match[3])+1));
-  return t('author_manual.fields.'+key.replace('detail.',''));
+  return key==='description'?t('author_history.card_description'):t('author_manual.fields.'+key.replace('detail.',''));
  };
  const rows=Object.entries(fields).filter(([key,value])=>value.trim()||meta?.fields?.[key]?.manual);
  const stale=(key,l)=>{const manual=meta?.fields?.[key]?.manual?.[l];return !!manual&&manual.sourceText!==fields[key];};
@@ -31,6 +32,7 @@ export default function AuthorTourTranslationEditor({fields,meta,controller}){
    <div className="flex gap-2" role="group" aria-label={t('author_manual.language')}>
     {['ru','en','uz'].map(l=><button type="button" key={l} aria-label={l.toUpperCase()} aria-pressed={l===language} onClick={()=>setLanguage(l)} className={'rounded-lg px-4 py-2 text-sm font-bold '+(l===language?'bg-[#FF5722] text-white':'border bg-white text-slate-600')}>{l.toUpperCase()}{counts[l]>0&&<span aria-hidden="true" className="ml-2 rounded-full bg-amber-100 px-1.5 py-0.5 text-xs text-amber-950">{counts[l]}</span>}</button>)}
    </div>
+   <AuthorTourContentHistory language={language} controller={controller} labelForKey={label}/>
    <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={onlyStale} onChange={e=>setOnlyStale(e.target.checked)} className="accent-[#FF5722]"/>{t('author_manual.only_review')}</label>
    {!visible.length&&<p className="text-sm text-slate-500">{t(onlyStale?'author_manual.all_reviewed':'author_manual.empty')}</p>}
    <div className="space-y-4">
@@ -58,6 +60,7 @@ export default function AuthorTourTranslationEditor({fields,meta,controller}){
         </>}
        </div>
       </div>
+      <AuthorTourContentHistory fieldKey={key} language={language} controller={controller} labelForKey={label}/>
      </article>;
     })}
    </div>

@@ -3882,5 +3882,34 @@
       "directionTo": "Arrival city",
       "includedOtherText": "Other included services"
     }
+  },
+  "author_history": {
+    "title": "All field history",
+    "field_title": "Field history",
+    "hint": "Saved source and translation versions. Restoring adds a new entry and retains later versions.",
+    "field": "Field",
+    "refresh": "Refresh history",
+    "first_save": "History appears after the draft is saved for the first time.",
+    "loading": "Loading history…",
+    "empty": "No saved versions yet.",
+    "error": "Could not load or save this version. Current edits remain in the draft.",
+    "changed": "The content changed during restoration. Please retry.",
+    "busy": "Wait for saving to finish.",
+    "restored": "Version restored and saved to the draft. Later versions remain in history.",
+    "version": "Version {{id}}",
+    "blank": "Empty text",
+    "unavailable": "No translation existed for this language yet",
+    "manual": "Manual version",
+    "automatic": "Automatic translation",
+    "restore_source": "Restore source",
+    "restore_translation": "Restore {{language}} translation",
+    "more": "Earlier versions",
+    "card_description": "Card description",
+    "kind": {
+      "baseline": "Initial state",
+      "saved": "Saved",
+      "restore_source": "Source restored",
+      "restore_translation": "Translation restored"
+    }
   }
 }
