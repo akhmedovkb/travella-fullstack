@@ -58,6 +58,7 @@
   "/community",
   "/contacts",
   "/dashboard",
+  "/dashboard/author-tours",
   "/dashboard/bookings",
   "/dashboard/calendar",
   "/dashboard/favorites",

@@ -1,0 +1,41 @@
+# Collaborative author tours
+
+Release prepared on 2026-11-30 for the existing Vercel frontend and Railway backend. Schema changes are additive and idempotent.
+
+## User flow
+
+Open `/ru/dashboard/author-tours` (also linked from Marketplace services and Tour Builder).
+
+1. The organiser creates an itinerary with cities and daytime/evening programmes, group size, currency, included/excluded services and HTTPS image URLs.
+2. Save the project. Add service requests using provider name search. Requests appear in the assigned supplier's **Requests to me** tab; no email or Telegram messages are sent.
+3. Use the same comparison-group key for competing quotes for one service. The supplier provides a group or per-person NET price, expiry, scope, cancellation terms and confirmation.
+4. The organiser selects one quote per comparison group. The calculation adds selected supplier quotes, organiser expenses, reserve and percentage or fixed markup.
+5. Prepare a Marketplace card. This saves an `author_tour` service as a **draft**, with an explicit public snapshot. Submit through the existing service moderation workflow, including any evidence that workflow requires.
+6. Once the card is approved and published, the new supplier-tour block below Tour Builder templates displays the snapshot. The buyer copies the programme, chooses dates and services and reconfirms prices using the existing builder. The source project, revision and tariff reference are saved in the resulting tour package's metadata.
+
+## Boundaries and privacy
+
+- Only the organiser can see the full project, comparison quotes and cost calculation. Suppliers get an explicit whitelist of their own request fields and its relevant itinerary segment.
+- The published tariff is the organiser's B2B selling price per person, not its underlying component NET costs. Marketplace `details.netPrice` is this outward tariff.
+- All project quotes use one declared currency. Changing currency, group size or itinerary clears selections and requires fresh supplier responses. Stale responses are rejected using `brief_revision`; organiser edits use optimistic project revisions.
+- Selecting competing suppliers is transactional and backed by a partial unique index. Quotes must be confirmed and unexpired.
+- Preparing a new card resets the linked service to draft and restarts existing moderation. Editing a project does not silently alter its published snapshot or existing booking prices.
+- Archived/deleted/unapproved services and expired published tariffs are excluded from the builder catalog.
+- This is a **product creation and sourcing workflow**, not a new customer checkout. It does not reserve rooms/seats, charge money or create confirmed supplier orders. Actual-date availability and booking/payment remain separate existing operations.
+- No automatic FX conversion. Photos are supplied by URL; an upload workflow is not added here. RU and EN copy is provided; other UI languages currently use EN fallback.
+
+## Database / rollout
+
+Migration: `backend/migrations/20261130_author_tour_projects.sql` creates `author_tour_projects` and `author_tour_requests`. The router lazily applies the same idempotent migration on first authenticated access; production DB role must have DDL permission, or apply the migration before rollout. Existing `providers` and `services` tables are prerequisites.
+
+Mount: `/api/author-tour-projects`; all endpoints require a provider account. Catalog is B2B and requires authentication. No new public endpoint exposes sourcing prices.
+
+Endpoints: project list/create/detail/update, provider search, supplier inbox, request create/delete, supplier quote/decline, organiser selection, Marketplace draft and moderated catalog.
+
+## Verification
+
+- Production frontend build passed (existing chunk-size warning remains).
+- 45 selected backend checks passed, including a real HTTP lifecycle against an isolated PostgreSQL-compatible PGlite database. No live credentials are used.
+- Optional DB integration test: set `AUTHOR_TOUR_TEST_DB=1`, make `express` and `@electric-sql/pglite` (tested with 0.3.14) available via `NODE_PATH`, then run `node --test backend/tests/authorTourProject.test.js`.
+- Browser harness is in the workspace's `validation/author-tour-browser.cjs`; it serves compiled frontend assets and real new API routes on loopback with a disposable database and test-only authentication. It blocks all external browser network requests. Its approval step is a fixture DB action, not a test of the existing moderation UI.
+- Browser lifecycle passed on desktop and at 390px width without horizontal overflow or JavaScript page errors. Confirmed programme text survives the catalog import, including its daytime/evening sections. Screenshots are in workspace `outputs/author-tour-*.png`.

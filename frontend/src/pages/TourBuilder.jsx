@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link, useSearchParams } from "react-router-dom";
 import { listTemplates, getTemplate, syncTemplates } from "../store/templates"; // [TPL]
+import AuthorTourCatalog from "../components/tourbuilder/AuthorTourCatalog";
 import AsyncSelect from "react-select/async";
 import { components as SelectComponents } from "react-select";
 import { useTranslation } from "react-i18next";
@@ -2041,7 +2042,7 @@ const makeTransportLoader = (dateKey, allowedCategories = TRANSPORT_ALLOWED_ARR)
     const warnings = [
       ...(demoMode ? ["demo"] : []),
       ...(summaryCurrency === "USD" && Number(usdRate) <= 0 ? ["usd_rate"] : []),
-      ...(hasRoute && states.some((state) => !String(state?.program_i18n?.[lang] || state?.program_text || "").trim()) ? ["program"] : []),
+      ...(hasRoute && states.some((state) => !String(pickProgramText(state?.program_i18n, lang) || state?.program_text || "").trim()) ? ["program"] : []),
     ];
     return { steps, completed: requiredSteps.filter((step) => step.done).length, requiredCount: requiredSteps.length, ready, warnings };
   }, [byDay, days.length, demoMode, lang, summaryCurrency, totals.net, usdRate]);
@@ -2235,7 +2236,7 @@ const makeTransportLoader = (dateKey, allowedCategories = TRANSPORT_ALLOWED_ARR)
         quote_valid_until: validUntil,
         route: routeCities,
         itinerary,
-        meta: { resident_type: residentType, language: lang, transport_segments: transportSegments },
+        meta: { resident_type: residentType, language: lang, transport_segments: transportSegments, author_tour_source: appliedAuthorSource },
       });
       groupId = tourPackage.id || groupId;
     } catch (error) {
@@ -2366,6 +2367,8 @@ const makeTransportLoader = (dateKey, allowedCategories = TRANSPORT_ALLOWED_ARR)
   // [TPL] модал применения
   const [applyOpen, setApplyOpen] = useState(false);
   const [applyTplId, setApplyTplId] = useState("");
+  const [authorTemplate, setAuthorTemplate] = useState(null);
+  const [appliedAuthorSource, setAppliedAuthorSource] = useState(null);
   const [applyFrom, setApplyFrom] = useState(""); // 'YYYY-MM-DD'
   // при открытии модалки подставляем сегодня (или текущий from, если он в будущем)
   useEffect(() => {
@@ -2381,7 +2384,7 @@ const makeTransportLoader = (dateKey, allowedCategories = TRANSPORT_ALLOWED_ARR)
 // [TPL] используем модульные ymd() и addDays()
 
   function applyTemplateNow() {
-    const tpl = getTemplate(applyTplId);
+    const tpl = authorTemplate?.id === applyTplId ? authorTemplate : getTemplate(applyTplId);
     if (!tpl) return showNotice(t('tb.err.select_template'));
     if (!applyFrom) return showNotice(t('tb.err.start_required'));
     if (!tpl.days?.length) return showNotice(t('tb.err.template_empty'));
@@ -2421,6 +2424,7 @@ const makeTransportLoader = (dateKey, allowedCategories = TRANSPORT_ALLOWED_ARR)
       };
     }
     setByDay(next);
+    setAppliedAuthorSource(tpl.source || null);
        // 🔽 СРАЗУ подтягиваем «Отели» и «Входные билеты» для каждого дня
    (async () => {
      const tasks = [];
@@ -2555,6 +2559,12 @@ const makeTransportLoader = (dateKey, allowedCategories = TRANSPORT_ALLOWED_ARR)
           </div>
         </section>
 
+        <AuthorTourCatalog onUse={(project) => {
+          const code = String(i18n.language || 'ru').slice(0,2);
+          const template = {id:`author-${project.id}`,title:project.title,days:project.days.map(day=>({city:day.city,program_i18n:{[code]:`${code === 'ru' ? 'Днём' : 'Daytime'}: ${day.daytime}\n\n${code === 'ru' ? 'Вечером' : 'Evening'}: ${day.evening}`}})),source:{project_id:project.id,revision:project.revision,service_id:project.service_id,author:project.author,tariff:project.price,currency:project.currency,pax:project.pax}};
+          setAuthorTemplate(template);setApplyTplId(template.id);setApplyOpen(true);
+        }}/>
+        {authorTemplate && <div className="mb-4 rounded-lg bg-[#FFEAD2] p-3 text-sm"><strong>{authorTemplate.title}</strong><p>{authorTemplate.source.author} · {authorTemplate.source.tariff} {authorTemplate.source.currency} / {t('tb.summary.per_person')}</p><p>{String(i18n.language).startsWith('ru')?'Программа поставщика выбрана для копирования. После применения выберите услуги и подтвердите цены для своих дат и гостей.':'Supplier itinerary selected for copying. After applying it, select services and confirm prices for your dates and guests.'}</p></div>}
         <div className="sticky bottom-2 z-30 sm:bottom-auto sm:top-16">
           <div className="ml-auto grid w-full grid-cols-2 gap-px overflow-hidden rounded-md border border-slate-200 bg-slate-200 shadow-lg sm:w-auto sm:min-w-[680px] sm:grid-cols-4 xl:min-w-[760px]">
             <div className="bg-white px-3 py-2"><span className="block text-[11px] text-slate-500">{t("tb.summary.net_cost")}</span><strong className="block truncate text-sm text-slate-950">{commercialTotals.net.toLocaleString(summaryCurrency === "USD" ? "en-US" : "ru-RU", { maximumFractionDigits: 2 })} {summaryCurrency}</strong></div>
@@ -3967,6 +3977,7 @@ const makeTransportLoader = (dateKey, allowedCategories = TRANSPORT_ALLOWED_ARR)
                         value={applyTplId}
                         onChange={e=>setApplyTplId(e.target.value)}>
                   <option value="">{t('tb.tpl_select_placeholder')}</option>
+                  {authorTemplate && <option value={authorTemplate.id}>{authorTemplate.title}</option>}
                   {tpls.map(t=><option key={t.id} value={t.id}>{t.title}</option>)}
                 </select>
               </div>

@@ -1,0 +1,88 @@
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const {normalizeProject,normalizeQuote,calculateProject,supplierView}=require('../utils/authorTourProject');
+const project=()=>normalizeProject({title:'Seven Love Stories',currency:'USD',pax:14,days:[{city:'Delhi',daytime:'Gardens',evening:'Dinner'}],own_cost:100,reserve_cost:50,markup_type:'percent',markup_value:20});
+const quote=(extra={})=>({id:'q1',component_key:'Transport',title:'Bus',selected:true,status:'quoted',confirmed:true,valid_until:'2099-01-01',net_price:500,price_basis:'group',...extra});
+test('author tour calculation counts only chosen alternatives and applies per-person pricing',()=>{
+  const c=calculateProject(project(),[quote(),quote({id:'other',selected:false,net_price:900}),quote({component_key:'Meals',net_price:10,price_basis:'person'})]);
+  assert.equal(c.net,790);assert.equal(c.gross,948);assert.equal(c.ready,true);
+});
+test('every component needs a confirmed and current quote, including DATE objects',()=>{
+  assert.equal(calculateProject(project(),[]).ready,false);
+  assert.equal(calculateProject(project(),[quote({selected:false})]).ready,false);
+  assert.equal(calculateProject(project(),[quote({confirmed:false})]).ready,false);
+  assert.equal(calculateProject(project(),[quote({valid_until:'2000-01-01'})]).ready,false);
+  assert.equal(calculateProject(project(),[quote({valid_until:new Date('2099-01-01')})]).ready,true);
+});
+test('reject invalid money, image schemes, group sizes and impossible expiry dates',()=>{
+  for(const input of [{pax:0},{own_cost:-1},{currency:'XYZ'},{images:['javascript:alert(1)']},{reserve_cost:Infinity}])assert.throws(()=>normalizeProject({...project(),...input}));
+  assert.throws(()=>normalizeQuote({status:'quoted',net_price:1,price_basis:'group',valid_until:'2099-02-31'}));
+  assert.throws(()=>normalizeQuote({status:'quoted',net_price:'',price_basis:'person',valid_until:'2099-01-01'}));
+});
+test('supplier response whitelist excludes all organiser commercial data',()=>{
+  const view=supplierView({...quote(),markup_value:99,own_cost:500,publication_snapshot:{},other_suppliers:[],gross_total:1000});
+  for(const k of ['markup_value','own_cost','publication_snapshot','other_suppliers','gross_total'])assert.equal(k in view,false);
+});
+
+// Optional isolated HTTP + PostgreSQL test: requires @electric-sql/pglite in NODE_PATH.
+// No environment credentials or external services are used.
+test('collaborative project lifecycle, role isolation, moderation and snapshot integrity', {skip:process.env.AUTHOR_TOUR_TEST_DB!=='1'},async()=>{
+  const {PGlite}=require('@electric-sql/pglite');
+  const express=require('express');
+  const {createAuthorTourRouter}=require('../routes/authorTourProjectRoutes');
+  const db=new PGlite();
+  await db.exec(`CREATE TABLE providers(id BIGINT PRIMARY KEY,name TEXT,type TEXT);
+    INSERT INTO providers VALUES(1,'Travella','agent'),(2,'Guide Delhi','guide'),(3,'Transport Delhi','transport'),(4,'Other Agency','agent');
+    CREATE TABLE services(id BIGSERIAL PRIMARY KEY,provider_id BIGINT,title TEXT,description TEXT,price NUMERIC,category TEXT,images JSONB,availability JSONB,details JSONB,status TEXT,moderation_status TEXT,submitted_at TIMESTAMPTZ,updated_at TIMESTAMPTZ,deleted_at TIMESTAMPTZ);`);
+  const pool={query:async(sql,params)=>{
+    if(!params && sql.includes('CREATE TABLE')){await db.exec(sql);return {rows:[],rowCount:0};}
+    const r=await db.query(sql,params);return {...r,rowCount:r.rows.length || r.affectedRows || 0};
+  }};pool.connect=async()=>({...pool,release(){}});
+  const app=express();app.use(express.json());
+  app.use('/api/author-tour-projects',createAuthorTourRouter({pool,authenticate:(req,res,next)=>{
+    if(!req.headers['x-test-user'])return res.sendStatus(401);
+    req.user={id:Number(req.headers['x-test-user']),role:req.headers['x-test-role']||'provider'};next();
+  }}));
+  const server=app.listen(0,'127.0.0.1');await new Promise(r=>server.once('listening',r));
+  const base=`http://127.0.0.1:${server.address().port}/api/author-tour-projects`;
+  async function call(user,path='',method='GET',body,expected=200,role='provider'){
+    const r=await fetch(base+path,{method,headers:{'Content-Type':'application/json',...(user?{'x-test-user':String(user),'x-test-role':role}:{})},body:body===undefined?undefined:JSON.stringify(body)});
+    const t=await r.text();assert.equal(r.status,expected,`${method} ${path}: ${t}`);try{return JSON.parse(t);}catch{return t;}
+  }
+  try{
+    await call(null,'','GET',undefined,401);await call(1,'','GET',undefined,403,'client');
+    const p=await call(1,'','POST',{...project(),country:'India',images:['https://example.com/photo.jpg']},201);
+    await call(2,`/${p.id}`,'GET',undefined,404);
+    const a=await call(1,`/${p.id}/requests`,'POST',{supplier_provider_id:2,component_key:'guide',title:'Guide',day_number:1,period:'day',brief:'14 guests, February'},201);
+    const b=await call(1,`/${p.id}/requests`,'POST',{supplier_provider_id:3,component_key:'guide',title:'Alternative',day_number:1,period:'day',brief:'14 guests, February'},201);
+    assert.equal((await call(2,'/inbox')).length,1);assert.equal((await call(4,'/inbox')).length,0);
+    const inbox=(await call(2,'/inbox'))[0];assert.equal(inbox.program,'Gardens');assert.equal(inbox.markup_value,undefined);
+    const q={status:'quoted',net_price:500,price_basis:'group',terms:'Guide only',valid_until:'2099-01-01',confirmed:true,brief_revision:1,currency:'USD'};
+    await call(4,`/${p.id}/requests/${a.id}/quote`,'PATCH',q,404);
+    await call(2,`/${p.id}/requests/${a.id}/quote`,'PATCH',{...q,brief_revision:0},409);
+    await call(2,`/${p.id}/requests/${a.id}/quote`,'PATCH',q);
+    await call(3,`/${p.id}/requests/${b.id}/quote`,'PATCH',{...q,net_price:400});
+    await call(1,`/${p.id}/requests/${a.id}/select`,'POST',{});
+    await call(1,`/${p.id}/requests/${b.id}/select`,'POST',{});
+    let detail=await call(1,`/${p.id}`);assert.equal(detail.requests.filter(r=>r.selected).length,1);assert.equal(detail.calculation.net,550);
+    await call(2,`/${p.id}/marketplace-draft`,'POST',{},404);
+    const card=await call(1,`/${p.id}/marketplace-draft`,'POST',{});
+    assert.equal((await call(1,'/catalog')).length,0);
+    const service=(await db.query('SELECT * FROM services WHERE id=$1',[card.service_id])).rows[0];
+    assert.equal(service.status,'draft');assert.equal(service.details.netPrice,detail.calculation.per_person);assert.equal(service.details.markup_value,undefined);
+    await db.query("UPDATE services SET status='published',moderation_status='approved' WHERE id=$1",[card.service_id]);
+    let catalog=await call(4,'/catalog');assert.equal(catalog.length,1);assert.equal(catalog[0].own_cost,undefined);
+    const oldPrice=catalog[0].price;
+    detail=await call(1,`/${p.id}`);
+    await call(1,`/${p.id}`,'PATCH',{...detail,own_cost:1000});
+    assert.equal((await call(4,'/catalog'))[0].price,oldPrice,'Published snapshot must not drift');
+    await call(1,`/${p.id}`,'PATCH',{...detail,title:'stale'},409);
+    detail=await call(1,`/${p.id}`);
+    await call(1,`/${p.id}`,'PATCH',{...detail,pax:12,currency:'INR'});
+    detail=await call(1,`/${p.id}`);assert.equal(detail.calculation.ready,false);assert.equal(detail.requests.some(r=>r.selected),false);
+    await call(2,`/${p.id}/requests/${a.id}/quote`,'PATCH',q,409);
+    await call(1,`/${p.id}/marketplace-draft`,'POST',{},400);
+    // Revocation/archival of existing marketplace card immediately removes catalog entry.
+    await db.query("UPDATE services SET deleted_at=NOW() WHERE id=$1",[card.service_id]);assert.equal((await call(4,'/catalog')).length,0);
+  }finally{await new Promise(r=>server.close(r));await db.close();}
+});
