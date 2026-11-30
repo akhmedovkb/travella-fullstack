@@ -3849,6 +3849,14 @@
     "retry": "Tarjimani qayta urinish"
   },
   "author_manual": {
+    "added": "Qoʻshilgan",
+    "removed": "Oʻchirilgan",
+    "changes": "Asl matndagi oʻzgarishlar",
+    "current_source": "Joriy asl matnni belgilarsiz koʻrish",
+    "review_count": "Tekshirish: {{count}}",
+    "only_review": "Faqat tekshirilishi kerak boʻlganlar",
+    "all_reviewed": "Bu tilda tekshirilishi kerak boʻlgan tarjimalar yoʻq.",
+    "mark_reviewed": "Tekshirildi",
     "original": "Asl matn",
     "translation": "Tarjima",
     "title": "Tarjima muharriri",

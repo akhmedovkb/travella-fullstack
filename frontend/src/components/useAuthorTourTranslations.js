@@ -25,5 +25,6 @@ export default function useAuthorTourTranslations({enabled,identity,language,fie
  },[enabled,identity,lang,serialized,metadata,retry]);
  const manualEdit=(key,target,value)=>setDetails(previous=>{const old=previous.authorTranslations||{},before=old.fields?.[key]||{},sourceText=latest.current.fields[key]||'';return {...previous,authorTranslations:{...old,fields:{...old.fields,[key]:{...before,sourceText,originals:{...before.originals,[target]:value},manual:{...before.manual,[target]:{text:value,sourceText}},translations:{...before.translations,[target]:value}}}}};});
  const unlock=(key,target)=>{failed.current='';setDetails(previous=>{const old=previous.authorTranslations||{},before=old.fields?.[key]||{},manual={...before.manual},translations={...before.translations};delete manual[target];delete translations[target];return {...previous,authorTranslations:{...old,fields:{...old.fields,[key]:{...before,manual,translations}}}};});setRetry(x=>x+1);};
- return {text,edit,status,manualEdit,unlock,retry:()=>{failed.current='';setRetry(x=>x+1);}};
+ const markReviewed=(key,target)=>setDetails(previous=>{const old=previous.authorTranslations||{},before=old.fields?.[key],manual=before?.manual?.[target];if(!manual)return previous;return {...previous,authorTranslations:{...old,fields:{...old.fields,[key]:{...before,manual:{...before.manual,[target]:{...manual,sourceText:latest.current.fields[key]||''}}}}}};});
+ return {text,edit,status,manualEdit,unlock,markReviewed,retry:()=>{failed.current='';setRetry(x=>x+1);}};
 }

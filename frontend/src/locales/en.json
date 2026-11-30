@@ -3851,6 +3851,14 @@
     "retry": "Retry translation"
   },
   "author_manual": {
+    "added": "Added",
+    "removed": "Removed",
+    "changes": "Source changes",
+    "current_source": "Current source without highlights",
+    "review_count": "To review: {{count}}",
+    "only_review": "Show only translations to review",
+    "all_reviewed": "No translations need review in this language.",
+    "mark_reviewed": "Mark reviewed",
     "original": "Original",
     "translation": "Translation",
     "title": "Translation editor",
