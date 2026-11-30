@@ -4,7 +4,7 @@ Release prepared on 2026-11-30 for the existing Vercel frontend and Railway back
 
 ## User flow
 
-Open Services → Marketplace → Author tour → Creation and pricing (`/ru/dashboard/author-tours`). The same section links to My departures and Bookings and payments.
+Open Services → Marketplace → Author tour. Calculation, Departures and Bookings and payments are steps inside this form and are scoped to the current card. The legacy `/ru/dashboard/author-tours` route remains available for compatibility and supplier inbox access.
 
 1. The organiser creates an itinerary with cities and daytime/evening programmes, group size, currency, included/excluded services and HTTPS image URLs.
 2. Save the project. Add service requests using provider name search. Requests appear in the assigned supplier's **Requests to me** tab; no email or Telegram messages are sent.

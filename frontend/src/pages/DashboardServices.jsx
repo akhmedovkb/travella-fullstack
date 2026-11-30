@@ -1,8 +1,9 @@
+import AuthorTourInlineWorkflow from '../components/AuthorTourInlineWorkflow';
 import { CompanionEditor, CompanionSummary, companionError } from "../components/Companion";
 import { GalaDinnerEditor, GalaDinnerSummary, galaDinnerError } from "../components/GalaDinner";
 // frontend/src/pages/DashboardServices.jsx
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import axios from "axios";
 import ISO6391 from "iso-639-1";
 import Select from "react-select";
@@ -1890,10 +1891,11 @@ export default function DashboardServices({ viewMode = "create" }) {
       { id: 1, label: t("service_form.step_main", { defaultValue: "Основное" }), hint: t("service_form.step_main_hint", { defaultValue: "Категория, название, направление" }) },
       { id: 2, label: t("service_form.step_details", { defaultValue: "Детали" }), hint: t("service_form.step_details_hint", { defaultValue: "Отель, рейс, размещение" }) },
       { id: 3, label: t("service_form.step_value", { defaultValue: "Ценность" }), hint: t("service_form.step_value_hint", { defaultValue: "Что включено и proof" }) },
-      { id: 4, label: t("service_form.step_price", { defaultValue: "Цена" }), hint: t("service_form.step_price_hint", { defaultValue: "Стоимость и актуальность" }) },
+      { id: 4, label: category === "author_tour" ? (i18n.language.startsWith("ru") ? "Калькуляция" : "Calculation") : t("service_form.step_price", { defaultValue: "Цена" }), hint: t("service_form.step_price_hint", { defaultValue: "Стоимость и актуальность" }) },
       { id: 5, label: t("service_form.step_preview", { defaultValue: "Предпросмотр" }), hint: t("service_form.step_preview_hint", { defaultValue: "Как увидит клиент" }) },
+      ...(category === "author_tour" ? [{id:6,label:i18n.language.startsWith("ru")?"Заезды":"Departures"},{id:7,label:i18n.language.startsWith("ru")?"Заявки и оплаты":"Bookings and payments"}] : []),
     ],
-    [t]
+    [t, category, i18n.language]
   );
 
   const categoryOptions = useMemo(() => {
@@ -2146,6 +2148,7 @@ export default function DashboardServices({ viewMode = "create" }) {
         ? await api.put(`/api/providers/services/${selectedService.id}`, payload)
         : await api.post("/api/providers/services", payload);
       const saved = res.data;
+      if(createdCategory === "author_tour" && details.authorProjectId && saved?.id) await api.post(`/api/author-tour-projects/for-service/${saved.id}`,{project_id:details.authorProjectId});
       setServices((prev) => {
         if (selectedService?.id) return prev.map((s) => (s.id === selectedService.id ? saved : s));
         return [...prev, saved];
@@ -2155,6 +2158,9 @@ export default function DashboardServices({ viewMode = "create" }) {
       if (shouldOfferSupport) {
         setSupportPayError("");
         setSupportPromptService(saved);
+      } else if (saved?.id && createdCategory === "author_tour") {
+        loadServiceToEdit(saved,{stayOnPage:true});
+        navigate("/dashboard/services/marketplace?service="+saved.id,{replace:true});
       } else if (saved?.id && providerCorrection.correction) {
         loadServiceToEdit(saved,{stayOnPage:true});
       } else if (saved?.id) {
@@ -2948,17 +2954,6 @@ export default function DashboardServices({ viewMode = "create" }) {
               </div>
             )}
 
-            {category === "author_tour" && (
-              <section aria-labelledby="author-tour-tools-title" className="mx-auto max-w-5xl rounded-xl border border-[#FFAD7A] bg-[#FFEAD2] p-5">
-                <h2 id="author-tour-tools-title" className="text-lg font-bold">{i18n.language.startsWith('ru') ? 'Управление авторским туром' : i18n.language.startsWith('uz') ? 'Mualliflik turini boshqarish' : 'Manage your author tour'}</h2>
-                <p className="mt-2 text-sm">{i18n.language.startsWith('ru') ? 'Соберите программу, внесите NET поставщиков и наценку. Затем откройте заезды и обрабатывайте заявки и оплаты.' : i18n.language.startsWith('uz') ? 'Dastur, yetkazib beruvchilar NET narxlari va ustamani kiriting. Jo‘nashlar, buyurtmalar va to‘lovlarni boshqaring.' : 'Build the itinerary, enter supplier NET prices and markup, then manage departures, bookings and payments.'}</p>
-                <div className="mt-4 flex flex-wrap gap-3">
-                  <Link to="/dashboard/author-tours" className="rounded-lg bg-[#FF5722] px-4 py-2 text-sm font-bold text-white">{i18n.language.startsWith('ru') ? 'Создание и калькуляция' : i18n.language.startsWith('uz') ? 'Yaratish va hisoblash' : 'Creation and pricing'}</Link>
-                  <Link to="/dashboard/tour-sales?tab=manage" className="rounded-lg border border-[#FFAD7A] bg-white px-4 py-2 text-sm font-bold">{i18n.language.startsWith('ru') ? 'Мои заезды' : i18n.language.startsWith('uz') ? 'Mening jo‘nashlarim' : 'My departures'}</Link>
-                  <Link to="/dashboard/tour-sales?tab=bookings" className="rounded-lg border border-[#FFAD7A] bg-white px-4 py-2 text-sm font-bold">{i18n.language.startsWith('ru') ? 'Заявки и оплаты' : i18n.language.startsWith('uz') ? 'Buyurtmalar va to‘lovlar' : 'Bookings and payments'}</Link>
-                </div>
-              </section>
-            )}
             {category && <ProviderCorrectionNote group="details"/>}
             {category && (
               <div id="provider-service-fields" className="mx-auto mt-2 grid max-w-5xl gap-5 lg:grid-cols-[220px_minmax(0,1fr)] lg:items-start">
@@ -2994,6 +2989,7 @@ export default function DashboardServices({ viewMode = "create" }) {
 
                 <div className="min-w-0">
                 <div className="space-y-5">
+                  {category === "author_tour" && <AuthorTourInlineWorkflow key={selectedService?.id || 'new-author-tour'} step={step} service={selectedService} seed={{title,country:details.directionCountry||'',currency:details.currency||profile?.currency||'USD',pax:Number(details.pax||details.maxPax||14),days:normalizeAuthorProgramDays(details.programDays?.length?details.programDays:parseAuthorProgramDays(authorProgramText(details))).map(d=>({city:d.location||details.directionFrom||'',daytime:d.items.filter(Boolean).join('\n'),evening:''})),images,included:normalizeAuthorTourDetailsForSave(details).includedText||'',excluded:normalizeAuthorTourDetailsForSave(details).notIncludedText||''}} cardDetails={normalizeAuthorTourDetailsForSave(details)} onCurrencyChange={currency=>patchDetails({currency})} onPaxChange={pax=>patchDetails({pax})} onProjectCreated={id=>patchDetails({authorProjectId:id})} onCardSaved={async id=>{const res=await api.get('/api/providers/services');const saved=(Array.isArray(res.data)?res.data:[]).find(s=>Number(s.id)===Number(id));if(!saved)throw new Error('Saved tour card could not be loaded');setServices(res.data);loadServiceToEdit(saved,{stayOnPage:true});setStep(4);navigate('/dashboard/services/marketplace?service='+id,{replace:true});}}/>}
                   {!isExtended ? (
                     <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
                       <div className="flex items-center gap-3 border-b border-slate-100 px-5 py-4">
@@ -3501,7 +3497,7 @@ export default function DashboardServices({ viewMode = "create" }) {
                         </div>
                       )}
 
-                      {step === 4 && (
+                      {step === 4 && category !== "author_tour" && (
                         <div className="rounded-[1.5rem] border border-slate-200 bg-white p-4 shadow-sm">
                           <div className="mb-4">
                             <div className="text-lg font-black text-slate-950">{t("service_form.step_price", { defaultValue: "Цена" })}</div>
@@ -3578,13 +3574,13 @@ export default function DashboardServices({ viewMode = "create" }) {
                     <div id="provider-public-photos"><ProviderCorrectionNote group="photos"/><ImageUploader title={t("service_images", { defaultValue: "Фото услуги" })} hint={t("images_hint", { defaultValue: "До 10 изображений, ≤ 3 МБ каждое" })} images={images} onChange={setImages} max={10} /></div>
                   )}
 
-                  <div className="sticky bottom-0 z-20 -mx-4 flex gap-2 border-t border-slate-100 bg-white/90 px-4 py-4 backdrop-blur sm:-mx-6 sm:px-6">
+                  <div className={cx("sticky bottom-0 z-20 -mx-4 flex gap-2 border-t border-slate-100 bg-white/90 px-4 py-4 backdrop-blur sm:-mx-6 sm:px-6",category === "author_tour" && step >= 6 && "hidden")}>
                     {isExtended && step > 1 && (
                       <button type="button" onClick={() => setStep((v) => Math.max(1, v - 1))} className="rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm font-black text-slate-600">
                         {t("service_form.prev_step", { defaultValue: "Назад" })}
                       </button>
                     )}
-                    {isExtended && step < steps.length ? (
+                    {isExtended && step < 5 ? (
                       <button type="button" onClick={() => setStep((v) => Math.min(steps.length, v + 1))} className="w-full rounded-lg bg-slate-950 py-3 text-sm font-black text-white shadow-sm hover:bg-slate-800">
                         {t("service_form.next_step", { defaultValue: "Следующий шаг" })}
                       </button>

@@ -28,6 +28,30 @@ function createAuthorTourRouter({pool, authenticate}) {
   const rowsFor = async(db,id)=>(await db.query(`SELECT r.*,COALESCE(r.external_supplier_name,p.name) AS supplier_name FROM author_tour_requests r JOIN providers p ON p.id=r.supplier_provider_id WHERE project_id=$1 ORDER BY day_number,period,component_key,created_at`,[id])).rows;
   const bump = (db,id)=>db.query('UPDATE author_tour_projects SET revision=revision+1,updated_at=NOW() WHERE id=$1',[id]);
 
+  router.get('/for-service/:serviceId',run(async(req,res)=>{
+    if(!/^\d+$/.test(req.params.serviceId))fail('Invalid service ID');
+    const s=await pool.query("SELECT id FROM services WHERE id=$1 AND provider_id=$2 AND category='author_tour' AND deleted_at IS NULL",[req.params.serviceId,req.user.id]);
+    if(!s.rowCount)return res.status(404).json({message:'Author tour not found'});
+    const p=await pool.query('SELECT id FROM author_tour_projects WHERE marketplace_service_id=$1 AND owner_provider_id=$2',[req.params.serviceId,req.user.id]);res.json(p.rows[0]||null);
+  }));
+  router.post('/for-service/:serviceId',run(async(req,res)=>{
+    if(!/^\d+$/.test(req.params.serviceId))fail('Invalid service ID');
+    const result=await tx(async db=>{
+      const service=(await db.query("SELECT * FROM services WHERE id=$1 AND provider_id=$2 AND category='author_tour' AND deleted_at IS NULL FOR UPDATE",[req.params.serviceId,req.user.id])).rows[0];
+      if(!service){const e=Error('Author tour not found');e.status=404;throw e;}
+      const existing=(await db.query('SELECT id FROM author_tour_projects WHERE marketplace_service_id=$1 AND owner_provider_id=$2',[service.id,req.user.id])).rows[0];if(existing){if(req.body.project_id&&req.body.project_id!==existing.id)fail('This tour already has another calculation');return existing;}
+      if(req.body.project_id){
+        if(!uuid.test(req.body.project_id))fail('Invalid project ID');
+        const p=await owned(db,req.body.project_id,req.user.id,true);
+        if(p.marketplace_service_id&&Number(p.marketplace_service_id)!==Number(service.id))fail('Project already belongs to another tour');
+        await db.query('UPDATE author_tour_projects SET marketplace_service_id=$2 WHERE id=$1',[p.id,service.id]);return {id:p.id};
+      }
+      const p=normalizeProject(req.body),id=randomUUID();
+      await db.query(`INSERT INTO author_tour_projects(id,owner_provider_id,title,country,currency,pax,days,included,excluded,images,own_cost,reserve_cost,markup_type,markup_value,marketplace_service_id)
+        VALUES($1,$2,$3,$4,$5,$6,$7::jsonb,$8,$9,$10::jsonb,$11,$12,$13,$14,$15)`,[id,req.user.id,p.title,p.country,p.currency,p.pax,JSON.stringify(p.days),p.included,p.excluded,JSON.stringify(p.images),p.own_cost,p.reserve_cost,p.markup_type,p.markup_value,service.id]);return {id};
+    });res.status(201).json(result);
+  }));
+
   router.get('/catalog',run(async(req,res)=>{
     const r=await pool.query(`SELECT p.id,p.published_revision,p.publication_snapshot,s.id AS service_id,pr.name AS author
       FROM author_tour_projects p JOIN services s ON s.id=p.marketplace_service_id JOIN providers pr ON pr.id=p.owner_provider_id
@@ -68,7 +92,7 @@ function createAuthorTourRouter({pool, authenticate}) {
       if(Number(req.body.revision)!==current.revision){const e=new Error('Project changed. Reload before saving.');e.status=409;throw e;}
       const requests=await rowsFor(db,current.id);
       if(requests.some(r=>r.day_number>p.days.length))fail('Remove affected supplier requests before removing itinerary days');
-      const invalidate=current.pax!==p.pax||current.currency!==p.currency||JSON.stringify(current.days)!==JSON.stringify(p.days);
+      const invalidate=current.pax!==p.pax||current.currency!==p.currency||current.country!==p.country||current.included!==p.included||current.excluded!==p.excluded||JSON.stringify(current.days)!==JSON.stringify(p.days);
       if(invalidate) await db.query(`UPDATE author_tour_requests SET confirmed=FALSE,selected=FALSE,status='requested',brief_revision=brief_revision+1,updated_at=NOW() WHERE project_id=$1`,[current.id]);
       const r=await db.query(`UPDATE author_tour_projects SET title=$3,country=$4,currency=$5,pax=$6,days=$7::jsonb,included=$8,excluded=$9,images=$10::jsonb,own_cost=$11,reserve_cost=$12,markup_type=$13,markup_value=$14,revision=revision+1,updated_at=NOW() WHERE id=$1 AND owner_provider_id=$2 RETURNING *`,
         [current.id,req.user.id,p.title,p.country,p.currency,p.pax,JSON.stringify(p.days),p.included,p.excluded,JSON.stringify(p.images),p.own_cost,p.reserve_cost,p.markup_type,p.markup_value]);return r.rows[0];
@@ -134,7 +158,8 @@ function createAuthorTourRouter({pool, authenticate}) {
       const validity=requests.filter(r=>r.selected).map(r=>isoDate(r.valid_until)).sort()[0];
       const snapshot={title:p.title,country:p.country,currency:p.currency,pax:p.pax,days:p.days,images:p.images,included:p.included,excluded:p.excluded,price:calc.per_person,price_basis:'person',valid_until:validity};
       const program=p.days.map((d,i)=>`Day ${i+1}: ${d.city}\nDaytime: ${d.daytime}\nEvening: ${d.evening}`).join('\n\n');
-      const details={authorProjectId:p.id,authorProjectRevision:p.revision,program,programDaysText:program,programDays:p.days.map((d,i)=>({day:i+1,title:d.city,text:[d.daytime,d.evening].filter(Boolean).join('\n')})),
+      const oldDetails=p.marketplace_service_id?(await db.query('SELECT details FROM services WHERE id=$1 AND provider_id=$2',[p.marketplace_service_id,req.user.id])).rows[0]?.details:{};
+      const details={...oldDetails,...(req.body.card_details&&typeof req.body.card_details==='object'?req.body.card_details:{}),authorProjectId:p.id,authorProjectRevision:p.revision,program,programDaysText:program,programDays:p.days.map((d,i)=>({day:i+1,location:d.city,items:[d.daytime,d.evening].filter(Boolean)})),
         directionCountry:p.country,directionFrom:p.days[0].city,directionTo:p.days[p.days.length-1].city,flexibleDates:true,durationDays:p.days.length,pax:p.pax,currency:p.currency,expire_at:`${validity}T23:59:59Z`,
         // Marketplace NET is the organiser's supplier-facing selling tariff, not its private component costs.
         netPrice:calc.per_person,grossPrice:calc.per_person,price:calc.per_person,priceBasis:'person',includedText:p.included,notIncludedText:p.excluded};

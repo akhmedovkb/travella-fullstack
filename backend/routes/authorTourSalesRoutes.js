@@ -11,6 +11,14 @@ function createAuthorTourSalesRouter({pool,authenticate,env=process.env}){
  const event=(db,id,actor,name,details={})=>db.query('INSERT INTO author_tour_sales_events(booking_id,actor_id,event,details) VALUES($1,$2,$3,$4::jsonb)',[id,actor,name,JSON.stringify(details)]);
  const expire=db=>db.query("WITH expired AS (UPDATE author_tour_sales_bookings SET status='expired',updated_at=NOW() WHERE status IN ('requested','awaiting_payment') AND hold_until<=NOW() RETURNING id) INSERT INTO author_tour_sales_events(booking_id,event) SELECT id,'expired' FROM expired");
  router.get('/configuration',run(async(req,res)=>res.json(paymentConfig(env))));
+ router.get('/projects/:projectId/workspace',run(async(req,res)=>{
+  const p=(await pool.query('SELECT id FROM author_tour_projects WHERE id=$1 AND owner_provider_id=$2',[req.params.projectId,req.user.id])).rows[0];if(!p)return res.status(404).json({message:'Project not found'});
+  await expire(pool);
+  const departures=(await pool.query(`SELECT d.*,d.capacity-COALESCE((SELECT SUM(b.pax) FROM author_tour_sales_bookings b WHERE b.departure_id=d.id AND ${activeSql}),0)::int AS remaining FROM author_tour_departures d WHERE d.project_id=$1 AND d.owner_provider_id=$2 ORDER BY d.start_date`,[p.id,req.user.id])).rows;
+  const bookings=(await pool.query(`SELECT b.*,pr.name AS agent_name FROM author_tour_sales_bookings b JOIN author_tour_departures d ON d.id=b.departure_id JOIN providers pr ON pr.id=b.agent_id WHERE d.project_id=$1 AND b.owner_provider_id=$2 ORDER BY b.created_at DESC`,[p.id,req.user.id])).rows;
+  const ids=bookings.map(b=>b.id),events=ids.length?(await pool.query('SELECT booking_id,actor_id,event,details,created_at FROM author_tour_sales_events WHERE booking_id=ANY($1::uuid[]) ORDER BY id',[ids])).rows:[];
+  res.json({departures,bookings:bookings.map(b=>({...b,is_owner:true,events:events.filter(e=>e.booking_id===b.id)})),payment:paymentConfig(env)});
+ }));
  router.get('/departures',run(async(req,res)=>{
   const own=req.query.own==='1';const r=await pool.query(`SELECT d.*,pr.marketplace_service_id AS service_id,p.name AS organizer,
    d.capacity-COALESCE((SELECT SUM(b.pax) FROM author_tour_sales_bookings b WHERE b.departure_id=d.id AND ${activeSql}),0)::int AS remaining
