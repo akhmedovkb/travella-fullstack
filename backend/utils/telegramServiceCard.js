@@ -1356,7 +1356,6 @@ const priceKind =
       if (telegramLine) parts.push(telegramLine);
     } else {
       parts.push(`🤝 <b>Проверенный поставщик Travella</b>`);
-      parts.push(`🔒 Контакты откроются после оплаты.`);
     }
   };
 
@@ -2177,7 +2176,6 @@ const priceKind =
     if (telegramLine) parts.push(telegramLine);
   } else {
     parts.push("🤝 <b>Проверенный поставщик Travella</b>");
-    parts.push("🔒 Контакты откроются после оплаты.");
   }
 
   pushDivider(parts);
