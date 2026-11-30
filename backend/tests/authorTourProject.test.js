@@ -23,6 +23,16 @@ test('supplier response whitelist excludes all organiser commercial data',()=>{
   const view=supplierView({...quote(),markup_value:99,own_cost:500,publication_snapshot:{},other_suppliers:[],gross_total:1000});
   for(const k of ['markup_value','own_cost','publication_snapshot','other_suppliers','gross_total'])assert.equal(k in view,false);
 });
+test('Marketplace uploaded raster photos remain intact; invalid and oversized inline images are rejected',()=>{
+  const png=Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),Buffer.alloc(4096,7)]);
+  const image=`data:image/png;base64,${png.toString('base64')}`;
+  assert.ok(image.length>2000);
+  assert.equal(normalizeProject({...project(),images:[image]}).images[0],image,'Never truncate uploaded image content');
+  for(const image of ['data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=','data:image/png;base64,aGVsbG8=','blob:https://example.com/temporary','https://','data:image/png;base64,a==='])assert.throws(()=>normalizeProject({...project(),images:[image]}));
+  const large=Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),Buffer.alloc(6*1024*1024)]);
+  assert.throws(()=>normalizeProject({...project(),images:[`data:image/png;base64,${large.toString('base64')}`]}));
+  assert.throws(()=>normalizeProject({...project(),images:Array(11).fill('https://example.com/photo.png')}));
+});
 
 // Optional isolated HTTP + PostgreSQL test: requires @electric-sql/pglite in NODE_PATH.
 // No environment credentials or external services are used.
@@ -51,7 +61,9 @@ test('collaborative project lifecycle, role isolation, moderation and snapshot i
   }
   try{
     await call(null,'','GET',undefined,401);await call(1,'','GET',undefined,403,'client');
-    const p=await call(1,'','POST',{...project(),country:'India',images:['https://example.com/photo.jpg']},201);
+    const image=`data:image/png;base64,${Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),Buffer.alloc(4096,7)]).toString('base64')}`;
+    const p=await call(1,'','POST',{...project(),country:'India',images:[image]},201);
+    assert.equal(p.images[0],image);
     await call(2,`/${p.id}`,'GET',undefined,404);
     const a=await call(1,`/${p.id}/requests`,'POST',{supplier_provider_id:2,component_key:'guide',title:'Guide',day_number:1,period:'day',brief:'14 guests, February'},201);
     const b=await call(1,`/${p.id}/requests`,'POST',{supplier_provider_id:3,component_key:'guide',title:'Alternative',day_number:1,period:'day',brief:'14 guests, February'},201);
@@ -70,6 +82,7 @@ test('collaborative project lifecycle, role isolation, moderation and snapshot i
     assert.equal((await call(1,'/catalog')).length,0);
     const service=(await db.query('SELECT * FROM services WHERE id=$1',[card.service_id])).rows[0];
     assert.equal(service.status,'draft');assert.equal(service.details.netPrice,detail.calculation.per_person);assert.equal(service.details.markup_value,undefined);
+    assert.equal(service.images[0],image,'Uploaded photo survives applying calculation to Marketplace card');
     await db.query("UPDATE services SET status='published',moderation_status='approved' WHERE id=$1",[card.service_id]);
     let catalog=await call(4,'/catalog');assert.equal(catalog.length,1);assert.equal(catalog[0].own_cost,undefined);
     const oldPrice=catalog[0].price;

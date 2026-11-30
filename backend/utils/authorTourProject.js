@@ -6,6 +6,34 @@ function money(v) {
   if (!Number.isFinite(n) || n < 0 || n > 1e10) fail('Invalid non-negative amount');
   return Math.round(n * 100) / 100;
 }
+function projectImages(value) {
+  const images=Array.isArray(value)?value:[];
+  if(images.length>10)fail('Можно добавить не более 10 фотографий');
+  let uploadedBytes=0;
+  return images.map(value=>{
+    if(typeof value!=='string')fail('Некорректный формат фотографии');
+    const src=value.trim();if(!src)return null;
+    if(/^https:\/\//i.test(src)){
+      try{const url=new URL(src);if(src.length>2000||!url.hostname||url.username||url.password)throw Error();return src;}catch{fail('Укажите корректную HTTPS-ссылку на фотографию');}
+    }
+    // The Marketplace file picker stores images as data URLs, not remote URLs.
+    // Keep the complete raster payload; truncating it corrupts the saved picture.
+    const match=/^data:image\/(png|jpeg|jpg|webp|gif|avif);base64,([A-Za-z0-9+/]+={0,2})$/i.exec(src);
+    if(!match)fail('Загрузите фото PNG, JPEG, WebP, GIF или AVIF либо укажите HTTPS-ссылку');
+    const encoded=match[2];if(encoded.length>8*1024*1024)fail('Фотографии слишком большие: общий размер файлов — до 6 МБ');
+    const bytes=Buffer.from(encoded,'base64');
+    if(bytes.toString('base64').replace(/=+$/,'')!==encoded.replace(/=+$/,''))fail('Файл фотографии повреждён');
+    const type=match[1].toLowerCase();
+    const valid=type==='png'?bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])):
+      ['jpeg','jpg'].includes(type)?bytes[0]===255&&bytes[1]===216&&bytes[2]===255:
+      type==='gif'?['GIF87a','GIF89a'].includes(bytes.subarray(0,6).toString('ascii')):
+      type==='webp'?bytes.subarray(0,4).toString('ascii')==='RIFF'&&bytes.subarray(8,12).toString('ascii')==='WEBP':
+      bytes.subarray(4,8).toString('ascii')==='ftyp'&&/avif|avis/.test(bytes.subarray(8,40).toString('ascii'));
+    if(!valid)fail('Содержимое файла не соответствует формату фотографии');
+    uploadedBytes+=bytes.length;if(uploadedBytes>6*1024*1024)fail('Фотографии слишком большие: общий размер файлов — до 6 МБ');
+    return src;
+  }).filter(Boolean);
+}
 function normalizeProject(b = {}) {
   const title = line(b.title, 180);
   const pax = Number(b.pax ?? 2);
@@ -14,8 +42,7 @@ function normalizeProject(b = {}) {
   if (!['USD','UZS','INR','EUR'].includes(currency)) fail('Unsupported currency');
   if (!Array.isArray(b.days) || b.days.length > 60) fail('Invalid itinerary');
   const days = b.days.map(d => ({ city: line(d.city,120), daytime: line(d.daytime,5000), evening: line(d.evening,5000) }));
-  const images = (Array.isArray(b.images) ? b.images : []).map(x => line(x,2000)).filter(Boolean).slice(0,10);
-  if (images.some(x => !/^https:\/\//i.test(x))) fail('Images must use HTTPS URLs');
+  const images = projectImages(b.images);
   return {title,pax,currency,country:line(b.country,100),days,images,included:line(b.included,5000),excluded:line(b.excluded,5000),
     own_cost:money(b.own_cost),reserve_cost:money(b.reserve_cost),markup_type:b.markup_type === 'fixed' ? 'fixed' : 'percent',markup_value:money(b.markup_value)};
 }
@@ -44,4 +71,4 @@ function supplierView(row) {
   // Explicit whitelist: no project cost, markup, other suppliers or customer data.
   return Object.fromEntries(['id','project_id','supplier_provider_id','component_key','title','brief','brief_revision','program','day_number','period','status','selected','net_price','price_basis','terms','valid_until','confirmed','project_title','currency','pax','city','organizer_name'].map(k=>[k,row[k]]));
 }
-module.exports={money,normalizeProject,normalizeQuote,calculateProject,supplierView,line,fail,isoDate};
+module.exports={money,normalizeProject,normalizeQuote,calculateProject,supplierView,line,fail,isoDate,projectImages};
