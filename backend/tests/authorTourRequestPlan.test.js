@@ -1,0 +1,22 @@
+const test=require('node:test'),assert=require('node:assert/strict');
+const {buildRequestPlan,sourceContext,stable}=require('../utils/authorTourRequestPlan');
+const p={title:'India Valentine',country:'India',currency:'USD',pax:14,included:'Отель\nАвтобус\nТранспорт по маршруту тура\nВходные билеты\nМузеи\nУслуги гида\nЭкскурсии по программе\nЗавтраки (BB)\nУжины\nФотограф\nСтраховка',excluded:'Виза',days:[{city:'Delhi',daytime:'Airport transfer, Lodhi Garden',evening:'Welcome dinner at Indian Accent'},{city:'Delhi',daytime:'Humayun’s Tomb and Sunder Nursery',evening:'Bollywood evening at Haveli Dharampura'},{city:'Agra',daytime:'Mustard field photoshoot',evening:'Mehtab Bagh sunset'},{city:'Delhi',daytime:'Taj Mahal photography and transfer to Delhi',evening:'Valentine dinner at Sevilla'},{city:'Delhi',daytime:'Airport transfer',evening:''}]};
+const d={startDate:'2027-02-11',endDate:'2027-02-15',hotel:'The Imperial / Courtyard by Marriott Agra',accommodation:'DBL',guideLanguage:'Russian',food:'BB',own_cost:9999,markup_value:99};
+test('plan comes from selected elements, merges overlapping attributes, and carries dates and programme',()=>{
+ const plan=buildRequestPlan(p,d),hotel=plan.filter(x=>x.kind==='hotel');assert.equal(hotel.length,3);assert.deepEqual(hotel[0].context.day_numbers,[1,2]);assert.equal(hotel[0].context.start_date,'2027-02-11');assert.equal(hotel[0].context.end_date,'2027-02-13');assert.match(hotel[0].brief,/The Imperial/);assert.match(hotel[0].brief,/DBL/);
+ assert.equal(plan.filter(x=>x.kind==='transport').length,5,'Bus and route transport are specifications of the same transport request');
+ assert.equal(plan.filter(x=>x.kind==='entry_fees').length,5,'Museum access must not duplicate entry-fee costing');
+ assert.equal(plan.filter(x=>x.kind==='guide').length,5);assert.match(plan.find(x=>x.kind==='guide').brief,/Russian/);
+ assert.equal(plan.filter(x=>x.kind==='meals').length,5);assert.deepEqual(plan.find(x=>x.kind==='meals').context.selected_values,['Завтраки (BB)','Ужины']);
+ assert.deepEqual(plan.filter(x=>x.kind==='photo').map(x=>x.day_number),[3,4]);assert.match(plan.find(x=>x.kind==='entry_fees'&&x.day_number===4).brief,/Taj Mahal/);
+ assert.ok(!plan.some(x=>x.context.selected_values.includes('Виза')));assert.ok(plan.some(x=>x.kind==='extras'&&x.context.selected_values.includes('Страховка')));
+ const output=JSON.stringify(plan);assert.ok(!output.includes('9999'));assert.ok(!output.includes('markup_value'));assert.ok(!output.includes('own_cost'));assert.ok(plan.every(x=>x.brief.includes('NET')&&x.brief.length<=18000));
+ assert.deepEqual(plan.map(x=>x.key),buildRequestPlan(p,d).map(x=>x.key));
+});
+test('missing dates and details remain explicit; no daily invented flights or impossible dates',()=>{
+ const plan=buildRequestPlan({...p,included:'Внутренний перелёт\nВиза',days:[{city:'Delhi',daytime:'Gardens',evening:'Dinner'},{city:'Agra',daytime:'Taj Mahal',evening:''}]},{startDate:'2027-02-31'});
+ assert.equal(plan.filter(x=>x.kind==='transport').length,1);assert.equal(plan[0].date,null);assert.match(plan[0].brief,/не определены/);
+ assert.ok(buildRequestPlan({...p,included:'Отель',days:[]},{}).every(x=>x.needs_program));
+ const detailsOnly=buildRequestPlan({...p,included:''},{hotel:'The Imperial'});assert.equal(detailsOnly[0].selected,false);
+ assert.equal(sourceContext(d).markup_value,undefined);assert.equal(stable({a:1,b:2}),stable({b:2,a:1}));
+});

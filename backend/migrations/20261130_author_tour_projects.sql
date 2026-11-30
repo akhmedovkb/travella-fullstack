@@ -47,3 +47,6 @@ CREATE INDEX IF NOT EXISTS author_tour_requests_supplier ON author_tour_requests
 CREATE INDEX IF NOT EXISTS author_tour_projects_owner ON author_tour_projects(owner_provider_id);
 ALTER TABLE author_tour_requests ADD COLUMN IF NOT EXISTS entered_by_owner BOOLEAN NOT NULL DEFAULT FALSE,
  ADD COLUMN IF NOT EXISTS external_supplier_name TEXT;
+ALTER TABLE author_tour_requests ADD COLUMN IF NOT EXISTS request_context JSONB,
+ ADD COLUMN IF NOT EXISTS cost_included BOOLEAN NOT NULL DEFAULT TRUE;
+ALTER TABLE author_tour_projects ADD COLUMN IF NOT EXISTS sourcing_context JSONB;

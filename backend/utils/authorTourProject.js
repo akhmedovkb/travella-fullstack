@@ -56,8 +56,9 @@ function normalizeQuote(b = {}, today = new Date().toISOString().slice(0,10)) {
   return {status:'quoted',net_price:money(b.net_price),price_basis:b.price_basis,terms:line(b.terms,5000),valid_until:date,confirmed:b.confirmed === true};
 }
 function calculateProject(p, rows = [], today = new Date().toISOString().slice(0,10)) {
-  const chosen = rows.filter(x => x.selected);
-  const keys = [...new Set(rows.map(x=>x.component_key))];
+  const costing = rows.filter(x=>x.cost_included!==false);
+  const chosen = costing.filter(x => x.selected);
+  const keys = [...new Set(costing.map(x=>x.component_key))];
   const missing = keys.filter(k=>!chosen.some(x=>x.component_key===k));
   const invalid = chosen.filter(x=>x.status!=='quoted' || !x.confirmed || !x.valid_until || isoDate(x.valid_until)<today || x.net_price==null);
   const supplier_net = money(chosen.reduce((sum,x)=>sum+Number(x.net_price||0)*(x.price_basis==='person'?Number(p.pax):1),0));
@@ -69,6 +70,6 @@ function calculateProject(p, rows = [], today = new Date().toISOString().slice(0
 }
 function supplierView(row) {
   // Explicit whitelist: no project cost, markup, other suppliers or customer data.
-  return Object.fromEntries(['id','project_id','supplier_provider_id','component_key','title','brief','brief_revision','program','day_number','period','status','selected','net_price','price_basis','terms','valid_until','confirmed','project_title','currency','pax','city','organizer_name'].map(k=>[k,row[k]]));
+  return Object.fromEntries(['id','project_id','supplier_provider_id','component_key','title','brief','brief_revision','request_context','program','day_number','period','status','selected','net_price','price_basis','terms','valid_until','confirmed','project_title','currency','pax','city','organizer_name'].map(k=>[k,row[k]]));
 }
 module.exports={money,normalizeProject,normalizeQuote,calculateProject,supplierView,line,fail,isoDate,projectImages};

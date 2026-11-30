@@ -39,3 +39,9 @@ Endpoints: project list/create/detail/update, provider search, supplier inbox, r
 - Optional DB integration test: set `AUTHOR_TOUR_TEST_DB=1`, make `express` and `@electric-sql/pglite` (tested with 0.3.14) available via `NODE_PATH`, then run `node --test backend/tests/authorTourProject.test.js`.
 - Browser harness is in the workspace's `validation/author-tour-browser.cjs`; it serves compiled frontend assets and real new API routes on loopback with a disposable database and test-only authentication. It blocks all external browser network requests. Its approval step is a fixture DB action, not a test of the existing moderation UI.
 - Browser lifecycle passed on desktop and at 390px width without horizontal overflow or JavaScript page errors. Confirmed programme text survives the catalog import, including its daytime/evening sections. Screenshots are in workspace `outputs/author-tour-*.png`.
+
+## Selected-element sourcing
+
+Calculation generates supplier requests from Value selections and the day/evening itinerary, including hotels, transport, entry fees, guides, meals and other services. Dates, cities, guests and briefs are prefilled. Assign suppliers in bulk or per position before NET is available. Comparison keys are automatic; repeating an assignment reuses the request. Changes invalidate old confirmations and update alternative suppliers; removed positions become inactive.
+
+Sourcing requests initially do not affect costing. Choose package NET or component costing explicitly to prevent double charging. The migration adds request context, explicit cost inclusion and project sourcing context. Endpoints: POST /request-plan, POST /sourcing-requests, POST /:id/costing-mode. Verification: 50 backend checks and isolated sourcing and NET-pricing browser flows passed.
