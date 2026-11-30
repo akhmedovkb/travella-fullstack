@@ -1,0 +1,106 @@
+const express=require('express'),{randomUUID}=require('crypto'),fs=require('fs'),path=require('path');
+const {line,fail,isoDate}=require('../utils/authorTourProject');
+const {activeSql,departureInput,travelersInput,paymentConfig,payUrl}=require('../utils/authorTourSales');
+const uuid=/^[\da-f]{8}-[\da-f]{4}-[1-5][\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/i;
+function createAuthorTourSalesRouter({pool,authenticate,env=process.env}){
+ const router=express.Router();let schema;
+ router.use(authenticate,async(req,res,next)=>{if(req.user?.role!=='provider')return res.status(403).json({message:'Provider account required'});try{if(!schema)schema=(async()=>{for(const f of ['20261130_author_tour_projects.sql','20261130_author_tour_sales.sql'])await pool.query(fs.readFileSync(path.join(__dirname,'../migrations',f),'utf8'));})().catch(e=>{schema=null;throw e;});await schema;next();}catch(e){next(e);}});
+ for(const key of ['id','projectId'])router.param(key,(req,res,next,id)=>uuid.test(id)?next():res.status(400).json({message:'Invalid ID'}));
+ const run=fn=>async(req,res,next)=>{try{await fn(req,res);}catch(e){next(e);}};
+ const tx=async fn=>{const db=await pool.connect();try{await db.query('BEGIN');const r=await fn(db);await db.query('COMMIT');return r;}catch(e){await db.query('ROLLBACK');throw e;}finally{db.release();}};
+ const event=(db,id,actor,name,details={})=>db.query('INSERT INTO author_tour_sales_events(booking_id,actor_id,event,details) VALUES($1,$2,$3,$4::jsonb)',[id,actor,name,JSON.stringify(details)]);
+ const expire=db=>db.query("WITH expired AS (UPDATE author_tour_sales_bookings SET status='expired',updated_at=NOW() WHERE status IN ('requested','awaiting_payment') AND hold_until<=NOW() RETURNING id) INSERT INTO author_tour_sales_events(booking_id,event) SELECT id,'expired' FROM expired");
+ router.get('/configuration',run(async(req,res)=>res.json(paymentConfig(env))));
+ router.get('/departures',run(async(req,res)=>{
+  const own=req.query.own==='1';const r=await pool.query(`SELECT d.*,pr.marketplace_service_id AS service_id,p.name AS organizer,
+   d.capacity-COALESCE((SELECT SUM(b.pax) FROM author_tour_sales_bookings b WHERE b.departure_id=d.id AND ${activeSql}),0)::int AS remaining
+   FROM author_tour_departures d JOIN providers p ON p.id=d.owner_provider_id
+   JOIN author_tour_projects pr ON pr.id=d.project_id JOIN services s ON s.id=pr.marketplace_service_id
+   WHERE ${own?'d.owner_provider_id=$1':"d.active AND d.sales_until>=CURRENT_DATE AND d.start_date>=CURRENT_DATE AND s.deleted_at IS NULL AND lower(s.status) IN ('published','active','approved') AND lower(s.moderation_status) IN ('approved','published','active')"}
+   ORDER BY d.start_date,d.created_at DESC`,own?[req.user.id]:[]);
+  res.json(r.rows.map(d=>({...d,bank_details:undefined,unit_price:Number(d.unit_price),unit_uzs:Number(d.unit_uzs),uzs_rate:Number(d.uzs_rate)})));
+ }));
+ router.post('/projects/:projectId/departures',run(async(req,res)=>{
+  const result=await tx(async db=>{
+   const r=await db.query(`SELECT p.*,s.status AS card_status,s.moderation_status,s.deleted_at FROM author_tour_projects p JOIN services s ON s.id=p.marketplace_service_id WHERE p.id=$1 AND p.owner_provider_id=$2 FOR UPDATE OF p`,[req.params.projectId,req.user.id]);
+   const p=r.rows[0];if(!p){const e=Error('Published project not found');e.status=404;throw e;}
+   if(p.deleted_at||!['published','active','approved'].includes(String(p.card_status).toLowerCase())||!['approved','published','active'].includes(String(p.moderation_status).toLowerCase()))fail('Marketplace approval is required before opening sales');
+   if(Number(req.body.revision)!==p.published_revision||p.published_revision!==p.revision)fail('Publish the current project revision before opening sales');
+   const snap=p.publication_snapshot,input=departureInput(req.body,snap),id=randomUUID();
+   if(!input.bank&&!paymentConfig(env).payme)fail('Configure Payme or provide bank payment instructions before opening sales');
+   const snapshot={...snap,start_date:input.start,terms:input.terms};
+   return (await db.query(`INSERT INTO author_tour_departures(id,project_id,owner_provider_id,start_date,capacity,snapshot,currency,unit_price,uzs_rate,unit_uzs,sales_until,terms,bank_details)
+    VALUES($1,$2,$3,$4,$5,$6::jsonb,$7,$8,$9,$10,$11,$12,$13) RETURNING *`,[id,p.id,req.user.id,input.start,input.capacity,JSON.stringify(snapshot),snap.currency,snap.price,input.rate,input.unit,input.until,input.terms,input.bank])).rows[0];
+  });res.status(201).json(result);
+ }));
+ router.patch('/departures/:id',run(async(req,res)=>{
+  if(typeof req.body.active!=='boolean')fail('Active flag required');
+  const r=await pool.query('UPDATE author_tour_departures SET active=$3 WHERE id=$1 AND owner_provider_id=$2 RETURNING id,active',[req.params.id,req.user.id,req.body.active]);if(!r.rowCount)return res.sendStatus(404);res.json(r.rows[0]);
+ }));
+ router.post('/departures/:id/bookings',run(async(req,res)=>{
+  if(!uuid.test(req.body.request_key||''))fail('A unique request key is required');const input=travelersInput(req.body);
+  const result=await tx(async db=>{
+   const d=(await db.query(`SELECT d.*,s.status AS card_status,s.moderation_status,s.deleted_at FROM author_tour_departures d JOIN author_tour_projects p ON p.id=d.project_id JOIN services s ON s.id=p.marketplace_service_id WHERE d.id=$1 FOR UPDATE OF d`,[req.params.id])).rows[0];
+   const existing=(await db.query('SELECT * FROM author_tour_sales_bookings WHERE agent_id=$1 AND request_key=$2',[req.user.id,req.body.request_key])).rows[0];if(existing){if(existing.departure_id!==req.params.id)fail('Request key already used');return existing;}
+   if(!d||!d.active||isoDate(d.sales_until)<new Date().toISOString().slice(0,10)||d.deleted_at||!['published','active','approved'].includes(d.card_status)||!['approved','published','active'].includes(d.moderation_status))fail('Departure is not available for booking');
+   if(Number(d.owner_provider_id)===Number(req.user.id))fail('Use a separate agent account to book your departure');
+   const used=Number((await db.query(`SELECT COALESCE(SUM(pax),0) AS n FROM author_tour_sales_bookings WHERE departure_id=$1 AND ${activeSql}`,[d.id])).rows[0].n);
+   if(used+input.pax>d.capacity){const e=Error('Not enough places remaining');e.status=409;throw e;}
+   const id=randomUUID(),total=Math.round(Number(d.unit_uzs)*input.pax*100)/100;
+   const r=await db.query(`INSERT INTO author_tour_sales_bookings(id,departure_id,agent_id,owner_provider_id,request_key,pax,travelers,contact,note,snapshot,total_uzs,hold_until)
+    VALUES($1,$2,$3,$4,$5,$6,$7::jsonb,$8,$9,$10::jsonb,$11,NOW()+INTERVAL '24 hours') RETURNING *`,[id,d.id,req.user.id,d.owner_provider_id,req.body.request_key,input.pax,JSON.stringify(input.travelers),input.contact,input.note,JSON.stringify({...d.snapshot,unit_uzs:d.unit_uzs,uzs_rate:d.uzs_rate,bank_details:d.bank_details}),total]);
+   await event(db,id,req.user.id,'requested',{pax:input.pax,total_uzs:total});return r.rows[0];
+  });res.status(201).json(result);
+ }));
+ router.get('/bookings',run(async(req,res)=>{
+  await expire(pool);const r=await pool.query('SELECT b.*,p.name AS agent_name,o.name AS organizer_name FROM author_tour_sales_bookings b JOIN providers p ON p.id=b.agent_id JOIN providers o ON o.id=b.owner_provider_id WHERE b.agent_id=$1 OR b.owner_provider_id=$1 ORDER BY b.created_at DESC',[req.user.id]);
+  const ids=r.rows.map(b=>b.id);const events=ids.length?(await pool.query('SELECT booking_id,actor_id,event,details,created_at FROM author_tour_sales_events WHERE booking_id=ANY($1::uuid[]) ORDER BY id',[ids])).rows:[];
+  res.json(r.rows.map(b=>({...b,is_owner:Number(b.owner_provider_id)===Number(req.user.id),events:events.filter(e=>e.booking_id===b.id)})));
+ }));
+ router.post('/bookings/:id/action',run(async(req,res)=>{
+  const action=req.body.action,reference=line(req.body.reference,1000);
+  res.json(await tx(async db=>{
+   const b=(await db.query('SELECT * FROM author_tour_sales_bookings WHERE id=$1 AND (agent_id=$2 OR owner_provider_id=$2) FOR UPDATE',[req.params.id,req.user.id])).rows[0];if(!b){const e=Error('Booking not found');e.status=404;throw e;}
+   const owner=Number(b.owner_provider_id)===Number(req.user.id),buyer=Number(b.agent_id)===Number(req.user.id);
+   let status,hold=b.hold_until;
+   if(['requested','awaiting_payment'].includes(b.status)&&new Date(hold)<=new Date())fail('The reservation has expired');
+   if(action==='confirm'&&owner&&b.status==='requested'){
+    if(reference.length<3)fail('Supplier confirmation reference required');status='awaiting_payment';hold=new Date(Date.now()+30*60*1000);
+    await db.query('UPDATE author_tour_sales_bookings SET supplier_reference=$2 WHERE id=$1',[b.id,reference]);
+   }else if(action==='bank-payment'&&buyer&&b.status==='awaiting_payment'){
+    if(!b.snapshot.bank_details||reference.length<5)fail('Bank instructions and transfer reference required');status='payment_review';
+    const pending=(await db.query("SELECT id FROM topup_orders WHERE author_tour_booking_id=$1 AND status='pending' AND expires_at>NOW()",[b.id])).rowCount;
+    if(pending)fail('Finish or cancel the active Payme transaction before switching payment methods');
+    await db.query('UPDATE author_tour_sales_bookings SET payment_reference=$2 WHERE id=$1',[b.id,reference]);
+   }else if(action==='verify-bank'&&owner&&b.status==='payment_review'){
+    if(req.body.received!==true||Number(req.body.amount_uzs)!==Number(b.total_uzs)||reference.length<5)fail('Verify the full received amount and bank statement reference');status='paid';
+    await db.query('UPDATE author_tour_sales_bookings SET paid_at=NOW() WHERE id=$1',[b.id]);
+   }else if(action==='reject-bank'&&owner&&b.status==='payment_review'){
+    if(reference.length<5)fail('Reason required');status='awaiting_payment';hold=new Date(Date.now()+30*60*1000);
+   }else if(action==='cancel'&&(owner||buyer)&&['requested','awaiting_payment','payment_cancelled'].includes(b.status))status='cancelled';
+   else if(action==='request-refund'&&(owner||buyer)&&b.status==='paid'){if(reference.length<5)fail('Refund reason required');status='refund_requested';}
+   else if(action==='bank-refunded'&&owner&&b.status==='refund_requested'){
+    const online=(await db.query("SELECT id FROM topup_orders WHERE author_tour_booking_id=$1 AND status='paid'",[b.id])).rowCount;
+    if(online)fail('Refund this online payment through the merchant account');
+    if(req.body.received!==true||reference.length<5)fail('Bank refund reference and completion confirmation required');status='refunded';
+   }else {const e=Error('Action not allowed for this role or booking state');e.status=409;throw e;}
+   const r=await db.query('UPDATE author_tour_sales_bookings SET status=$2,hold_until=$3,updated_at=NOW() WHERE id=$1 RETURNING *',[b.id,status,hold]);await event(db,b.id,req.user.id,action,{reference,status});return r.rows[0];
+  }));
+ }));
+ router.post('/bookings/:id/payment-order',run(async(req,res)=>{
+  if(!paymentConfig(env).payme){const e=Error('Online payment is not configured. Use the published bank instructions.');e.status=503;throw e;}
+  res.json(await tx(async db=>{
+   const b=(await db.query('SELECT * FROM author_tour_sales_bookings WHERE id=$1 AND agent_id=$2 FOR UPDATE',[req.params.id,req.user.id])).rows[0];if(!b){const e=Error('Booking not found');e.status=404;throw e;}
+   if(b.status!=='awaiting_payment'||new Date(b.hold_until)<=new Date())fail('A confirmed reservation within its payment deadline is required');
+   const prior=(await db.query("SELECT * FROM topup_orders WHERE author_tour_booking_id=$1 AND status IN ('created','pending') AND expires_at>NOW() ORDER BY id DESC LIMIT 1",[b.id])).rows[0];if(prior?.pay_url)return {pay_url:prior.pay_url,order_id:prior.id};
+   const amount=Math.round(Number(b.total_uzs)*100);if(!Number.isSafeInteger(amount)||amount<=0)fail('Invalid amount');
+   const redirect=`${String(env.SITE_URL||'https://travella.uz').replace(/\/+$/,'')}/ru/dashboard/tour-sales?booking=${b.id}`;
+   const o=(await db.query(`INSERT INTO topup_orders(client_id,amount,amount_tiyin,provider,status,purpose,order_type,author_tour_booking_id,actor_role,actor_id,expires_at,redirect_url,meta)
+    VALUES(NULL,$1,$1,'payme','created','author_tour_booking','author_tour_booking',$2,'provider',$3,$4,$5,$6::jsonb) RETURNING *`,[amount,b.id,req.user.id,b.hold_until,redirect,JSON.stringify({booking_id:b.id})])).rows[0];
+   const url=payUrl(o.id,amount,redirect,env);await db.query('UPDATE topup_orders SET pay_url=$2 WHERE id=$1',[o.id,url]);await event(db,b.id,req.user.id,'payment_order',{order_id:o.id,amount_uzs:b.total_uzs});return {pay_url:url,order_id:o.id};
+  }));
+ }));
+ router.use((e,req,res,next)=>{if(res.headersSent)return next(e);if(!e.status)console.error('[author-tour-sales]',e.message);res.status(e.status||500).json({message:e.status?e.message:'Unable to process tour sale'});});
+ return router;
+}
+module.exports={createAuthorTourSalesRouter};

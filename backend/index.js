@@ -224,6 +224,9 @@ app.use("/api/tour-packages", tourPackageRoutes);
 app.use("/api/author-tour-projects", require("./routes/authorTourProjectRoutes").createAuthorTourRouter({
   pool: require("./db"), authenticate: require("./middleware/authenticateToken"),
 }));
+app.use("/api/author-tour-sales", require("./routes/authorTourSalesRoutes").createAuthorTourSalesRouter({
+  pool: require("./db"), authenticate: require("./middleware/authenticateToken"),
+}));
 
 const notificationsRoutes = require("./routes/notificationsRoutes");
 app.use("/api/notifications", notificationsRoutes);

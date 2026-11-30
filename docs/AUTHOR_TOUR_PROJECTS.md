@@ -21,7 +21,7 @@ Open `/ru/dashboard/author-tours` (also linked from Marketplace services and Tou
 - Selecting competing suppliers is transactional and backed by a partial unique index. Quotes must be confirmed and unexpired.
 - Preparing a new card resets the linked service to draft and restarts existing moderation. Editing a project does not silently alter its published snapshot or existing booking prices.
 - Archived/deleted/unapproved services and expired published tariffs are excluded from the builder catalog.
-- This is a **product creation and sourcing workflow**, not a new customer checkout. It does not reserve rooms/seats, charge money or create confirmed supplier orders. Actual-date availability and booking/payment remain separate existing operations.
+- This page covers product creation and sourcing. The companion `/dashboard/tour-sales` workflow now provides fixed departures, agent requests, capacity holds, organiser confirmation and bank/Payme settlement. See `INDIA_BOOKING_READINESS.md` for launch prerequisites and payment boundaries. It does not automatically confirm underlying hotel/transport inventory.
 - No automatic FX conversion. Photos are supplied by URL; an upload workflow is not added here. RU and EN copy is provided; other UI languages currently use EN fallback.
 
 ## Database / rollout

@@ -5,6 +5,7 @@ const pool = require("../db");
 const { unlockContactSafe } = require("../utils/contactUnlock");
 const { recordPaymeEvent } = require("../utils/paymeEvents");
 const telegram = require("../utils/telegram");
+const tourSales = require('../utils/authorTourSales');
 
 const PAYME_STATE = {
   CREATED: 1,
@@ -86,7 +87,10 @@ function validateAuth(req) {
     process.env.PAYME_KEY ||
     "";
 
-  return creds.login === allowedLogin && creds.key === allowedKey;
+  if (!allowedLogin || !allowedKey) return false;
+  const digest=value=>crypto.createHash('sha256').update(String(value)).digest();
+  return crypto.timingSafeEqual(digest(creds.login),digest(allowedLogin)) &&
+    crypto.timingSafeEqual(digest(creds.key),digest(allowedKey));
 }
 
 async function ensureSchema(client) {
@@ -237,6 +241,7 @@ function isHotelBookingOrder(order) {
 }
 
 async function isHotelBookingPayable(client, order) {
+  if (tourSales.isAuthorOrder(order)) return tourSales.payable(client, order);
   if (!isHotelBookingOrder(order)) return true;
   if (!order.booking_id) return false;
   const result = await client.query(
@@ -252,6 +257,7 @@ async function isHotelBookingPayable(client, order) {
 }
 
 async function syncHotelBookingPaid({ client, order }) {
+  if (tourSales.isAuthorOrder(order)) return tourSales.paid(client, order);
   if (!isHotelBookingOrder(order) || !order.booking_id) return;
   const result = await client.query(
     `UPDATE bookings
@@ -269,6 +275,7 @@ async function syncHotelBookingPaid({ client, order }) {
 }
 
 async function syncHotelBookingCanceled({ client, order, refunded = false }) {
+  if (tourSales.isAuthorOrder(order)) return tourSales.cancelled(client, order, refunded);
   if (!isHotelBookingOrder(order) || !order.booking_id) return;
   await client.query(`
     ALTER TABLE bookings
@@ -645,6 +652,10 @@ async function performTransaction({
     throw new Error("ORDER_EXPIRED");
   }
 
+  if (tourSales.isAuthorOrder(order) && !(await tourSales.payable(client, order))) {
+    throw new Error("ORDER_EXPIRED");
+  }
+
   if (order.status === "paid") {
     if (isProviderSupportOrder(order)) {
       await syncProviderSupportPaid({
@@ -691,7 +702,7 @@ async function performTransaction({
     !alreadyPerformed &&
     !isProviderSupportOrder(order) &&
     !isUnlockContactOrder(order) &&
-    !isHotelBookingOrder(order)
+    !isHotelBookingOrder(order) && !tourSales.isAuthorOrder(order)
   ) {
     if (!order.client_id) {
       throw new Error("CLIENT_ID_REQUIRED_FOR_TOPUP");
@@ -784,7 +795,7 @@ async function cancelTransaction({
   if (transaction.state === PAYME_STATE.COMPLETED) {
     nextState = PAYME_STATE.CANCELED_AFTER_COMPLETE;
 
-    if (order?.client_id && !isProviderSupportOrder(order) && !isHotelBookingOrder(order)) {
+    if (order?.client_id && !isProviderSupportOrder(order) && !isHotelBookingOrder(order) && !tourSales.isAuthorOrder(order)) {
       await debitRefund({
         client,
         clientId: order.client_id,

@@ -25,7 +25,7 @@ function createAuthorTourRouter({pool, authenticate}) {
     const r=await db.query(`SELECT * FROM author_tour_projects WHERE id=$1 AND owner_provider_id=$2 ${lock?'FOR UPDATE':''}`,[id,uid]);
     if(!r.rows[0]) {const e=new Error('Project not found');e.status=404;throw e;}return r.rows[0];
   }
-  const rowsFor = async(db,id)=>(await db.query(`SELECT r.*,p.name AS supplier_name FROM author_tour_requests r JOIN providers p ON p.id=r.supplier_provider_id WHERE project_id=$1 ORDER BY day_number,period,component_key,created_at`,[id])).rows;
+  const rowsFor = async(db,id)=>(await db.query(`SELECT r.*,COALESCE(r.external_supplier_name,p.name) AS supplier_name FROM author_tour_requests r JOIN providers p ON p.id=r.supplier_provider_id WHERE project_id=$1 ORDER BY day_number,period,component_key,created_at`,[id])).rows;
   const bump = (db,id)=>db.query('UPDATE author_tour_projects SET revision=revision+1,updated_at=NOW() WHERE id=$1',[id]);
 
   router.get('/catalog',run(async(req,res)=>{
@@ -42,7 +42,7 @@ function createAuthorTourRouter({pool, authenticate}) {
       p.days->(r.day_number-1)->>'city' AS city,
       p.days->(r.day_number-1)->>(CASE WHEN r.period='day' THEN 'daytime' ELSE 'evening' END) AS program FROM author_tour_requests r
       JOIN author_tour_projects p ON p.id=r.project_id JOIN providers owner ON owner.id=p.owner_provider_id
-      WHERE r.supplier_provider_id=$1 ORDER BY r.updated_at DESC`,[req.user.id]);
+      WHERE r.supplier_provider_id=$1 AND NOT r.entered_by_owner ORDER BY r.updated_at DESC`,[req.user.id]);
     res.json(r.rows.map(supplierView));
   }));
   router.get('/suppliers',run(async(req,res)=>{
@@ -73,6 +73,17 @@ function createAuthorTourRouter({pool, authenticate}) {
       const r=await db.query(`UPDATE author_tour_projects SET title=$3,country=$4,currency=$5,pax=$6,days=$7::jsonb,included=$8,excluded=$9,images=$10::jsonb,own_cost=$11,reserve_cost=$12,markup_type=$13,markup_value=$14,revision=revision+1,updated_at=NOW() WHERE id=$1 AND owner_provider_id=$2 RETURNING *`,
         [current.id,req.user.id,p.title,p.country,p.currency,p.pax,JSON.stringify(p.days),p.included,p.excluded,JSON.stringify(p.images),p.own_cost,p.reserve_cost,p.markup_type,p.markup_value]);return r.rows[0];
     });res.json(result);
+  }));
+  router.post('/:id/manual-quote',run(async(req,res)=>{
+    const q=normalizeQuote({...req.body,status:'quoted',confirmed:true});
+    if(req.body.confirmed!==true)fail('Confirm that this quote was received from the supplier');
+    const name=line(req.body.supplier_name,180),key=line(req.body.component_key,100),title=line(req.body.title,180),day=Number(req.body.day_number);
+    if(!name||!key||!title||q.terms.length<10)fail('Supplier, service, source and conditions required');
+    const r=await tx(async db=>{const p=await owned(db,req.params.id,req.user.id,true);
+      if(Number(req.body.revision)!==p.revision||req.body.currency!==p.currency){const e=Error('Project changed. Reload before entering a supplier price.');e.status=409;throw e;}
+      if(!Number.isInteger(day)||day<1||day>p.days.length||!['day','evening'].includes(req.body.period))fail('Valid itinerary day and period required');
+      const r=await db.query(`INSERT INTO author_tour_requests(id,project_id,supplier_provider_id,component_key,title,brief,day_number,period,status,net_price,price_basis,terms,valid_until,confirmed,entered_by_owner,external_supplier_name)
+        VALUES($1,$2,$3,$4,$5,'Entered from supplier quotation',$6,$7,'quoted',$8,$9,$10,$11,TRUE,TRUE,$12) RETURNING *`,[randomUUID(),p.id,req.user.id,key,title,day,req.body.period,q.net_price,q.price_basis,q.terms,q.valid_until,name]);await bump(db,p.id);return r.rows[0];});res.status(201).json(r);
   }));
   router.post('/:id/requests',run(async(req,res)=>{
     const result=await tx(async db=>{
