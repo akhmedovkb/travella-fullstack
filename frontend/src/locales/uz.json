@@ -3847,5 +3847,28 @@
     "done": "Til versiyalari tayyor. Tilni almashtirsangiz, mos tarjima koʻrsatiladi.",
     "error": "Tarjima hozircha mavjud emas. Kiritilgan matnlar saqlandi va asl tilda koʻrsatilmoqda.",
     "retry": "Tarjimani qayta urinish"
+  },
+  "author_manual": {
+    "title": "Tarjima muharriri",
+    "hint": "Tilni tanlab, kerakli matnni tahrirlang. Qoʻlda tahrirlangan versiyalar avtomatik tarjimadan himoyalanadi va qoralamada saqlanadi.",
+    "language": "Tarjima tili",
+    "protected": "Qoʻlda tahrirlangan · avtomatik tarjimadan himoyalangan",
+    "stale": "Asl matn oʻzgardi. Qoʻlda tahrirlangan versiyani tekshiring.",
+    "reset": "Avtomatik tarjimani tiklash",
+    "empty": "Avval tur matnlarini kiriting.",
+    "day": "Kun",
+    "location": "Joylashuv",
+    "item": "Band",
+    "fields": {
+      "title": "Nom",
+      "description": "Tavsif",
+      "cancellationPolicy": "Bekor qilish shartlari",
+      "meetingPoint": "Uchrashuv joyi",
+      "guideLanguage": "Gid tili",
+      "directionCountry": "Mamlakat",
+      "directionFrom": "Joʻnash shahri",
+      "directionTo": "Kelish shahri",
+      "includedOtherText": "Boshqa kiritilgan xizmatlar"
+    }
   }
 }

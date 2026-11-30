@@ -1,6 +1,6 @@
 import {authorTourLabel} from './authorTourLabel';
 
-export function translatedTourText(meta,key,original,language){const entry=meta?.fields?.[key],lang=String(language).slice(0,2);return entry?.sourceText===String(original||'')?(entry.translations?.[lang]??original):original;}
+export function translatedTourText(meta,key,original,language){const entry=meta?.fields?.[key],lang=String(language).slice(0,2);if(entry?.manual?.[lang])return entry.manual[lang].text;return entry?.sourceText===String(original||'')?(entry.translations?.[lang]??original):original;}
 export function tourTextFields(title,description,details,days){const fields={title:String(title||''),description:String(description||'')};for(const k of ['description','cancellationPolicy','meetingPoint','guideLanguage','directionCountry','directionFrom','directionTo'])fields['detail.'+k]=String(details[k]||'');(days||[]).forEach((d,i)=>{fields['program.'+i+'.location']=String(d.location||'');(d.items||[]).forEach((text,j)=>fields['program.'+i+'.item.'+j]=String(text||''));});return fields;}
 
 export function localizedTourDetails(details={},language='ru'){

@@ -3,8 +3,8 @@ const labels=require('../config/authorTourInclusionsI18n.json');
 function localizePlan(rows,project,details){
  const lang=String(details.requestLanguage||'ru').slice(0,2);
  const entries=Object.entries(details.authorTranslations?.fields||{}).filter(([key,e])=>/^(title|program\.\d+\.(location|item\.\d+)|detail\.(guideLanguage|meetingPoint))$/.test(key)&&e?.sourceText&&typeof e.translations?.[lang]==='string').sort((a,b)=>b[1].sourceText.length-a[1].sourceText.length);
- const local=(key,text)=>{const e=details.authorTranslations?.fields?.[key];return e&&e.sourceText===text?(e.translations?.[lang]||text):text;};
- const replace=text=>entries.reduce((value,[_key,e])=>String(value||'').split(e.sourceText).join(e.translations[lang]),text);
+ const local=(key,text)=>{const e=details.authorTranslations?.fields?.[key];if(e?.manual?.[lang])return e.manual[lang].text;return e&&e.sourceText===text?(e.translations?.[lang]||text):text;};
+ const replace=text=>entries.reduce((value,[_key,e])=>String(value||'').split(e.sourceText).join((e.manual?.[lang]?.text??e.translations[lang])),text);
  if(lang==='ru')return rows.map(row=>({...row,title:replace(row.title),brief:replace(row.brief)}));
  if(!['en','uz'].includes(lang))return rows;
  project={...project,title:local('title',project.title),days:project.days.map((d,i)=>({...d,city:local('program.'+i+'.location',d.city),daytime:replace(d.daytime),evening:replace(d.evening)}))};

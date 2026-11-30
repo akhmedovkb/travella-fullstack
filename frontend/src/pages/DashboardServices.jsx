@@ -1,3 +1,4 @@
+import AuthorTourTranslationEditor from '../components/AuthorTourTranslationEditor';
 import useAuthorTourTranslations from '../components/useAuthorTourTranslations';
 import {tourTextFields,translatedTourText,localizedTourDetails} from '../utils/authorTourContent';
 import {authorTourLabel} from '../utils/authorTourLabel';
@@ -2019,7 +2020,8 @@ export default function DashboardServices({ viewMode = "create" }) {
     if(saving||!authorWorkflowRef.current)return;
     try {setSaving(true);const id=await authorWorkflowRef.current.saveDraft();const res=await api.get('/api/providers/services');setServices(res.data);const saved=res.data.find(s=>Number(s.id)===Number(id));if(saved){loadServiceToEdit(saved,{stayOnPage:true});navigate('/dashboard/services/marketplace?service='+id,{replace:true});}setDraftSavedAt(new Date());tSuccess(t('author_draft.saved_message'));}catch(e){tError(e.response?.data?.message||e.message);}finally{setSaving(false);}
   };
-  const tourTranslation=useAuthorTourTranslations({enabled:!loading&&category==='author_tour',identity:String(selectedService?.id||'new'),language:i18n.language,fields:{...tourTextFields(title,description,details,details.programDays?.length?details.programDays:parseAuthorProgramDays(authorProgramText(details))),"detail.includedOtherText":getAuthorOtherChecklistText()},meta:details.authorTranslations,setDetails});
+  const authorTextFields={...tourTextFields(title,description,details,details.programDays?.length?details.programDays:parseAuthorProgramDays(authorProgramText(details))),"detail.includedOtherText":getAuthorOtherChecklistText()};
+  const tourTranslation=useAuthorTourTranslations({enabled:!loading&&category==='author_tour',identity:String(selectedService?.id||'new'),language:i18n.language,fields:authorTextFields,meta:details.authorTranslations,setDetails});
   const autoDraftStatus=useAuthorDraftAutosave({enabled:!loading&&viewMode!=="manage"&&category==='author_tour',accountId:profile?.id,serviceKey:new URLSearchParams(location.search).get('service')||'new',serverUpdatedAt:selectedService?.updated_at,
     value:{category,title,description,price,images,details,step,privateDraft},remoteAllowed:!saving&&(!selectedService||getServiceStatus(selectedService)==='draft'),
     restore:v=>{setTitle(v.title||'');setDescription(v.description||'');setPrice(v.price??'');setImages(v.images||[]);setDetails({...DEFAULT_DETAILS,...v.details});setStep(v.step||1);setRecoveredPrivate(v.privateDraft||null);},
@@ -2854,6 +2856,7 @@ export default function DashboardServices({ viewMode = "create" }) {
             )}
 
             {category && <ProviderCorrectionNote group="details"/>}
+            {category==='author_tour'&&<AuthorTourTranslationEditor fields={authorTextFields} meta={details.authorTranslations} controller={tourTranslation}/>}
             {category==='author_tour'&&<div className="rounded-xl border border-slate-200 bg-white p-4 text-sm"><span role="status" aria-live="polite">{t('author_translation.'+tourTranslation.status)}</span>{tourTranslation.status==='error'&&<button type="button" onClick={tourTranslation.retry} className="ml-3 font-bold text-[#FF5722]">{t('author_translation.retry')}</button>}</div>}
               {category === "author_tour" && <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4"><p className="text-sm text-slate-500"><span role="status" aria-live="polite">{t('author_draft.status.'+autoDraftStatus)}{draftSavedAt&&autoDraftStatus==='saved'?' · '+draftSavedAt.toLocaleTimeString(i18n.language==='uz'?'uz-UZ':i18n.language,{hour:'2-digit',minute:'2-digit'}):''}</span></p><button type="button" onClick={saveAuthorDraft} disabled={saving} className="rounded-lg bg-[#FF5722] px-5 py-3 text-sm font-bold text-white disabled:opacity-50">{saving?t('author_draft.saving'):t('author_draft.save')}</button></div>}
             {category && (

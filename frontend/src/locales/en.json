@@ -3849,5 +3849,28 @@
     "done": "Language versions are ready. Switching language displays the corresponding translation.",
     "error": "Translation is temporarily unavailable. Your text is saved and shown in its original language.",
     "retry": "Retry translation"
+  },
+  "author_manual": {
+    "title": "Translation editor",
+    "hint": "Choose a language and edit any text. Manual versions are protected from automatic translation and saved in the draft.",
+    "language": "Translation language",
+    "protected": "Manual version · protected from automatic translation",
+    "stale": "The source changed. Review this manual version.",
+    "reset": "Restore automatic translation",
+    "empty": "Add tour texts first.",
+    "day": "Day",
+    "location": "Location",
+    "item": "Item",
+    "fields": {
+      "title": "Title",
+      "description": "Description",
+      "cancellationPolicy": "Cancellation policy",
+      "meetingPoint": "Meeting point",
+      "guideLanguage": "Guide language",
+      "directionCountry": "Country",
+      "directionFrom": "Departure city",
+      "directionTo": "Arrival city",
+      "includedOtherText": "Other included services"
+    }
   }
 }
