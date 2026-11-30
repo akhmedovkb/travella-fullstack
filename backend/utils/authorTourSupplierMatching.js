@@ -13,7 +13,7 @@ const guideCore=GUIDE_SERVICE_CATEGORIES.filter(c=>/tour_guide|group_escort/.tes
 const legacy={
  'Отель':['hotel_room'], 'Услуги гида':guideCore,'Локальный гид':guideCore,'Экскурсии по программе':guideCore,'Турлидер':['group_escort'],'Сопровождающий':['group_escort'],'Переводчик':['translation'],'Координатор группы':['event_coordinator'],'Посещение рынка / базара':['shopping_assistance'],
  'Трансфер аэропорт → отель':['airport_to_hotel_transfer','hotel_transfer'],'Трансфер отель → аэропорт':['hotel_to_airport_transfer','hotel_transfer'],'Трансфер ЖД вокзал → отель':['station_to_hotel_transfer','hotel_transfer'],'Трансфер отель → ЖД вокзал':['hotel_to_station_transfer','hotel_transfer'],
- 'Транспорт по маршруту тура':TRANSPORT_SERVICE_CATEGORIES,'Транспорт по городу':['city_tour_transport','hourly_driver','half_day_driver','full_day_driver','group_bus'],'Междугородние переезды':['intercity_transfer','border_transfer','one_way_transfer'],'Автобус':['group_bus'],'VIP транспорт':['vip_transfer']
+ 'Транспорт по маршруту тура':TRANSPORT_SERVICE_CATEGORIES.filter(c=>!/airport|station|hotel_transfer|dinner_transfer|meet_with_sign|extra_waiting/.test(c)),'Транспорт по городу':['city_tour_transport','hourly_driver','half_day_driver','full_day_driver','group_bus'],'Междугородние переезды':['intercity_transfer','border_transfer','one_way_transfer'],'Автобус':['group_bus'],'VIP транспорт':['vip_transfer']
 };
 const defaults={hotel:'Отель',guide:'Услуги гида',entry_fees:'Входные билеты',transport:'Транспорт по маршруту тура'};
 function requirementFor(item,project={},details={}){
@@ -37,7 +37,7 @@ function serviceSupports(service,value,kind){
  if(item?.label===canonicalValue)return true;
  if((legacy[canonicalValue]||[]).includes(service.category))return true;
  if(kind==='hotel'&&!canonical.has(norm(value)))return item?.kind==='hotel'||service.category==='hotel_room';
- if(canonicalValue==='Транспорт по маршруту тура'&&item?.kind==='transport'&&!/перелёт|ЖД|лодка|паром|Лошадь|Верблюд|Квадроцикл|Багги|Канатная/.test(item.label))return true;
+ if(canonicalValue==='Транспорт по маршруту тура'&&item?.kind==='transport'&&['Транспорт по маршруту тура','Транспорт по городу','Междугородние переезды','Джип / внедорожник','Минивэн','Автобус','VIP транспорт'].includes(item.label))return true;
  if(kind==='entry_fees'&&item?.label==='Входные билеты')return true;
  if(canonicalValue==='Услуги гида'&&item&&['Локальный гид','Турлидер','Сопровождающий'].includes(item.label))return true;
  if(canonicalValue==='Экскурсии по программе'&&item&&['Услуги гида','Локальный гид'].includes(item.label))return true;

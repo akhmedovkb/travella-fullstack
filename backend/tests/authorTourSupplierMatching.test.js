@@ -45,3 +45,5 @@ test('real HTTP search and assignment reject wrong regions or services',{skip:pr
  await db.exec('UPDATE provider_services SET is_active=false WHERE provider_id=2');assert.deepEqual((await call('/supplier-matches',{project,keys,q:'Bek'})).data,[]);
  }finally{await new Promise(r=>server.close(r));await db.close();}
 });
+
+test('Value groups classify transfers before hotel words and supplementary transport cannot cover a route',()=>{const {kindOf}=require('../utils/authorTourRequestPlan');for(const [value,expected] of [['Трансфер аэропорт → отель','transport'],['Вилла','hotel'],['Полупансион (HB)','meals'],['Треккинг','activities'],['Шоу / мероприятия','excursions']])assert.equal(kindOf(value),expected);const route=req(['Транспорт по маршруту тура'],'Delhi','transport');for(const category of ['extra_waiting','meet_with_sign','airport_to_hotel_transfer'])assert.equal(supplierMatches(provider([{category,details:{city_slug:'delhi'}}]),route),false);});

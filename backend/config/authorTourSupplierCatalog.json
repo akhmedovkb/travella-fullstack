@@ -21,32 +21,32 @@
       {
         "id": "author_f42f9e3eec4b",
         "label": "Кемпинг",
-        "kind": "extras"
+        "kind": "hotel"
       },
       {
         "id": "author_b3402a25c77f",
         "label": "Глэмпинг",
-        "kind": "extras"
+        "kind": "hotel"
       },
       {
         "id": "author_a4c721a23478",
         "label": "Вилла",
-        "kind": "extras"
+        "kind": "hotel"
       },
       {
         "id": "author_e54e03ac0db1",
         "label": "Хостел",
-        "kind": "extras"
+        "kind": "hotel"
       },
       {
         "id": "author_3079a12257e2",
         "label": "Палаточный лагерь",
-        "kind": "extras"
+        "kind": "hotel"
       },
       {
         "id": "author_bbcfdf2e2038",
         "label": "Ночь в юрте",
-        "kind": "extras"
+        "kind": "hotel"
       },
       {
         "id": "author_2d0340393e0e",
@@ -67,17 +67,17 @@
       {
         "id": "author_0fae622d0642",
         "label": "Полупансион (HB)",
-        "kind": "extras"
+        "kind": "meals"
       },
       {
         "id": "author_7f1b23d88ba7",
         "label": "Полный пансион (FB)",
-        "kind": "extras"
+        "kind": "meals"
       },
       {
         "id": "author_ed5759d2db06",
         "label": "Всё включено (AI)",
-        "kind": "extras"
+        "kind": "meals"
       },
       {
         "id": "author_040210776e17",
@@ -97,7 +97,7 @@
       {
         "id": "author_326f9d6d97eb",
         "label": "Пикник",
-        "kind": "extras"
+        "kind": "meals"
       },
       {
         "id": "author_979a0a281a27",
@@ -107,17 +107,17 @@
       {
         "id": "author_701a1815d402",
         "label": "Дегустация",
-        "kind": "extras"
+        "kind": "meals"
       },
       {
         "id": "author_3b9b81a62b78",
         "label": "Кофе-брейк",
-        "kind": "extras"
+        "kind": "meals"
       },
       {
         "id": "author_09cfaca4b083",
         "label": "Вода / снеки",
-        "kind": "extras"
+        "kind": "meals"
       }
     ]
   },
@@ -128,22 +128,22 @@
       {
         "id": "author_21ec87e1d91c",
         "label": "Трансфер аэропорт → отель",
-        "kind": "hotel"
+        "kind": "transport"
       },
       {
         "id": "author_4ea97487b46f",
         "label": "Трансфер отель → аэропорт",
-        "kind": "hotel"
+        "kind": "transport"
       },
       {
         "id": "author_1e8e22b20e8c",
         "label": "Трансфер ЖД вокзал → отель",
-        "kind": "hotel"
+        "kind": "transport"
       },
       {
         "id": "author_6a6ba8782f2e",
         "label": "Трансфер отель → ЖД вокзал",
-        "kind": "hotel"
+        "kind": "transport"
       },
       {
         "id": "author_80ec4b71cfe6",
@@ -158,17 +158,17 @@
       {
         "id": "author_a73a9e6a6f82",
         "label": "Междугородние переезды",
-        "kind": "extras"
+        "kind": "transport"
       },
       {
         "id": "author_cec725e46782",
         "label": "Джип / внедорожник",
-        "kind": "extras"
+        "kind": "transport"
       },
       {
         "id": "author_b9edd8e1df2c",
         "label": "Минивэн",
-        "kind": "extras"
+        "kind": "transport"
       },
       {
         "id": "author_7210c3bccbad",
@@ -188,42 +188,42 @@
       {
         "id": "author_08ddf1cb4044",
         "label": "ЖД переезд",
-        "kind": "extras"
+        "kind": "transport"
       },
       {
         "id": "author_9b83b74fea50",
         "label": "Канатная дорога",
-        "kind": "extras"
+        "kind": "transport"
       },
       {
         "id": "author_cb937e9d130e",
         "label": "Катер / лодка",
-        "kind": "extras"
+        "kind": "transport"
       },
       {
         "id": "author_42e27e280c23",
         "label": "Паром",
-        "kind": "extras"
+        "kind": "transport"
       },
       {
         "id": "author_4a286d9f7d32",
         "label": "Лошадь",
-        "kind": "extras"
+        "kind": "transport"
       },
       {
         "id": "author_77b6ae6b29d2",
         "label": "Верблюд",
-        "kind": "extras"
+        "kind": "transport"
       },
       {
         "id": "author_0db122be33b4",
         "label": "Квадроцикл",
-        "kind": "extras"
+        "kind": "transport"
       },
       {
         "id": "author_1a296d01ab6d",
         "label": "Багги",
-        "kind": "extras"
+        "kind": "transport"
       }
     ]
   },
@@ -234,7 +234,7 @@
       {
         "id": "author_4fdbe5c4c539",
         "label": "Экскурсии по программе",
-        "kind": "extras"
+        "kind": "excursions"
       },
       {
         "id": "author_7eb41e0b4f10",
@@ -259,37 +259,37 @@
       {
         "id": "author_7530c8da2b10",
         "label": "Шоу / мероприятия",
-        "kind": "extras"
+        "kind": "excursions"
       },
       {
         "id": "author_592731a1eeae",
         "label": "Мастер-классы",
-        "kind": "extras"
+        "kind": "excursions"
       },
       {
         "id": "author_908d95168aae",
         "label": "Фольклорная программа",
-        "kind": "extras"
+        "kind": "excursions"
       },
       {
         "id": "author_e9771f9d16fc",
         "label": "Концерт",
-        "kind": "extras"
+        "kind": "excursions"
       },
       {
         "id": "author_c30f187a6a5a",
         "label": "Театр",
-        "kind": "extras"
+        "kind": "excursions"
       },
       {
         "id": "author_83ea294eb513",
         "label": "Посещение рынка / базара",
-        "kind": "extras"
+        "kind": "excursions"
       },
       {
         "id": "author_71f5ee9f276b",
         "label": "Дегустационный тур",
-        "kind": "extras"
+        "kind": "excursions"
       }
     ]
   },
@@ -346,72 +346,72 @@
       {
         "id": "author_ef0b752a705b",
         "label": "Треккинг",
-        "kind": "extras"
+        "kind": "activities"
       },
       {
         "id": "author_ea5ad9be4392",
         "label": "Хайкинг",
-        "kind": "extras"
+        "kind": "activities"
       },
       {
         "id": "author_8a3ca86d10b4",
         "label": "Подъём в горы",
-        "kind": "extras"
+        "kind": "activities"
       },
       {
         "id": "author_2181f9814a98",
         "label": "Лодочный тур",
-        "kind": "extras"
+        "kind": "activities"
       },
       {
         "id": "author_f078d30eb113",
         "label": "Рыбалка",
-        "kind": "extras"
+        "kind": "activities"
       },
       {
         "id": "author_b31e5988718f",
         "label": "Сафари",
-        "kind": "extras"
+        "kind": "activities"
       },
       {
         "id": "author_b7d1855d601c",
         "label": "Снорклинг",
-        "kind": "extras"
+        "kind": "activities"
       },
       {
         "id": "author_160aeb0fc6b8",
         "label": "Дайвинг",
-        "kind": "extras"
+        "kind": "activities"
       },
       {
         "id": "author_ed4e1ece4da8",
         "label": "Рафтинг",
-        "kind": "extras"
+        "kind": "activities"
       },
       {
         "id": "author_75cc05021174",
         "label": "Катание на лыжах",
-        "kind": "extras"
+        "kind": "activities"
       },
       {
         "id": "author_0d89b296034c",
         "label": "Сноуборд",
-        "kind": "extras"
+        "kind": "activities"
       },
       {
         "id": "author_988b9016d80a",
         "label": "Конный тур",
-        "kind": "extras"
+        "kind": "activities"
       },
       {
         "id": "author_4dae11d840ac",
         "label": "Йога",
-        "kind": "extras"
+        "kind": "activities"
       },
       {
         "id": "author_52f994abc5ac",
         "label": "СПА",
-        "kind": "extras"
+        "kind": "activities"
       }
     ]
   },

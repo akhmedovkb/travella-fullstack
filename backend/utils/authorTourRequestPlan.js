@@ -11,7 +11,10 @@ const hash=s=>crypto.createHash('sha256').update(s).digest('hex').slice(0,12);
 const stable=v=>JSON.stringify(v&&typeof v==='object'?(Array.isArray(v)?v.map(x=>JSON.parse(stable(x))):Object.fromEntries(Object.keys(v).sort().map(k=>[k,JSON.parse(stable(v[k]))]))):v??null);
 function sourceContext(d={}){return {startDate:iso(d.startDate),endDate:iso(d.endDate),hotel:clean(d.hotel),hotels:Array.isArray(d.hotels)?d.hotels.map(h=>typeof h==='string'?clean(h):{name:clean(h.name||h.hotel),city:clean(h.city),category:clean(h.category||h.roomType)}):[],food:clean(d.food),accommodation:clean(d.accommodation||d.accommodationCategory),guideLanguage:clean(d.guideLanguage||d.guideLanguages?.join(', ')),meetingPoint:clean(d.meetingPoint)};}
 function kindOf(text){
- const t=key(text),group=catalog.get(t)||'';
+ const t=key(text),group=key(catalog.get(t)||'');
+ if(/проживание/.test(group))return 'hotel';
+ if(/питание/.test(group))return 'meals';
+ if(/транспорт/.test(group))return 'transport';
  if(/проживание/.test(group)||/отель|апартамент|гостев|hotel|accommodation|lodge/.test(t))return 'hotel';
  if(/питание/.test(group)||/питан|завтрак|обед|ужин|dinner|lunch|breakfast|meal/.test(t))return 'meals';
  if(/транспорт/.test(group)||/трансфер|транспорт|перелёт|автобус|transport|transfer|flight/.test(t))return 'transport';
