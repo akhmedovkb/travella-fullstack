@@ -1,4 +1,4 @@
-import React,{useEffect,useState} from 'react';
+import React,{useEffect,useState,useImperativeHandle,forwardRef} from 'react';
 import {useTranslation} from 'react-i18next';
 import {apiGet,apiPost,apiPatch,apiDelete} from '../api';
 import ManualTourQuote from './tourbuilder/ManualTourQuote';
@@ -13,12 +13,12 @@ const blankQuote=()=>({request_id:null,net_price:'',price_basis:'',supplier_name
 const quoteFrom=p=>{const active=(p.requests||[]).filter(r=>r.cost_included!==false);const r=active.length===1&&active[0].entered_by_owner?active[0]:null;return r?{request_id:r.id,net_price:r.net_price??'',price_basis:r.price_basis,supplier_name:r.external_supplier_name||'',valid_until:r.valid_until?.slice(0,10)||'',terms:r.terms||'',confirmed:!!r.confirmed}:blankQuote();};
 const scope=p=>JSON.stringify({pax:Number(p.pax),currency:p.currency,country:p.country,days:p.days,included:p.included,excluded:p.excluded});
 const core=p=>JSON.stringify({title:p.title,country:p.country,currency:p.currency,pax:Number(p.pax),days:p.days,included:p.included,excluded:p.excluded,images:p.images});
-export default function AuthorTourInlineWorkflow({step,service,seed,cardDetails,onCardSaved,onPaxChange,onProjectCreated,onCurrencyChange}){
+export default forwardRef(function AuthorTourInlineWorkflow({step,service,seed,cardDetails,onCardSaved,onPaxChange,onProjectCreated,onCurrencyChange},ref){
  const {i18n}=useTranslation(),ru=i18n.language.startsWith('ru'),tr=(r,e)=>ru?r:e;
  const [draftId]=useState(()=>crypto.randomUUID()),[primary,setPrimary]=useState(blankQuote),[savedPrimary,setSavedPrimary]=useState(blankQuote);
  const [project,setProject]=useState(null),[cost,setCost]=useState({own_cost:0,reserve_cost:0,markup_type:'percent',markup_value:10});
  const [busy,setBusy]=useState(false),[loading,setLoading]=useState(true),[error,setError]=useState(''),[notice,setNotice]=useState(''),[workspace,setWorkspace]=useState({departures:[],bookings:[],payment:{}});
- const adopt=p=>{setProject(p);setCost({own_cost:p.own_cost,reserve_cost:p.reserve_cost,markup_type:p.markup_type,markup_value:p.markup_value});const q=quoteFrom(p);setPrimary(q);setSavedPrimary(q);};
+ const adopt=p=>{setProject(p);setCost({own_cost:p.own_cost,reserve_cost:p.reserve_cost,markup_type:p.markup_type,markup_value:p.markup_value});const q=p.draft_state?.supplier_quote||quoteFrom(p);setPrimary(q);setSavedPrimary(q);};
  const load=async id=>{const p=await apiGet(`${ROOT}/${id}`,'provider');adopt(p);return p;};
  useEffect(()=>{let active=true;setLoading(true);setProject(null);setError('');(async()=>{
   if(!service?.id){if(active)setLoading(false);return;}
@@ -39,6 +39,12 @@ export default function AuthorTourInlineWorkflow({step,service,seed,cardDetails,
  const supplierNet=simple?numeric(primary.net_price)*(primary.price_basis==='person'?Number(seed.pax):1):numeric(project?.calculation.supplier_net);
  const liveNet=round(supplierNet+numeric(cost.own_cost)+numeric(cost.reserve_cost)),liveMarkup=round(cost.markup_type==='percent'?liveNet*numeric(cost.markup_value)/100:numeric(cost.markup_value)),liveTotal=round(liveNet+liveMarkup);
  const showPrice=!simple||(primary.net_price!==''&&!!primary.price_basis);
+ const saveDraft=async()=>{
+  if(loading||busy)throw Error(tr('Дождитесь загрузки или завершения сохранения.','Wait for loading or saving to finish.'));
+  const result=await apiPost(ROOT+'/calculation',{save_draft:true,draft_step:step,project_id:project?.id||draftId,revision:project?.revision||0,service_id:service?.id||null,project:{...seed,...cost},supplier_quote:simple?primary:undefined,card_details:cardDetails},'provider');
+  onProjectCreated?.(result.project_id);await load(result.project_id);return result.service_id;
+ };
+ useImperativeHandle(ref,()=>({saveDraft}));
  const save=()=>act(async()=>{
   const result=await apiPost(ROOT+'/calculation',{project_id:project?.id||draftId,revision:project?.revision||0,service_id:service?.id||null,project:{...seed,...cost},supplier_quote:simple?primary:undefined,card_details:cardDetails},'provider');
   onProjectCreated?.(result.project_id);await load(result.project_id);await onCardSaved(result.service_id);setNotice(tr('Цена тура сохранена в карточке.','Tour price saved to the card.'));
@@ -72,4 +78,4 @@ export default function AuthorTourInlineWorkflow({step,service,seed,cardDetails,
    {step===6?<><p className="text-sm text-gray-600">{tr('Заезды относятся только к этому туру. Для открытия продаж карточка с актуальной ценой должна быть одобрена.','These departures belong only to this tour. The current priced card must be approved before opening sales.')}</p>{dirty?<p>{tr('Сохраните изменения на шаге «Калькуляция».','Save changes on the Calculation step.')}</p>:<DepartureForm key={project.id} projects={[project]} projectId={project.id} initial={{start_date:cardDetails.startDate||'',sales_until:[cardDetails.startDate,project.publication_snapshot?.valid_until].filter(Boolean).sort()[0]||'',uzs_rate:project.currency==='UZS'?1:'',terms:[project.included,project.excluded&&tr('Не включено: ','Excluded: ')+project.excluded,cardDetails.cancellationPolicy].filter(Boolean).join('\n\n'),bank_details:workspace.departures[0]?.bank_details||''}} tr={tr} busy={busy} onCreate={f=>act(async()=>{await apiPost(`${SALES}/projects/${project.id}/departures`,{...f,revision:project.published_revision},'provider');await refreshSales();setNotice(tr('Заезд добавлен в этот тур.','Departure added to this tour.'));})}/>}<div className="space-y-3">{workspace.departures.map(d=><article className="rounded-lg border p-4" key={d.id}><strong>{d.start_date?.slice(0,10)} · {d.remaining}/{d.capacity}</strong><p>{Number(d.unit_uzs).toLocaleString()} UZS / {tr('чел.','person')}</p><button type="button" className={secondary} disabled={busy} onClick={()=>act(async()=>{await apiPatch(`${SALES}/departures/${d.id}`,{active:!d.active},'provider');await refreshSales();})}>{d.active?tr('Закрыть продажи','Close sales'):tr('Возобновить продажи','Reopen sales')}</button></article>)}</div></>:<div className="space-y-3">{!workspace.bookings.length&&<p>{tr('Заявок на этот тур пока нет.','No bookings for this tour yet.')}</p>}{workspace.bookings.map(b=><BookingCard key={`${b.id}-${b.status}`} b={b} tr={tr} busy={busy} config={workspace.payment} onAction={(b,data)=>act(async()=>{await apiPost(`${SALES}/bookings/${b.id}/action`,data,'provider');await refreshSales();})}/>)}</div>}
   </>}
  </section>;
-}
+});

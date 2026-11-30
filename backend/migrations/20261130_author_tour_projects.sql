@@ -50,3 +50,5 @@ ALTER TABLE author_tour_requests ADD COLUMN IF NOT EXISTS entered_by_owner BOOLE
 ALTER TABLE author_tour_requests ADD COLUMN IF NOT EXISTS request_context JSONB,
  ADD COLUMN IF NOT EXISTS cost_included BOOLEAN NOT NULL DEFAULT TRUE;
 ALTER TABLE author_tour_projects ADD COLUMN IF NOT EXISTS sourcing_context JSONB;
+
+ALTER TABLE author_tour_projects ADD COLUMN IF NOT EXISTS draft_state JSONB;

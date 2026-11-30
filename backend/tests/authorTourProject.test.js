@@ -97,5 +97,17 @@ test('collaborative project lifecycle, role isolation, moderation and snapshot i
     await call(1,`/${p.id}/marketplace-draft`,'POST',{},400);
     // Revocation/archival of existing marketplace card immediately removes catalog entry.
     await db.query("UPDATE services SET deleted_at=NOW() WHERE id=$1",[card.service_id]);assert.equal((await call(4,'/catalog')).length,0);
+    // Incomplete drafts retain private pricing inputs without publishing a tariff.
+    const draftId=require('crypto').randomUUID();
+    const draftBody={save_draft:true,draft_step:3,project_id:draftId,revision:0,project:{title:'',currency:'USD',pax:14,days:[],images:[],markup_value:17},supplier_quote:{net_price:1200,price_basis:'',supplier_name:'Private supplier'},card_details:{description:'Work in progress'}};
+    const draft=await call(1,'/calculation','POST',draftBody);
+    let savedDraft=await call(1,'/'+draftId);assert.equal(savedDraft.draft_state.step,3);assert.equal(savedDraft.draft_state.supplier_quote.net_price,1200);assert.equal(savedDraft.draft_state.supplier_quote.price_basis,'');assert.equal(savedDraft.requests.length,0);assert.equal(savedDraft.publication_snapshot,null);
+    const draftCard=(await db.query('SELECT * FROM services WHERE id=$1',[draft.service_id])).rows[0];assert.equal(draftCard.status,'draft');assert.equal(draftCard.details.authorDraftStep,3);assert.equal(draftCard.details.supplier_quote,undefined);assert.equal(draftCard.details.draft_state,undefined);assert.equal(draftCard.details.netPrice,0);
+    await call(2,'/calculation','POST',{...draftBody,revision:savedDraft.revision},404);
+    const again=await call(1,'/calculation','POST',{...draftBody,revision:savedDraft.revision,service_id:draft.service_id,draft_step:4});assert.equal(again.service_id,draft.service_id);
+    await call(1,'/calculation','POST',{...draftBody,revision:0},409);
+    savedDraft=await call(1,'/'+draftId);
+    await call(1,'/calculation','POST',{...draftBody,save_draft:false,revision:savedDraft.revision,project:{...draftBody.project,title:'Complete estimate'},supplier_quote:{net_price:1200,price_basis:'group'}});
+    savedDraft=await call(1,'/'+draftId);assert.equal(savedDraft.draft_state,null);assert.equal(savedDraft.requests.length,1);assert.equal(savedDraft.publication_snapshot,null);
   }finally{await new Promise(r=>server.close(r));await db.close();}
 });

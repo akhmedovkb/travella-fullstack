@@ -45,3 +45,9 @@ Endpoints: project list/create/detail/update, provider search, supplier inbox, r
 Calculation generates supplier requests from Value selections and the day/evening itinerary, including hotels, transport, entry fees, guides, meals and other services. Dates, cities, guests and briefs are prefilled. Assign suppliers in bulk or per position before NET is available. Comparison keys are automatic; repeating an assignment reuses the request. Changes invalidate old confirmations and update alternative suppliers; removed positions become inactive.
 
 Sourcing requests initially do not affect costing. Choose package NET or component costing explicitly to prevent double charging. The migration adds request context, explicit cost inclusion and project sourcing context. Endpoints: POST /request-plan, POST /sourcing-requests, POST /:id/costing-mode. Verification: 50 backend checks and isolated sourcing and NET-pricing browser flows passed.
+
+## Incomplete drafts
+
+The Author tour form offers Save draft on every step and Continue editing in My services / Drafts. POST /calculation with save_draft=true persists incomplete projects, a private draft_state for unfinished supplier NET inputs, and the resume step on the card. Missing title receives a neutral draft title; price, itinerary, images and confirmation are optional. Draft saves clear the publication snapshot and advertised tariff, never create supplier quotations, and retain existing ownership/revision checks. A normal calculation save clears draft_state. The migration adds draft_state JSONB on author_tour_projects; it is never copied into public service details or supplier views.
+
+Verified incomplete and empty draft saves, same-card updates, revision/ownership rejection, reload restoration of step and partial NET, mobile layout, and the existing pricing / departure flow using isolated browser and database fixtures.
