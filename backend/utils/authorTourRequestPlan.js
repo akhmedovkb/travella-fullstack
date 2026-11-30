@@ -1,3 +1,4 @@
+const {localizePlan}=require('./authorTourPlanLanguage');
 const crypto=require('crypto');
 const groups=require('../config/authorTourInclusions.json');
 const clean=(v,n=1500)=>String(v??'').trim().slice(0,n);
@@ -70,6 +71,6 @@ function buildRequestPlan(project,details={}){
    for(const i of matches.length?matches:indices){const eveningText=key(days[i]?.evening),isEvening=option.kind==='photo'?/фото|photo|shoot/.test(eveningText):eveningText.includes(key(option.label));add(option,[i],isEvening?'evening':'day',option.kind==='photo'?'Уточните длительность съёмки, локации и разрешения, количество обработанных материалов и сроки передачи.':'Подтвердите исполнителя, точную локацию, разрешения, продолжительность, ограничения и состав услуги.');}
   }else add(option,indices,'day',`Дополнительная выбранная услуга: ${option.label}. Уточните объём и условия на весь тур.\n${itinerary}`);
  }
- return result;
+ return localizePlan(result,project,details);
 }
 module.exports={buildRequestPlan,kindOf,stable,sourceContext};

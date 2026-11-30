@@ -3822,5 +3822,23 @@
   "load_error_hint": "Travella’ning joriy versiyasini yuklash uchun sahifani yangilang.",
   "refresh": "Sahifani yangilash",
   "loading": "Yuklanmoqda…"
-}
+},
+  "author_draft": {
+    "save": "Qoralamani saqlash",
+    "saving": "Saqlanmoqda…",
+    "continue": "Toʻldirishni davom ettirish",
+    "saved_message": "Qoralama saqlandi. «Mening xizmatlarim» orqali davom ettirishingiz mumkin.",
+    "calculation": "Hisob-kitob",
+    "departures": "Safarlar",
+    "bookings": "Bronlar va toʻlovlar",
+    "status": {
+      "idle": "Avtomatik saqlash yoqilgan",
+      "local": "Oʻzgarishlar ushbu qurilmada saqlandi",
+      "saving": "Qoralama saqlanmoqda…",
+      "saved": "Qoralama saqlandi",
+      "restored": "Soʻnggi oʻzgarishlar tiklandi",
+      "offline": "Serverga saqlab boʻlmadi. Oʻzgarishlar ushbu qurilmada saqlandi",
+      "local-error": "Mahalliy nusxani saqlab boʻlmadi. Qoralamani serverga saqlang."
+    }
+  }
 }

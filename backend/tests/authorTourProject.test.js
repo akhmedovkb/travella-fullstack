@@ -86,6 +86,9 @@ test('collaborative project lifecycle, role isolation, moderation and snapshot i
     await db.query("UPDATE services SET status='published',moderation_status='approved' WHERE id=$1",[card.service_id]);
     let catalog=await call(4,'/catalog');assert.equal(catalog.length,1);assert.equal(catalog[0].own_cost,undefined);
     const oldPrice=catalog[0].price;
+    // A metadata-only draft autosave must preserve a ready price snapshot.
+    const unchanged=await call(1,'/'+p.id);const meta=await call(1,'/calculation','POST',{save_draft:true,project_id:p.id,service_id:card.service_id,revision:unchanged.revision,draft_step:6,project:unchanged,card_details:{}});const stillReady=await call(1,'/'+p.id);assert.ok(stillReady.publication_snapshot);assert.equal(stillReady.publication_snapshot.price,oldPrice);
+    await db.query("UPDATE services SET status='published',moderation_status='approved' WHERE id=$1",[meta.service_id]);
     detail=await call(1,`/${p.id}`);
     await call(1,`/${p.id}`,'PATCH',{...detail,own_cost:1000});
     assert.equal((await call(4,'/catalog'))[0].price,oldPrice,'Published snapshot must not drift');
@@ -99,9 +102,9 @@ test('collaborative project lifecycle, role isolation, moderation and snapshot i
     await db.query("UPDATE services SET deleted_at=NOW() WHERE id=$1",[card.service_id]);assert.equal((await call(4,'/catalog')).length,0);
     // Incomplete drafts retain private pricing inputs without publishing a tariff.
     const draftId=require('crypto').randomUUID();
-    const draftBody={save_draft:true,draft_step:3,project_id:draftId,revision:0,project:{title:'',currency:'USD',pax:14,days:[],images:[],markup_value:17},supplier_quote:{net_price:1200,price_basis:'',supplier_name:'Private supplier'},card_details:{description:'Work in progress'}};
+    const draftBody={save_draft:true,draft_step:3,project_id:draftId,revision:0,project:{title:'',currency:'USD',pax:14,days:[],images:[],markup_value:17},supplier_quote:{net_price:1200,price_basis:'',supplier_name:'Private supplier'},draft_sourcing:{bulk:{id:2,name:'Supplier B'},choices:{'tour:hotel:1-1:ae2b8a32b89b':{checked:true,supplier:{id:2,name:'Supplier B'},note:'Private sourcing note'}}},card_details:{description:'Work in progress'}};
     const draft=await call(1,'/calculation','POST',draftBody);
-    let savedDraft=await call(1,'/'+draftId);assert.equal(savedDraft.draft_state.step,3);assert.equal(savedDraft.draft_state.supplier_quote.net_price,1200);assert.equal(savedDraft.draft_state.supplier_quote.price_basis,'');assert.equal(savedDraft.requests.length,0);assert.equal(savedDraft.publication_snapshot,null);
+    let savedDraft=await call(1,'/'+draftId);assert.equal(savedDraft.draft_state.step,3);assert.equal(savedDraft.draft_state.supplier_quote.net_price,1200);assert.equal(savedDraft.draft_state.supplier_quote.price_basis,'');assert.equal(savedDraft.requests.length,0);assert.equal(savedDraft.draft_state.sourcing.choices['tour:hotel:1-1:ae2b8a32b89b'].note,'Private sourcing note');assert.equal(savedDraft.publication_snapshot,null);
     const draftCard=(await db.query('SELECT * FROM services WHERE id=$1',[draft.service_id])).rows[0];assert.equal(draftCard.status,'draft');assert.equal(draftCard.details.authorDraftStep,3);assert.equal(draftCard.details.supplier_quote,undefined);assert.equal(draftCard.details.draft_state,undefined);assert.equal(draftCard.details.netPrice,0);
     await call(2,'/calculation','POST',{...draftBody,revision:savedDraft.revision},404);
     const again=await call(1,'/calculation','POST',{...draftBody,revision:savedDraft.revision,service_id:draft.service_id,draft_step:4});assert.equal(again.service_id,draft.service_id);

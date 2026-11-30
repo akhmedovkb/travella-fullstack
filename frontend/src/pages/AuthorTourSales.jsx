@@ -1,3 +1,4 @@
+import {authorTourText} from '../utils/authorTourText';
 import React,{useEffect,useState} from 'react';
 import {Link,useSearchParams} from 'react-router-dom';
 import {useTranslation} from 'react-i18next';
@@ -34,7 +35,7 @@ export function BookingCard({b,tr,busy,config,onAction,onPay}){
  </article>;
 }
 export default function AuthorTourSales(){
- const {i18n}=useTranslation(),ru=String(i18n.language).startsWith('ru'),tr=(r,e)=>ru?r:e;
+ const {i18n}=useTranslation(),tr=authorTourText(i18n.language);
  const [params]=useSearchParams(),[tab,setTab]=useState(()=>params.get('booking')?'bookings':['manage','bookings','catalog'].includes(params.get('tab'))?params.get('tab'):'catalog'),[departures,setDepartures]=useState([]),[own,setOwn]=useState([]),[bookings,setBookings]=useState([]),[projects,setProjects]=useState([]),[config,setConfig]=useState({payme:false}),[query,setQuery]=useState(''),[selected,setSelected]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
  const refresh=async()=>{const [d,o,b,p,c]=await Promise.all([apiGet(`${ROOT}/departures`,'provider'),apiGet(`${ROOT}/departures?own=1`,'provider'),apiGet(`${ROOT}/bookings`,'provider'),apiGet('/api/author-tour-projects','provider'),apiGet(`${ROOT}/configuration`,'provider')]);setDepartures(d);setOwn(o);setBookings(b);setProjects(p);setConfig(c);};
  useEffect(()=>{let active=true;refresh().catch(e=>active&&setError(e.message));return()=>{active=false;};},[]);

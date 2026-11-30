@@ -3824,5 +3824,23 @@
   "load_error_hint": "Refresh the page to load the latest version of Travella.",
   "refresh": "Refresh page",
   "loading": "Loading…"
-}
+},
+  "author_draft": {
+    "save": "Save draft",
+    "saving": "Saving…",
+    "continue": "Continue editing",
+    "saved_message": "Draft saved. Continue later from My services.",
+    "calculation": "Calculation",
+    "departures": "Departures",
+    "bookings": "Bookings and payments",
+    "status": {
+      "idle": "Autosave is on",
+      "local": "Changes saved on this device",
+      "saving": "Saving draft…",
+      "saved": "Draft saved",
+      "restored": "Latest changes restored",
+      "offline": "Server save failed. Changes saved on this device",
+      "local-error": "Local backup unavailable. Save the draft to the server."
+    }
+  }
 }

@@ -1,3 +1,4 @@
+import {authorTourText} from '../utils/authorTourText';
 import React,{useEffect,useState} from 'react';
 import {useTranslation} from 'react-i18next';
 import {apiGet,apiPost} from '../api';
@@ -13,10 +14,13 @@ function SupplierPicker({kind,value,onChange,tr,disabled,label}){
 }
 const publicDetails=d=>({startDate:d.startDate,endDate:d.endDate,hotel:d.hotel,hotels:Array.isArray(d.hotels)?d.hotels.map(h=>typeof h==='string'?h:{name:h.name||h.hotel,city:h.city,category:h.category,roomType:h.roomType}):[],food:d.food,accommodation:d.accommodation,accommodationCategory:d.accommodationCategory,guideLanguage:d.guideLanguage,guideLanguages:d.guideLanguages,meetingPoint:d.meetingPoint});
 export const requestContextKey=(d={})=>JSON.stringify([d.startDate||null,d.endDate||null,String(d.hotel||'').trim(),(Array.isArray(d.hotels)?d.hotels:[]).map(h=>typeof h==='string'?h.trim():[String(h.name||h.hotel||'').trim(),String(h.city||'').trim(),String(h.category||h.roomType||'').trim()]),String(d.food||'').trim(),String(d.accommodation||d.accommodationCategory||'').trim(),String(d.guideLanguage||d.guideLanguages?.join(', ')||'').trim(),String(d.meetingPoint||'').trim()]);
-export default function TourSupplierRequests({project,projectInput,cardDetails,serviceId,draftId,onSaved,onProjectCreated}){
- const {i18n}=useTranslation(),ru=i18n.language.startsWith('ru'),tr=(r,e)=>ru?r:e;
- const [plan,setPlan]=useState([]),[choices,setChoices]=useState({}),[bulk,setBulk]=useState(null),[busy,setBusy]=useState(false),[loading,setLoading]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
- const payload=JSON.stringify({project:{title:projectInput.title,country:projectInput.country,currency:projectInput.currency,pax:projectInput.pax,days:projectInput.days,included:projectInput.included,excluded:projectInput.excluded},card_details:publicDetails(cardDetails)});
+export default function TourSupplierRequests({project,projectInput,cardDetails,serviceId,draftId,onSaved,onProjectCreated,onDraftChange,localDraft}){
+ const {i18n}=useTranslation(),tr=authorTourText(i18n.language);
+ const [plan,setPlan]=useState([]),[busy,setBusy]=useState(false),[loading,setLoading]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
+ const choices=localDraft?.choices||{},bulk=localDraft?.bulk||null;
+ const setChoices=fn=>onDraftChange?.(previous=>({...previous,choices:typeof fn==='function'?fn(previous?.choices||{}):fn}));
+ const setBulk=value=>onDraftChange?.(previous=>({...previous,bulk:value}));
+ const payload=JSON.stringify({project:{title:projectInput.title,country:projectInput.country,currency:projectInput.currency,pax:projectInput.pax,days:projectInput.days,included:projectInput.included,excluded:projectInput.excluded},card_details:{...publicDetails(cardDetails),requestLanguage:i18n.language.slice(0,2)}});
  useEffect(()=>{let active=true;setLoading(true);const timer=setTimeout(()=>apiPost(`${ROOT}/request-plan`,JSON.parse(payload),'provider').then(p=>{if(active){setPlan(p);setError('');}}).catch(e=>active&&setError(e.message)).finally(()=>active&&setLoading(false)),350);return()=>{active=false;clearTimeout(timer);};},[payload]);
  const choice=item=>{const existing=project?.requests?.find(r=>r.component_key===item.key&&!r.request_context?.obsolete);return choices[item.key]||{checked:!!existing||item.selected,supplier:existing?{id:existing.supplier_provider_id,name:existing.supplier_name}:null,note:existing?.request_context?.organizer_note||''};};
  const change=(item,next)=>setChoices(c=>({...c,[item.key]:{...choice(item),...next}}));
@@ -25,7 +29,7 @@ export default function TourSupplierRequests({project,projectInput,cardDetails,s
   setBusy(true);setError('');setNotice('');
   try{
    const result=await apiPost(`${ROOT}/sourcing-requests`,{project_id:project?.id||draftId,revision:project?.revision||0,service_id:serviceId||null,project:projectInput,card_details:publicDetails(cardDetails),assignments:selected.map(p=>({key:p.key,supplier_provider_id:choice(p).supplier.id,note:choice(p).note}))},'provider');
-   onProjectCreated?.(result.project_id);await onSaved(result.project_id);setNotice(tr(`Создано: ${result.created}. Обновлено: ${result.updated}. Уже были созданы: ${result.reused}. Запросы доступны в кабинетах выбранных поставщиков.`,`Created: ${result.created}. Updated: ${result.updated}. Already existed: ${result.reused}. Requests are available in the selected supplier accounts.`));
+   await onSaved(result.project_id);onProjectCreated?.(result.project_id);setNotice([tr('Создано','Created')+': '+result.created,tr('Обновлено','Updated')+': '+result.updated,tr('Уже созданы','Already existed')+': '+result.reused,tr('Запросы доступны в кабинетах поставщиков.','Requests are available in supplier accounts.')].join('. '));
   }catch(e){setError(e.message);}finally{setBusy(false);}
  };
  const kinds={hotel:tr('Отели','Hotels'),transport:tr('Транспорт','Transport'),entry_fees:tr('Входные билеты / entry fees','Entry fees'),guide:tr('Гид и сопровождение','Guides'),meals:tr('Питание','Meals'),photo:tr('Фото и видео','Photo and video'),activities:tr('Активности','Activities'),excursions:tr('Экскурсии и мероприятия','Excursions and events'),extras:tr('Другие выбранные услуги','Other selected services')};

@@ -1,0 +1,502 @@
+{
+  "🏨 Проживание": {
+    "en": "Accommodation",
+    "uz": "Turar joy"
+  },
+  "Отель": {
+    "en": "Hotel",
+    "uz": "Mehmonxona"
+  },
+  "Апартаменты": {
+    "en": "Apartments",
+    "uz": "Apartamentlar"
+  },
+  "Гостевой дом": {
+    "en": "Guesthouse",
+    "uz": "Mehmon uyi"
+  },
+  "Кемпинг": {
+    "en": "Camping",
+    "uz": "Kemping"
+  },
+  "Глэмпинг": {
+    "en": "Glamping",
+    "uz": "Glemping"
+  },
+  "Вилла": {
+    "en": "Villa",
+    "uz": "Villa"
+  },
+  "Хостел": {
+    "en": "Hostel",
+    "uz": "Hostel"
+  },
+  "Палаточный лагерь": {
+    "en": "Tent camp",
+    "uz": "Chodirli lager"
+  },
+  "Ночь в юрте": {
+    "en": "Yurt stay",
+    "uz": "Oʻtovda tunash"
+  },
+  "Горный домик / lodge": {
+    "en": "Mountain lodge",
+    "uz": "Togʻ uyi / lodge"
+  },
+  "🍽 Питание": {
+    "en": "Meals",
+    "uz": "Ovqatlanish"
+  },
+  "Завтраки (BB)": {
+    "en": "Breakfast (BB)",
+    "uz": "Nonushta (BB)"
+  },
+  "Полупансион (HB)": {
+    "en": "Half board (HB)",
+    "uz": "Yarim pansion (HB)"
+  },
+  "Полный пансион (FB)": {
+    "en": "Full board (FB)",
+    "uz": "Toʻliq pansion (FB)"
+  },
+  "Всё включено (AI)": {
+    "en": "All inclusive (AI)",
+    "uz": "Barchasi kiritilgan (AI)"
+  },
+  "Обеды": {
+    "en": "Lunches",
+    "uz": "Tushliklar"
+  },
+  "Ужины": {
+    "en": "Dinners",
+    "uz": "Kechki ovqatlar"
+  },
+  "Национальный ужин": {
+    "en": "Traditional dinner",
+    "uz": "Milliy kechki ovqat"
+  },
+  "Пикник": {
+    "en": "Picnic",
+    "uz": "Piknik"
+  },
+  "Welcome dinner": {
+    "en": "Welcome dinner",
+    "uz": "Kutib olish kechki ovqati"
+  },
+  "Дегустация": {
+    "en": "Tasting",
+    "uz": "Tatib koʻrish"
+  },
+  "Кофе-брейк": {
+    "en": "Coffee break",
+    "uz": "Kofe tanaffusi"
+  },
+  "Вода / снеки": {
+    "en": "Water / snacks",
+    "uz": "Suv / yengil yegulik"
+  },
+  "🚐 Транспорт": {
+    "en": "Transport",
+    "uz": "Transport"
+  },
+  "Трансфер аэропорт → отель": {
+    "en": "Airport → hotel transfer",
+    "uz": "Aeroport → mehmonxona transferi"
+  },
+  "Трансфер отель → аэропорт": {
+    "en": "Hotel → airport transfer",
+    "uz": "Mehmonxona → aeroport transferi"
+  },
+  "Трансфер ЖД вокзал → отель": {
+    "en": "Railway station → hotel transfer",
+    "uz": "Vokzal → mehmonxona transferi"
+  },
+  "Трансфер отель → ЖД вокзал": {
+    "en": "Hotel → railway station transfer",
+    "uz": "Mehmonxona → vokzal transferi"
+  },
+  "Транспорт по маршруту тура": {
+    "en": "Transport along the itinerary",
+    "uz": "Tur yoʻnalishi boʻyicha transport"
+  },
+  "Транспорт по городу": {
+    "en": "City transport",
+    "uz": "Shahar transporti"
+  },
+  "Междугородние переезды": {
+    "en": "Intercity transfers",
+    "uz": "Shaharlararo qatnovlar"
+  },
+  "Джип / внедорожник": {
+    "en": "Jeep / SUV",
+    "uz": "Jip / yoʻltanlamas"
+  },
+  "Минивэн": {
+    "en": "Minivan",
+    "uz": "Miniven"
+  },
+  "Автобус": {
+    "en": "Bus",
+    "uz": "Avtobus"
+  },
+  "VIP транспорт": {
+    "en": "VIP transport",
+    "uz": "VIP transport"
+  },
+  "Внутренний перелёт": {
+    "en": "Domestic flight",
+    "uz": "Ichki aviareys"
+  },
+  "ЖД переезд": {
+    "en": "Train journey",
+    "uz": "Poyezd safari"
+  },
+  "Канатная дорога": {
+    "en": "Cable car",
+    "uz": "Osma yoʻl"
+  },
+  "Катер / лодка": {
+    "en": "Boat",
+    "uz": "Kater / qayiq"
+  },
+  "Паром": {
+    "en": "Ferry",
+    "uz": "Parom"
+  },
+  "Лошадь": {
+    "en": "Horse",
+    "uz": "Ot"
+  },
+  "Верблюд": {
+    "en": "Camel",
+    "uz": "Tuya"
+  },
+  "Квадроцикл": {
+    "en": "Quad bike",
+    "uz": "Kvadrotsikl"
+  },
+  "Багги": {
+    "en": "Buggy",
+    "uz": "Baggi"
+  },
+  "🎫 Экскурсионная программа": {
+    "en": "Excursions",
+    "uz": "Ekskursiya dasturi"
+  },
+  "Экскурсии по программе": {
+    "en": "Itinerary excursions",
+    "uz": "Dastur boʻyicha ekskursiyalar"
+  },
+  "Входные билеты": {
+    "en": "Entry fees",
+    "uz": "Kirish chiptalari"
+  },
+  "Музеи": {
+    "en": "Museums",
+    "uz": "Muzeylar"
+  },
+  "Исторические объекты": {
+    "en": "Historic sites",
+    "uz": "Tarixiy obidalar"
+  },
+  "Археологические объекты": {
+    "en": "Archaeological sites",
+    "uz": "Arxeologik yodgorliklar"
+  },
+  "Шоу / мероприятия": {
+    "en": "Shows / events",
+    "uz": "Shou / tadbirlar"
+  },
+  "Мастер-классы": {
+    "en": "Workshops",
+    "uz": "Mahorat darslari"
+  },
+  "Фольклорная программа": {
+    "en": "Folklore programme",
+    "uz": "Folklor dasturi"
+  },
+  "Концерт": {
+    "en": "Concert",
+    "uz": "Konsert"
+  },
+  "Театр": {
+    "en": "Theatre",
+    "uz": "Teatr"
+  },
+  "Посещение рынка / базара": {
+    "en": "Market / bazaar visit",
+    "uz": "Bozor tashrifi"
+  },
+  "Дегустационный тур": {
+    "en": "Tasting tour",
+    "uz": "Taomlarni tatib koʻrish turi"
+  },
+  "🧑‍🏫 Сопровождение": {
+    "en": "Guides and assistance",
+    "uz": "Gid va hamrohlik"
+  },
+  "Услуги гида": {
+    "en": "Guide services",
+    "uz": "Gid xizmatlari"
+  },
+  "Локальный гид": {
+    "en": "Local guide",
+    "uz": "Mahalliy gid"
+  },
+  "Турлидер": {
+    "en": "Tour leader",
+    "uz": "Tur yetakchisi"
+  },
+  "Сопровождающий": {
+    "en": "Escort",
+    "uz": "Hamroh"
+  },
+  "Переводчик": {
+    "en": "Interpreter",
+    "uz": "Tarjimon"
+  },
+  "Координатор группы": {
+    "en": "Group coordinator",
+    "uz": "Guruh koordinatori"
+  },
+  "Фотограф": {
+    "en": "Photographer",
+    "uz": "Fotosuratchi"
+  },
+  "Видеограф": {
+    "en": "Videographer",
+    "uz": "Videograf"
+  },
+  "🏔 Активности": {
+    "en": "Activities",
+    "uz": "Faoliyatlar"
+  },
+  "Треккинг": {
+    "en": "Trekking",
+    "uz": "Trekking"
+  },
+  "Хайкинг": {
+    "en": "Hiking",
+    "uz": "Hayking"
+  },
+  "Подъём в горы": {
+    "en": "Mountain ascent",
+    "uz": "Toqqa chiqish"
+  },
+  "Лодочный тур": {
+    "en": "Boat tour",
+    "uz": "Qayiq safari"
+  },
+  "Рыбалка": {
+    "en": "Fishing",
+    "uz": "Baliq ovlash"
+  },
+  "Сафари": {
+    "en": "Safari",
+    "uz": "Safari"
+  },
+  "Снорклинг": {
+    "en": "Snorkelling",
+    "uz": "Snorkling"
+  },
+  "Дайвинг": {
+    "en": "Diving",
+    "uz": "Dayving"
+  },
+  "Рафтинг": {
+    "en": "Rafting",
+    "uz": "Rafting"
+  },
+  "Катание на лыжах": {
+    "en": "Skiing",
+    "uz": "Changʻi uchish"
+  },
+  "Сноуборд": {
+    "en": "Snowboarding",
+    "uz": "Snoubord"
+  },
+  "Конный тур": {
+    "en": "Horse riding tour",
+    "uz": "Ot sayohati"
+  },
+  "Йога": {
+    "en": "Yoga",
+    "uz": "Yoga"
+  },
+  "СПА": {
+    "en": "SPA",
+    "uz": "SPA"
+  },
+  "🛡 Дополнительно": {
+    "en": "Extras",
+    "uz": "Qoʻshimcha xizmatlar"
+  },
+  "Страховка": {
+    "en": "Insurance",
+    "uz": "Sugʻurta"
+  },
+  "Виза": {
+    "en": "Visa",
+    "uz": "Viza"
+  },
+  "SIM-карта": {
+    "en": "SIM card",
+    "uz": "SIM karta"
+  },
+  "Интернет": {
+    "en": "Internet",
+    "uz": "Internet"
+  },
+  "Welcome pack": {
+    "en": "Welcome pack",
+    "uz": "Kutib olish toʻplami"
+  },
+  "Сертификат участника": {
+    "en": "Participation certificate",
+    "uz": "Ishtirokchi sertifikati"
+  },
+  "Карта маршрута": {
+    "en": "Route map",
+    "uz": "Yoʻnalish xaritasi"
+  },
+  "Багаж": {
+    "en": "Luggage",
+    "uz": "Bagaj"
+  },
+  "Носильщик": {
+    "en": "Porter",
+    "uz": "Yuk tashuvchi"
+  },
+  "Медицинская поддержка": {
+    "en": "Medical support",
+    "uz": "Tibbiy yordam"
+  },
+  "Аптечка": {
+    "en": "First aid kit",
+    "uz": "Dori qutisi"
+  },
+  "GPS трек": {
+    "en": "GPS track",
+    "uz": "GPS trek"
+  },
+  "👨‍👩‍👧 Для семей": {
+    "en": "Families",
+    "uz": "Oilalar uchun"
+  },
+  "Детская программа": {
+    "en": "Children’s programme",
+    "uz": "Bolalar dasturi"
+  },
+  "Детская кровать": {
+    "en": "Cot",
+    "uz": "Bolalar karavoti"
+  },
+  "Няня": {
+    "en": "Babysitter",
+    "uz": "Enaga"
+  },
+  "Детское меню": {
+    "en": "Children’s menu",
+    "uz": "Bolalar menyusi"
+  },
+  "Анимация": {
+    "en": "Entertainment",
+    "uz": "Koʻngilochar dastur"
+  },
+  "Детский клуб": {
+    "en": "Kids club",
+    "uz": "Bolalar klubi"
+  },
+  "🕌 Спец. условия": {
+    "en": "Special requirements",
+    "uz": "Maxsus talablar"
+  },
+  "Halal питание": {
+    "en": "Halal meals",
+    "uz": "Halol ovqatlanish"
+  },
+  "Vegetarian": {
+    "en": "Vegetarian",
+    "uz": "Vegetarian"
+  },
+  "Vegan": {
+    "en": "Vegan",
+    "uz": "Vegan"
+  },
+  "Prayer room": {
+    "en": "Prayer room",
+    "uz": "Namozxona"
+  },
+  "Женский гид": {
+    "en": "Female guide",
+    "uz": "Ayol gid"
+  },
+  "Мужской гид": {
+    "en": "Male guide",
+    "uz": "Erkak gid"
+  },
+  "Безбарьерная среда": {
+    "en": "Accessible facilities",
+    "uz": "Toʻsiqsiz muhit"
+  },
+  "Pet friendly": {
+    "en": "Pet friendly",
+    "uz": "Uy hayvonlari bilan mumkin"
+  },
+  "Проживание": {
+    "en": "Accommodation",
+    "uz": "Turar joy"
+  },
+  "Входные билеты / entry fees": {
+    "en": "Entry fees",
+    "uz": "Kirish chiptalari"
+  },
+  "Транспорт по маршруту": {
+    "en": "Itinerary transport",
+    "uz": "Yoʻnalish transporti"
+  },
+  "Питание по программе": {
+    "en": "Itinerary meals",
+    "uz": "Dastur boʻyicha ovqatlanish"
+  },
+  "Гид и экскурсионная программа": {
+    "en": "Guide and excursions",
+    "uz": "Gid va ekskursiyalar"
+  },
+  "Трансфер": {
+    "en": "Transfer",
+    "uz": "Transfer"
+  },
+  "Базовый пакет": {
+    "en": "Basic package",
+    "uz": "Asosiy paket"
+  },
+  "Комфорт": {
+    "en": "Comfort",
+    "uz": "Komfort"
+  },
+  "Активный тур": {
+    "en": "Active tour",
+    "uz": "Faol tur"
+  },
+  "Семейный тур": {
+    "en": "Family tour",
+    "uz": "Oilaviy tur"
+  },
+  "Городской тур": {
+    "en": "City tour",
+    "uz": "Shahar turi"
+  },
+  "Горный тур": {
+    "en": "Mountain tour",
+    "uz": "Togʻ turi"
+  },
+  "Паломнический": {
+    "en": "Pilgrimage",
+    "uz": "Ziyorat turi"
+  },
+  "Семейный": {
+    "en": "Family tour",
+    "uz": "Oilaviy tur"
+  }
+}

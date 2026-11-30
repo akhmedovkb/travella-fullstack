@@ -1,3 +1,5 @@
+import {authorTourLabel} from '../utils/authorTourLabel';
+import useAuthorDraftAutosave,{clearAuthorDraft} from '../components/useAuthorDraftAutosave';
 import '../styles/authorTourWorkspace.css';
 import AUTHOR_TOUR_INCLUDED_GROUPS from '../../../backend/config/authorTourInclusions.json';
 import AuthorTourInlineWorkflow from '../components/AuthorTourInlineWorkflow';
@@ -1410,13 +1412,15 @@ function SupportAfterCreateModal({ open, service, onClose, onPay, busy, error })
 
 
 function AuthorTourIncludedBuilder({ values, otherValue, searchValue, onSearchChange, onToggle, onApplyTemplate, onOtherChange, t }) {
+  const {i18n}=useTranslation();
+  const label=text=>authorTourLabel(text,i18n.language);
   const selected = uniqueAuthorLines(values);
   const query = String(searchValue || "").trim().toLowerCase();
   const notIncluded = buildAuthorNotIncludedFromIncluded(selected);
 
   const groupHasVisibleItems = (group) => {
     if (!query) return true;
-    return group.items.some((item) => `${group.title} ${item}`.toLowerCase().includes(query));
+    return group.items.some((item) => `${label(group.title)} ${label(item)} ${item}`.toLowerCase().includes(query));
   };
 
   return (
@@ -1452,7 +1456,7 @@ function AuthorTourIncludedBuilder({ values, otherValue, searchValue, onSearchCh
                 onClick={() => onApplyTemplate(tpl.items)}
                 className="rounded-full border border-orange-100 bg-orange-50 px-3 py-2 text-xs font-black text-orange-700 transition hover:bg-orange-100"
               >
-                + {tpl.title}
+                + {label(tpl.title)}
               </button>
             ))}
           </div>
@@ -1460,13 +1464,13 @@ function AuthorTourIncludedBuilder({ values, otherValue, searchValue, onSearchCh
           <div className="space-y-3">
             {AUTHOR_TOUR_INCLUDED_GROUPS.filter(groupHasVisibleItems).map((group) => {
               const visibleItems = query
-                ? group.items.filter((item) => `${group.title} ${item}`.toLowerCase().includes(query))
+                ? group.items.filter((item) => `${label(group.title)} ${label(item)} ${item}`.toLowerCase().includes(query))
                 : group.items;
 
               if (!visibleItems.length) return null;
 
               return (
-                <div key={group.title} className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+                <div key={label(group.title)} className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
                   <div className="border-b border-slate-100 bg-slate-50 px-3 py-2 text-xs font-black uppercase tracking-wide text-slate-600">
                     {group.title}
                   </div>
@@ -1476,7 +1480,7 @@ function AuthorTourIncludedBuilder({ values, otherValue, searchValue, onSearchCh
                       return (
                         <label key={option} className="flex min-h-[42px] cursor-pointer items-center gap-2 bg-white px-3 py-2 text-sm font-bold text-slate-700 transition hover:bg-orange-50/50">
                           <input type="checkbox" checked={checked} onChange={(e) => onToggle(option, e.target.checked)} />
-                          <span>{option}</span>
+                          <span>{label(option)}</span>
                         </label>
                       );
                     })}
@@ -1505,7 +1509,7 @@ function AuthorTourIncludedBuilder({ values, otherValue, searchValue, onSearchCh
               {t("service_form.included", { defaultValue: "Включено" })}
             </div>
             <div className="mt-2 max-h-56 space-y-1 overflow-auto pr-1 text-sm font-bold text-emerald-900">
-              {selected.length ? selected.map((item) => <div key={item}>✅ {item}</div>) : <div className="text-emerald-700/70">{t("service_form.author_empty_selected", { defaultValue: "Пока ничего не выбрано" })}</div>}
+              {selected.length ? selected.map((item) => <div key={item}>✅ {label(item)}</div>) : <div className="text-emerald-700/70">{t("service_form.author_empty_selected", { defaultValue: "Пока ничего не выбрано" })}</div>}
             </div>
           </div>
 
@@ -1514,7 +1518,7 @@ function AuthorTourIncludedBuilder({ values, otherValue, searchValue, onSearchCh
               {t("service_form.not_included", { defaultValue: "Не включено автоматически" })}
             </div>
             <div className="mt-2 max-h-56 space-y-1 overflow-auto pr-1 text-sm font-bold text-rose-900">
-              {notIncluded.length ? notIncluded.slice(0, 24).map((item) => <div key={item}>— {item}</div>) : <div className="text-rose-700/70">{t("service_form.author_all_selected", { defaultValue: "Все стандартные пункты выбраны" })}</div>}
+              {notIncluded.length ? notIncluded.slice(0, 24).map((item) => <div key={item}>— {label(item)}</div>) : <div className="text-rose-700/70">{t("service_form.author_all_selected", { defaultValue: "Все стандартные пункты выбраны" })}</div>}
               {notIncluded.length > 24 ? <div className="pt-1 text-xs font-black text-rose-700/70">+{notIncluded.length - 24}</div> : null}
             </div>
           </div>
@@ -1660,6 +1664,7 @@ export default function DashboardServices({ viewMode = "create" }) {
   const editBaselineRef = useRef(null);
   const authorWorkflowRef=useRef(null);
   const [draftSavedAt,setDraftSavedAt]=useState(null);
+  const [privateDraft,setPrivateDraft]=useState(null),[recoveredPrivate,setRecoveredPrivate]=useState(null);
 
   const [category, setCategory] = useState(() => viewMode !== "manage" && new URLSearchParams(location.search).get("category") === "author_tour" ? "author_tour" : "");
   const [title, setTitle] = useState("");
@@ -1754,9 +1759,9 @@ export default function DashboardServices({ viewMode = "create" }) {
       { id: 1, label: t("service_form.step_main", { defaultValue: "Основное" }), hint: t("service_form.step_main_hint", { defaultValue: "Категория, название, направление" }) },
       { id: 2, label: t("service_form.step_details", { defaultValue: "Детали" }), hint: t("service_form.step_details_hint", { defaultValue: "Отель, рейс, размещение" }) },
       { id: 3, label: t("service_form.step_value", { defaultValue: "Ценность" }), hint: t("service_form.step_value_hint", { defaultValue: "Что включено и proof" }) },
-      { id: 4, label: category === "author_tour" ? (i18n.language.startsWith("ru") ? "Калькуляция" : "Calculation") : t("service_form.step_price", { defaultValue: "Цена" }), hint: t("service_form.step_price_hint", { defaultValue: "Стоимость и актуальность" }) },
+      { id: 4, label: category === "author_tour" ? (t('author_draft.calculation')) : t("service_form.step_price", { defaultValue: "Цена" }), hint: t("service_form.step_price_hint", { defaultValue: "Стоимость и актуальность" }) },
       { id: 5, label: t("service_form.step_preview", { defaultValue: "Предпросмотр" }), hint: t("service_form.step_preview_hint", { defaultValue: "Как увидит клиент" }) },
-      ...(category === "author_tour" ? [{id:6,label:i18n.language.startsWith("ru")?"Заезды":"Departures"},{id:7,label:i18n.language.startsWith("ru")?"Заявки и оплаты":"Bookings and payments"}] : []),
+      ...(category === "author_tour" ? [{id:6,label:t('author_draft.departures')},{id:7,label:t('author_draft.bookings')}] : []),
     ],
     [t, category, i18n.language]
   );
@@ -1813,6 +1818,7 @@ export default function DashboardServices({ viewMode = "create" }) {
   }, []);
 
   const resetForm = () => {
+    setRecoveredPrivate(null);setPrivateDraft(null);
     setDraftSavedAt(null);
     editBaselineRef.current = null;
     setSelectedService(null);
@@ -1828,7 +1834,8 @@ export default function DashboardServices({ viewMode = "create" }) {
     setTab("create");
   };
 
-  const startNewService = () => {
+  const startNewService = async () => {
+    await clearAuthorDraft(profile?.id).catch(()=>{});
     resetForm();
     navigate("/dashboard/services/marketplace");
   };
@@ -1909,6 +1916,7 @@ export default function DashboardServices({ viewMode = "create" }) {
       navigate(`/dashboard/services/marketplace?service=${service.id}`);
       return;
     }
+    setRecoveredPrivate(null);setPrivateDraft(null);
     const rawDetails = asDetails(service);
     const d = service.category === "author_tour" ? normalizeAuthorTourDetailsForSave(rawDetails) : rawDetails;
     const hydratedDetails = {
@@ -2003,8 +2011,13 @@ export default function DashboardServices({ viewMode = "create" }) {
 
   const saveAuthorDraft = async () => {
     if(saving||!authorWorkflowRef.current)return;
-    try {setSaving(true);const id=await authorWorkflowRef.current.saveDraft();const res=await api.get('/api/providers/services');setServices(res.data);const saved=res.data.find(s=>Number(s.id)===Number(id));if(saved){loadServiceToEdit(saved,{stayOnPage:true});navigate('/dashboard/services/marketplace?service='+id,{replace:true});}setDraftSavedAt(new Date());tSuccess(i18n.language.startsWith('ru')?'Черновик сохранён. Можно продолжить позже в «Моих услугах».':'Draft saved. Continue later from My services.');}catch(e){tError(e.response?.data?.message||e.message);}finally{setSaving(false);}
+    try {setSaving(true);const id=await authorWorkflowRef.current.saveDraft();const res=await api.get('/api/providers/services');setServices(res.data);const saved=res.data.find(s=>Number(s.id)===Number(id));if(saved){loadServiceToEdit(saved,{stayOnPage:true});navigate('/dashboard/services/marketplace?service='+id,{replace:true});}setDraftSavedAt(new Date());tSuccess(t('author_draft.saved_message'));}catch(e){tError(e.response?.data?.message||e.message);}finally{setSaving(false);}
   };
+  const autoDraftStatus=useAuthorDraftAutosave({enabled:!loading&&viewMode!=="manage"&&category==='author_tour',accountId:profile?.id,serviceKey:new URLSearchParams(location.search).get('service')||'new',serverUpdatedAt:selectedService?.updated_at,
+    value:{category,title,description,price,images,details,step,privateDraft},remoteAllowed:!saving&&(!selectedService||getServiceStatus(selectedService)==='draft'),
+    restore:v=>{setTitle(v.title||'');setDescription(v.description||'');setPrice(v.price??'');setImages(v.images||[]);setDetails({...DEFAULT_DETAILS,...v.details});setStep(v.step||1);setRecoveredPrivate(v.privateDraft||null);},
+    saveRemote:async()=>{if(!authorWorkflowRef.current)throw Error('Form not ready');setSaving(true);try{await authorWorkflowRef.current.saveDraft({silent:true});setDraftSavedAt(new Date());}finally{setSaving(false);}}
+  });
   const saveService = async () => {
     const wasEditing = !!selectedService?.id;
     const createdCategory = category;
@@ -2612,7 +2625,7 @@ export default function DashboardServices({ viewMode = "create" }) {
                             </div>
                           </button>
 
-                          {service.category === "author_tour" && getServiceStatus(service) === "draft" && <button type="button" onClick={()=>loadServiceToEdit(service)} className="w-full border-t border-slate-100 bg-orange-50 px-4 py-3 text-left text-sm font-bold text-[#FF5722]">{i18n.language.startsWith("ru")?"Продолжить заполнение":"Continue editing"}</button>}
+                          {service.category === "author_tour" && getServiceStatus(service) === "draft" && <button type="button" onClick={()=>loadServiceToEdit(service)} className="w-full border-t border-slate-100 bg-orange-50 px-4 py-3 text-left text-sm font-bold text-[#FF5722]">{t('author_draft.continue')}</button>}
                           {service.rejected_reason && ["draft","rejected"].includes(getServiceStatus(service)) && <div className="border-t border-amber-200 bg-amber-50 p-3 text-sm"><strong>{t("provider_corrections.card_title")}</strong><p className="mt-1 line-clamp-3 whitespace-pre-wrap break-words">{service.rejected_reason}</p><button type="button" onClick={()=>loadServiceToEdit(service)} className="mt-2 font-bold text-amber-900 underline">{t("provider_corrections.card_open")}</button></div>}
                           {isDeletedService(service) && (
                             <div className="border-t border-slate-100 bg-slate-50 px-3 py-2">
@@ -2834,7 +2847,7 @@ export default function DashboardServices({ viewMode = "create" }) {
             )}
 
             {category && <ProviderCorrectionNote group="details"/>}
-              {category === "author_tour" && <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4"><p className="text-sm text-slate-500">{draftSavedAt ? (i18n.language.startsWith('ru')?'Сохранено в ':'Saved at ')+draftSavedAt.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}) : (i18n.language.startsWith('ru')?'Сохраните заполненное и вернитесь к туру позже.':'Save your progress and return later.')}</p><button type="button" onClick={saveAuthorDraft} disabled={saving} className="rounded-lg bg-[#FF5722] px-5 py-3 text-sm font-bold text-white disabled:opacity-50">{saving?(i18n.language.startsWith('ru')?'Сохраняю…':'Saving…'):(i18n.language.startsWith('ru')?'Сохранить черновик':'Save draft')}</button></div>}
+              {category === "author_tour" && <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4"><p className="text-sm text-slate-500"><span role="status" aria-live="polite">{t('author_draft.status.'+autoDraftStatus)}{draftSavedAt&&autoDraftStatus==='saved'?' · '+draftSavedAt.toLocaleTimeString(i18n.language==='uz'?'uz-UZ':i18n.language,{hour:'2-digit',minute:'2-digit'}):''}</span></p><button type="button" onClick={saveAuthorDraft} disabled={saving} className="rounded-lg bg-[#FF5722] px-5 py-3 text-sm font-bold text-white disabled:opacity-50">{saving?t('author_draft.saving'):t('author_draft.save')}</button></div>}
             {category && (
               <div id="provider-service-fields" className={cx("mx-auto mt-2 grid gap-5 lg:grid-cols-[220px_minmax(0,1fr)] lg:items-start", category === "author_tour" ? "author-tour-workspace w-full" : "max-w-5xl")}>
                 <aside className="space-y-3 lg:sticky lg:top-5">
@@ -2869,7 +2882,7 @@ export default function DashboardServices({ viewMode = "create" }) {
 
                 <div className="min-w-0">
                 <div className="space-y-5">
-                  {category === "author_tour" && <AuthorTourInlineWorkflow ref={authorWorkflowRef} key={selectedService?.id || 'new-author-tour'} step={step} service={selectedService} seed={{title,country:details.directionCountry||'',currency:details.currency||profile?.currency||'USD',pax:Number(details.maxPax||details.pax||14),days:normalizeAuthorProgramDays(details.programDays?.length?details.programDays:parseAuthorProgramDays(authorProgramText(details))).map(d=>({city:d.location||details.directionFrom||'',daytime:d.items.filter(Boolean).join('\n'),evening:''})),images,included:normalizeAuthorTourDetailsForSave(details).includedText||'',excluded:normalizeAuthorTourDetailsForSave(details).notIncludedText||''}} cardDetails={normalizeAuthorTourDetailsForSave(details)} onCurrencyChange={currency=>patchDetails({currency})} onPaxChange={pax=>patchDetails({pax})} onProjectCreated={id=>patchDetails({authorProjectId:id})} onCardSaved={async id=>{const res=await api.get('/api/providers/services');const saved=(Array.isArray(res.data)?res.data:[]).find(s=>Number(s.id)===Number(id));if(!saved)throw new Error('Saved tour card could not be loaded');setServices(res.data);loadServiceToEdit(saved,{stayOnPage:true});setStep(4);navigate('/dashboard/services/marketplace?service='+id,{replace:true});}}/>}
+                  {category === "author_tour" && <AuthorTourInlineWorkflow ref={authorWorkflowRef} onDraftChange={setPrivateDraft} localDraft={recoveredPrivate} key={selectedService?.id || 'new-author-tour'} step={step} service={selectedService} seed={{title,country:details.directionCountry||'',currency:details.currency||profile?.currency||'USD',pax:Number(details.maxPax||details.pax||14),days:normalizeAuthorProgramDays(details.programDays?.length?details.programDays:parseAuthorProgramDays(authorProgramText(details))).map(d=>({city:d.location||details.directionFrom||'',daytime:d.items.filter(Boolean).join('\n'),evening:''})),images,included:normalizeAuthorTourDetailsForSave(details).includedText||'',excluded:normalizeAuthorTourDetailsForSave(details).notIncludedText||''}} cardDetails={normalizeAuthorTourDetailsForSave(details)} onCurrencyChange={currency=>patchDetails({currency})} onPaxChange={pax=>patchDetails({pax})} onProjectCreated={id=>patchDetails({authorProjectId:id})} onCardSaved={async id=>{const res=await api.get('/api/providers/services');const saved=(Array.isArray(res.data)?res.data:[]).find(s=>Number(s.id)===Number(id));if(!saved)throw new Error('Saved tour card could not be loaded');setServices(res.data);loadServiceToEdit(saved,{stayOnPage:true});setStep(4);navigate('/dashboard/services/marketplace?service='+id,{replace:true});}}/>}
                   {!isExtended ? (
                     <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
                       <div className="flex items-center gap-3 border-b border-slate-100 px-5 py-4">
@@ -3464,14 +3477,14 @@ export default function DashboardServices({ viewMode = "create" }) {
                         {t("service_form.prev_step", { defaultValue: "Назад" })}
                       </button>
                     )}
-                    {category === "author_tour" && step < 5 && <button type="button" onClick={saveAuthorDraft} disabled={saving} className="shrink-0 rounded-lg border border-[#FF5722] bg-white px-4 py-3 text-sm font-bold text-[#FF5722] disabled:opacity-50">{i18n.language.startsWith("ru")?"Сохранить черновик":"Save draft"}</button>}
+                    {category === "author_tour" && step < 5 && <button type="button" onClick={saveAuthorDraft} disabled={saving} className="shrink-0 rounded-lg border border-[#FF5722] bg-white px-4 py-3 text-sm font-bold text-[#FF5722] disabled:opacity-50">{t('author_draft.save')}</button>}
                     {isExtended && step < 5 ? (
                       <button type="button" onClick={() => setStep((v) => Math.min(steps.length, v + 1))} className="w-full rounded-lg bg-slate-950 py-3 text-sm font-black text-white shadow-sm hover:bg-slate-800">
                         {t("service_form.next_step", { defaultValue: "Следующий шаг" })}
                       </button>
                     ) : (
                       <button type="button" onClick={category === "author_tour" ? saveAuthorDraft : saveService} disabled={saving} className="w-full rounded-lg bg-orange-500 py-3 text-sm font-black text-white shadow-sm transition hover:bg-orange-600 disabled:opacity-60">
-                        {saving ? t("saving", { defaultValue: "Сохраняю…" }) : category === "author_tour" && (!selectedService || getServiceStatus(selectedService) === "draft") ? (i18n.language.startsWith("ru")?"Сохранить черновик":"Save draft") : t("save_service", { defaultValue: "Сохранить услугу" })}
+                        {saving ? t("saving", { defaultValue: "Сохраняю…" }) : category === "author_tour" && (!selectedService || getServiceStatus(selectedService) === "draft") ? t('author_draft.save') : t("save_service", { defaultValue: "Сохранить услугу" })}
                       </button>
                     )}
                     {selectedService?.id && isDeletedService(selectedService) && (

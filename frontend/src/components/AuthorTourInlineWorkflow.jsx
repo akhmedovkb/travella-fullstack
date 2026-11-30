@@ -1,4 +1,5 @@
-import React,{useEffect,useState,useImperativeHandle,forwardRef} from 'react';
+import {authorTourText} from '../utils/authorTourText';
+import React,{useEffect,useState,useImperativeHandle,forwardRef,useRef} from 'react';
 import {useTranslation} from 'react-i18next';
 import {apiGet,apiPost,apiPatch,apiDelete} from '../api';
 import ManualTourQuote from './tourbuilder/ManualTourQuote';
@@ -13,20 +14,24 @@ const blankQuote=()=>({request_id:null,net_price:'',price_basis:'',supplier_name
 const quoteFrom=p=>{const active=(p.requests||[]).filter(r=>r.cost_included!==false);const r=active.length===1&&active[0].entered_by_owner?active[0]:null;return r?{request_id:r.id,net_price:r.net_price??'',price_basis:r.price_basis,supplier_name:r.external_supplier_name||'',valid_until:r.valid_until?.slice(0,10)||'',terms:r.terms||'',confirmed:!!r.confirmed}:blankQuote();};
 const scope=p=>JSON.stringify({pax:Number(p.pax),currency:p.currency,country:p.country,days:p.days,included:p.included,excluded:p.excluded});
 const core=p=>JSON.stringify({title:p.title,country:p.country,currency:p.currency,pax:Number(p.pax),days:p.days,included:p.included,excluded:p.excluded,images:p.images});
-export default forwardRef(function AuthorTourInlineWorkflow({step,service,seed,cardDetails,onCardSaved,onPaxChange,onProjectCreated,onCurrencyChange},ref){
- const {i18n}=useTranslation(),ru=i18n.language.startsWith('ru'),tr=(r,e)=>ru?r:e;
- const [draftId]=useState(()=>crypto.randomUUID()),[primary,setPrimary]=useState(blankQuote),[savedPrimary,setSavedPrimary]=useState(blankQuote);
+export default forwardRef(function AuthorTourInlineWorkflow({step,service,seed,cardDetails,onCardSaved,onPaxChange,onProjectCreated,onCurrencyChange,onDraftChange,localDraft},ref){
+ const {i18n}=useTranslation(),tr=authorTourText(i18n.language);
+ const draftSaving=useRef(false),mounted=useRef(true);
+ useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;};},[]);
+ const [draftId,setDraftId]=useState(()=>crypto.randomUUID()),[primary,setPrimary]=useState(blankQuote),[savedPrimary,setSavedPrimary]=useState(blankQuote);
+ const [sourcingDraft,setSourcingDraft]=useState(null);
  const [project,setProject]=useState(null),[cost,setCost]=useState({own_cost:0,reserve_cost:0,markup_type:'percent',markup_value:10});
  const [busy,setBusy]=useState(false),[loading,setLoading]=useState(true),[error,setError]=useState(''),[notice,setNotice]=useState(''),[workspace,setWorkspace]=useState({departures:[],bookings:[],payment:{}});
- const adopt=p=>{setProject(p);setCost({own_cost:p.own_cost,reserve_cost:p.reserve_cost,markup_type:p.markup_type,markup_value:p.markup_value});const q=p.draft_state?.supplier_quote||quoteFrom(p);setPrimary(q);setSavedPrimary(q);};
+ const adopt=p=>{setProject(p);setSourcingDraft(p.draft_state?.sourcing||null);setCost({own_cost:p.own_cost,reserve_cost:p.reserve_cost,markup_type:p.markup_type,markup_value:p.markup_value});const q=p.draft_state?.supplier_quote||quoteFrom(p);setPrimary(q);setSavedPrimary(q);};
  const load=async id=>{const p=await apiGet(`${ROOT}/${id}`,'provider');adopt(p);return p;};
- useEffect(()=>{let active=true;setLoading(true);setProject(null);setError('');(async()=>{
-  if(!service?.id){if(active)setLoading(false);return;}
+ useEffect(()=>{if(project?.id&&((service?.id&&Number(project.marketplace_service_id)===Number(service.id))||(!service?.id&&project.id===(cardDetails.authorProjectId||localDraft?.project_id))))return;let active=true;setLoading(true);setProject(null);setError('');(async()=>{
+  if(!service?.id){if(cardDetails.authorProjectId||localDraft?.project_id){try{const p=await apiGet(ROOT+'/'+(cardDetails.authorProjectId||localDraft.project_id),'provider');if(active)adopt(p);}catch(e){if(cardDetails.authorProjectId)throw e;}}if(active)setLoading(false);return;}
+  if(project?.marketplace_service_id&&Number(project.marketplace_service_id)===Number(service.id))return;
   const linked=await apiGet(`${ROOT}/for-service/${service.id}`,'provider');
   if(linked?.id){const p=await apiGet(`${ROOT}/${linked.id}`,'provider');if(active)adopt(p);}
- })().catch(e=>active&&setError(e.message)).finally(()=>active&&setLoading(false));return()=>{active=false;};},[service?.id]);
+ })().catch(e=>active&&setError(e.message)).finally(()=>active&&setLoading(false));return()=>{active=false;};},[service?.id,cardDetails.authorProjectId,localDraft?.project_id]);
  useEffect(()=>{if(!project?.id||![6,7].includes(step))return;let active=true;apiGet(`${SALES}/projects/${project.id}/workspace`,'provider').then(x=>active&&setWorkspace(x)).catch(e=>active&&setError(e.message));return()=>{active=false;};},[step,project?.id]);
- const act=async fn=>{if(busy)return;setBusy(true);setError('');setNotice('');try{await fn();}catch(e){setError(e.message);}finally{setBusy(false);}};
+ const act=async fn=>{if(busy||draftSaving.current)return;setBusy(true);setError('');setNotice('');try{await fn();}catch(e){setError(e.message);}finally{setBusy(false);}};
  const refreshSales=async()=>setWorkspace(await apiGet(`${SALES}/projects/${project.id}/workspace`,'provider'));
  const active=(project?.requests||[]).filter(r=>r.cost_included!==false),simple=!active.length||(active.length===1&&active[0].entered_by_owner);
  const pack=(project?.requests||[]).find(r=>r.component_key==='__supplier_package_net__'||r.request_context?.kind==='package')||(active.length===1&&active[0].entered_by_owner?active[0]:null);
@@ -39,16 +44,20 @@ export default forwardRef(function AuthorTourInlineWorkflow({step,service,seed,c
  const supplierNet=simple?numeric(primary.net_price)*(primary.price_basis==='person'?Number(seed.pax):1):numeric(project?.calculation.supplier_net);
  const liveNet=round(supplierNet+numeric(cost.own_cost)+numeric(cost.reserve_cost)),liveMarkup=round(cost.markup_type==='percent'?liveNet*numeric(cost.markup_value)/100:numeric(cost.markup_value)),liveTotal=round(liveNet+liveMarkup);
  const showPrice=!simple||(primary.net_price!==''&&!!primary.price_basis);
- const saveDraft=async()=>{
-  if(loading||busy)throw Error(tr('Дождитесь загрузки или завершения сохранения.','Wait for loading or saving to finish.'));
-  const result=await apiPost(ROOT+'/calculation',{save_draft:true,draft_step:step,project_id:project?.id||draftId,revision:project?.revision||0,service_id:service?.id||null,project:{...seed,...cost},supplier_quote:simple?primary:undefined,card_details:cardDetails},'provider');
-  onProjectCreated?.(result.project_id);await load(result.project_id);return result.service_id;
+ const saveDraft=async({silent=false}={})=>{
+  if(loading||busy||draftSaving.current)throw Error(tr('Дождитесь загрузки или завершения сохранения.','Wait for loading or saving to finish.'));
+  draftSaving.current=true;setBusy(true);try{
+  const result=await apiPost(ROOT+'/calculation',{save_draft:true,draft_step:step,project_id:project?.id||draftId,revision:project?.revision||0,service_id:service?.id||null,project:{...seed,...cost},supplier_quote:simple?primary:undefined,draft_sourcing:sourcingDraft,card_details:{...cardDetails,requestLanguage:i18n.language.slice(0,2)}},'provider');
+  if(!mounted.current)return result.service_id;if(silent){const p=await apiGet(ROOT+'/'+result.project_id,'provider');if(!mounted.current)return result.service_id;setProject(p);setSavedPrimary(primary);}else await load(result.project_id);onProjectCreated?.(result.project_id);return result.service_id;
+  }finally{draftSaving.current=false;setBusy(false);}
  };
  useImperativeHandle(ref,()=>({saveDraft}));
  const save=()=>act(async()=>{
-  const result=await apiPost(ROOT+'/calculation',{project_id:project?.id||draftId,revision:project?.revision||0,service_id:service?.id||null,project:{...seed,...cost},supplier_quote:simple?primary:undefined,card_details:cardDetails},'provider');
+  const result=await apiPost(ROOT+'/calculation',{project_id:project?.id||draftId,revision:project?.revision||0,service_id:service?.id||null,project:{...seed,...cost},supplier_quote:simple?primary:undefined,card_details:{...cardDetails,requestLanguage:i18n.language.slice(0,2)}},'provider');
   onProjectCreated?.(result.project_id);await load(result.project_id);await onCardSaved(result.service_id);setNotice(tr('Цена тура сохранена в карточке.','Tour price saved to the card.'));
  });
+ useEffect(()=>{if(!loading&&onDraftChange)onDraftChange({cost,primary,sourcing:sourcingDraft,project_id:project?.id||draftId});},[loading,JSON.stringify(cost),JSON.stringify(primary),JSON.stringify(sourcingDraft),project?.id,draftId]);
+ useEffect(()=>{if(!loading&&localDraft){if(localDraft.project_id)setDraftId(localDraft.project_id);setCost(localDraft.cost);setPrimary(localDraft.primary);setSourcingDraft(localDraft.sourcing||null);}},[loading,localDraft]);
  const amount=x=>`${Number(x||0).toLocaleString(undefined,{maximumFractionDigits:2})} ${seed.currency}`;
  if(![4,6,7].includes(step))return <div hidden/>;
  return <section className="space-y-4" aria-label={tr('Рабочая форма авторского тура','Author tour workspace')}>
@@ -66,7 +75,7 @@ export default forwardRef(function AuthorTourInlineWorkflow({step,service,seed,c
    <div className="tour-price-summary rounded-xl bg-[#FFEAD2] p-5"><h3 className="font-bold">{tr('3. Цена продажи','3. Selling price')}</h3><div className="my-4 grid gap-3 sm:grid-cols-2">{[[tr('NET поставщика за группу','Supplier NET for the group'),supplierNet],...(numeric(cost.own_cost)+numeric(cost.reserve_cost)>0?[[tr('Дополнительные расходы и резерв за группу','Additional expenses and reserve for the group'),numeric(cost.own_cost)+numeric(cost.reserve_cost)]]:[]),[tr('Ваша наценка за группу','Your group markup'),liveMarkup],[tr('Цена за человека','Price per person'),round(liveTotal/Number(seed.pax))],[tr('Цена за всю группу','Whole group price'),liveTotal]].map(([label,value])=><div key={label}><span className="text-sm">{label}</span><strong className="block text-xl">{showPrice?amount(value):'—'}</strong></div>)}</div><p className="mb-3 text-sm">{simple&&!primary.confirmed?tr('Предварительный расчёт. Для открытия продаж подтвердите предложение поставщика.','Draft estimate. Confirm the supplier offer before opening sales.'):tr('Цена сохраняется в карточку тура. Публикация проходит через модерацию.','The price is saved to this tour card. Publication requires moderation.')}</p><button type="button" className={button} disabled={busy||(simple&&(!primary.price_basis||numeric(primary.net_price)<=0))} onClick={save}>{busy?tr('Сохраняю…','Saving…'):tr('Сохранить цену тура','Save tour price')}</button></div>
    {dirty&&<p className="text-sm text-gray-600">{tr('Есть несохранённые изменения расчёта.','The calculation has unsaved changes.')}</p>}
    </div>
-   <TourSupplierRequests project={project} projectInput={{...seed,...cost}} cardDetails={cardDetails} serviceId={service?.id} draftId={draftId} onProjectCreated={onProjectCreated} onSaved={load}/>
+   <TourSupplierRequests onDraftChange={setSourcingDraft} localDraft={sourcingDraft} project={project} projectInput={{...seed,...cost}} cardDetails={cardDetails} serviceId={service?.id} draftId={draftId} onProjectCreated={onProjectCreated} onSaved={load}/>
    {hasGenerated&&<div className="space-y-2 rounded-lg bg-[#FFEAD2] p-4"><p className="text-sm">{pack?.cost_included!==false&&pack?tr('В цене используется пакет поставщика. Запросы по услугам собираются отдельно и не увеличивают NET.','The supplier package is used for pricing. Component requests are collected separately and do not increase NET.'):tr('В цене используются предложения по отдельным услугам. Выберите по одному подтверждённому предложению для каждой позиции.','Pricing uses component quotes. Select one confirmed quote for each item.')}</p><div className="flex flex-wrap gap-2"><button type="button" className={secondary} disabled={busy||dirty} onClick={()=>changeMode('components')}>{tr('Рассчитывать по услугам','Price by components')}</button>{pack&&<button type="button" className={secondary} disabled={busy||dirty} onClick={()=>changeMode('package')}>{tr('Использовать NET пакета','Use package NET')}</button>}</div></div>}
    {project&&<details className="rounded-xl border bg-white p-4"><summary className="cursor-pointer font-semibold">{tr('Подробная калькуляция по услугам и поставщикам','Detailed pricing by service and supplier')}</summary><p className="my-3 text-sm text-gray-600">{tr('Для нескольких поставщиков. Не добавляйте услуги, уже включённые в пакет: это увеличит себестоимость повторно.','For multiple suppliers. Do not add services already included in a package or they will be counted twice.')}</p>
     <ManualTourQuote project={project} tr={tr} disabled={busy||dirty} onSaved={()=>load(project.id)}/>

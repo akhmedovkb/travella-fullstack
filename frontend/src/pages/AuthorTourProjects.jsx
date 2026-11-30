@@ -1,3 +1,4 @@
+import {authorTourText} from '../utils/authorTourText';
 import React,{useEffect,useState} from 'react';
 import {Link} from 'react-router-dom';
 import {useTranslation} from 'react-i18next';
@@ -25,7 +26,7 @@ function SupplierQuote({row,tr,onSave,busy}) {
   </form>;
 }
 export default function AuthorTourProjects() {
-  const {i18n}=useTranslation();const ru=String(i18n.language).startsWith('ru');const tr=(r,e)=>ru?r:e;
+  const {i18n}=useTranslation();const tr=authorTourText(i18n.language);
   const [items,setItems]=useState([]),[inbox,setInbox]=useState([]),[tab,setTab]=useState('mine'),[project,setProject]=useState(null),[form,setForm]=useState(null);
   const [busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(''),[query,setQuery]=useState(''),[suppliers,setSuppliers]=useState([]);
   const [invite,setInvite]=useState({supplier_provider_id:'',supplier_name:'',component_key:'',title:'',day_number:1,period:'day',brief:''});

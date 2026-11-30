@@ -20,3 +20,9 @@ test('missing dates and details remain explicit; no daily invented flights or im
  const detailsOnly=buildRequestPlan({...p,included:''},{hotel:'The Imperial'});assert.equal(detailsOnly[0].selected,false);
  assert.equal(sourceContext(d).markup_value,undefined);assert.equal(stable({a:1,b:2}),stable({b:2,a:1}));
 });
+
+test('request plan localizes system text while keeping keys and user programme intact',()=>{
+ const p={title:'Seven Love Stories',currency:'USD',pax:14,days:[{city:'Agra',daytime:'Taj Mahal visit and couples photography',evening:'Private dinner'}],included:'Услуги гида\nВходные билеты'};
+ const ru=buildRequestPlan(p,{startDate:'2027-02-14'}),en=buildRequestPlan(p,{startDate:'2027-02-14',requestLanguage:'en'}),uz=buildRequestPlan(p,{startDate:'2027-02-14',requestLanguage:'uz'});
+ assert.deepEqual(en.map(x=>x.key),ru.map(x=>x.key));assert.deepEqual(uz.map(x=>x.key),ru.map(x=>x.key));assert.ok(en.some(x=>x.title.includes('Guide services')));assert.ok(uz.some(x=>x.title.includes('Gid xizmatlari')));assert.ok(en.every(x=>x.brief.includes('Taj Mahal visit and couples photography')));assert.ok(uz.every(x=>x.brief.includes('Taj Mahal visit and couples photography')));assert.ok(en.every(x=>x.brief.includes('Quote NET')));assert.ok(uz.every(x=>x.context.request_language==='uz'));
+});

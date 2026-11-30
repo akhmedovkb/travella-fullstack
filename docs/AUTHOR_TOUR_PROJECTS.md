@@ -51,3 +51,13 @@ Sourcing requests initially do not affect costing. Choose package NET or compone
 The Author tour form offers Save draft on every step and Continue editing in My services / Drafts. POST /calculation with save_draft=true persists incomplete projects, a private draft_state for unfinished supplier NET inputs, and the resume step on the card. Missing title receives a neutral draft title; price, itinerary, images and confirmation are optional. Draft saves clear the publication snapshot and advertised tariff, never create supplier quotations, and retain existing ownership/revision checks. A normal calculation save clears draft_state. The migration adds draft_state JSONB on author_tour_projects; it is never copied into public service details or supplier views.
 
 Verified incomplete and empty draft saves, same-card updates, revision/ownership rejection, reload restoration of step and partial NET, mobile layout, and the existing pricing / departure flow using isolated browser and database fixtures.
+
+## Autosave and RU / EN / UZ
+
+Author-tour drafts save to the server after a two-second pause. An account- and service-scoped local text checkpoint plus IndexedDB backup preserve newer input and images across reloads or offline page closure. Stable local project IDs prevent a second card when the first server write commits before its response arrives. Late responses update revisions without replacing newer form input. Published cards are not automatically converted to drafts; unchanged ready draft pricing retains its validated snapshot.
+
+Partial NET, markup, current step, supplier assignments and unsent supplier notes remain private and are restored. Request creation and publication remain explicit actions. The UI reports local/server saving and failures, and retries on the browser online event. Explicit creation of a new service discards the previous unsent new-form checkpoint.
+
+Draft controls, calculation, Value taxonomy, sourcing, departures, bookings and supplier inbox support Russian, English and Uzbek. Generated supplier briefs localize system text while preserving original itinerary text and stable comparison keys.
+
+Verified server autosave, immediate reload, offline close/reopen, older writes completing after newer input, page closure before first save response, same-card identity, sourcing-note recovery, ready-price preservation, privacy and RU/EN/UZ mobile controls using isolated fixtures.

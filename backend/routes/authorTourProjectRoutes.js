@@ -122,7 +122,7 @@ function createAuthorTourRouter({pool, authenticate}) {
   }
   router.post('/calculation',run(async(req,res)=>{
     const draft=req.body.save_draft===true;
-    const input=normalizeProject({...req.body.project,...(draft?{title:req.body.project?.title||'Новый авторский тур'}:{})}),projectId=req.body.project_id;
+    const input=normalizeProject({...req.body.project,...(draft?{title:req.body.project?.title||({en:'New author tour',uz:'Yangi mualliflik turi'}[req.body.card_details?.requestLanguage]||'Новый авторский тур')}:{})}),projectId=req.body.project_id;
     if(!uuid.test(projectId||''))fail('Invalid project ID');
     const result=await tx(async db=>{
       let serviceId=req.body.service_id||null;
@@ -147,6 +147,8 @@ function createAuthorTourRouter({pool, authenticate}) {
       if(current&&input.days.length<current.days.length&&before.some(r=>r.day_number>input.days.length))fail('Remove affected supplier requests before removing itinerary days');
       const requestSource=sourceContext(req.body.card_details||{});
       const scopeChanged=current&&(current.pax!==input.pax||current.currency!==input.currency||current.country!==input.country||current.included!==input.included||current.excluded!==input.excluded||JSON.stringify(current.days)!==JSON.stringify(input.days)||(current.sourcing_context&&stable(current.sourcing_context)!==stable(requestSource)));
+      const oldPackage=packageQuote(before),draftQuote=req.body.supplier_quote;
+      const unchangedDraft=draft&&current&&!scopeChanged&&['title','country','currency','included','excluded','markup_type'].every(k=>input[k]===current[k])&&['pax','own_cost','reserve_cost','markup_value'].every(k=>Number(input[k])===Number(current[k]))&&stable(input.images)===stable(current.images)&&(!draftQuote||(oldPackage&&Number(draftQuote.net_price)===Number(oldPackage.net_price)&&draftQuote.price_basis===oldPackage.price_basis&&(draftQuote.supplier_name||'')===(oldPackage.external_supplier_name||'')&&(draftQuote.terms||'')===(oldPackage.terms||'')&&(draftQuote.valid_until||'')===(isoDate(oldPackage.valid_until)||'')&&draftQuote.confirmed===oldPackage.confirmed));
       let quote=null;
       if(req.body.supplier_quote&&!draft){
         const b=req.body.supplier_quote,price=money(b.net_price),basis=b.price_basis;
@@ -177,10 +179,12 @@ function createAuthorTourRouter({pool, authenticate}) {
       if(!draft&&calculation.gross<=0&&(quote||!current))fail('Введите NET поставщика или выберите действующие предложения');
       if(draft){
         const b=req.body.supplier_quote||{};
-        const draftState={step:Math.max(1,Math.min(7,Number(req.body.draft_step)||1)),supplier_quote:{request_id:uuid.test(b.request_id||'')?b.request_id:null,net_price:b.net_price===''?'':money(b.net_price),price_basis:['group','person'].includes(b.price_basis)?b.price_basis:'',supplier_name:line(b.supplier_name,180),valid_until:line(b.valid_until,10),terms:line(b.terms,5000),confirmed:false}};
+        const picker=v=>v&&Number.isSafeInteger(Number(v.id))&&Number(v.id)>0?{id:Number(v.id),name:line(v.name,180)}:null;
+        const sourcing=req.body.draft_sourcing;const choices=sourcing?.choices&&typeof sourcing.choices==='object'?Object.fromEntries(Object.entries(sourcing.choices).slice(0,80).filter(([k])=>/^tour:[a-z_]+:[0-9]+-[0-9]+:[a-f0-9]+$/.test(k)).map(([k,v])=>[k,{checked:!!v?.checked,supplier:picker(v?.supplier),note:line(v?.note,2000)}])):{};
+        const draftState={sourcing:{choices,bulk:picker(sourcing?.bulk)},step:Math.max(1,Math.min(7,Number(req.body.draft_step)||1)),supplier_quote:{request_id:uuid.test(b.request_id||'')?b.request_id:null,net_price:b.net_price===''?'':money(b.net_price),price_basis:['group','person'].includes(b.price_basis)?b.price_basis:'',supplier_name:line(b.supplier_name,180),valid_until:line(b.valid_until,10),terms:line(b.terms,5000),confirmed:!!(unchangedDraft&&b.confirmed)}};
         await db.query('UPDATE author_tour_projects SET draft_state=$2::jsonb WHERE id=$1',[projectId,JSON.stringify(draftState)]);
       }else await db.query('UPDATE author_tour_projects SET draft_state=NULL WHERE id=$1',[projectId]);
-      const card=await writeMarketplaceDraft(db,p,requests,draft?{...calculation,ready:false,per_person:0}:calculation,req.user.id,{...req.body.card_details,...(draft?{authorDraftStep:Math.max(1,Math.min(7,Number(req.body.draft_step)||1))}:{authorDraftStep:4})});
+      const card=await writeMarketplaceDraft(db,p,requests,draft&&!unchangedDraft?{...calculation,ready:false,per_person:0}:calculation,req.user.id,{...req.body.card_details,...(draft?{authorDraftStep:Math.max(1,Math.min(7,Number(req.body.draft_step)||1))}:{authorDraftStep:4})});
       return {...card,project_id:projectId,calculation};
     });res.json(result);
   }));
