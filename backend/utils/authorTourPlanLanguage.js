@@ -1,7 +1,14 @@
 
 const labels=require('../config/authorTourInclusionsI18n.json');
 function localizePlan(rows,project,details){
- const lang=String(details.requestLanguage||'ru').slice(0,2);if(!['en','uz'].includes(lang))return rows;
+ const lang=String(details.requestLanguage||'ru').slice(0,2);
+ const entries=Object.entries(details.authorTranslations?.fields||{}).filter(([key,e])=>/^(title|program\.\d+\.(location|item\.\d+)|detail\.(guideLanguage|meetingPoint))$/.test(key)&&e?.sourceText&&typeof e.translations?.[lang]==='string').sort((a,b)=>b[1].sourceText.length-a[1].sourceText.length);
+ const local=(key,text)=>{const e=details.authorTranslations?.fields?.[key];return e&&e.sourceText===text?(e.translations?.[lang]||text):text;};
+ const replace=text=>entries.reduce((value,[_key,e])=>String(value||'').split(e.sourceText).join(e.translations[lang]),text);
+ if(lang==='ru')return rows.map(row=>({...row,title:replace(row.title),brief:replace(row.brief)}));
+ if(!['en','uz'].includes(lang))return rows;
+ project={...project,title:local('title',project.title),days:project.days.map((d,i)=>({...d,city:local('program.'+i+'.location',d.city),daytime:replace(d.daytime),evening:replace(d.evening)}))};
+ details={...details,guideLanguage:local('detail.guideLanguage',details.guideLanguage),meetingPoint:local('detail.meetingPoint',details.meetingPoint)};
  const uz=lang==='uz',t=(en,uzText)=>uz?uzText:en,label=x=>labels[x]?.[lang]||x;
  const requirements={
  hotel:t('Confirm hotel availability, room type and number, meals, check-in and check-out. Quote only the stay in this location.','Mehmonxona mavjudligi, xona turi va soni, ovqatlanish, kirish va chiqishni tasdiqlang. Faqat shu joydagi tunash narxini bering.'),
@@ -17,6 +24,6 @@ function localizePlan(rows,project,details){
  if(details.food&&['hotel','meals'].includes(c.kind))lines.push(t('Meal plan','Ovqatlanish turi')+': '+details.food);
  if(c.kind==='transport'&&details.meetingPoint)lines.push(t('Meeting point','Uchrashuv joyi')+': '+details.meetingPoint);
  lines.push(requirements[c.kind]||t('Confirm scope, exact location, performer, duration, permits and restrictions.','Xizmat tarkibi, aniq joyi, ijrochisi, davomiyligi, ruxsat va cheklovlarni tasdiqlang.'),t('Quote NET for this item only, per person or per group, taxes, availability, validity, payment and cancellation conditions. Do not include services requested as separate items.','Faqat shu xizmat uchun bir kishi yoki guruhga NET narxini, soliqlar, mavjudlik, amal qilish muddati, toʻlov va bekor qilish shartlarini bering. Alohida soʻralgan xizmatlarni bu narxga qoʻshmang.'));
- return {...row,context:c,title:(values.join(', ')+' · '+t('day','kun')+' '+c.day_numbers.join('–')+(c.city?' · '+c.city:'')).slice(0,180),brief:lines.join('\n\n').slice(0,18000)};});
+ return {...row,context:c,title:(values.join(', ')+' · '+t('day','kun')+' '+c.day_numbers.join('–')+(c.city?' · '+(project.days[c.day_numbers[0]-1]?.city||c.city):'')).slice(0,180),brief:lines.join('\n\n').slice(0,18000)};});
 }
 module.exports={localizePlan};

@@ -1,3 +1,5 @@
+import useAuthorTourTranslations from '../components/useAuthorTourTranslations';
+import {tourTextFields,translatedTourText,localizedTourDetails} from '../utils/authorTourContent';
 import {authorTourLabel} from '../utils/authorTourLabel';
 import useAuthorDraftAutosave,{clearAuthorDraft} from '../components/useAuthorDraftAutosave';
 import '../styles/authorTourWorkspace.css';
@@ -1018,6 +1020,9 @@ function buildAutoDescription({ category, details, t }) {
 }
 
 function MarketplacePreviewCard({ category, title, routeText, dateRangeText, priceText, images, details, includedPreview, t }) {
+  const {i18n}=useTranslation();
+  title=category==="author_tour"?translatedTourText(details.authorTranslations,"title",title,i18n.language):title;
+  if(category==="author_tour"){details=localizedTourDetails(details,i18n.language);includedPreview=details.included||includedPreview;}
   const proofCount = Array.isArray(details.proofImages) ? details.proofImages.filter(Boolean).length : 0;
   const urgency = getServiceUrgency(details?.expiration || details?.expiration_at || details?.expires_at);
   return (
@@ -1529,7 +1534,7 @@ function AuthorTourIncludedBuilder({ values, otherValue, searchValue, onSearchCh
 }
 
 
-function AuthorProgramDaysEditor({ value, activeIndex, setActiveIndex, onChange, t }) {
+function AuthorProgramDaysEditor({ value, activeIndex, setActiveIndex, onChange, t, textFor=(_key,value)=>value, onTextEdit=()=>{} }) {
   const days = normalizeAuthorProgramDaysDraft(value);
   const safeIndex = Math.min(Math.max(activeIndex || 0, 0), days.length - 1);
   const activeDay = days[safeIndex] || days[0];
@@ -1546,6 +1551,7 @@ function AuthorProgramDaysEditor({ value, activeIndex, setActiveIndex, onChange,
 
   const updateItem = (itemIndex, text) => {
     const items = [...(activeDay.items || [""])];
+    onTextEdit(`program.${safeIndex}.item.${itemIndex}`,text);
     items[itemIndex] = text;
     patchDay({ items });
   };
@@ -1588,8 +1594,8 @@ function AuthorProgramDaysEditor({ value, activeIndex, setActiveIndex, onChange,
       <div className="grid gap-3">
         <Field label={t("service_form.day_location", { defaultValue: "Локация дня" })}>
           <TextInput
-            value={activeDay.location || ""}
-            onChange={(e) => patchDay({ location: e.target.value })}
+            value={textFor(`program.${safeIndex}.location`,activeDay.location || "")}
+            onChange={(e) => {onTextEdit(`program.${safeIndex}.location`,e.target.value);patchDay({ location: e.target.value });}}
             placeholder={t("service_form.ph_day_location", { defaultValue: "Например: Ташкент" })}
           />
         </Field>
@@ -1603,7 +1609,7 @@ function AuthorProgramDaysEditor({ value, activeIndex, setActiveIndex, onChange,
               <div key={itemIdx} className="flex items-center gap-2">
                 <span className="w-5 shrink-0 text-center text-xs font-black text-slate-400">{itemIdx + 1}</span>
                 <TextInput
-                  value={item || ""}
+                  value={textFor(`program.${safeIndex}.item.${itemIdx}`,item || "")}
                   onChange={(e) => updateItem(itemIdx, e.target.value)}
                   placeholder={t("service_form.ph_day_item", { defaultValue: "Например: Встреча в отеле" })}
                 />
@@ -2013,6 +2019,7 @@ export default function DashboardServices({ viewMode = "create" }) {
     if(saving||!authorWorkflowRef.current)return;
     try {setSaving(true);const id=await authorWorkflowRef.current.saveDraft();const res=await api.get('/api/providers/services');setServices(res.data);const saved=res.data.find(s=>Number(s.id)===Number(id));if(saved){loadServiceToEdit(saved,{stayOnPage:true});navigate('/dashboard/services/marketplace?service='+id,{replace:true});}setDraftSavedAt(new Date());tSuccess(t('author_draft.saved_message'));}catch(e){tError(e.response?.data?.message||e.message);}finally{setSaving(false);}
   };
+  const tourTranslation=useAuthorTourTranslations({enabled:!loading&&category==='author_tour',identity:String(selectedService?.id||'new'),language:i18n.language,fields:{...tourTextFields(title,description,details,details.programDays?.length?details.programDays:parseAuthorProgramDays(authorProgramText(details))),"detail.includedOtherText":getAuthorOtherChecklistText()},meta:details.authorTranslations,setDetails});
   const autoDraftStatus=useAuthorDraftAutosave({enabled:!loading&&viewMode!=="manage"&&category==='author_tour',accountId:profile?.id,serviceKey:new URLSearchParams(location.search).get('service')||'new',serverUpdatedAt:selectedService?.updated_at,
     value:{category,title,description,price,images,details,step,privateDraft},remoteAllowed:!saving&&(!selectedService||getServiceStatus(selectedService)==='draft'),
     restore:v=>{setTitle(v.title||'');setDescription(v.description||'');setPrice(v.price??'');setImages(v.images||[]);setDetails({...DEFAULT_DETAILS,...v.details});setStep(v.step||1);setRecoveredPrivate(v.privateDraft||null);},
@@ -2566,7 +2573,7 @@ export default function DashboardServices({ viewMode = "create" }) {
                                 <div className="flex items-start justify-between gap-2">
                                   <div className="min-w-0">
                                     <div className="truncate text-sm font-black leading-5 text-slate-950">
-                                      {service.title || t("not_specified", { defaultValue: "Не указано" })}
+                                      {translatedTourText(service.details?.authorTranslations,"title",service.title,i18n.language) || t("not_specified", { defaultValue: "Не указано" })}
                                     </div>
                                     <div className="mt-0.5 truncate text-[10px] font-black uppercase tracking-wide text-orange-600">
                                       {t(`category.${service.category}`, { defaultValue: service.category })}
@@ -2847,6 +2854,7 @@ export default function DashboardServices({ viewMode = "create" }) {
             )}
 
             {category && <ProviderCorrectionNote group="details"/>}
+            {category==='author_tour'&&<div className="rounded-xl border border-slate-200 bg-white p-4 text-sm"><span role="status" aria-live="polite">{t('author_translation.'+tourTranslation.status)}</span>{tourTranslation.status==='error'&&<button type="button" onClick={tourTranslation.retry} className="ml-3 font-bold text-[#FF5722]">{t('author_translation.retry')}</button>}</div>}
               {category === "author_tour" && <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4"><p className="text-sm text-slate-500"><span role="status" aria-live="polite">{t('author_draft.status.'+autoDraftStatus)}{draftSavedAt&&autoDraftStatus==='saved'?' · '+draftSavedAt.toLocaleTimeString(i18n.language==='uz'?'uz-UZ':i18n.language,{hour:'2-digit',minute:'2-digit'}):''}</span></p><button type="button" onClick={saveAuthorDraft} disabled={saving} className="rounded-lg bg-[#FF5722] px-5 py-3 text-sm font-bold text-white disabled:opacity-50">{saving?t('author_draft.saving'):t('author_draft.save')}</button></div>}
             {category && (
               <div id="provider-service-fields" className={cx("mx-auto mt-2 grid gap-5 lg:grid-cols-[220px_minmax(0,1fr)] lg:items-start", category === "author_tour" ? "author-tour-workspace w-full" : "max-w-5xl")}>
@@ -2898,7 +2906,7 @@ export default function DashboardServices({ viewMode = "create" }) {
                       <div className="grid gap-5 p-5 sm:grid-cols-2">
                         <div className="sm:col-span-2">
                           <Field correctionGroup="details" label={t("title", { defaultValue: "Название услуги" })} hint={t("marketplace_form.title_hint", { defaultValue: "Короткое и конкретное: например, «Обзорная экскурсия по Самарканду»" })}>
-                            <TextInput value={title} onChange={(e) => setTitle(e.target.value)} placeholder={t("marketplace_form.title_placeholder", { defaultValue: "Введите название" })} />
+                            <TextInput value={tourTranslation.text("title",title)} onChange={(e) => {tourTranslation.edit("title",e.target.value);setTitle(e.target.value);}} placeholder={t("marketplace_form.title_placeholder", { defaultValue: "Введите название" })} />
                           </Field>
                         </div>
 
@@ -3010,8 +3018,8 @@ export default function DashboardServices({ viewMode = "create" }) {
                                 hint={t("service_form.hint_title", { defaultValue: "Коротко и понятно: например, «Отказной тур в Нячанг» или «Билет на концерт Coldplay»." })}
                               >
                                 <TextInput
-                                  value={title}
-                                  onChange={(e) => setTitle(e.target.value)}
+                                  value={tourTranslation.text("title",title)}
+                                  onChange={(e) => {tourTranslation.edit("title",e.target.value);setTitle(e.target.value);}}
                                   placeholder={
                                     category === "author_tour"
                                       ? t("service_form.ph_title_author", { defaultValue: "Например: Авторский тур по Самарканду и горам" })
@@ -3038,10 +3046,10 @@ export default function DashboardServices({ viewMode = "create" }) {
                             {category === "refused_hotel" && (
                               <>
                                 <Field correctionGroup="details" label={t("direction_country", { defaultValue: "Страна" })} hint={t("service_form.hint_country_hotel", { defaultValue: "Страна, где находится отель." })}>
-                                  <OptionTextInput listId="svc-destination-country-options" options={SERVICE_FIELD_OPTIONS.destinationCountry} value={details.directionCountry} onChange={(e) => patchDetails({ directionCountry: e.target.value })} placeholder={t("service_form.ph_country", { defaultValue: "Например: Египет" })} />
+                                  <OptionTextInput listId="svc-destination-country-options" options={SERVICE_FIELD_OPTIONS.destinationCountry} value={tourTranslation.text("detail.directionCountry",details.directionCountry)} onChange={(e) => {tourTranslation.edit("detail.directionCountry",e.target.value);patchDetails({ directionCountry: e.target.value });}} placeholder={t("service_form.ph_country", { defaultValue: "Например: Египет" })} />
                                 </Field>
                                 <Field label={t("city", { defaultValue: "Город / курорт" })} hint={t("service_form.hint_city_hotel", { defaultValue: "Город или курорт отеля." })}>
-                                  <TextInput value={details.directionTo} onChange={(e) => patchDetails({ directionTo: e.target.value })} placeholder={t("service_form.ph_city_hotel", { defaultValue: "Например: Шарм-эль-Шейх" })} />
+                                  <TextInput value={tourTranslation.text("detail.directionTo",details.directionTo)} onChange={(e) => {tourTranslation.edit("detail.directionTo",e.target.value);patchDetails({ directionTo: e.target.value });}} placeholder={t("service_form.ph_city_hotel", { defaultValue: "Например: Шарм-эль-Шейх" })} />
                                 </Field>
                                 <Field correctionGroup="dates" label={t("check_in", { defaultValue: "Дата заезда" })}>
                                   <TextInput type="date" value={details.startDate} onChange={(e) => patchDetails({ startDate: e.target.value })} />
@@ -3075,10 +3083,10 @@ export default function DashboardServices({ viewMode = "create" }) {
                             {category === "refused_flight" && (
                               <>
                                 <Field correctionGroup="details" label={t("direction_from", { defaultValue: "Город вылета" })} hint={t("service_form.hint_from_flight", { defaultValue: "Откуда вылетает пассажир." })}>
-                                  <OptionTextInput listId="svc-departure-city-options" options={SERVICE_FIELD_OPTIONS.departureCity} value={details.directionFrom} onChange={(e) => patchDetails({ directionFrom: e.target.value })} placeholder={t("service_form.ph_from", { defaultValue: "Например: Ташкент" })} />
+                                  <OptionTextInput listId="svc-departure-city-options" options={SERVICE_FIELD_OPTIONS.departureCity} value={tourTranslation.text("detail.directionFrom",details.directionFrom)} onChange={(e) => {tourTranslation.edit("detail.directionFrom",e.target.value);patchDetails({ directionFrom: e.target.value });}} placeholder={t("service_form.ph_from", { defaultValue: "Например: Ташкент" })} />
                                 </Field>
                                 <Field correctionGroup="details" label={t("direction_to", { defaultValue: "Город прибытия" })} hint={t("service_form.hint_to_flight", { defaultValue: "Куда прилетает пассажир." })}>
-                                  <TextInput value={details.directionTo} onChange={(e) => patchDetails({ directionTo: e.target.value })} placeholder={t("service_form.ph_to", { defaultValue: "Например: Дубай" })} />
+                                  <TextInput value={tourTranslation.text("detail.directionTo",details.directionTo)} onChange={(e) => {tourTranslation.edit("detail.directionTo",e.target.value);patchDetails({ directionTo: e.target.value });}} placeholder={t("service_form.ph_to", { defaultValue: "Например: Дубай" })} />
                                 </Field>
                                 <Field correctionGroup="dates" label={t("departure_date", { defaultValue: "Дата вылета" })}>
                                   <TextInput type="date" value={details.startDate || details.startFlightDate || ""} onChange={(e) => patchDetails({ startDate: e.target.value, startFlightDate: e.target.value })} />
@@ -3092,13 +3100,13 @@ export default function DashboardServices({ viewMode = "create" }) {
                             {category === "refused_tour" && (
                               <>
                                 <Field correctionGroup="details" label={t("direction_country", { defaultValue: "Страна назначения" })} hint={t("service_form.hint_country", { defaultValue: "Страна отдыха или назначения." })}>
-                                  <OptionTextInput listId="svc-destination-country-options" options={SERVICE_FIELD_OPTIONS.destinationCountry} value={details.directionCountry} onChange={(e) => patchDetails({ directionCountry: e.target.value })} placeholder={t("service_form.ph_country", { defaultValue: "Например: Вьетнам" })} />
+                                  <OptionTextInput listId="svc-destination-country-options" options={SERVICE_FIELD_OPTIONS.destinationCountry} value={tourTranslation.text("detail.directionCountry",details.directionCountry)} onChange={(e) => {tourTranslation.edit("detail.directionCountry",e.target.value);patchDetails({ directionCountry: e.target.value });}} placeholder={t("service_form.ph_country", { defaultValue: "Например: Вьетнам" })} />
                                 </Field>
                                 <Field correctionGroup="details" label={t("direction_from", { defaultValue: "Город вылета" })} hint={t("service_form.hint_from", { defaultValue: "Откуда начинается поездка." })}>
-                                  <OptionTextInput listId="svc-departure-city-options" options={SERVICE_FIELD_OPTIONS.departureCity} value={details.directionFrom} onChange={(e) => patchDetails({ directionFrom: e.target.value })} placeholder={t("service_form.ph_from", { defaultValue: "Например: Ташкент" })} />
+                                  <OptionTextInput listId="svc-departure-city-options" options={SERVICE_FIELD_OPTIONS.departureCity} value={tourTranslation.text("detail.directionFrom",details.directionFrom)} onChange={(e) => {tourTranslation.edit("detail.directionFrom",e.target.value);patchDetails({ directionFrom: e.target.value });}} placeholder={t("service_form.ph_from", { defaultValue: "Например: Ташкент" })} />
                                 </Field>
                                 <Field correctionGroup="details" label={t("direction_to", { defaultValue: "Город прибытия" })} hint={t("service_form.hint_to", { defaultValue: "Куда прилетает турист." })}>
-                                  <TextInput value={details.directionTo} onChange={(e) => patchDetails({ directionTo: e.target.value })} placeholder={t("service_form.ph_to", { defaultValue: "Например: Нячанг" })} />
+                                  <TextInput value={tourTranslation.text("detail.directionTo",details.directionTo)} onChange={(e) => {tourTranslation.edit("detail.directionTo",e.target.value);patchDetails({ directionTo: e.target.value });}} placeholder={t("service_form.ph_to", { defaultValue: "Например: Нячанг" })} />
                                 </Field>
                                 <Field correctionGroup="dates" label={t("start_date", { defaultValue: "Дата начала" })}>
                                   <TextInput type="date" value={details.startDate} onChange={(e) => patchDetails({ startDate: e.target.value, startFlightDate: e.target.value })} />
@@ -3112,13 +3120,13 @@ export default function DashboardServices({ viewMode = "create" }) {
                             {category === "author_tour" && (
                               <>
                                 <Field correctionGroup="details" label={t("direction_country", { defaultValue: "Страна / направление" })} hint={t("service_form.hint_author_country", { defaultValue: "Куда проходит авторский тур." })}>
-                                  <TextInput value={details.directionCountry} onChange={(e) => patchDetails({ directionCountry: e.target.value })} placeholder={t("service_form.ph_country", { defaultValue: "Например: Узбекистан" })} />
+                                  <TextInput value={tourTranslation.text("detail.directionCountry",details.directionCountry)} onChange={(e) => {tourTranslation.edit("detail.directionCountry",e.target.value);patchDetails({ directionCountry: e.target.value });}} placeholder={t("service_form.ph_country", { defaultValue: "Например: Узбекистан" })} />
                                 </Field>
                                 <Field correctionGroup="details" label={t("direction_from", { defaultValue: "Город старта" })}>
-                                  <TextInput value={details.directionFrom} onChange={(e) => patchDetails({ directionFrom: e.target.value })} placeholder={t("service_form.ph_author_from", { defaultValue: "Например: Самарканд" })} />
+                                  <TextInput value={tourTranslation.text("detail.directionFrom",details.directionFrom)} onChange={(e) => {tourTranslation.edit("detail.directionFrom",e.target.value);patchDetails({ directionFrom: e.target.value });}} placeholder={t("service_form.ph_author_from", { defaultValue: "Например: Самарканд" })} />
                                 </Field>
                                 <Field correctionGroup="details" label={t("direction_to", { defaultValue: "Город финиша" })}>
-                                  <TextInput value={details.directionTo} onChange={(e) => patchDetails({ directionTo: e.target.value })} placeholder={t("service_form.ph_author_to", { defaultValue: "Например: Бухара" })} />
+                                  <TextInput value={tourTranslation.text("detail.directionTo",details.directionTo)} onChange={(e) => {tourTranslation.edit("detail.directionTo",e.target.value);patchDetails({ directionTo: e.target.value });}} placeholder={t("service_form.ph_author_to", { defaultValue: "Например: Бухара" })} />
                                 </Field>
                                 <Field correctionGroup="dates" label={t("start_date", { defaultValue: "Дата начала" })}>
                                   <TextInput type="date" value={details.startDate} disabled={!!details.flexibleDates} onChange={(e) => patchAuthorDate("startDate", e.target.value)} />
@@ -3142,7 +3150,7 @@ export default function DashboardServices({ viewMode = "create" }) {
                                 </Field>
                                 <div className="sm:col-span-2">
                                   <Field correctionGroup="details" label={t("description", { defaultValue: "Описание" })}>
-                                    <TextArea value={details.description} onChange={(e) => patchDetails({ description: e.target.value })} />
+                                    <TextArea value={tourTranslation.text("detail.description",details.description)} onChange={(e) => {tourTranslation.edit("detail.description",e.target.value);patchDetails({ description: e.target.value });}} />
                                   </Field>
                                 </div>
                               </>
@@ -3202,10 +3210,10 @@ export default function DashboardServices({ viewMode = "create" }) {
                                   <TextInput value={details.maxPax} onChange={(e) => patchDetails({ maxPax: e.target.value, pax: Number(e.target.value) })} placeholder="14" />
                                 </Field>
                                 <Field label={t("service_form.guide_language", { defaultValue: "Язык гида" })}>
-                                  <TextInput value={details.guideLanguage} onChange={(e) => patchDetails({ guideLanguage: e.target.value })} placeholder={t("service_form.ph_guide_language", { defaultValue: "Русский / английский / узбекский" })} />
+                                  <TextInput value={tourTranslation.text("detail.guideLanguage",details.guideLanguage)} onChange={(e) => {tourTranslation.edit("detail.guideLanguage",e.target.value);patchDetails({ guideLanguage: e.target.value });}} placeholder={t("service_form.ph_guide_language", { defaultValue: "Русский / английский / узбекский" })} />
                                 </Field>
                                 <Field label={t("service_form.meeting_point", { defaultValue: "Место встречи" })}>
-                                  <TextInput value={details.meetingPoint} onChange={(e) => patchDetails({ meetingPoint: e.target.value })} placeholder={t("service_form.ph_meeting_point", { defaultValue: "Отель / аэропорт / центр города" })} />
+                                  <TextInput value={tourTranslation.text("detail.meetingPoint",details.meetingPoint)} onChange={(e) => {tourTranslation.edit("detail.meetingPoint",e.target.value);patchDetails({ meetingPoint: e.target.value });}} placeholder={t("service_form.ph_meeting_point", { defaultValue: "Отель / аэропорт / центр города" })} />
                                 </Field>
                                 <div className="sm:col-span-2">
                                   <div className="mb-1.5 block text-xs font-black uppercase tracking-wide text-slate-500">
@@ -3215,6 +3223,8 @@ export default function DashboardServices({ viewMode = "create" }) {
                                     value={details.programDays?.length ? details.programDays : parseAuthorProgramDays(authorProgramText(details))}
                                     activeIndex={authorProgramDayIndex}
                                     setActiveIndex={setAuthorProgramDayIndex}
+                                    textFor={tourTranslation.text}
+                                    onTextEdit={tourTranslation.edit}
                                     onChange={patchAuthorProgramDays}
                                     t={t}
                                   />
@@ -3231,7 +3241,7 @@ export default function DashboardServices({ viewMode = "create" }) {
                                 ) : null}
                                 <div className="sm:col-span-2">
                                   <Field label={t("service_form.cancellation_policy", { defaultValue: "Условия отмены / важные условия" })}>
-                                    <TextArea value={details.cancellationPolicy} onChange={(e) => patchDetails({ cancellationPolicy: e.target.value })} />
+                                    <TextArea value={tourTranslation.text("detail.cancellationPolicy",details.cancellationPolicy)} onChange={(e) => {tourTranslation.edit("detail.cancellationPolicy",e.target.value);patchDetails({ cancellationPolicy: e.target.value });}} />
                                   </Field>
                                   <Toggle checked={details.changeable} onChange={v=>patchDetails({changeable:v})} label={t("changeable",{defaultValue:"Можно вносить изменения"})}/>
                                 </div>
@@ -3323,7 +3333,7 @@ export default function DashboardServices({ viewMode = "create" }) {
                             {category === "visa_support" && (
                               <>
                                 <Field label={t("visa_country", { defaultValue: "Страна визы" })}><TextInput value={details.visaCountry} onChange={(e) => patchDetails({ visaCountry: e.target.value })} /></Field>
-                                <div className="sm:col-span-2"><Field correctionGroup="details" label={t("description", { defaultValue: "Описание" })}><TextArea value={details.description} onChange={(e) => patchDetails({ description: e.target.value })} /></Field></div>
+                                <div className="sm:col-span-2"><Field correctionGroup="details" label={t("description", { defaultValue: "Описание" })}><TextArea value={tourTranslation.text("detail.description",details.description)} onChange={(e) => {tourTranslation.edit("detail.description",e.target.value);patchDetails({ description: e.target.value });}} /></Field></div>
                               </>
                             )}
                           </div>
@@ -3340,12 +3350,12 @@ export default function DashboardServices({ viewMode = "create" }) {
                             {category === "author_tour" ? <div className="grid gap-3 sm:grid-cols-2">
                                 <AuthorTourIncludedBuilder
                                   values={details.included}
-                                  otherValue={getAuthorOtherChecklistText()}
+                                  otherValue={tourTranslation.text("detail.includedOtherText",getAuthorOtherChecklistText())}
                                   searchValue={authorInclusionSearch}
                                   onSearchChange={setAuthorInclusionSearch}
                                   onToggle={patchAuthorChecklist}
                                   onApplyTemplate={applyAuthorTemplate}
-                                  onOtherChange={patchAuthorChecklistOther}
+                                  onOtherChange={text=>{tourTranslation.edit("detail.includedOtherText",text);patchAuthorChecklistOther(text);}}
                                   t={t}
                                 />
                             </div> : (

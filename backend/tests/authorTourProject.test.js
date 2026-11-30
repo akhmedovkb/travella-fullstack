@@ -112,5 +112,8 @@ test('collaborative project lifecycle, role isolation, moderation and snapshot i
     savedDraft=await call(1,'/'+draftId);
     await call(1,'/calculation','POST',{...draftBody,save_draft:false,revision:savedDraft.revision,project:{...draftBody.project,title:'Complete estimate'},supplier_quote:{net_price:1200,price_basis:'group'}});
     savedDraft=await call(1,'/'+draftId);assert.equal(savedDraft.draft_state,null);assert.equal(savedDraft.requests.length,1);assert.equal(savedDraft.publication_snapshot,null);
+    const structuredId=require('crypto').randomUUID(),structuredDays=[{day:1,location:'Delhi',items:['Morning walk','Evening dinner']}];
+    const structured=await call(1,'/calculation','POST',{save_draft:true,project_id:structuredId,revision:0,project:{title:'Structured programme',currency:'USD',pax:14,days:[{city:'Delhi',daytime:'Morning walk\\nEvening dinner',evening:''}]},card_details:{programDays:structuredDays,authorTranslations:{fields:{'program.0.item.0':{sourceText:'Morning walk',translations:{ru:'Утренняя прогулка',en:'Morning walk',uz:'Ertalabki sayr'}}}}}});
+    const structuredCard=(await db.query('SELECT details FROM services WHERE id=$1',[structured.service_id])).rows[0];assert.deepEqual(structuredCard.details.programDays,structuredDays);assert.equal(structuredCard.details.authorTranslations.fields['program.0.item.0'].translations.uz,'Ertalabki sayr');
   }finally{await new Promise(r=>server.close(r));await db.close();}
 });

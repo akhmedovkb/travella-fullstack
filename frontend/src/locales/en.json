@@ -3842,5 +3842,12 @@
       "offline": "Server save failed. Changes saved on this device",
       "local-error": "Local backup unavailable. Save the draft to the server."
     }
+  },
+  "author_translation": {
+    "idle": "Texts are translated into RU / EN / UZ automatically. Originals are retained.",
+    "translating": "Translating tour texts…",
+    "done": "Language versions are ready. Switching language displays the corresponding translation.",
+    "error": "Translation is temporarily unavailable. Your text is saved and shown in its original language.",
+    "retry": "Retry translation"
   }
 }

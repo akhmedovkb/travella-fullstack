@@ -61,3 +61,11 @@ Partial NET, markup, current step, supplier assignments and unsent supplier note
 Draft controls, calculation, Value taxonomy, sourcing, departures, bookings and supplier inbox support Russian, English and Uzbek. Generated supplier briefs localize system text while preserving original itinerary text and stable comparison keys.
 
 Verified server autosave, immediate reload, offline close/reopen, older writes completing after newer input, page closure before first save response, same-card identity, sourcing-note recovery, ready-price preservation, privacy and RU/EN/UZ mobile controls using isolated fixtures.
+
+## Multilingual author-tour content
+
+Author-tour text fields now retain a canonical entered value plus RU/EN/UZ versions in details.authorTranslations. Authored originals are retained per language. Displaying another language does not mutate itinerary/cost inputs. Texts are translated automatically after a pause through authenticated POST /api/author-tour-projects/translate using the existing server-side OPENAI_API_KEY; optional AUTHOR_TOUR_TRANSLATION_MODEL overrides the existing model default. Only named public text fields are accepted; no NET, margin, traveler or payment data is sent. Requests are bounded, rate-limited and cached. Structured output must retain numeric facts. Errors leave the original text visible with a retry action.
+
+Late translation responses apply only while both the editor identity and exact source field still match. Language switching flushes the account/service local checkpoint before navigation. The language-independent checkpoint and server authorDraftStep restore the same step and partial calculation. Structured programme points survive saving so field identities and translations stay aligned. Cards, departure snapshots and generated supplier briefs use the saved display translations.
+
+Verification: isolated browser clicked the actual RU → EN → UZ → RU controls, edited content in all three languages, preserved NET/markup/canonical itinerary and the current step, rejected a delayed obsolete result, and restored originals/versions after reload. Unit/HTTP tests cover numeric fidelity, unavailable translation, cache/field whitelist and programme structure. A real configured model translated two generic test phrases successfully without creating a live tour or request.

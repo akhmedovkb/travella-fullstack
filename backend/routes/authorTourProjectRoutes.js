@@ -1,3 +1,4 @@
+const {createAuthorTourTranslator}=require('../ai/authorTourTranslation');
 const express = require('express');
 const {randomUUID} = require('crypto');
 const fs = require('fs');
@@ -5,7 +6,7 @@ const path = require('path');
 const {normalizeProject,normalizeQuote,calculateProject,supplierView,line,fail,isoDate,money} = require('../utils/authorTourProject');
 const {buildRequestPlan,stable,sourceContext}=require('../utils/authorTourRequestPlan');
 
-function createAuthorTourRouter({pool, authenticate}) {
+function createAuthorTourRouter({pool, authenticate, translate=createAuthorTourTranslator()}) {
   const router=express.Router();
   let schema;
   function ensure() {
@@ -30,6 +31,7 @@ function createAuthorTourRouter({pool, authenticate}) {
   const bump = (db,id)=>db.query('UPDATE author_tour_projects SET revision=revision+1,updated_at=NOW() WHERE id=$1',[id]);
   const packageQuote=rows=>rows.find(r=>r.component_key==='__supplier_package_net__'||r.request_context?.kind==='package')||((rows.filter(r=>r.cost_included!==false).length===1&&rows.find(r=>r.cost_included!==false)?.entered_by_owner)?rows.find(r=>r.cost_included!==false):null);
 
+  router.post('/translate',run(async(req,res)=>{res.json(await translate(req.body,req.user.id));}));
   router.post('/request-plan',run(async(req,res)=>{
     const p=normalizeProject({...req.body.project,title:req.body.project?.title||'Авторский тур',images:[]});
     res.json(buildRequestPlan(p,req.body.card_details||{}));
@@ -102,11 +104,14 @@ function createAuthorTourRouter({pool, authenticate}) {
 
   async function writeMarketplaceDraft(db,p,requests,calc,ownerId,cardDetails={}) {
       // Snapshot is immutable until organiser explicitly prepares a new draft. Never expose component costs.
+      const formDays=Array.isArray(cardDetails.programDays)?cardDetails.programDays.slice(0,60).map((d,i)=>({day:i+1,location:line(d.location,120),items:(Array.isArray(d.items)?d.items:[]).slice(0,40).map(x=>line(x,5000))})):null;
+      const sameProgram=formDays?.length===p.days.length&&formDays.every((d,i)=>d.location===p.days[i].city&&!p.days[i].evening&&[d.items.filter(Boolean).join('\\n'),d.items.filter(Boolean).join('\n')].includes(p.days[i].daytime));
+      const programDays=sameProgram?formDays:p.days.map((d,i)=>({day:i+1,location:d.city,items:[d.daytime,d.evening].filter(Boolean)}));
       const validity=requests.filter(r=>r.selected&&r.valid_until).map(r=>isoDate(r.valid_until)).sort()[0]||null;
-      const snapshot=calc.ready&&p.images.length?{title:p.title,country:p.country,currency:p.currency,pax:p.pax,days:p.days,images:p.images,included:p.included,excluded:p.excluded,price:calc.per_person,price_basis:'person',valid_until:validity}:null;
+      const snapshot=calc.ready&&p.images.length?{title:p.title,country:p.country,currency:p.currency,pax:p.pax,days:p.days,images:p.images,included:p.included,excluded:p.excluded,price:calc.per_person,price_basis:'person',valid_until:validity,translations:cardDetails.authorTranslations||null,programDays}:null;
       const program=p.days.map((d,i)=>`Day ${i+1}: ${d.city}\nDaytime: ${d.daytime}\nEvening: ${d.evening}`).join('\n\n');
       const oldDetails=p.marketplace_service_id?(await db.query('SELECT details FROM services WHERE id=$1 AND provider_id=$2',[p.marketplace_service_id,ownerId])).rows[0]?.details:{};
-      const details={...oldDetails,...(cardDetails&&typeof cardDetails==='object'?cardDetails:{}),authorProjectId:p.id,authorProjectRevision:p.revision,program,programDaysText:program,programDays:p.days.map((d,i)=>({day:i+1,location:d.city,items:[d.daytime,d.evening].filter(Boolean)})),
+      const details={...oldDetails,...(cardDetails&&typeof cardDetails==='object'?cardDetails:{}),authorProjectId:p.id,authorProjectRevision:p.revision,program,programDaysText:program,programDays,
         directionCountry:p.country,directionFrom:cardDetails.directionFrom||oldDetails?.directionFrom||p.days[0]?.city||'',directionTo:cardDetails.directionTo||oldDetails?.directionTo||p.days[p.days.length-1]?.city||'',flexibleDates:cardDetails?.flexibleDates??oldDetails?.flexibleDates??true,durationDays:p.days.length,pax:p.pax,currency:p.currency,expire_at:validity?`${validity}T23:59:59Z`:null,
         // Marketplace NET is the organiser's supplier-facing selling tariff, not its private component costs.
         netPrice:calc.per_person,grossPrice:calc.per_person,price:calc.per_person,priceBasis:'person',includedText:p.included,notIncludedText:p.excluded};

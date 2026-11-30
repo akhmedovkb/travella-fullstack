@@ -3840,5 +3840,12 @@
       "offline": "Serverga saqlab boʻlmadi. Oʻzgarishlar ushbu qurilmada saqlandi",
       "local-error": "Mahalliy nusxani saqlab boʻlmadi. Qoralamani serverga saqlang."
     }
+  },
+  "author_translation": {
+    "idle": "Matnlar RU / EN / UZ tillariga avtomatik tarjima qilinadi. Asl nusxalar saqlanadi.",
+    "translating": "Tur matnlari tarjima qilinmoqda…",
+    "done": "Til versiyalari tayyor. Tilni almashtirsangiz, mos tarjima koʻrsatiladi.",
+    "error": "Tarjima hozircha mavjud emas. Kiritilgan matnlar saqlandi va asl tilda koʻrsatilmoqda.",
+    "retry": "Tarjimani qayta urinish"
   }
 }

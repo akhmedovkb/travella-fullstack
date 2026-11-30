@@ -34,6 +34,6 @@ export default function useAuthorDraftAutosave({enabled,accountId,serviceKey,val
   catch{if(g===generation.current)setStatus('offline');}
   finally{inFlight.current=false;}
  },2000);return()=>clearTimeout(timer);},[enabled,key,ready,remoteAllowed,fingerprint,retry]);
- useEffect(()=>{const flush=()=>{const c=current.current;if(c)try{localStorage.setItem(c.key,JSON.stringify({...c.entry,value:{...c.entry.value,images:undefined}}));}catch{}};const online=()=>setRetry(x=>x+1);window.addEventListener('pagehide',flush);window.addEventListener('online',online);return()=>{window.removeEventListener('pagehide',flush);window.removeEventListener('online',online);};},[]);
+ useEffect(()=>{const flush=()=>{const c=current.current;if(c)try{localStorage.setItem(c.key,JSON.stringify({...c.entry,value:{...c.entry.value,images:undefined}}));}catch{}};const online=()=>setRetry(x=>x+1);window.addEventListener('pagehide',flush);window.addEventListener('travella:before-language-change',flush);window.addEventListener('online',online);return()=>{window.removeEventListener('pagehide',flush);window.removeEventListener('travella:before-language-change',flush);window.removeEventListener('online',online);};},[]);
  return status;
 }

@@ -1,3 +1,4 @@
+import {localizedTourDetails,translatedTourText} from '../utils/authorTourContent';
 import { localized, servicePath } from "../../../shared/seo";
 import { CompanionSummary } from "./Companion";
 import { GalaDinnerSummary } from "./GalaDinner";
@@ -558,13 +559,14 @@ function DetailsPopup({ open, onClose, children }) {
 }
 
 /* ============== field extractor ============== */
-function extractServiceFields(item, viewerRole, t) {
+function extractServiceFields(item, viewerRole, t,language="ru") {
   const svc = item?.service || item || {};
-  const details = mergeDetails(svc, item);
+  const originalDetails = mergeDetails(svc, item);
+  const details = String(svc.category)==="author_tour"?localizedTourDetails(originalDetails,language):originalDetails;
   const bag = { ...details, ...svc, ...item };
 
   const title = firstNonEmpty(
-    svc.title,
+    String(svc.category)==="author_tour"?translatedTourText(originalDetails.authorTranslations,"title",svc.title,language):svc.title,
     svc.name,
     details?.title,
     details?.name,
@@ -980,7 +982,7 @@ export default function ServiceCard({
     authorMeetingPoint,
     authorFlexibleDates,
     providerSupportsProject,
-  } = extractServiceFields(item, viewerRole, t);
+  } = extractServiceFields(item, viewerRole, t,i18n.language);
 
   const isProviderViewer = viewerRole === "provider";
   const isAdminViewer = viewerRole === "admin";
