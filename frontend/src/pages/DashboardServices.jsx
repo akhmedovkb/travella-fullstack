@@ -1,3 +1,4 @@
+import '../styles/authorTourWorkspace.css';
 import AUTHOR_TOUR_INCLUDED_GROUPS from '../../../backend/config/authorTourInclusions.json';
 import AuthorTourInlineWorkflow from '../components/AuthorTourInlineWorkflow';
 import { CompanionEditor, CompanionSummary, companionError } from "../components/Companion";
@@ -2733,7 +2734,7 @@ export default function DashboardServices({ viewMode = "create" }) {
               </div>
             </div>}
 
-            <div className="mx-auto max-w-[1180px] space-y-5">
+            <div className={cx("mx-auto space-y-5", category === "author_tour" ? "w-full" : "max-w-[1180px]")}>
             {selectedService && <ProviderCorrectionPanel state={providerCorrection} dirty={providerCorrectionDirty} saving={saving} onSave={saveService} onNavigate={navigateCorrectionFields} onSubmit={correction=>submitForModeration(selectedService,null,correction)}/>}
             {selectedService && <CorrectionTimeline key={selectedService.id} api={api} url={`/api/providers/services/${selectedService.id}/correction-history`}/>}
 
@@ -2826,7 +2827,7 @@ export default function DashboardServices({ viewMode = "create" }) {
 
             {category && <ProviderCorrectionNote group="details"/>}
             {category && (
-              <div id="provider-service-fields" className="mx-auto mt-2 grid max-w-5xl gap-5 lg:grid-cols-[220px_minmax(0,1fr)] lg:items-start">
+              <div id="provider-service-fields" className={cx("mx-auto mt-2 grid gap-5 lg:grid-cols-[220px_minmax(0,1fr)] lg:items-start", category === "author_tour" ? "author-tour-workspace w-full" : "max-w-5xl")}>
                 <aside className="space-y-3 lg:sticky lg:top-5">
                   <div className="rounded-lg border border-slate-200 bg-white p-4">
                     <div className="text-[11px] font-black uppercase tracking-wide text-slate-400">{t("marketplace_form.service_type", { defaultValue: "Тип услуги" })}</div>

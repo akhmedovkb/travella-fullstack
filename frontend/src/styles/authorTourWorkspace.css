@@ -1,0 +1,31 @@
+
+.author-tour-workspace { color: #172438; }
+.author-tour-workspace > aside { top: 76px; }
+.author-tour-workspace input, .author-tour-workspace select { min-height: 44px; }
+.author-tour-workspace input[type=checkbox] { min-height: auto; accent-color: #ff5722; }
+.author-tour-workspace input:focus-visible, .author-tour-workspace select:focus-visible, .author-tour-workspace textarea:focus-visible { outline: 2px solid #ffad7a; outline-offset: 2px; }
+.tour-calculation-layout { display: grid; gap: 20px; }
+.tour-calculation-layout > * { min-width: 0; }
+.tour-price-summary { border: 1px solid #ffd6b7; }
+.tour-price-summary button { width: 100%; min-height: 46px; }
+.tour-price-summary strong { overflow-wrap: anywhere; }
+.tour-request-cards { display: grid; gap: 16px; }
+.tour-request-cards article { min-width: 0; background: #fff; border-color: #e2e8f0; border-radius: 14px; }
+.tour-request-category { padding-top: 12px; }
+.tour-request-category > h3 { border-bottom: 1px solid #e2e8f0; padding-bottom: 12px; }
+@media (min-width: 1280px) {
+ .author-tour-workspace { gap: 32px; grid-template-columns: 220px minmax(0,1fr); }
+ .tour-calculation-layout { grid-template-columns: minmax(0,1fr) 340px; align-items: start; }
+ .tour-calculation-layout > * { grid-column: 1; }
+ .tour-calculation-layout > .tour-price-summary { grid-column: 2; grid-row: 1 / span 6; position: sticky; top: 80px; padding: 26px; }
+ .tour-price-summary > div { grid-template-columns: 1fr; gap: 20px; }
+ .tour-price-summary > div > div { border-bottom: 1px solid #edcdb1; padding-bottom: 16px; }
+ .tour-price-summary > div > div:nth-last-child(2) strong { font-size: 30px; color: #cf4010; }
+ .tour-request-cards { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+@media (min-width: 1700px) { .tour-request-cards { grid-template-columns: repeat(3,minmax(0,1fr)); } }
+@media (max-width: 1023px) {
+ .author-tour-workspace > aside nav { display: flex; gap: 6px; overflow-x: auto; }
+ .author-tour-workspace > aside nav > button { width: auto; flex-shrink: 0; }
+ .author-tour-workspace > aside nav > button > span:last-child { white-space: nowrap; }
+}
