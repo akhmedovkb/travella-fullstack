@@ -3851,6 +3851,8 @@
     "retry": "Retry translation"
   },
   "author_manual": {
+    "original": "Original",
+    "translation": "Translation",
     "title": "Translation editor",
     "hint": "Choose a language and edit any text. Manual versions are protected from automatic translation and saved in the draft.",
     "language": "Translation language",

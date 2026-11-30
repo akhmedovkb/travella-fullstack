@@ -3849,6 +3849,8 @@
     "retry": "Tarjimani qayta urinish"
   },
   "author_manual": {
+    "original": "Asl matn",
+    "translation": "Tarjima",
     "title": "Tarjima muharriri",
     "hint": "Tilni tanlab, kerakli matnni tahrirlang. Qoʻlda tahrirlangan versiyalar avtomatik tarjimadan himoyalanadi va qoralamada saqlanadi.",
     "language": "Tarjima tili",
