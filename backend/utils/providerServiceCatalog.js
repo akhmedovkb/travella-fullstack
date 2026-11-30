@@ -1,3 +1,6 @@
+const AUTHOR_SUPPLIER_GROUPS=require('../config/authorTourSupplierCatalog.json');
+const AUTHOR_SUPPLIER_SERVICES=AUTHOR_SUPPLIER_GROUPS.flatMap(g=>g.services);
+const AUTHOR_SUPPLIER_CATEGORIES=AUTHOR_SUPPLIER_SERVICES.map(s=>s.id);
 const GUIDE_SERVICE_CATEGORIES = [
   "city_tour_guide",
   "city_tour_guide_with_transport",
@@ -42,6 +45,7 @@ const TRANSPORT_SERVICE_CATEGORIES = [
 const PROVIDER_SERVICE_CATEGORIES = [
   ...GUIDE_SERVICE_CATEGORIES,
   ...TRANSPORT_SERVICE_CATEGORIES,
+  ...AUTHOR_SUPPLIER_CATEGORIES,
 ];
 
 const GUIDE_SERVICE_CATEGORY_SET = new Set(GUIDE_SERVICE_CATEGORIES);
@@ -50,10 +54,11 @@ const PROVIDER_SERVICE_CATEGORY_SET = new Set(PROVIDER_SERVICE_CATEGORIES);
 
 function getAllowedProviderServiceCategories(providerType) {
   const type = String(providerType || "").trim().toLowerCase();
-  if (type === "transport") return TRANSPORT_SERVICE_CATEGORIES;
+  if (type === "transport") return [...TRANSPORT_SERVICE_CATEGORIES,...AUTHOR_SUPPLIER_SERVICES.filter(s=>s.kind==="transport").map(s=>s.id)];
   if (type === "guide" || type === "agent" || type === "tour_agent") {
     return PROVIDER_SERVICE_CATEGORIES;
   }
+  if(type==="hotel")return ["hotel_room","hotel_transfer","hall_rent",...AUTHOR_SUPPLIER_SERVICES.filter(s=>["hotel","meals"].includes(s.kind)).map(s=>s.id)];
   return [];
 }
 
@@ -62,6 +67,7 @@ function isProviderServiceCategoryAllowed(providerType, category) {
 }
 
 module.exports = {
+  AUTHOR_SUPPLIER_GROUPS,AUTHOR_SUPPLIER_SERVICES,AUTHOR_SUPPLIER_CATEGORIES,
   GUIDE_SERVICE_CATEGORIES,
   TRANSPORT_SERVICE_CATEGORIES,
   PROVIDER_SERVICE_CATEGORIES,

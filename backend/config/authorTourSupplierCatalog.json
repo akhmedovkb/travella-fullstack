@@ -1,0 +1,571 @@
+[
+  {
+    "id": "author_values_0",
+    "label": "🏨 Проживание",
+    "services": [
+      {
+        "id": "author_ae2b8a32b89b",
+        "label": "Отель",
+        "kind": "hotel"
+      },
+      {
+        "id": "author_6e7525753646",
+        "label": "Апартаменты",
+        "kind": "hotel"
+      },
+      {
+        "id": "author_2cd986eb5b84",
+        "label": "Гостевой дом",
+        "kind": "hotel"
+      },
+      {
+        "id": "author_f42f9e3eec4b",
+        "label": "Кемпинг",
+        "kind": "extras"
+      },
+      {
+        "id": "author_b3402a25c77f",
+        "label": "Глэмпинг",
+        "kind": "extras"
+      },
+      {
+        "id": "author_a4c721a23478",
+        "label": "Вилла",
+        "kind": "extras"
+      },
+      {
+        "id": "author_e54e03ac0db1",
+        "label": "Хостел",
+        "kind": "extras"
+      },
+      {
+        "id": "author_3079a12257e2",
+        "label": "Палаточный лагерь",
+        "kind": "extras"
+      },
+      {
+        "id": "author_bbcfdf2e2038",
+        "label": "Ночь в юрте",
+        "kind": "extras"
+      },
+      {
+        "id": "author_2d0340393e0e",
+        "label": "Горный домик / lodge",
+        "kind": "hotel"
+      }
+    ]
+  },
+  {
+    "id": "author_values_1",
+    "label": "🍽 Питание",
+    "services": [
+      {
+        "id": "author_457beee3e06b",
+        "label": "Завтраки (BB)",
+        "kind": "meals"
+      },
+      {
+        "id": "author_0fae622d0642",
+        "label": "Полупансион (HB)",
+        "kind": "extras"
+      },
+      {
+        "id": "author_7f1b23d88ba7",
+        "label": "Полный пансион (FB)",
+        "kind": "extras"
+      },
+      {
+        "id": "author_ed5759d2db06",
+        "label": "Всё включено (AI)",
+        "kind": "extras"
+      },
+      {
+        "id": "author_040210776e17",
+        "label": "Обеды",
+        "kind": "meals"
+      },
+      {
+        "id": "author_d6f4be3982b5",
+        "label": "Ужины",
+        "kind": "meals"
+      },
+      {
+        "id": "author_c09789863a41",
+        "label": "Национальный ужин",
+        "kind": "meals"
+      },
+      {
+        "id": "author_326f9d6d97eb",
+        "label": "Пикник",
+        "kind": "extras"
+      },
+      {
+        "id": "author_979a0a281a27",
+        "label": "Welcome dinner",
+        "kind": "meals"
+      },
+      {
+        "id": "author_701a1815d402",
+        "label": "Дегустация",
+        "kind": "extras"
+      },
+      {
+        "id": "author_3b9b81a62b78",
+        "label": "Кофе-брейк",
+        "kind": "extras"
+      },
+      {
+        "id": "author_09cfaca4b083",
+        "label": "Вода / снеки",
+        "kind": "extras"
+      }
+    ]
+  },
+  {
+    "id": "author_values_2",
+    "label": "🚐 Транспорт",
+    "services": [
+      {
+        "id": "author_21ec87e1d91c",
+        "label": "Трансфер аэропорт → отель",
+        "kind": "hotel"
+      },
+      {
+        "id": "author_4ea97487b46f",
+        "label": "Трансфер отель → аэропорт",
+        "kind": "hotel"
+      },
+      {
+        "id": "author_1e8e22b20e8c",
+        "label": "Трансфер ЖД вокзал → отель",
+        "kind": "hotel"
+      },
+      {
+        "id": "author_6a6ba8782f2e",
+        "label": "Трансфер отель → ЖД вокзал",
+        "kind": "hotel"
+      },
+      {
+        "id": "author_80ec4b71cfe6",
+        "label": "Транспорт по маршруту тура",
+        "kind": "transport"
+      },
+      {
+        "id": "author_c144e800edbe",
+        "label": "Транспорт по городу",
+        "kind": "transport"
+      },
+      {
+        "id": "author_a73a9e6a6f82",
+        "label": "Междугородние переезды",
+        "kind": "extras"
+      },
+      {
+        "id": "author_cec725e46782",
+        "label": "Джип / внедорожник",
+        "kind": "extras"
+      },
+      {
+        "id": "author_b9edd8e1df2c",
+        "label": "Минивэн",
+        "kind": "extras"
+      },
+      {
+        "id": "author_7210c3bccbad",
+        "label": "Автобус",
+        "kind": "transport"
+      },
+      {
+        "id": "author_e5678ca8a254",
+        "label": "VIP транспорт",
+        "kind": "transport"
+      },
+      {
+        "id": "author_850788b714c4",
+        "label": "Внутренний перелёт",
+        "kind": "transport"
+      },
+      {
+        "id": "author_08ddf1cb4044",
+        "label": "ЖД переезд",
+        "kind": "extras"
+      },
+      {
+        "id": "author_9b83b74fea50",
+        "label": "Канатная дорога",
+        "kind": "extras"
+      },
+      {
+        "id": "author_cb937e9d130e",
+        "label": "Катер / лодка",
+        "kind": "extras"
+      },
+      {
+        "id": "author_42e27e280c23",
+        "label": "Паром",
+        "kind": "extras"
+      },
+      {
+        "id": "author_4a286d9f7d32",
+        "label": "Лошадь",
+        "kind": "extras"
+      },
+      {
+        "id": "author_77b6ae6b29d2",
+        "label": "Верблюд",
+        "kind": "extras"
+      },
+      {
+        "id": "author_0db122be33b4",
+        "label": "Квадроцикл",
+        "kind": "extras"
+      },
+      {
+        "id": "author_1a296d01ab6d",
+        "label": "Багги",
+        "kind": "extras"
+      }
+    ]
+  },
+  {
+    "id": "author_values_3",
+    "label": "🎫 Экскурсионная программа",
+    "services": [
+      {
+        "id": "author_4fdbe5c4c539",
+        "label": "Экскурсии по программе",
+        "kind": "extras"
+      },
+      {
+        "id": "author_7eb41e0b4f10",
+        "label": "Входные билеты",
+        "kind": "entry_fees"
+      },
+      {
+        "id": "author_e17442acddff",
+        "label": "Музеи",
+        "kind": "entry_fees"
+      },
+      {
+        "id": "author_086eecdab28c",
+        "label": "Исторические объекты",
+        "kind": "entry_fees"
+      },
+      {
+        "id": "author_2e584f30fd4d",
+        "label": "Археологические объекты",
+        "kind": "entry_fees"
+      },
+      {
+        "id": "author_7530c8da2b10",
+        "label": "Шоу / мероприятия",
+        "kind": "extras"
+      },
+      {
+        "id": "author_592731a1eeae",
+        "label": "Мастер-классы",
+        "kind": "extras"
+      },
+      {
+        "id": "author_908d95168aae",
+        "label": "Фольклорная программа",
+        "kind": "extras"
+      },
+      {
+        "id": "author_e9771f9d16fc",
+        "label": "Концерт",
+        "kind": "extras"
+      },
+      {
+        "id": "author_c30f187a6a5a",
+        "label": "Театр",
+        "kind": "extras"
+      },
+      {
+        "id": "author_83ea294eb513",
+        "label": "Посещение рынка / базара",
+        "kind": "extras"
+      },
+      {
+        "id": "author_71f5ee9f276b",
+        "label": "Дегустационный тур",
+        "kind": "extras"
+      }
+    ]
+  },
+  {
+    "id": "author_values_4",
+    "label": "🧑‍🏫 Сопровождение",
+    "services": [
+      {
+        "id": "author_aae1b977b5bc",
+        "label": "Услуги гида",
+        "kind": "guide"
+      },
+      {
+        "id": "author_7f974ae1c566",
+        "label": "Локальный гид",
+        "kind": "guide"
+      },
+      {
+        "id": "author_7d6cc4569119",
+        "label": "Турлидер",
+        "kind": "guide"
+      },
+      {
+        "id": "author_e78f06e66bac",
+        "label": "Сопровождающий",
+        "kind": "guide"
+      },
+      {
+        "id": "author_bcd9cc74471b",
+        "label": "Переводчик",
+        "kind": "guide"
+      },
+      {
+        "id": "author_8deca208c32d",
+        "label": "Координатор группы",
+        "kind": "guide"
+      },
+      {
+        "id": "author_e85d19cf57f3",
+        "label": "Фотограф",
+        "kind": "photo"
+      },
+      {
+        "id": "author_ec4ebda78557",
+        "label": "Видеограф",
+        "kind": "photo"
+      }
+    ]
+  },
+  {
+    "id": "author_values_5",
+    "label": "🏔 Активности",
+    "services": [
+      {
+        "id": "author_ef0b752a705b",
+        "label": "Треккинг",
+        "kind": "extras"
+      },
+      {
+        "id": "author_ea5ad9be4392",
+        "label": "Хайкинг",
+        "kind": "extras"
+      },
+      {
+        "id": "author_8a3ca86d10b4",
+        "label": "Подъём в горы",
+        "kind": "extras"
+      },
+      {
+        "id": "author_2181f9814a98",
+        "label": "Лодочный тур",
+        "kind": "extras"
+      },
+      {
+        "id": "author_f078d30eb113",
+        "label": "Рыбалка",
+        "kind": "extras"
+      },
+      {
+        "id": "author_b31e5988718f",
+        "label": "Сафари",
+        "kind": "extras"
+      },
+      {
+        "id": "author_b7d1855d601c",
+        "label": "Снорклинг",
+        "kind": "extras"
+      },
+      {
+        "id": "author_160aeb0fc6b8",
+        "label": "Дайвинг",
+        "kind": "extras"
+      },
+      {
+        "id": "author_ed4e1ece4da8",
+        "label": "Рафтинг",
+        "kind": "extras"
+      },
+      {
+        "id": "author_75cc05021174",
+        "label": "Катание на лыжах",
+        "kind": "extras"
+      },
+      {
+        "id": "author_0d89b296034c",
+        "label": "Сноуборд",
+        "kind": "extras"
+      },
+      {
+        "id": "author_988b9016d80a",
+        "label": "Конный тур",
+        "kind": "extras"
+      },
+      {
+        "id": "author_4dae11d840ac",
+        "label": "Йога",
+        "kind": "extras"
+      },
+      {
+        "id": "author_52f994abc5ac",
+        "label": "СПА",
+        "kind": "extras"
+      }
+    ]
+  },
+  {
+    "id": "author_values_6",
+    "label": "🛡 Дополнительно",
+    "services": [
+      {
+        "id": "author_ad52cf8d12ea",
+        "label": "Страховка",
+        "kind": "extras"
+      },
+      {
+        "id": "author_434556846f0b",
+        "label": "Виза",
+        "kind": "extras"
+      },
+      {
+        "id": "author_e32fe80fc9eb",
+        "label": "SIM-карта",
+        "kind": "extras"
+      },
+      {
+        "id": "author_eb9b40bded43",
+        "label": "Интернет",
+        "kind": "extras"
+      },
+      {
+        "id": "author_cd0c5720590c",
+        "label": "Welcome pack",
+        "kind": "extras"
+      },
+      {
+        "id": "author_dd458171aa8b",
+        "label": "Сертификат участника",
+        "kind": "extras"
+      },
+      {
+        "id": "author_87aaa4e31122",
+        "label": "Карта маршрута",
+        "kind": "extras"
+      },
+      {
+        "id": "author_f89740dd6981",
+        "label": "Багаж",
+        "kind": "extras"
+      },
+      {
+        "id": "author_0efa70afbcc4",
+        "label": "Носильщик",
+        "kind": "extras"
+      },
+      {
+        "id": "author_6192fbd99fd6",
+        "label": "Медицинская поддержка",
+        "kind": "extras"
+      },
+      {
+        "id": "author_f9a8b05f19b3",
+        "label": "Аптечка",
+        "kind": "extras"
+      },
+      {
+        "id": "author_5d6745468324",
+        "label": "GPS трек",
+        "kind": "extras"
+      }
+    ]
+  },
+  {
+    "id": "author_values_7",
+    "label": "👨‍👩‍👧 Для семей",
+    "services": [
+      {
+        "id": "author_12948025376a",
+        "label": "Детская программа",
+        "kind": "extras"
+      },
+      {
+        "id": "author_ab120fa40779",
+        "label": "Детская кровать",
+        "kind": "extras"
+      },
+      {
+        "id": "author_4a4e39377acd",
+        "label": "Няня",
+        "kind": "extras"
+      },
+      {
+        "id": "author_749180398f60",
+        "label": "Детское меню",
+        "kind": "extras"
+      },
+      {
+        "id": "author_62af90477d26",
+        "label": "Анимация",
+        "kind": "extras"
+      },
+      {
+        "id": "author_10ee8537e6f1",
+        "label": "Детский клуб",
+        "kind": "extras"
+      }
+    ]
+  },
+  {
+    "id": "author_values_8",
+    "label": "🕌 Спец. условия",
+    "services": [
+      {
+        "id": "author_7c57b64b00a5",
+        "label": "Halal питание",
+        "kind": "meals"
+      },
+      {
+        "id": "author_9d3f65348b24",
+        "label": "Vegetarian",
+        "kind": "extras"
+      },
+      {
+        "id": "author_019fe57b1bed",
+        "label": "Vegan",
+        "kind": "extras"
+      },
+      {
+        "id": "author_5e9c1b9d3d28",
+        "label": "Prayer room",
+        "kind": "extras"
+      },
+      {
+        "id": "author_ebe536c81b31",
+        "label": "Женский гид",
+        "kind": "guide"
+      },
+      {
+        "id": "author_a0bac8943f73",
+        "label": "Мужской гид",
+        "kind": "guide"
+      },
+      {
+        "id": "author_84c5d5d8259b",
+        "label": "Безбарьерная среда",
+        "kind": "extras"
+      },
+      {
+        "id": "author_521caa2a1aa8",
+        "label": "Pet friendly",
+        "kind": "extras"
+      },
+      {
+        "id": "author_custom",
+        "label": "Другая услуга",
+        "kind": "extras"
+      }
+    ]
+  }
+]

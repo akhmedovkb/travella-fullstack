@@ -75,7 +75,7 @@ export default function ProviderServicesTourBuilder() {
     );
   }
 
-  const allowedTypes = ["guide", "transport", "agent"];
+  const allowedTypes = ["guide", "transport", "agent", "tour_agent", "hotel"];
   const isAllowed = allowedTypes.includes(profile.type);
 
   return (

@@ -1,3 +1,5 @@
+import AUTHOR_SUPPLIER_GROUPS from '../../../backend/config/authorTourSupplierCatalog.json';
+import {authorTourLabel} from '../utils/authorTourLabel';
 import React, { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { CarFront, CheckCircle2, Layers3, MapPin, Plus, RefreshCw, Search, Trash2, UserRound, WalletCards, X } from "lucide-react";
@@ -11,6 +13,8 @@ import {
   findServiceGroup,
 } from "../config/providerServiceCatalog";
 
+const authorCategories=new Set(AUTHOR_SUPPLIER_GROUPS.flatMap(g=>g.services.map(s=>s.id)));
+const authorLabels=Object.fromEntries(AUTHOR_SUPPLIER_GROUPS.flatMap(g=>g.services.map(s=>[s.id,s.label])));
 const transportCategory = (value) => TRANSPORT_CATEGORY_IDS.includes(value);
 const INTERCITY_CATEGORIES = new Set(["intercity_transfer", "border_transfer", "one_way_transfer"]);
 const LEGACY_GUIDE_WITH_TRANSPORT = "city_tour_guide_with_transport";
@@ -75,7 +79,7 @@ function validateRateVariants(variants, pricingMode, w) {
 }
 
 async function fetchJSON(path, init = {}) {
-  const base = import.meta.env.VITE_API_BASE_URL || "";
+  const base = import.meta.env.VITE_API_BASE_URL || window.location.origin;
   const token = typeof localStorage !== "undefined" ? localStorage.getItem("token") || "" : "";
   const response = await fetch(new URL(path, base).toString(), {
     ...init,
@@ -106,6 +110,7 @@ const blankForm = () => ({
   seats: "",
   vehicleModel: "",
   transportIncluded: false,
+  priceOnRequest:false,customName:"",
   pricingMode: "fixed",
   price: "",
   minimumHours: "2",
@@ -125,6 +130,7 @@ const blankForm = () => ({
 
 function pricingLabel(service, w) {
   const details = serviceDetails(service);
+  if(details.price_on_request)return w("price_on_request");
   const vat = Math.max(0, number(details.vat_percent));
   const suffix = vat > 0 ? ` · ${w("vat_short", { percent: vat })}` : "";
   if (details.pricing_mode === "hourly") return `${w("pricing_hourly_summary", { price: money(service.price), hours: details.minimum_hours || 1 })}${suffix}`;
@@ -165,7 +171,7 @@ function calculatedPreview(form, w) {
 }
 
 export default function ProviderServicesWorkspace({ providerId, providerType }) {
-  const { t } = useTranslation();
+  const { t,i18n } = useTranslation();
   const w = (key, options = {}) => t(`provider_services.workspace.${key}`, options);
   const f = (key, options = {}) => t(`provider_services_filters.${key}`, options);
   const pid = Number(providerId);
@@ -185,7 +191,7 @@ export default function ProviderServicesWorkspace({ providerId, providerType }) 
   const [formError, setFormError] = useState("");
 
   const fleet = useMemo(() => (Array.isArray(profile?.car_fleet) ? profile.car_fleet.filter((car) => car && car.is_active !== false) : []), [profile]);
-  const cities = useMemo(() => (Array.isArray(profile?.city_slugs) ? profile.city_slugs : []), [profile]);
+  const cities = useMemo(() => [...new Map([...(Array.isArray(profile?.city_slugs)?profile.city_slugs:[]),...(Array.isArray(profile?.location)?profile.location:[])].filter(Boolean).map(city=>[String(city).trim().toLowerCase().replace(/\s+/g,"-"),city])).values()], [profile]);
   const isTransport = transportCategory(form.category);
   const isGuideService = guideCategory(form.category);
   const usesVehicle = isTransport || (isGuideService && form.transportIncluded);
@@ -195,9 +201,9 @@ export default function ProviderServicesWorkspace({ providerId, providerType }) 
   const preview = calculatedPreview(form, w);
   const previewVat = preview.total * Math.max(0, number(form.vatPercent)) / 100;
   const previewTotal = preview.total + previewVat;
-  const serviceLabel = (category) => t(`provider_services.items.${category}`, { defaultValue: LABELS[category] || category || "Услуга" });
-  const groupLabel = (group) => t(`provider_services.groups.${group.id}`, { defaultValue: group.label });
-  const serviceTitle = (current) => INTERCITY_CATEGORIES.has(current.category)
+  const serviceLabel = (category) => authorLabels[category] ? (category==="author_custom"?w("custom_service"):authorTourLabel(authorLabels[category],i18n.language)) : t(`provider_services.items.${category}`, { defaultValue: LABELS[category] || category || "Услуга" });
+  const groupLabel = (group) => group.id.startsWith("author_values_")?w("author_services")+" · "+authorTourLabel(group.label,i18n.language):t(`provider_services.groups.${group.id}`, { defaultValue: group.label });
+  const serviceTitle = (current) => current.category==="author_custom"?current.customName:INTERCITY_CATEGORIES.has(current.category)
     ? `${serviceLabel(current.category)} · ${cityLabel(current.originCity) || t("provider_services.from", "Откуда")} → ${cityLabel(current.destinationCity) || t("provider_services.to", "Куда")}`
     : `${serviceLabel(current.category)}${current.citySlug ? ` · ${cityLabel(current.citySlug)}` : ""}`;
   const includesTransport = (service) => {
@@ -224,6 +230,7 @@ export default function ProviderServicesWorkspace({ providerId, providerType }) 
       String(includesTransport(service)),
       normalize(details.vehicle_model || service.vehicle_model),
       normalize(details.pricing_mode || "fixed"),
+      service.category==="author_custom"?normalize(details.author_value_name):"",
     ].join("\u001f");
   };
   const formDuplicateKey = (current) => duplicateKey({
@@ -233,10 +240,11 @@ export default function ProviderServicesWorkspace({ providerId, providerType }) 
   });
 
   const categoryGroups = useMemo(() => {
-    if (providerType === "transport") return TRANSPORT_SERVICE_GROUPS;
-    if (providerType === "guide") return [...GUIDE_SERVICE_GROUPS, ...TRANSPORT_SERVICE_GROUPS];
-    return [...GUIDE_SERVICE_GROUPS, ...TRANSPORT_SERVICE_GROUPS];
-  }, [providerType]);
+    const extras=AUTHOR_SUPPLIER_GROUPS.map(g=>({...g,services:g.services.filter(s=>providerType==='transport'?s.kind==='transport':providerType==='hotel'?['hotel','meals'].includes(s.kind):true)})).filter(g=>g.services.length);
+    if(providerType==='transport')return [...TRANSPORT_SERVICE_GROUPS,...extras];
+    if(providerType==='hotel')return extras;
+    return [...GUIDE_SERVICE_GROUPS,...TRANSPORT_SERVICE_GROUPS,...extras];
+  },[providerType]);
   const activeCategoryGroup = categoryGroups.find((group) => group.id === form.catalogGroup)
     || catalogGroup(form.category, categoryGroups);
   const stepOneComplete = Boolean(form.category);
@@ -245,9 +253,9 @@ export default function ProviderServicesWorkspace({ providerId, providerType }) 
     : Boolean(form.citySlug);
   const vehicleComplete = !usesVehicle || Boolean(String(form.vehicleModel || "").trim());
   const stepTwoComplete = stepOneComplete && locationComplete && vehicleComplete;
-  const stepThreeComplete = stepTwoComplete && (form.pricingMode === "packages"
+  const stepThreeComplete = stepTwoComplete && (form.priceOnRequest || (form.pricingMode === "packages"
     ? number(form.halfDayPrice) > 0 && number(form.fullDayPrice) > 0
-    : number(form.price) > 0);
+    : number(form.price) > 0));
 
   async function load() {
     if (!pid) return;
@@ -268,7 +276,7 @@ export default function ProviderServicesWorkspace({ providerId, providerType }) 
 
   useEffect(() => { setFormError(""); }, [form]);
 
-  const setField = (key, value) => setForm((current) => ({ ...current, [key]: value }));
+  const setField = (key, value) => setForm((current) => ({ ...current, [key]: value, ...(key === "category" ? {priceOnRequest:false} : {}) }));
   const applyVehicle = (value) => {
     const car = fleet.find((item, index) => String(item.id ?? index) === value);
     if (!car) return;
@@ -277,14 +285,15 @@ export default function ProviderServicesWorkspace({ providerId, providerType }) 
 
   function validate(current) {
     if (!current.category) return w("validation_category");
+    if(current.category==="author_custom"&&!current.customName.trim())return w("custom_name_required");
     if (!cities.length) return w("validation_profile_cities");
     if (INTERCITY_CATEGORIES.has(current.category)) {
       if (!current.originCity || !current.destinationCity) return w("validation_route");
       if (String(current.originCity).trim().toLowerCase() === String(current.destinationCity).trim().toLowerCase()) return w("validation_different_cities");
     } else if (!current.citySlug) return w("validation_city");
     if ((transportCategory(current.category) || (guideCategory(current.category) && current.transportIncluded)) && !String(current.vehicleModel || "").trim()) return w("validation_vehicle");
-    if (current.pricingMode === "packages" && (number(current.halfDayPrice) <= 0 || number(current.fullDayPrice) <= 0)) return w("validation_package_prices");
-    if (current.pricingMode !== "packages" && number(current.price) <= 0) return current.pricingMode === "hourly" ? w("validation_hourly_price") : w("validation_price");
+    if (!(authorCategories.has(current.category)&&current.priceOnRequest) && current.pricingMode === "packages" && (number(current.halfDayPrice) <= 0 || number(current.fullDayPrice) <= 0)) return w("validation_package_prices");
+    if (!(authorCategories.has(current.category)&&current.priceOnRequest) && current.pricingMode !== "packages" && number(current.price) <= 0) return current.pricingMode === "hourly" ? w("validation_hourly_price") : w("validation_price");
     const variantsError = validateRateVariants(current.rateVariants, current.pricingMode, w);
     if (variantsError) return variantsError;
     const holidayDates = String(current.holidayDates || "").split(/[,;\s]+/).filter(Boolean);
@@ -303,7 +312,8 @@ export default function ProviderServicesWorkspace({ providerId, providerType }) 
     ...(transportCategory(current.category) || (guideCategory(current.category) && current.transportIncluded)
       ? { seats: Math.max(1, number(current.seats) || 1), vehicle_model: String(current.vehicleModel || "" ).trim(), max_guests: null, transport_included: Boolean(guideCategory(current.category) && current.transportIncluded) }
       : { seats: null, vehicle_model: null, max_guests: number(current.seats) > 0 ? number(current.seats) : null, transport_included: false }),
-    pricing_mode: current.pricingMode,
+    author_value_name:current.category==="author_custom"?current.customName.trim():null,price_on_request:authorCategories.has(current.category)&&!!(authorCategories.has(current.category)&&current.priceOnRequest),
+    pricing_mode: (authorCategories.has(current.category)&&current.priceOnRequest)?"fixed":current.pricingMode,
     vat_percent: Math.min(100, Math.max(0, number(current.vatPercent))),
     minimum_hours: Math.max(1, number(current.minimumHours) || 1),
     ...(current.pricingMode === "packages" ? {
@@ -320,7 +330,7 @@ export default function ProviderServicesWorkspace({ providerId, providerType }) 
       holiday_percent: number(current.holidaySurchargePercent),
       holiday_dates: String(current.holidayDates || "").split(/[,;\s]+/).map((date) => date.trim()).filter(Boolean),
     },
-    rate_variants: (current.rateVariants || []).map((variant) => ({
+    rate_variants: ((authorCategories.has(current.category)&&current.priceOnRequest)?[]:current.rateVariants || []).map((variant) => ({
       id: variant.id,
       resident_type: variant.audience || "all",
       valid_from: variant.validFrom || null,
@@ -351,7 +361,7 @@ export default function ProviderServicesWorkspace({ providerId, providerType }) 
         body: JSON.stringify({
           category: form.category === LEGACY_GUIDE_WITH_TRANSPORT ? "city_tour_guide" : form.category,
           title: serviceTitle(form),
-          price: form.pricingMode === "packages" ? number(form.halfDayPrice) : number(form.price),
+          price: (authorCategories.has(form.category)&&form.priceOnRequest)?0:form.pricingMode === "packages" ? number(form.halfDayPrice) : number(form.price),
           currency: "UZS",
           details: detailsFrom(form),
         }),
@@ -404,6 +414,7 @@ export default function ProviderServicesWorkspace({ providerId, providerType }) 
       vehicleModel: firstStored(details.vehicle_model, details.vehicleModel, row.vehicle_model, row.vehicleModel),
       transportIncluded: includesTransport(row),
       pricingMode: firstStored(details.pricing_mode, details.pricingMode, "fixed"),
+      priceOnRequest:!!details.price_on_request,customName:details.author_value_name||"",
       price: row.price || "",
       minimumHours: firstStored(details.minimum_hours, details.minimumHours, "2"),
       halfDayHours: firstStored(details.half_day_hours, details.halfDayHours, "4"),
@@ -453,7 +464,7 @@ export default function ProviderServicesWorkspace({ providerId, providerType }) 
         title: INTERCITY_CATEGORIES.has(draft.category)
           ? `${serviceLabel(draft.category)} · ${draft.originCity} → ${draft.destinationCity}`
           : `${serviceLabel(draft.category)} · ${draft.citySlug}`,
-        price: draft.pricingMode === "packages" ? number(draft.halfDayPrice) : number(draft.price),
+        price: (authorCategories.has(draft.category)&&draft.priceOnRequest)?0:draft.pricingMode === "packages" ? number(draft.halfDayPrice) : number(draft.price),
         details: detailsFrom(draft, serviceDetails(row)),
         vehicle_model: (transportCategory(draft.category) || (guideCategory(draft.category) && draft.transportIncluded)) ? String(draft.vehicleModel || "").trim() : null,
       });
@@ -530,6 +541,7 @@ export default function ProviderServicesWorkspace({ providerId, providerType }) 
           <div className="flex items-center gap-2 text-xs font-semibold text-slate-500"><CheckCircle2 size={16} className="text-emerald-600" />{w("publishes_immediately")}</div>
         </div>
 
+        <p className="mb-4 rounded-lg bg-orange-50 p-3 text-sm text-slate-700">{w("author_matching_hint")}</p>
         {!cities.length && <div className="mb-5 rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">{w("add_profile_locations")}</div>}
         <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_320px]">
           <div className="overflow-hidden rounded-lg border border-slate-200 bg-white">
@@ -540,6 +552,7 @@ export default function ProviderServicesWorkspace({ providerId, providerType }) 
               </div>
             </FormStep>
 
+            {form.category==="author_custom"&&<div className="px-5"><label className="block text-sm font-semibold">{w("custom_service")}<input className="mt-1 w-full rounded-lg border p-3" value={form.customName} onChange={e=>setField("customName",e.target.value)}/></label></div>}
             <FormStep icon={MapPin} number="2" title={isIntercity ? w("specify_route") : w("choose_location")} description={w("profile_cities_only")} stepLabel={w("step")} disabled={!stepOneComplete} status={stepTwoComplete ? "complete" : stepOneComplete ? "current" : "pending"} statusLabels={{ complete: w("step_complete"), current: w("step_current"), pending: w("step_pending") }}>
               <div className={`grid gap-4 ${isIntercity ? "md:grid-cols-2" : "md:max-w-md"}`}>
                 {isIntercity ? <>
@@ -565,6 +578,7 @@ export default function ProviderServicesWorkspace({ providerId, providerType }) 
             </FormStep>
 
             <FormStep icon={WalletCards} number="3" title={w("specify_price")} description={w("duration_calculation")} stepLabel={w("step")} disabled={!stepTwoComplete} status={stepThreeComplete ? "complete" : stepTwoComplete ? "current" : "pending"} statusLabels={{ complete: w("step_complete"), current: w("step_current"), pending: w("step_pending") }}>
+              {authorCategories.has(form.category)&&<label className="mb-4 flex items-center gap-2 text-sm font-semibold"><input type="checkbox" checked={form.priceOnRequest} onChange={e=>setForm(c=>({...c,priceOnRequest:e.target.checked,pricingMode:"fixed",rateVariants:[]}))}/>{w("price_on_request")}</label>}
               <div className="mb-4 inline-flex max-w-full flex-wrap rounded-md border border-slate-300 bg-slate-50 p-1" role="group" aria-label={w("rate_type")}>
                 {[['fixed',w('per_service')],['hourly',w('per_hour')],['packages',w('packages')]].map(([key,label]) => <button key={key} type="button" onClick={() => setField("pricingMode", key)} className={`h-9 rounded px-4 text-sm font-semibold ${form.pricingMode === key ? 'bg-slate-950 text-white' : 'text-slate-600 hover:bg-white'}`}>{label}</button>)}
               </div>
@@ -579,7 +593,7 @@ export default function ProviderServicesWorkspace({ providerId, providerType }) 
 
           <aside className="overflow-hidden rounded-lg bg-slate-950 text-white xl:sticky xl:top-20 xl:z-10 xl:self-start">
             <div className="border-b border-white/10 px-5 py-4"><div className="text-xs font-bold uppercase text-orange-400">{w("preview")}</div><div className="mt-1 text-xs text-slate-400">{w("preview_hint")}</div></div>
-            <div className="px-5 py-5"><div className="text-lg font-bold leading-snug">{serviceTitle(form)}</div><div className="mt-4 flex items-center gap-2 text-sm text-slate-300"><MapPin size={16} />{isIntercity ? `${cityLabel(form.originCity) || w("from")} → ${cityLabel(form.destinationCity) || w("to")}` : cityLabel(form.citySlug) || w("location_not_selected")}</div><div className="mt-6 border-t border-white/10 pt-4"><div className="text-xs uppercase text-slate-400">{w("example_calculation")}</div><div className="mt-1 text-sm text-slate-300">{preview.duration} · {preview.rule}</div>{number(form.vatPercent) > 0 && <div className="mt-3 space-y-1 text-xs text-slate-300"><div className="flex justify-between gap-3"><span>{w("price_without_vat")}</span><span>{money(preview.total)} UZS</span></div><div className="flex justify-between gap-3"><span>{w("vat_short", { percent: number(form.vatPercent) })}</span><span>{money(previewVat)} UZS</span></div></div>}<div className="mt-2 text-2xl font-bold">{money(previewTotal)} <span className="text-base font-semibold text-slate-300">UZS</span></div>{number(form.vatPercent) > 0 && <div className="mt-1 text-xs text-emerald-300">{w("price_with_vat")}</div>}</div></div>
+            <div className="px-5 py-5"><div className="text-lg font-bold leading-snug">{serviceTitle(form)}</div><div className="mt-4 flex items-center gap-2 text-sm text-slate-300"><MapPin size={16} />{isIntercity ? `${cityLabel(form.originCity) || w("from")} → ${cityLabel(form.destinationCity) || w("to")}` : cityLabel(form.citySlug) || w("location_not_selected")}</div><div className="mt-6 border-t border-white/10 pt-4"><div className="text-xs uppercase text-slate-400">{w("example_calculation")}</div><div className="mt-1 text-sm text-slate-300">{preview.duration} · {preview.rule}</div>{number(form.vatPercent) > 0 && <div className="mt-3 space-y-1 text-xs text-slate-300"><div className="flex justify-between gap-3"><span>{w("price_without_vat")}</span><span>{money(preview.total)} UZS</span></div><div className="flex justify-between gap-3"><span>{w("vat_short", { percent: number(form.vatPercent) })}</span><span>{money(previewVat)} UZS</span></div></div>}<div className="mt-2 text-2xl font-bold">{(authorCategories.has(form.category)&&form.priceOnRequest)?w("price_on_request"):money(previewTotal)} <span className="text-base font-semibold text-slate-300">{(authorCategories.has(form.category)&&form.priceOnRequest)?"":"UZS"}</span></div>{number(form.vatPercent) > 0 && <div className="mt-1 text-xs text-emerald-300">{w("price_with_vat")}</div>}</div></div>
             <div className="px-5 pb-5">{formError && <div role="alert" className="mb-3 border-l-2 border-amber-400 bg-white/5 px-3 py-2 text-sm font-semibold text-amber-200">{formError}</div>}<button type="button" onClick={addService} disabled={saving || !cities.length || !stepThreeComplete} className="flex h-12 w-full items-center justify-center gap-2 rounded-md bg-orange-600 px-5 font-bold text-white hover:bg-orange-500 disabled:cursor-not-allowed disabled:opacity-50"><Plus size={19} />{saving ? w("saving") : stepThreeComplete ? w("add_rate") : w("complete_steps")}</button><p className="mt-2 text-center text-xs text-slate-400">{stepThreeComplete ? w("ready_to_publish") : w("complete_steps_hint")}</p></div>
           </aside>
         </div>
@@ -659,7 +673,7 @@ export default function ProviderServicesWorkspace({ providerId, providerType }) 
                       <select
                         value={draft.category}
                         disabled={!draftCategoryGroup}
-                        onChange={(event) => setDraft({ ...draft, category: event.target.value })}
+                        onChange={(event) => setDraft({ ...draft, category: event.target.value, priceOnRequest:false })}
                         className="mt-1 h-10 w-full rounded border border-slate-300 bg-white px-3 text-sm font-normal disabled:bg-slate-100"
                       >
                         <option value="">{w("choose_service_option")}</option>
@@ -697,6 +711,8 @@ export default function ProviderServicesWorkspace({ providerId, providerType }) 
 
                   <div className="mt-5 border-t border-slate-200 pt-4">
                     <h4 className="mb-3 font-bold text-slate-950">{w("rate")}</h4>
+                    {authorCategories.has(draft.category)&&<label className="mb-3 flex items-center gap-2 text-sm"><input type="checkbox" checked={draft.priceOnRequest} onChange={e=>setDraft({...draft,priceOnRequest:e.target.checked,pricingMode:"fixed",rateVariants:[]})}/>{w("price_on_request")}</label>}
+                    {draft.category==="author_custom"&&<label className="mb-3 block text-sm">{w("custom_service")}<input className="mt-1 w-full rounded border p-2" value={draft.customName} onChange={e=>setDraft({...draft,customName:e.target.value})}/></label>}
                     <div className="grid gap-3 md:grid-cols-3">
                       <label className="text-xs font-semibold text-slate-600">{w("rate_type")}
                         <select value={draft.pricingMode} onChange={(event) => setDraft({ ...draft, pricingMode: event.target.value })} className="mt-1 h-10 w-full rounded border border-slate-300 bg-white px-3 text-sm font-normal">

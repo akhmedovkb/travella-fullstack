@@ -246,5 +246,7 @@
   "Save your changes first.": "Avval oʻzgarishlarni saqlang.",
   "Card prepared. Open Marketplace services to review and submit for moderation.": "Kartochka tayyor. Tekshirish va moderatsiyaga yuborish uchun Marketplace xizmatlarini oching.",
   "Prepare Marketplace card": "Marketplace kartochkasini tayyorlash",
-  "The card is saved as a draft. Submit through existing moderation. Approved tours appear in Marketplace.": "Kartochka qoralama sifatida saqlandi. Moderatsiyaga yuboring. Tasdiqlangan turlar Marketplaceʼda koʻrinadi."
+  "The card is saved as a draft. Submit through existing moderation. Approved tours appear in Marketplace.": "Kartochka qoralama sifatida saqlandi. Moderatsiyaga yuboring. Tasdiqlangan turlar Marketplaceʼda koʻrinadi.",
+  "Matching requires profile coverage and active Tour Builder services. A shared supplier must match every selected item.": "Profil hududlari va faol Tour Builder xizmatlari mos boʻlishi kerak. Umumiy hamkor barcha tanlangan xizmatlarga mos boʻlishi lozim.",
+  "No suppliers declare matching services and geographic coverage.": "Mos xizmatlar va hududlarni koʻrsatgan hamkorlar topilmadi."
 }

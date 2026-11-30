@@ -1,3 +1,4 @@
+const {validateAuthorServiceProfile}=require('../utils/authorTourSupplierMatching');
 // backend/controllers/providerController.js
 
 const bcrypt = require("bcryptjs");
@@ -645,6 +646,7 @@ function providerServiceIdentity(service = {}) {
     destination: normalize(details.destination_city),
     vehicle: normalize(details.vehicle_model || service.vehicle_model),
     pricingMode: normalize(details.pricing_mode || "fixed"),
+    customName: service.category === "author_custom" ? normalize(details.author_value_name) : "",
   };
 }
 
@@ -661,6 +663,7 @@ async function findProviderServiceDuplicate(providerId, service, excludeId = nul
         AND LOWER(TRIM(COALESCE(details->>'vehicle_model', vehicle_model, ''))) = $6
         AND LOWER(TRIM(COALESCE(details->>'pricing_mode', 'fixed'))) = $7
         AND ($8::bigint IS NULL OR id <> $8::bigint)
+        AND LOWER(TRIM(CASE WHEN category='author_custom' THEN COALESCE(details->>'author_value_name','') ELSE '' END)) = $9
       LIMIT 1`,
     [
       providerId,
@@ -671,6 +674,7 @@ async function findProviderServiceDuplicate(providerId, service, excludeId = nul
       identity.vehicle,
       identity.pricingMode,
       excludeId,
+      identity.customName,
     ]
   );
   return result.rows[0]?.id || null;
@@ -2165,6 +2169,7 @@ const createProviderService = async (req, res) => {
       return sendInvalidProviderServiceCategory(res, providerType, category);
     }
 
+    if(category.startsWith('author_')){const profile=(await pool.query('SELECT location,city_slugs FROM providers WHERE id=$1',[providerId])).rows[0]||{};const error=validateAuthorServiceProfile(profile,category,details);if(error)return res.status(400).json({code:'invalid_service_region',message:error});}
     const rateVariantError = require("../utils/providerServicePricing").validateRateVariants(details);
     if (rateVariantError) {
       return res.status(400).json({ code: rateVariantError, message: "Некорректные условия цены" });
@@ -2234,6 +2239,7 @@ const patchProviderService = async (req, res) => {
     if (rateVariantError) {
       return res.status(400).json({ code: rateVariantError, message: "Некорректные условия цены" });
     }
+    if(effectiveCategory.startsWith('author_')){const profile=(await pool.query('SELECT location,city_slugs FROM providers WHERE id=$1',[providerId])).rows[0]||{};const error=validateAuthorServiceProfile(profile,effectiveCategory,nextDetails);if(error)return res.status(400).json({code:'invalid_service_region',message:error});}
     const nextVehicle = isTransportCategory(effectiveCategory)
       ? String(req.body.vehicle_model || nextDetails.vehicle_model || current.vehicle_model || "").trim() || null
       : null;
@@ -2335,6 +2341,7 @@ const bulkCreateProviderServices = async (req, res) => {
       if (!isProviderServiceCategoryAllowed(providerType, p.category)) {
         return sendInvalidProviderServiceCategory(res, providerType, p.category);
       }
+      if(p.category.startsWith('author_')){const profile=(await pool.query('SELECT location,city_slugs FROM providers WHERE id=$1',[providerId])).rows[0]||{};const error=validateAuthorServiceProfile(profile,p.category,p.details);if(error)return res.status(400).json({code:'invalid_service_region',message:error});}
       const identity = providerServiceIdentity(p);
       const identityKey = Object.values(identity).join("\u001f");
       if (batchIdentities.has(identityKey)) return sendDuplicateProviderService(res, null);

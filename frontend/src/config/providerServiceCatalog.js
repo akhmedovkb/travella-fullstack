@@ -1,3 +1,4 @@
+import AUTHOR_SUPPLIER_GROUPS from '../../../backend/config/authorTourSupplierCatalog.json';
 export const GUIDE_SERVICE_GROUPS = [
   {
     id: "guide_tours",
@@ -101,7 +102,7 @@ export const HOTEL_SERVICE_GROUPS = [
 export const GUIDE_CATEGORY_IDS = GUIDE_SERVICE_GROUPS.flatMap((group) => group.services.map((service) => service.id));
 export const TRANSPORT_CATEGORY_IDS = TRANSPORT_SERVICE_GROUPS.flatMap((group) => group.services.map((service) => service.id));
 export const PROVIDER_SERVICE_LABELS = Object.fromEntries(
-  [...GUIDE_SERVICE_GROUPS, ...TRANSPORT_SERVICE_GROUPS, ...HOTEL_SERVICE_GROUPS]
+  [...GUIDE_SERVICE_GROUPS, ...TRANSPORT_SERVICE_GROUPS, ...HOTEL_SERVICE_GROUPS,...AUTHOR_SUPPLIER_GROUPS]
     .flatMap((group) => group.services)
     .map((service) => [service.id, service.label])
 );

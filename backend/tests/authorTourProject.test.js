@@ -44,6 +44,8 @@ test('collaborative project lifecycle, role isolation, moderation and snapshot i
   await db.exec(`CREATE TABLE providers(id BIGINT PRIMARY KEY,name TEXT,type TEXT);
     INSERT INTO providers VALUES(1,'Travella','agent'),(2,'Guide Delhi','guide'),(3,'Transport Delhi','transport'),(4,'Other Agency','agent');
     CREATE TABLE services(id BIGSERIAL PRIMARY KEY,provider_id BIGINT,title TEXT,description TEXT,price NUMERIC,category TEXT,images JSONB,availability JSONB,details JSONB,status TEXT,moderation_status TEXT,submitted_at TIMESTAMPTZ,updated_at TIMESTAMPTZ,deleted_at TIMESTAMPTZ);`);
+  await db.exec(`ALTER TABLE providers ADD COLUMN location TEXT[] DEFAULT ARRAY['Delhi','Agra']; ALTER TABLE providers ADD COLUMN city_slugs TEXT[] DEFAULT ARRAY['delhi','agra']; CREATE TABLE provider_services(id BIGSERIAL PRIMARY KEY,provider_id BIGINT,category TEXT,is_active BOOLEAN DEFAULT TRUE,details JSONB);`);
+  for(const supplier of [2,3])for(const city of ['delhi','agra'])for(const service of require('../utils/providerServiceCatalog').AUTHOR_SUPPLIER_SERVICES)await db.query('INSERT INTO provider_services(provider_id,category,details) VALUES($1,$2,$3)',[supplier,service.id,JSON.stringify({city_slug:city})]);
   const pool={query:async(sql,params)=>{
     if(!params && sql.includes('CREATE TABLE')){await db.exec(sql);return {rows:[],rowCount:0};}
     const r=await db.query(sql,params);return {...r,rowCount:r.rows.length || r.affectedRows || 0};

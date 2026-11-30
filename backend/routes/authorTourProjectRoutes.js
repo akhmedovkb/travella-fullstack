@@ -1,3 +1,4 @@
+const {requirementFor,supplierMatches,loadSuppliers,searchSuppliers}=require('../utils/authorTourSupplierMatching');
 const {recordContent}=require('../utils/authorTourContentHistory');
 const {validKey:validContentKey}=require('../ai/authorTourTranslation');
 const {createAuthorTourTranslator}=require('../ai/authorTourTranslation');
@@ -34,6 +35,14 @@ function createAuthorTourRouter({pool, authenticate, translate=createAuthorTourT
   const packageQuote=rows=>rows.find(r=>r.component_key==='__supplier_package_net__'||r.request_context?.kind==='package')||((rows.filter(r=>r.cost_included!==false).length===1&&rows.find(r=>r.cost_included!==false)?.entered_by_owner)?rows.find(r=>r.cost_included!==false):null);
 
   router.post('/translate',run(async(req,res)=>{res.json(await translate(req.body,req.user.id));}));
+  router.post('/supplier-matches',run(async(req,res)=>{
+    const project=normalizeProject({...req.body.project,title:req.body.project?.title||'Авторский тур',images:[]}),details=req.body.card_details||{},keys=req.body.keys;
+    if(!Array.isArray(keys)||!keys.length||keys.length>80)return res.json([]);
+    const plan=buildRequestPlan(project,details),items=keys.map(key=>plan.find(item=>item.key===key));if(items.some(x=>!x))fail('Invalid tour service');
+    const requirements=items.map(item=>requirementFor(item,project,details));
+    if(req.body.provider_id){const candidate=(await loadSuppliers(pool,[Number(req.body.provider_id)])).find(x=>Number(x.id)!==Number(req.user.id));return res.json(candidate&&requirements.every(r=>supplierMatches(candidate,r))?[{id:candidate.id,name:candidate.name,type:candidate.type}]:[]);}
+    res.json(await searchSuppliers(pool,req.user.id,req.body.q,requirements));
+  }));
   router.post('/request-plan',run(async(req,res)=>{
     const p=normalizeProject({...req.body.project,title:req.body.project?.title||'Авторский тур',images:[]});
     res.json(buildRequestPlan(p,req.body.card_details||{}));
@@ -61,8 +70,8 @@ function createAuthorTourRouter({pool, authenticate, translate=createAuthorTourT
         const s=(await db.query("SELECT id FROM services WHERE id=$1 AND provider_id=$2 AND category='author_tour' AND deleted_at IS NULL FOR UPDATE",[serviceId,req.user.id])).rows[0];if(!s){const e=Error('Tour not found');e.status=404;throw e;}
         const linked=(await db.query('SELECT id FROM author_tour_projects WHERE marketplace_service_id=$1 AND owner_provider_id=$2',[serviceId,req.user.id])).rows[0];if(linked&&linked.id!==id)fail('У этой карточки уже есть другой расчёт');
       }
-      const suppliers=await db.query('SELECT id FROM providers WHERE id=ANY($1::bigint[])',[[...new Set(checked.map(x=>x.supplier))]]);
-      if(suppliers.rows.length!==new Set(checked.map(x=>x.supplier)).size)fail('Поставщик не найден');
+      const suppliers=await loadSuppliers(db,[...new Set(checked.map(x=>x.supplier))]);
+      for(const assignment of checked){const supplier=suppliers.find(x=>Number(x.id)===assignment.supplier);if(!supplier||!supplierMatches(supplier,requirementFor(assignment.item,p,req.body.card_details||{})))fail('Поставщик не заявил нужные услуги или географию работы. Обновите подбор поставщиков.');}
       const before=current?await rowsFor(db,id):[];
       if(current&&p.days.length<current.days.length&&before.some(r=>r.day_number>p.days.length))fail('Сначала удалите запросы для удаляемых дней программы');
       const context=sourceContext(req.body.card_details||{});
@@ -258,9 +267,9 @@ function createAuthorTourRouter({pool, authenticate, translate=createAuthorTourT
     res.json(r.rows.map(supplierView));
   }));
   router.get('/suppliers',run(async(req,res)=>{
-    const q=line(req.query.q,100);if(q.length<2)return res.json([]);
-    const preferred={hotel:['hotel','agent'],transport:['transport','agent'],guide:['guide','agent'],meals:['restaurant','agent']}[req.query.kind]||['agent'];
-    const r=await pool.query(`SELECT id,name,type FROM providers WHERE id<>$1 AND name ILIKE $2 ORDER BY CASE WHEN lower(type::text)=ANY($3::text[]) THEN 0 ELSE 1 END,name LIMIT 20`,[req.user.id,`%${q}%`,preferred]);res.json(r.rows);
+    const city=line(req.query.city,120),kind=line(req.query.kind,30);if(!city||!kind)return res.json([]);
+    const request=requirementFor({kind,city,context:{kind,city,selected_values:req.query.value?[line(req.query.value,180)]:[]}}, {country:line(req.query.country,100)});
+    res.json(await searchSuppliers(pool,req.user.id,req.query.q,[request]));
   }));
   router.get('/',run(async(req,res)=>{
     const r=await pool.query(`SELECT id,title,country,currency,pax,revision,published_revision,marketplace_service_id,updated_at FROM author_tour_projects WHERE owner_provider_id=$1 ORDER BY updated_at DESC`,[req.user.id]);res.json(r.rows);
@@ -306,7 +315,7 @@ function createAuthorTourRouter({pool, authenticate, translate=createAuthorTourT
       if(!Number.isSafeInteger(supplier)||supplier<=0)fail('Valid supplier ID is required');
       if(!key||!title||!Number.isInteger(day)||day<1||day>p.days.length||!['day','evening'].includes(b.period))fail('Service, itinerary day and period are required');
       if(supplier===Number(req.user.id))fail('Use own costs for organiser services');
-      const exists=await db.query('SELECT id FROM providers WHERE id=$1',[supplier]);if(!exists.rowCount)fail('Supplier not found');
+      const suppliers=await loadSuppliers(db,[supplier]);const kind=require('../utils/authorTourRequestPlan').kindOf(key+' '+title);const requirement=requirementFor({kind,city:p.days[day-1].city,context:{kind,city:p.days[day-1].city,selected_values:[]}},p);if(!suppliers[0]||!supplierMatches(suppliers[0],requirement))fail('Поставщик не заявил нужные услуги или географию работы');
       const r=await db.query(`INSERT INTO author_tour_requests(id,project_id,supplier_provider_id,component_key,title,brief,day_number,period) VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING *`,[randomUUID(),p.id,supplier,key,title,line(b.brief,5000),day,b.period]);
       await bump(db,p.id);return r.rows[0];
     });res.status(201).json(result);
