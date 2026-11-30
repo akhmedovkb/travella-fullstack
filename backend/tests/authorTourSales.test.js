@@ -26,6 +26,23 @@ test('full HTTP tour sale: manual NET and margin, approved departure, inventory,
  async function rpc(method,params,unauth=false){return (await fetch(base+'/merchant',{method:'POST',headers:{'Content-Type':'application/json',authorization:unauth?'Basic invalid':`Basic ${Buffer.from('test:test-key').toString('base64')}`},body:JSON.stringify({jsonrpc:'2.0',id:1,method,params})})).json();}
  try{
   await call(null,'/sales/departures','GET',undefined,401);
+  const quickId=randomUUID(),quickProject={title:'Quick NET calculation',country:'India',currency:'USD',pax:50,days:[{city:'Delhi',daytime:'Gardens and sightseeing',evening:'Dinner'}],images:[],own_cost:0,reserve_cost:0,markup_type:'percent',markup_value:10};
+  const quickBody={project_id:quickId,revision:0,project:quickProject,supplier_quote:{net_price:1200,price_basis:'person',confirmed:false}};
+  let quick=await call(1,'/projects/calculation','POST',quickBody);
+  assert.equal(quick.calculation.per_person,1320);assert.equal(quick.calculation.gross,66000);assert.equal(quick.calculation.ready,false);
+  assert.equal((await db.query('SELECT published_revision FROM author_tour_projects WHERE id=$1',[quickId])).rows[0].published_revision,null,'A draft quote cannot open sales');
+  let quickCard=(await db.query('SELECT * FROM services WHERE id=$1',[quick.service_id])).rows[0];
+  assert.equal(quickCard.status,'draft');assert.equal(quickCard.details.netPrice,1320);assert.equal(quickCard.details.markup_value,undefined);
+  await call(2,'/projects/calculation','POST',{...quickBody,service_id:quick.service_id,revision:quick.revision},404);
+  const groupBody={...quickBody,service_id:quick.service_id,revision:quick.revision,supplier_quote:{net_price:1200,price_basis:'group',confirmed:false}};
+  quick=await call(1,'/projects/calculation','POST',groupBody);
+  assert.equal(quick.calculation.gross,1320);assert.equal(quick.calculation.per_person,26.4);
+  assert.equal(Number((await db.query('SELECT COUNT(*) AS n FROM author_tour_requests WHERE project_id=$1',[quickId])).rows[0].n),1,'Editing NET must update the same quote');
+  await call(1,'/projects/calculation','POST',groupBody,409);
+  await call(1,'/projects/calculation','POST',{...groupBody,revision:quick.revision,supplier_quote:{net_price:1200,price_basis:'group',confirmed:true}},400);
+  quick=await call(1,'/projects/calculation','POST',{...groupBody,revision:quick.revision,project:{...quickProject,images:['https://example.com/taj.jpg']},supplier_quote:{net_price:1200,price_basis:'group',supplier_name:'India DMC',terms:'Supplier email confirms all dates and cancellation conditions.',valid_until:'2099-01-01',confirmed:true}});
+  assert.equal(quick.calculation.ready,true);assert.equal(Number((await db.query('SELECT publication_snapshot FROM author_tour_projects WHERE id=$1',[quickId])).rows[0].publication_snapshot.price),26.4);
+  await call(1,`/sales/projects/${quickId}/departures`,'POST',{revision:quick.revision,start_date:'2098-02-11',sales_until:'2098-02-01',capacity:14,uzs_rate:13000,terms:'Confirmed departure with cancellation conditions.',bank_details:'TEST BANK ACCOUNT',confirmed:true},400);
   const p=await call(1,'/projects','POST',{title:'India Valentine',country:'India',currency:'USD',pax:14,days:[{city:'Delhi',daytime:'Humayun tomb',evening:'Bollywood dinner'}],images:['https://example.com/taj.jpg'],markup_type:'percent',markup_value:20},201);
   const source=(await db.query("INSERT INTO services(provider_id,title,category,details,status,moderation_status) VALUES(1,'Second India tour','author_tour',$1::jsonb,'draft','draft') RETURNING id",[JSON.stringify({hotel:'Keep this hotel',proofImages:['https://example.com/proof.jpg']})])).rows[0];
   await call(2,`/projects/for-service/${source.id}`,'POST',{...p},404);

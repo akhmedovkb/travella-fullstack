@@ -2,7 +2,7 @@ const express = require('express');
 const {randomUUID} = require('crypto');
 const fs = require('fs');
 const path = require('path');
-const {normalizeProject,normalizeQuote,calculateProject,supplierView,line,fail,isoDate} = require('../utils/authorTourProject');
+const {normalizeProject,normalizeQuote,calculateProject,supplierView,line,fail,isoDate,money} = require('../utils/authorTourProject');
 
 function createAuthorTourRouter({pool, authenticate}) {
   const router=express.Router();
@@ -28,6 +28,81 @@ function createAuthorTourRouter({pool, authenticate}) {
   const rowsFor = async(db,id)=>(await db.query(`SELECT r.*,COALESCE(r.external_supplier_name,p.name) AS supplier_name FROM author_tour_requests r JOIN providers p ON p.id=r.supplier_provider_id WHERE project_id=$1 ORDER BY day_number,period,component_key,created_at`,[id])).rows;
   const bump = (db,id)=>db.query('UPDATE author_tour_projects SET revision=revision+1,updated_at=NOW() WHERE id=$1',[id]);
 
+  async function writeMarketplaceDraft(db,p,requests,calc,ownerId,cardDetails={}) {
+      // Snapshot is immutable until organiser explicitly prepares a new draft. Never expose component costs.
+      const validity=requests.filter(r=>r.selected&&r.valid_until).map(r=>isoDate(r.valid_until)).sort()[0]||null;
+      const snapshot=calc.ready&&p.images.length?{title:p.title,country:p.country,currency:p.currency,pax:p.pax,days:p.days,images:p.images,included:p.included,excluded:p.excluded,price:calc.per_person,price_basis:'person',valid_until:validity}:null;
+      const program=p.days.map((d,i)=>`Day ${i+1}: ${d.city}\nDaytime: ${d.daytime}\nEvening: ${d.evening}`).join('\n\n');
+      const oldDetails=p.marketplace_service_id?(await db.query('SELECT details FROM services WHERE id=$1 AND provider_id=$2',[p.marketplace_service_id,ownerId])).rows[0]?.details:{};
+      const details={...oldDetails,...(cardDetails&&typeof cardDetails==='object'?cardDetails:{}),authorProjectId:p.id,authorProjectRevision:p.revision,program,programDaysText:program,programDays:p.days.map((d,i)=>({day:i+1,location:d.city,items:[d.daytime,d.evening].filter(Boolean)})),
+        directionCountry:p.country,directionFrom:cardDetails.directionFrom||oldDetails?.directionFrom||p.days[0]?.city||'',directionTo:cardDetails.directionTo||oldDetails?.directionTo||p.days[p.days.length-1]?.city||'',flexibleDates:cardDetails?.flexibleDates??oldDetails?.flexibleDates??true,durationDays:p.days.length,pax:p.pax,currency:p.currency,expire_at:validity?`${validity}T23:59:59Z`:null,
+        // Marketplace NET is the organiser's supplier-facing selling tariff, not its private component costs.
+        netPrice:calc.per_person,grossPrice:calc.per_person,price:calc.per_person,priceBasis:'person',includedText:p.included,notIncludedText:p.excluded};
+      let serviceId=p.marketplace_service_id;
+      if(serviceId){
+        const updated=await db.query(`UPDATE services SET title=$3,description=$4,images=$5::jsonb,details=$6::jsonb,status='draft',moderation_status='draft',submitted_at=NULL,updated_at=NOW() WHERE id=$1 AND provider_id=$2 AND deleted_at IS NULL RETURNING id`,[serviceId,ownerId,p.title,program,JSON.stringify(p.images),JSON.stringify(details)]);
+        if(!updated.rowCount)fail('Marketplace card unavailable');
+      }else{
+        const r=await db.query(`INSERT INTO services(provider_id,title,description,price,category,images,availability,details,status,moderation_status,submitted_at,updated_at) VALUES($1,$2,$3,NULL,'author_tour',$4::jsonb,'[]'::jsonb,$5::jsonb,'draft','draft',NULL,NOW()) RETURNING id`,[ownerId,p.title,program,JSON.stringify(p.images),JSON.stringify(details)]);serviceId=r.rows[0].id;
+      }
+      await db.query(`UPDATE author_tour_projects SET marketplace_service_id=$2,publication_snapshot=$3::jsonb,published_revision=$4 WHERE id=$1`,[p.id,serviceId,snapshot?JSON.stringify(snapshot):null,snapshot?p.revision:null]);
+      return {service_id:serviceId,status:'draft',revision:p.revision};
+  }
+  router.post('/calculation',run(async(req,res)=>{
+    const input=normalizeProject(req.body.project||{}),projectId=req.body.project_id;
+    if(!uuid.test(projectId||''))fail('Invalid project ID');
+    const result=await tx(async db=>{
+      let serviceId=req.body.service_id||null;
+      if(serviceId){
+        if(!/^\d+$/.test(String(serviceId)))fail('Invalid service ID');
+        const service=(await db.query("SELECT id FROM services WHERE id=$1 AND provider_id=$2 AND category='author_tour' AND deleted_at IS NULL",[serviceId,req.user.id])).rows[0];
+        if(!service){const e=Error('Author tour not found');e.status=404;throw e;}
+      }
+      const current=(await db.query('SELECT * FROM author_tour_projects WHERE id=$1 FOR UPDATE',[projectId])).rows[0];
+      if(current){
+        if(Number(current.owner_provider_id)!==Number(req.user.id)){const e=Error('Project not found');e.status=404;throw e;}
+        if(Number(req.body.revision)!==current.revision){const e=Error('Расчёт уже изменён. Обновите данные перед сохранением.');e.status=409;throw e;}
+        if(current.marketplace_service_id&&serviceId&&Number(current.marketplace_service_id)!==Number(serviceId))fail('Calculation belongs to another tour');
+        serviceId=current.marketplace_service_id||serviceId;
+      }else if(Number(req.body.revision)!==0){const e=Error('Project not found');e.status=404;throw e;}
+      if(serviceId){
+        await db.query('SELECT id FROM services WHERE id=$1 FOR UPDATE',[serviceId]);
+        const linked=(await db.query('SELECT id FROM author_tour_projects WHERE marketplace_service_id=$1 AND owner_provider_id=$2',[serviceId,req.user.id])).rows[0];
+        if(linked&&linked.id!==projectId){const e=Error('Расчёт уже изменён. Откройте карточку заново.');e.status=409;throw e;}
+      }
+      const before=current?await rowsFor(db,projectId):[];
+      if(current&&input.days.length<current.days.length&&before.some(r=>r.day_number>input.days.length))fail('Remove affected supplier requests before removing itinerary days');
+      const scopeChanged=current&&(current.pax!==input.pax||current.currency!==input.currency||current.country!==input.country||current.included!==input.included||current.excluded!==input.excluded||JSON.stringify(current.days)!==JSON.stringify(input.days));
+      let quote=null;
+      if(req.body.supplier_quote){
+        const b=req.body.supplier_quote,price=money(b.net_price),basis=b.price_basis;
+        if(b.net_price==null||b.net_price===''||price<=0||!['group','person'].includes(basis))fail('Укажите NET поставщика и выберите: за человека или за группу');
+        const selectedId=b.request_id||null,existing=selectedId?before.find(r=>r.id===selectedId):before.find(r=>r.component_key==='__supplier_package_net__'&&r.entered_by_owner);
+        if(selectedId&&!existing)fail('Supplier quotation not found');
+        if(existing&&(!existing.entered_by_owner||Number(existing.supplier_provider_id)!==Number(req.user.id)))fail('Edit this quotation through the supplier workflow');
+        if(!existing&&before.length)fail('Для этого тура уже есть предложения. Измените NET в подробной калькуляции, чтобы не посчитать услуги дважды');
+        const date=line(b.valid_until,10)||null,confirmed=b.confirmed===true,name=line(b.supplier_name,180),terms=line(b.terms,5000);
+        if(date&&(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!Number.isFinite(Date.parse(date))||new Date(date).toISOString().slice(0,10)!==date))fail('Укажите корректную дату действия предложения');
+        if(confirmed&&(!name||terms.length<10||!date||date<new Date().toISOString().slice(0,10)))fail('Для подтверждения укажите поставщика, действующий срок цены и условия предложения');
+        quote={existing,price,basis,date,confirmed,name,terms};
+      }
+      if(scopeChanged)await db.query("UPDATE author_tour_requests SET confirmed=FALSE,selected=FALSE,status='requested',brief_revision=brief_revision+1,updated_at=NOW() WHERE project_id=$1",[projectId]);
+      const values=[projectId,req.user.id,input.title,input.country,input.currency,input.pax,JSON.stringify(input.days),input.included,input.excluded,JSON.stringify(input.images),input.own_cost,input.reserve_cost,input.markup_type,input.markup_value,serviceId];
+      if(current)await db.query(`UPDATE author_tour_projects SET title=$3,country=$4,currency=$5,pax=$6,days=$7::jsonb,included=$8,excluded=$9,images=$10::jsonb,own_cost=$11,reserve_cost=$12,markup_type=$13,markup_value=$14,marketplace_service_id=$15,revision=revision+1,updated_at=NOW() WHERE id=$1 AND owner_provider_id=$2`,values);
+      else await db.query(`INSERT INTO author_tour_projects(id,owner_provider_id,title,country,currency,pax,days,included,excluded,images,own_cost,reserve_cost,markup_type,markup_value,marketplace_service_id) VALUES($1,$2,$3,$4,$5,$6,$7::jsonb,$8,$9,$10::jsonb,$11,$12,$13,$14,$15)`,values);
+      if(quote){
+        if(quote.existing){
+          await db.query('UPDATE author_tour_requests SET selected=FALSE WHERE project_id=$1 AND component_key=$2',[projectId,quote.existing.component_key]);
+          await db.query("UPDATE author_tour_requests SET net_price=$2,price_basis=$3,external_supplier_name=$4,terms=$5,valid_until=$6,confirmed=$7,selected=TRUE,status='quoted',updated_at=NOW() WHERE id=$1",[quote.existing.id,quote.price,quote.basis,quote.name,quote.terms,quote.date,quote.confirmed]);
+        }else await db.query(`INSERT INTO author_tour_requests(id,project_id,supplier_provider_id,component_key,title,brief,day_number,period,status,selected,net_price,price_basis,terms,valid_until,confirmed,entered_by_owner,external_supplier_name)
+          VALUES($1,$2,$3,'__supplier_package_net__','Supplier package NET','NET entered in author tour form',1,'day','quoted',TRUE,$4,$5,$6,$7,$8,TRUE,$9)`,[randomUUID(),projectId,req.user.id,quote.price,quote.basis,quote.terms,quote.date,quote.confirmed,quote.name]);
+      }
+      const p=await owned(db,projectId,req.user.id),requests=await rowsFor(db,projectId),calculation=calculateProject(p,requests);
+      if(calculation.gross<=0&&(quote||!current))fail('Введите NET поставщика или выберите действующие предложения');
+      const card=await writeMarketplaceDraft(db,p,requests,calculation,req.user.id,req.body.card_details||{});
+      return {...card,project_id:projectId,calculation};
+    });res.json(result);
+  }));
   router.get('/for-service/:serviceId',run(async(req,res)=>{
     if(!/^\d+$/.test(req.params.serviceId))fail('Invalid service ID');
     const s=await pool.query("SELECT id FROM services WHERE id=$1 AND provider_id=$2 AND category='author_tour' AND deleted_at IS NULL",[req.params.serviceId,req.user.id]);
@@ -37,12 +112,13 @@ function createAuthorTourRouter({pool, authenticate}) {
   router.post('/for-service/:serviceId',run(async(req,res)=>{
     if(!/^\d+$/.test(req.params.serviceId))fail('Invalid service ID');
     const result=await tx(async db=>{
+      const requestedProject=req.body.project_id?(uuid.test(req.body.project_id)?await owned(db,req.body.project_id,req.user.id,true):fail('Invalid project ID')):null;
       const service=(await db.query("SELECT * FROM services WHERE id=$1 AND provider_id=$2 AND category='author_tour' AND deleted_at IS NULL FOR UPDATE",[req.params.serviceId,req.user.id])).rows[0];
       if(!service){const e=Error('Author tour not found');e.status=404;throw e;}
       const existing=(await db.query('SELECT id FROM author_tour_projects WHERE marketplace_service_id=$1 AND owner_provider_id=$2',[service.id,req.user.id])).rows[0];if(existing){if(req.body.project_id&&req.body.project_id!==existing.id)fail('This tour already has another calculation');return existing;}
       if(req.body.project_id){
         if(!uuid.test(req.body.project_id))fail('Invalid project ID');
-        const p=await owned(db,req.body.project_id,req.user.id,true);
+        const p=requestedProject;
         if(p.marketplace_service_id&&Number(p.marketplace_service_id)!==Number(service.id))fail('Project already belongs to another tour');
         await db.query('UPDATE author_tour_projects SET marketplace_service_id=$2 WHERE id=$1',[p.id,service.id]);return {id:p.id};
       }
@@ -154,24 +230,7 @@ function createAuthorTourRouter({pool, authenticate}) {
       const p=await owned(db,req.params.id,req.user.id,true),requests=await rowsFor(db,p.id),calc=calculateProject(p,requests);
       if(!calc.ready)fail('Complete the itinerary and select a confirmed, valid quote for each service');
       if(!p.images.length)fail('Add at least one image before preparing the marketplace card');
-      // Snapshot is immutable until organiser explicitly prepares a new draft. Never expose component costs.
-      const validity=requests.filter(r=>r.selected).map(r=>isoDate(r.valid_until)).sort()[0];
-      const snapshot={title:p.title,country:p.country,currency:p.currency,pax:p.pax,days:p.days,images:p.images,included:p.included,excluded:p.excluded,price:calc.per_person,price_basis:'person',valid_until:validity};
-      const program=p.days.map((d,i)=>`Day ${i+1}: ${d.city}\nDaytime: ${d.daytime}\nEvening: ${d.evening}`).join('\n\n');
-      const oldDetails=p.marketplace_service_id?(await db.query('SELECT details FROM services WHERE id=$1 AND provider_id=$2',[p.marketplace_service_id,req.user.id])).rows[0]?.details:{};
-      const details={...oldDetails,...(req.body.card_details&&typeof req.body.card_details==='object'?req.body.card_details:{}),authorProjectId:p.id,authorProjectRevision:p.revision,program,programDaysText:program,programDays:p.days.map((d,i)=>({day:i+1,location:d.city,items:[d.daytime,d.evening].filter(Boolean)})),
-        directionCountry:p.country,directionFrom:p.days[0].city,directionTo:p.days[p.days.length-1].city,flexibleDates:req.body.card_details?.flexibleDates??oldDetails?.flexibleDates??true,durationDays:p.days.length,pax:p.pax,currency:p.currency,expire_at:`${validity}T23:59:59Z`,
-        // Marketplace NET is the organiser's supplier-facing selling tariff, not its private component costs.
-        netPrice:calc.per_person,grossPrice:calc.per_person,price:calc.per_person,priceBasis:'person',includedText:p.included,notIncludedText:p.excluded};
-      let serviceId=p.marketplace_service_id;
-      if(serviceId){
-        const updated=await db.query(`UPDATE services SET title=$3,description=$4,images=$5::jsonb,details=$6::jsonb,status='draft',moderation_status='draft',submitted_at=NULL,updated_at=NOW() WHERE id=$1 AND provider_id=$2 AND deleted_at IS NULL RETURNING id`,[serviceId,req.user.id,p.title,program,JSON.stringify(p.images),JSON.stringify(details)]);
-        if(!updated.rowCount)fail('Marketplace card unavailable');
-      }else{
-        const r=await db.query(`INSERT INTO services(provider_id,title,description,price,category,images,availability,details,status,moderation_status,submitted_at,updated_at) VALUES($1,$2,$3,NULL,'author_tour',$4::jsonb,'[]'::jsonb,$5::jsonb,'draft','draft',NULL,NOW()) RETURNING id`,[req.user.id,p.title,program,JSON.stringify(p.images),JSON.stringify(details)]);serviceId=r.rows[0].id;
-      }
-      await db.query(`UPDATE author_tour_projects SET marketplace_service_id=$2,publication_snapshot=$3::jsonb,published_revision=revision WHERE id=$1`,[p.id,serviceId,JSON.stringify(snapshot)]);
-      return {service_id:serviceId,status:'draft',revision:p.revision};
+      return writeMarketplaceDraft(db,p,requests,calc,req.user.id,req.body.card_details||{});
     });res.json(result);
   }));
   router.use((e,req,res,next)=>{if(res.headersSent)return next(e);res.status(e.status|| (e.code==='23505'?409:500)).json({message:e.status?e.message:e.code==='23505'?'This supplier already has a request for this service':'Unable to update author tour project'});});
