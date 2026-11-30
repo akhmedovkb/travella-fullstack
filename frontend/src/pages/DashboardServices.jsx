@@ -2,7 +2,7 @@ import { CompanionEditor, CompanionSummary, companionError } from "../components
 import { GalaDinnerEditor, GalaDinnerSummary, galaDinnerError } from "../components/GalaDinner";
 // frontend/src/pages/DashboardServices.jsx
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import axios from "axios";
 import ISO6391 from "iso-639-1";
 import Select from "react-select";
@@ -1797,7 +1797,7 @@ export default function DashboardServices({ viewMode = "create" }) {
   const [supportPayError, setSupportPayError] = useState("");
   const editBaselineRef = useRef(null);
 
-  const [category, setCategory] = useState("");
+  const [category, setCategory] = useState(() => viewMode !== "manage" && new URLSearchParams(location.search).get("category") === "author_tour" ? "author_tour" : "");
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [price, setPrice] = useState("");
@@ -2948,6 +2948,17 @@ export default function DashboardServices({ viewMode = "create" }) {
               </div>
             )}
 
+            {category === "author_tour" && (
+              <section aria-labelledby="author-tour-tools-title" className="mx-auto max-w-5xl rounded-xl border border-[#FFAD7A] bg-[#FFEAD2] p-5">
+                <h2 id="author-tour-tools-title" className="text-lg font-bold">{i18n.language.startsWith('ru') ? 'Управление авторским туром' : i18n.language.startsWith('uz') ? 'Mualliflik turini boshqarish' : 'Manage your author tour'}</h2>
+                <p className="mt-2 text-sm">{i18n.language.startsWith('ru') ? 'Соберите программу, внесите NET поставщиков и наценку. Затем откройте заезды и обрабатывайте заявки и оплаты.' : i18n.language.startsWith('uz') ? 'Dastur, yetkazib beruvchilar NET narxlari va ustamani kiriting. Jo‘nashlar, buyurtmalar va to‘lovlarni boshqaring.' : 'Build the itinerary, enter supplier NET prices and markup, then manage departures, bookings and payments.'}</p>
+                <div className="mt-4 flex flex-wrap gap-3">
+                  <Link to="/dashboard/author-tours" className="rounded-lg bg-[#FF5722] px-4 py-2 text-sm font-bold text-white">{i18n.language.startsWith('ru') ? 'Создание и калькуляция' : i18n.language.startsWith('uz') ? 'Yaratish va hisoblash' : 'Creation and pricing'}</Link>
+                  <Link to="/dashboard/tour-sales?tab=manage" className="rounded-lg border border-[#FFAD7A] bg-white px-4 py-2 text-sm font-bold">{i18n.language.startsWith('ru') ? 'Мои заезды' : i18n.language.startsWith('uz') ? 'Mening jo‘nashlarim' : 'My departures'}</Link>
+                  <Link to="/dashboard/tour-sales?tab=bookings" className="rounded-lg border border-[#FFAD7A] bg-white px-4 py-2 text-sm font-bold">{i18n.language.startsWith('ru') ? 'Заявки и оплаты' : i18n.language.startsWith('uz') ? 'Buyurtmalar va to‘lovlar' : 'Bookings and payments'}</Link>
+                </div>
+              </section>
+            )}
             {category && <ProviderCorrectionNote group="details"/>}
             {category && (
               <div id="provider-service-fields" className="mx-auto mt-2 grid max-w-5xl gap-5 lg:grid-cols-[220px_minmax(0,1fr)] lg:items-start">

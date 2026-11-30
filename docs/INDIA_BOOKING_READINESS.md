@@ -2,7 +2,7 @@
 
 ## Supported path
 
-1. `/ru/dashboard/author-tours`: enter supplier NET manually with quote source, validity and conditions, or request the supplier's response. Select one offer per component, add expenses/reserve and fixed or percentage markup.
+1. Open Services → Marketplace → Author tour. The author-tour tools provide Creation and pricing (`/ru/dashboard/author-tours`), My departures, and Bookings and payments. Author-tour sales are not part of Tour Builder. In Creation and pricing: enter supplier NET manually with quote source, validity and conditions, or request the supplier's response. Select one offer per component, add expenses/reserve and fixed or percentage markup.
 2. Prepare the Marketplace draft and complete the existing moderation process. Private sourcing prices and markup are never published.
 3. `/ru/dashboard/tour-sales`, My departures: choose the published project, start date, sales deadline, capacity, explicit UZS exchange rate, cancellation/minimum-group/accommodation/meal terms and beneficiary bank instructions. Confirm the price and supplier availability for the actual dates. Prices and terms become immutable departure snapshots.
 4. Agent searches country/title/organiser, reads the programme and terms, supplies traveler names and agent contact, accepts terms, and requests places. Available inventory is checked while locking the departure. Duplicate submissions reuse the original request. Requested places are held for 24 hours.

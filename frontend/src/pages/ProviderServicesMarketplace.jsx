@@ -1646,7 +1646,6 @@ useEffect(() => {
   /** ===== Render ===== */
   return (
     <>
-      <div className="bg-[#F1F1F1] px-4 pt-4 md:px-6"><NavLink to="/dashboard/author-tours" className="inline-flex rounded-lg bg-[#FF5722] px-4 py-2 text-sm font-bold text-white">{t("author_tour_projects_link", {defaultValue:"Совместная сборка авторского тура"})}</NavLink></div>
             {/* Верхние табы: добавляем ссылку на модерацию для админов */}
       {isAdmin && (
         <div className="px-4 md:px-6 mt-4">

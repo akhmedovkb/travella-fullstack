@@ -4,14 +4,14 @@ Release prepared on 2026-11-30 for the existing Vercel frontend and Railway back
 
 ## User flow
 
-Open `/ru/dashboard/author-tours` (also linked from Marketplace services and Tour Builder).
+Open Services → Marketplace → Author tour → Creation and pricing (`/ru/dashboard/author-tours`). The same section links to My departures and Bookings and payments.
 
 1. The organiser creates an itinerary with cities and daytime/evening programmes, group size, currency, included/excluded services and HTTPS image URLs.
 2. Save the project. Add service requests using provider name search. Requests appear in the assigned supplier's **Requests to me** tab; no email or Telegram messages are sent.
 3. Use the same comparison-group key for competing quotes for one service. The supplier provides a group or per-person NET price, expiry, scope, cancellation terms and confirmation.
 4. The organiser selects one quote per comparison group. The calculation adds selected supplier quotes, organiser expenses, reserve and percentage or fixed markup.
 5. Prepare a Marketplace card. This saves an `author_tour` service as a **draft**, with an explicit public snapshot. Submit through the existing service moderation workflow, including any evidence that workflow requires.
-6. Once the card is approved and published, the new supplier-tour block below Tour Builder templates displays the snapshot. The buyer copies the programme, chooses dates and services and reconfirms prices using the existing builder. The source project, revision and tariff reference are saved in the resulting tour package's metadata.
+6. Once the card is approved and published, open departure sales from Services → Marketplace → Author tour → My departures. Agents find departures in Marketplace and submit bookings against fixed prices and terms. Tour Builder remains a separate route-building tool.
 
 ## Boundaries and privacy
 
