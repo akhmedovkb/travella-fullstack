@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import {SITE,LANGUAGES,copy,staticPages,publicShell,languagePath,localized,servicePath,metadata,headTags,structuredData,renderBody,esc,json} from '../shared/seo.js';
+import {SITE,LANGUAGES,copy,staticPages,publicShell,languagePath,localized,servicePath,metadata,headTags,structuredData,renderBody,providerMetadata,renderProviderBody,esc,json} from '../shared/seo.js';
 import spaRoutes from '../shared/spaRoutes.json' with {type:'json'};
 let template;
 function htmlTemplate(){if(template)return template;for(const file of ['frontend/dist/index.html','dist/index.html']){try{template=fs.readFileSync(path.join(process.cwd(),file),'utf8');return template;}catch{}}throw Error('SEO_TEMPLATE_MISSING');}
@@ -11,12 +11,12 @@ const xml=value=>esc(value);
 const alternate=(p,langs)=>langs.map(l=>`<xhtml:link rel="alternate" hreflang="${l}" href="${xml(SITE+localized(p,l))}"/>`).join('')+`<xhtml:link rel="alternate" hreflang="x-default" href="${xml(SITE+localized(p,'ru'))}"/>`;
 const urlset=urls=>'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">'+urls.join('')+'</urlset>';
 const redirect=(res,to)=>res.status(308).setHeader('Location',to).end();
-function sendHtml(res,{status=200,lang='ru',page='/',item=null,items=[],indexable=true,error=null,canonical=null}){
- const meta=metadata(page,lang,item);meta.indexable=indexable&&meta.indexable;if(canonical)meta.url=canonical;if(!meta.indexable)meta.languages=[];
+function sendHtml(res,{status=200,lang='ru',page='/',item=null,items=[],provider=null,indexable=true,error=null,canonical=null}){
+ const meta=provider?providerMetadata(provider,lang):metadata(page,lang,item);meta.indexable=indexable&&meta.indexable;if(canonical)meta.url=canonical;if(!meta.indexable)meta.languages=[];
  if(error){meta.title=copy[lang][error]+' | Travella';meta.description=copy[lang][error==='notFound'?'notFoundHint':'retry'];meta.languages=[];}
  let source=htmlTemplate().replace(/<html\s+lang="[^"]*"/,'<html lang="'+lang+'"').replace(/<title>[\s\S]*?<\/title>/,'');
- const head=headTags(meta,lang,item?servicePath(item):page)+`<script type="application/ld+json">${json(structuredData(meta,lang,item))}</script><script type="application/json" id="travella-seo-data">${json({service:item,meta,language:lang,path:page})}</script>`;
- const body=error?`<main style="max-width:800px;margin:60px auto;padding:24px;font-family:system-ui"><h1>${esc(copy[lang][error])}</h1><p>${esc(meta.description)}</p><a href="${localized('/',lang)}">${esc(copy[lang].back)}</a></main>`:renderBody(meta,lang,item?servicePath(item):page,item,items);
+ const head=headTags(meta,lang,item?servicePath(item):page)+`<script type="application/ld+json">${json(structuredData(meta,lang,item))}</script><script type="application/json" id="travella-seo-data">${json({service:item,provider,meta,language:lang,path:page})}</script>`;
+ const body=error?`<main style="max-width:800px;margin:60px auto;padding:24px;font-family:system-ui"><h1>${esc(copy[lang][error])}</h1><p>${esc(meta.description)}</p><a href="${localized('/',lang)}">${esc(copy[lang].back)}</a></main>`:provider?renderProviderBody(meta,lang,provider):renderBody(meta,lang,item?servicePath(item):page,item,items);
  source=source.replace('</head>',head+'</head>').replace('<div id="root"></div>','<div id="root">'+body+'</div>');
  res.status(status).setHeader('Content-Type','text/html; charset=utf-8');res.setHeader('Content-Language',lang);res.setHeader('X-Robots-Tag',meta.indexable?'index, follow':'noindex, follow');res.setHeader('Cache-Control',status===200?'public, max-age=0, s-maxage=60, stale-while-revalidate=120':'no-store');if(status===503)res.setHeader('Retry-After','60');res.send(source);
 }
@@ -65,6 +65,13 @@ export default async function handler(req,res){
    const list=['/','/hotels'].includes(page)?await data('services?limit=500'):null;
    const items=(list?.items||[]).filter(s=>page!=='/hotels'||s.category==='refused_hotel');
    return sendHtml(res,{lang,page,items,indexable:![...params.keys()].some(k=>!/^utm_|^(gclid|fbclid)$/.test(k))});
+  }
+  const providerPage=page.match(/^\/profile\/provider\/(\d+)$/);
+  if(providerPage){
+   if(!parsed.prefix)return redirect(res,localized(page,lang)+suffix);
+   const found=await data('providers/'+providerPage[1]);
+   if(!found?.item)return sendHtml(res,{status:404,lang,indexable:false,error:'notFound'});
+   return sendHtml(res,{lang,page,provider:found.item,indexable:!params.size});
   }
   if(publicShell(page)){if(!parsed.prefix)return redirect(res,localized(page,lang)+suffix);return sendHtml(res,{lang,page,indexable:!params.size});}
   if(knownSpa(page))return sendHtml(res,{lang,page,indexable:false,canonical:SITE+requested});
