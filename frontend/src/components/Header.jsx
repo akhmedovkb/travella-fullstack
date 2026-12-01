@@ -1,3 +1,4 @@
+import AuthorTourNotifications from './AuthorTourNotifications';
 // frontend/src/components/Header.jsx
 import { useEffect, useMemo, useRef, useState } from "react";
 import { NavLink, Link, useLocation } from "react-router-dom";
@@ -838,8 +839,8 @@ export default function Header() {
               </div>
             )}
 
-            <div className="ml-1 border-l border-white/10 pl-2">
-              <LanguageSelector />
+            <div className="ml-1 flex items-center gap-2 border-l border-white/10 pl-2">
+              {role === "provider" && <AuthorTourNotifications />}<LanguageSelector />
             </div>
             {role === "provider" && (
               <div ref={passwordAnchorRef} className="ml-1 flex items-center gap-1 border-l border-white/10 pl-2" aria-label={t("provider_profile_ui.account_actions")}>
@@ -873,7 +874,7 @@ export default function Header() {
                 {balanceLoading ? "…" : formatHeaderBalance(clientBalance, i18n.language)}
               </Link>
             )}
-            <LanguageSelector />
+            {role === "provider" && <AuthorTourNotifications />}<LanguageSelector />
           </div>
         </div>
 

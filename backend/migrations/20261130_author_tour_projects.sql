@@ -66,3 +66,6 @@ CREATE TABLE IF NOT EXISTS author_tour_content_versions (
  fingerprint TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS author_tour_content_versions_project_idx ON author_tour_content_versions(project_id,id DESC);
+
+CREATE TABLE IF NOT EXISTS author_tour_notifications (id BIGSERIAL PRIMARY KEY,recipient_provider_id BIGINT NOT NULL REFERENCES providers(id),project_id UUID NOT NULL REFERENCES author_tour_projects(id) ON DELETE CASCADE,request_id UUID NOT NULL REFERENCES author_tour_requests(id) ON DELETE CASCADE,kind TEXT NOT NULL,event_key TEXT NOT NULL UNIQUE,title TEXT NOT NULL,created_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(),read_at TIMESTAMPTZ);
+CREATE INDEX IF NOT EXISTS author_tour_notifications_recipient_idx ON author_tour_notifications(recipient_provider_id,id DESC);

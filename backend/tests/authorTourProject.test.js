@@ -65,7 +65,7 @@ test('collaborative project lifecycle, role isolation, moderation and snapshot i
     await call(null,'','GET',undefined,401);await call(1,'','GET',undefined,403,'client');
     const image=`data:image/png;base64,${Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),Buffer.alloc(4096,7)]).toString('base64')}`;
     const p=await call(1,'','POST',{...project(),country:'India',images:[image]},201);
-    assert.equal(p.images[0],image);
+    assert.equal(p.images[0],image);const stamp=await call(1,`/${p.id}/live`);assert.deepEqual(Object.keys(stamp).sort(),['id','revision','updated_at']);await call(2,`/${p.id}/live`,'GET',undefined,404);
     await call(2,`/${p.id}`,'GET',undefined,404);
     const a=await call(1,`/${p.id}/requests`,'POST',{supplier_provider_id:2,component_key:'guide',title:'Guide',day_number:1,period:'day',brief:'14 guests, February'},201);
     const b=await call(1,`/${p.id}/requests`,'POST',{supplier_provider_id:3,component_key:'guide',title:'Alternative',day_number:1,period:'day',brief:'14 guests, February'},201);
@@ -75,8 +75,15 @@ test('collaborative project lifecycle, role isolation, moderation and snapshot i
     await call(4,`/${p.id}/requests/${a.id}/quote`,'PATCH',q,404);
     await call(2,`/${p.id}/requests/${a.id}/quote`,'PATCH',{...q,brief_revision:0},409);
     await call(2,`/${p.id}/requests/${a.id}/quote`,'PATCH',q);
+    const supplierNotifications=await call(2,'/notifications');assert.equal(supplierNotifications.unread,1);assert.equal(supplierNotifications.items[0].kind,'request');assert.equal((await call(4,'/notifications')).unread,0);
+    const ownerNotifications=await call(1,'/notifications');assert.equal(ownerNotifications.unread,1);assert.equal(ownerNotifications.items[0].kind,'quote');
+    await call(4,'/notifications/'+ownerNotifications.items[0].id+'/read','POST',{});assert.equal((await call(1,'/notifications')).unread,1,'Another account cannot acknowledge owner notifications');
+    await call(1,'/notifications/'+ownerNotifications.items[0].id+'/read','POST',{});assert.equal((await call(1,'/notifications')).unread,0);await call(2,'/notifications/read-all','POST',{});assert.equal((await call(2,'/notifications')).unread,0);
+    await call(2,`/${p.id}/requests/${a.id}/quote`,'PATCH',q);assert.equal((await call(1,'/notifications')).items.length,1,'Identical replies do not create duplicate notifications');
+
     await call(3,`/${p.id}/requests/${b.id}/quote`,'PATCH',{...q,net_price:400});
     await call(1,`/${p.id}/requests/${a.id}/select`,'POST',{});
+    await call(2,`/${p.id}/requests/${a.id}/quote`,'PATCH',q);assert.equal((await call(1,`/${p.id}`)).requests.find(r=>r.id===a.id).selected,true,'Identical supplier retry preserves organiser selection');
     await call(1,`/${p.id}/requests/${b.id}/select`,'POST',{});
     let detail=await call(1,`/${p.id}`);assert.equal(detail.requests.filter(r=>r.selected).length,1);assert.equal(detail.calculation.net,550);
     await call(2,`/${p.id}/marketplace-draft`,'POST',{},404);

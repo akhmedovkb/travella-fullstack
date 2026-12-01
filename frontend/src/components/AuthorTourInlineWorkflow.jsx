@@ -1,3 +1,4 @@
+import useAuthorTourLive from '../hooks/useAuthorTourLive';
 import {authorTourText} from '../utils/authorTourText';
 import React,{useEffect,useState,useImperativeHandle,forwardRef,useRef} from 'react';
 import {useTranslation} from 'react-i18next';
@@ -40,6 +41,7 @@ export default forwardRef(function AuthorTourInlineWorkflow({step,service,seed,c
  const scopeKey=scope(seed)+'|'+requestContextKey(cardDetails);
  useEffect(()=>{if(project&&(scope(seed)!==scope(project)||requestContextKey(cardDetails)!==requestContextKey(project.sourcing_context||service?.details||{})))setPrimary(q=>q.confirmed?{...q,confirmed:false}:q);},[scopeKey,project?.id]);
  const dirty=project&&(core(seed)!==core(project)||Object.keys(cost).some(k=>String(cost[k])!==String(project[k]))||JSON.stringify(primary)!==JSON.stringify(savedPrimary));
+ useAuthorTourLive(project?.id,async active=>{if(busy||draftSaving.current)return;const stamp=await apiGet(ROOT+'/'+project.id+'/live','provider');if(!active()||Number(stamp.revision)<=Number(project.revision))return;const latest=await apiGet(ROOT+'/'+project.id,'provider');if(active()&&!draftSaving.current)setProject(previous=>Number(latest.revision)>=Number(previous?.revision)?latest:previous);});
  const numeric=v=>Number.isFinite(Number(v))?Number(v):0,round=v=>Math.round(v*100)/100;
  const supplierNet=simple?numeric(primary.net_price)*(primary.price_basis==='person'?Number(seed.pax):1):numeric(project?.calculation.supplier_net);
  const liveNet=round(supplierNet+numeric(cost.own_cost)+numeric(cost.reserve_cost)),liveMarkup=round(cost.markup_type==='percent'?liveNet*numeric(cost.markup_value)/100:numeric(cost.markup_value)),liveTotal=round(liveNet+liveMarkup);
