@@ -146,7 +146,12 @@ function createAuthorTourRouter({pool, authenticate, translate=createAuthorTourT
   }
   router.post('/calculation',run(async(req,res)=>{
     const draft=req.body.save_draft===true;
-    const input=normalizeProject({...req.body.project,...(draft?{title:req.body.project?.title||({en:'New author tour',uz:'Yangi mualliflik turi'}[req.body.card_details?.requestLanguage]||'Новый авторский тур')}:{})}),projectId=req.body.project_id;
+    let inputProject=req.body.project;
+    if(Array.isArray(inputProject?.images)&&inputProject.images.some(x=>typeof x==='string'&&x.startsWith('saved-service-image:'))){
+      const saved=(await pool.query("SELECT images FROM services WHERE id=$1 AND provider_id=$2 AND category='author_tour' AND deleted_at IS NULL",[req.body.service_id,req.user.id])).rows[0];if(!saved)fail('Saved tour images unavailable');
+      inputProject={...inputProject,images:inputProject.images.map(x=>{if(typeof x!=='string'||!x.startsWith('saved-service-image:'))return x;const index=x.slice(20);if(!/^\d+$/.test(index)||!saved.images?.[Number(index)])fail('Saved tour image unavailable');return saved.images[Number(index)];})};
+    }
+    const input=normalizeProject({...inputProject,...(draft?{title:inputProject?.title||({en:'New author tour',uz:'Yangi mualliflik turi'}[req.body.card_details?.requestLanguage]||'Новый авторский тур')}:{})}),projectId=req.body.project_id;
     if(!uuid.test(projectId||''))fail('Invalid project ID');
     const result=await tx(async db=>{
       let serviceId=req.body.service_id||null;

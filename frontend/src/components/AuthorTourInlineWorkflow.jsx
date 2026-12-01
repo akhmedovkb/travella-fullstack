@@ -49,11 +49,12 @@ export default forwardRef(function AuthorTourInlineWorkflow({step,service,seed,c
  const supplierNet=simple?numeric(primary.net_price)*(primary.price_basis==='person'?Number(seed.pax):1):numeric(project?.calculation.supplier_net);
  const liveNet=round(supplierNet+numeric(cost.own_cost)+numeric(cost.reserve_cost)),liveMarkup=round(cost.markup_type==='percent'?liveNet*numeric(cost.markup_value)/100:numeric(cost.markup_value)),liveTotal=round(liveNet+liveMarkup);
  const showPrice=!simple||(primary.net_price!==''&&!!primary.price_basis);
+ const projectForSave=()=>({...seed,...cost,images:(seed.images||[]).map(src=>{const index=service?.images?.indexOf(src)??-1;return index>=0?'saved-service-image:'+index:src;})});
  const saveDraft=async({silent=false}={})=>{
   if(error&&!project)throw Error(tr('Сначала повторите загрузку данных тура.','Retry loading tour data first.'));
   if(loading||busy||draftSaving.current)throw Error(tr('Дождитесь загрузки или завершения сохранения.','Wait for loading or saving to finish.'));
   draftSaving.current=true;setBusy(true);try{
-  const result=await apiPost(ROOT+'/calculation',{save_draft:true,draft_step:step,project_id:project?.id||draftId,revision:project?.revision||0,service_id:service?.id||null,project:{...seed,...cost},supplier_quote:simple?primary:undefined,draft_sourcing:sourcingDraft,card_details:{...cardDetails,requestLanguage:i18n.language.slice(0,2)}},'provider',{signal:AbortSignal.timeout(25000)});
+  const result=await apiPost(ROOT+'/calculation',{save_draft:true,draft_step:step,project_id:project?.id||draftId,revision:project?.revision||0,service_id:service?.id||null,project:projectForSave(),supplier_quote:simple?primary:undefined,draft_sourcing:sourcingDraft,card_details:{...cardDetails,requestLanguage:i18n.language.slice(0,2)}},'provider',{signal:AbortSignal.timeout(25000)});
   if(!mounted.current)return result.service_id;if(silent){const p=await apiGet(ROOT+'/'+result.project_id,'provider');if(!mounted.current)return result.service_id;setProject(p);setSavedPrimary(primary);}else await load(result.project_id);onProjectCreated?.(result.project_id);return result.service_id;
   }catch(e){if(e.name==='TimeoutError'||e.name==='AbortError')throw Error(tr('Не удалось дождаться сохранения. Правки остались на этом устройстве. Повторите сохранение.','Saving timed out. Your changes remain on this device. Retry saving.'));throw e;}finally{draftSaving.current=false;setBusy(false);}
  };
