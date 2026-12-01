@@ -204,8 +204,9 @@ export async function apiGet(path, withAuthOrRole = true, options = {}) {
   return handle(res);
 }
 
-export async function apiPost(path, body, withAuthOrRole = true) {
+export async function apiPost(path, body, withAuthOrRole = true, options = {}) {
   const res = await fetch(buildUrl(path), {
+    ...options,
     method: "POST",
     headers: buildHeaders(withAuthOrRole, path),
     body: safeJsonStringify(body),

@@ -261,5 +261,7 @@
   "Для полного расчёта внесите цены всех выбранных элементов.": "Toʻliq hisob-kitob uchun barcha tanlangan xizmatlar narxlarini kiriting.",
   "Retry loading": "Qayta yuklash",
   "Retry loading tour data first.": "Avval tur maʼlumotlarini qayta yuklang.",
-  "The server did not respond in time. Retry loading. Your changes are saved on this device.": "Server oʻz vaqtida javob bermadi. Qayta yuklang. Kiritilgan oʻzgarishlar shu qurilmada saqlangan."
+  "The server did not respond in time. Retry loading. Your changes are saved on this device.": "Server oʻz vaqtida javob bermadi. Qayta yuklang. Kiritilgan oʻzgarishlar shu qurilmada saqlangan.",
+  "The itinerary is autosaving. You can enter the price; saving NET will be available when it finishes.": "Dastur avtomatik saqlanmoqda. Narxni kiritishingiz mumkin; jarayon tugagach NET narxini saqlash mumkin boʻladi.",
+  "Saving timed out. Your changes remain on this device. Retry saving.": "Saqlash vaqti tugadi. Oʻzgarishlaringiz shu qurilmada qoldi. Qayta saqlang."
 }

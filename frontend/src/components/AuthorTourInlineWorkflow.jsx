@@ -53,9 +53,9 @@ export default forwardRef(function AuthorTourInlineWorkflow({step,service,seed,c
   if(error&&!project)throw Error(tr('Сначала повторите загрузку данных тура.','Retry loading tour data first.'));
   if(loading||busy||draftSaving.current)throw Error(tr('Дождитесь загрузки или завершения сохранения.','Wait for loading or saving to finish.'));
   draftSaving.current=true;setBusy(true);try{
-  const result=await apiPost(ROOT+'/calculation',{save_draft:true,draft_step:step,project_id:project?.id||draftId,revision:project?.revision||0,service_id:service?.id||null,project:{...seed,...cost},supplier_quote:simple?primary:undefined,draft_sourcing:sourcingDraft,card_details:{...cardDetails,requestLanguage:i18n.language.slice(0,2)}},'provider');
+  const result=await apiPost(ROOT+'/calculation',{save_draft:true,draft_step:step,project_id:project?.id||draftId,revision:project?.revision||0,service_id:service?.id||null,project:{...seed,...cost},supplier_quote:simple?primary:undefined,draft_sourcing:sourcingDraft,card_details:{...cardDetails,requestLanguage:i18n.language.slice(0,2)}},'provider',{signal:AbortSignal.timeout(25000)});
   if(!mounted.current)return result.service_id;if(silent){const p=await apiGet(ROOT+'/'+result.project_id,'provider');if(!mounted.current)return result.service_id;setProject(p);setSavedPrimary(primary);}else await load(result.project_id);onProjectCreated?.(result.project_id);return result.service_id;
-  }finally{draftSaving.current=false;setBusy(false);}
+  }catch(e){if(e.name==='TimeoutError'||e.name==='AbortError')throw Error(tr('Не удалось дождаться сохранения. Правки остались на этом устройстве. Повторите сохранение.','Saving timed out. Your changes remain on this device. Retry saving.'));throw e;}finally{draftSaving.current=false;setBusy(false);}
  };
  useImperativeHandle(ref,()=>({saveDraft}));
  const save=()=>act(async()=>{
