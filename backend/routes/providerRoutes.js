@@ -80,6 +80,7 @@ router.post("/register", registerProvider);
 router.post("/login", loginProvider);
 router.post("/telegram-login", loginProviderWithTelegram);
 
+router.use(require("./providerServiceEditorRoutes").createProviderServiceEditorRouter({pool,authenticate:authenticateToken,requireProvider}));
 router.get("/profile", authenticateToken, requireProvider, getProviderProfile);
 router.put("/profile", authenticateToken, requireProvider, updateProviderProfile);
 router.put("/password", authenticateToken, requireProvider, changeProviderPassword);

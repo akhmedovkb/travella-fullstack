@@ -1656,6 +1656,7 @@ export default function DashboardServices({ viewMode = "create" }) {
   const [profile, setProfile] = useState(null);
   const [services, setServices] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError,setLoadError]=useState(null);
   const [tab, setTab] = useState("create");
   const [step, setStep] = useState(1);
   const [saving, setSaving] = useState(false);
@@ -1759,8 +1760,8 @@ export default function DashboardServices({ viewMode = "create" }) {
       .map((service) => service?.details?.meetingPoint || service?.details?.meeting_point || "")
       .filter(Boolean);
     const profileAddress = String(profile?.address || "").trim();
-    return [...new Set([...standard, ...(profileAddress ? [profileAddress] : []), ...saved])];
-  }, [services, profile?.address, t]);
+    return [...new Set([...standard, ...(profile?.meeting_points||[]), ...(profileAddress ? [profileAddress] : []), ...saved])];
+  }, [services, profile?.address, profile?.meeting_points, t]);
 
   const steps = useMemo(
     () => [
@@ -1802,18 +1803,20 @@ export default function DashboardServices({ viewMode = "create" }) {
       : [];
   }, [categoryOptions, isGuide, isHotel, isTransport]);
 
+  const requestedEditorServiceId=new URLSearchParams(location.search).get("service");
   const loadAll = async () => {
     try {
-      setLoading(true);
+      setLoading(true);setLoadError(null);
+      const requestedId=new URLSearchParams(location.search).get("service");
       const [profileRes, servicesRes] = await Promise.all([
-        api.get("/api/providers/profile"),
-        api.get("/api/providers/services"),
+        api.get("/api/providers/service-editor-context",{timeout:15000}),
+        viewMode==="manage"?api.get("/api/providers/services",{timeout:30000}):requestedId?api.get("/api/providers/services/"+encodeURIComponent(requestedId),{timeout:20000}).then(r=>({data:[r.data]})):Promise.resolve({data:[]}),
       ]);
       setProfile(profileRes.data || {});
       const loadedServices = Array.isArray(servicesRes.data) ? servicesRes.data : [];
       setServices(loadedServices);
     } catch (err) {
-      console.error(err);
+      console.error(err);setLoadError(err);
       tError(t("services_load_error", { defaultValue: "Не удалось загрузить услуги" }));
     } finally {
       setLoading(false);
@@ -1821,9 +1824,10 @@ export default function DashboardServices({ viewMode = "create" }) {
   };
 
   useEffect(() => {
+    if(viewMode!=="manage"&&requestedEditorServiceId&&String(selectedService?.id)===requestedEditorServiceId)return;
     loadAll();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [viewMode,requestedEditorServiceId]);
 
   const resetForm = () => {
     setRecoveredPrivate(null);setPrivateDraft(null);
@@ -2019,7 +2023,7 @@ export default function DashboardServices({ viewMode = "create" }) {
 
   const saveAuthorDraft = async () => {
     if(saving||!authorWorkflowRef.current||!autoDraftStatus.canSave)return;
-    try {setSaving(true);const id=await authorWorkflowRef.current.saveDraft();autoDraftStatus.markSaved();const res=await api.get('/api/providers/services');setServices(res.data);const saved=res.data.find(s=>Number(s.id)===Number(id));if(saved){loadServiceToEdit(saved,{stayOnPage:true});navigate('/dashboard/services/marketplace?service='+id,{replace:true});}setDraftSavedAt(new Date());tSuccess(t('author_draft.saved_message'));}catch(e){tError(e.response?.data?.message||e.message);}finally{setSaving(false);}
+    try {setSaving(true);const id=await authorWorkflowRef.current.saveDraft();autoDraftStatus.markSaved();const res=await api.get('/api/providers/services/'+id);const saved=res.data;setServices(previous=>[saved,...previous.filter(s=>Number(s.id)!==Number(id))]);if(saved){loadServiceToEdit(saved,{stayOnPage:true});navigate('/dashboard/services/marketplace?service='+id,{replace:true});}setDraftSavedAt(new Date());tSuccess(t('author_draft.saved_message'));}catch(e){tError(e.response?.data?.message||e.message);}finally{setSaving(false);}
   };
   const flushHistoryDraft=async()=>{
     for(let i=0;historySavingRef.current&&i<100;i++)await new Promise(resolve=>setTimeout(resolve,100));
@@ -2424,6 +2428,7 @@ export default function DashboardServices({ viewMode = "create" }) {
     return <div className="rounded-3xl bg-white p-6 text-sm font-semibold text-slate-500 shadow-sm">{t("loading", { defaultValue: "Загрузка…" })}</div>;
   }
 
+  if(loadError)return <div role="alert" className="rounded-2xl border bg-white p-6"><p>{t("services_load_error",{defaultValue:"Не удалось загрузить услуги"})}</p><button type="button" className="mt-3 rounded-lg bg-[#FF5722] px-4 py-2 font-bold text-white" onClick={loadAll}>{t("retry",{defaultValue:"Повторить"})}</button></div>;
   if (!profile?.id) return null;
 
   return (
@@ -2909,7 +2914,7 @@ export default function DashboardServices({ viewMode = "create" }) {
 
                 <div className="min-w-0">
                 <div className="space-y-5">
-                  {category === "author_tour" && <AuthorTourInlineWorkflow ref={authorWorkflowRef} onDraftChange={setPrivateDraft} localDraft={recoveredPrivate} key={selectedService?.id || 'new-author-tour'} step={step} service={selectedService} seed={{title,country:details.directionCountry||'',currency:details.currency||profile?.currency||'USD',pax:Number(details.maxPax||details.pax||14),days:normalizeAuthorProgramDays(details.programDays?.length?details.programDays:parseAuthorProgramDays(authorProgramText(details))).map(d=>({city:d.location||details.directionFrom||'',daytime:d.items.filter(Boolean).join('\n'),evening:''})),images,included:normalizeAuthorTourDetailsForSave(details).includedText||'',excluded:normalizeAuthorTourDetailsForSave(details).notIncludedText||''}} cardDetails={{...normalizeAuthorTourDetailsForSave(details),authorRootDescription:description}} onCurrencyChange={currency=>patchDetails({currency})} onPaxChange={pax=>patchDetails({pax})} onProjectCreated={id=>patchDetails({authorProjectId:id})} onCardSaved={async id=>{const res=await api.get('/api/providers/services');const saved=(Array.isArray(res.data)?res.data:[]).find(s=>Number(s.id)===Number(id));if(!saved)throw new Error('Saved tour card could not be loaded');setServices(res.data);loadServiceToEdit(saved,{stayOnPage:true});setStep(4);navigate('/dashboard/services/marketplace?service='+id,{replace:true});}}/>}
+                  {category === "author_tour" && <AuthorTourInlineWorkflow ref={authorWorkflowRef} onDraftChange={setPrivateDraft} localDraft={recoveredPrivate} key={selectedService?.id || 'new-author-tour'} step={step} service={selectedService} seed={{title,country:details.directionCountry||'',currency:details.currency||profile?.currency||'USD',pax:Number(details.maxPax||details.pax||14),days:normalizeAuthorProgramDays(details.programDays?.length?details.programDays:parseAuthorProgramDays(authorProgramText(details))).map(d=>({city:d.location||details.directionFrom||'',daytime:d.items.filter(Boolean).join('\n'),evening:''})),images,included:normalizeAuthorTourDetailsForSave(details).includedText||'',excluded:normalizeAuthorTourDetailsForSave(details).notIncludedText||''}} cardDetails={{...normalizeAuthorTourDetailsForSave(details),authorRootDescription:description}} onCurrencyChange={currency=>patchDetails({currency})} onPaxChange={pax=>patchDetails({pax})} onProjectCreated={id=>patchDetails({authorProjectId:id})} onCardSaved={async id=>{const res=await api.get('/api/providers/services/'+id);const saved=res.data;if(!saved)throw new Error('Saved tour card could not be loaded');setServices(previous=>[saved,...previous.filter(s=>Number(s.id)!==Number(id))]);loadServiceToEdit(saved,{stayOnPage:true});setStep(4);navigate('/dashboard/services/marketplace?service='+id,{replace:true});}}/>}
                   {!isExtended ? (
                     <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
                       <div className="flex items-center gap-3 border-b border-slate-100 px-5 py-4">
