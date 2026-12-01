@@ -292,7 +292,9 @@ function createAuthorTourRouter({pool, authenticate, translate=createAuthorTourT
   router.get('/:id/live',run(async(req,res)=>{const row=(await pool.query('SELECT id,revision,updated_at FROM author_tour_projects WHERE id=$1 AND owner_provider_id=$2',[req.params.id,req.user.id])).rows[0];if(!row){const e=Error('Project not found');e.status=404;throw e;}res.json(row);}));
   router.get('/:id',run(async(req,res)=>{
     const p=await owned(pool,req.params.id,req.user.id),requests=await rowsFor(pool,p.id);
-    res.json({...p,requests,calculation:calculateProject(p,requests)});
+    res.set('Cache-Control','private, no-store');
+    const view=req.query.compact==='1'?{...p,images:[],images_in_service:true,publication_snapshot:p.publication_snapshot?{...p.publication_snapshot,images:[]}:null}:p;
+    res.json({...view,requests,calculation:calculateProject(p,requests)});
   }));
   router.patch('/:id',run(async(req,res)=>{
     const result=await tx(async db=>{
