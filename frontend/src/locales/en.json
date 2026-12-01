@@ -3942,10 +3942,11 @@
     "departures": "Departures",
     "bookings": "Bookings and payments",
     "status": {
+      "empty": "Start filling in the tour to save a draft",
       "idle": "Autosave is on",
       "local": "Changes saved on this device",
       "saving": "Saving draft…",
-      "saved": "Draft saved",
+      "saved": "All changes saved",
       "restored": "Latest changes restored",
       "offline": "Server save failed. Changes saved on this device",
       "local-error": "Local backup unavailable. Save the draft to the server."

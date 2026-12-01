@@ -3940,10 +3940,11 @@
     "departures": "Safarlar",
     "bookings": "Bronlar va toʻlovlar",
     "status": {
+      "empty": "Qoralamani saqlash uchun tur maʼlumotlarini kiriting",
       "idle": "Avtomatik saqlash yoqilgan",
       "local": "Oʻzgarishlar ushbu qurilmada saqlandi",
       "saving": "Qoralama saqlanmoqda…",
-      "saved": "Qoralama saqlandi",
+      "saved": "Barcha oʻzgarishlar saqlandi",
       "restored": "Soʻnggi oʻzgarishlar tiklandi",
       "offline": "Serverga saqlab boʻlmadi. Oʻzgarishlar ushbu qurilmada saqlandi",
       "local-error": "Mahalliy nusxani saqlab boʻlmadi. Qoralamani serverga saqlang."

@@ -2018,8 +2018,8 @@ export default function DashboardServices({ viewMode = "create" }) {
   };
 
   const saveAuthorDraft = async () => {
-    if(saving||!authorWorkflowRef.current)return;
-    try {setSaving(true);const id=await authorWorkflowRef.current.saveDraft();const res=await api.get('/api/providers/services');setServices(res.data);const saved=res.data.find(s=>Number(s.id)===Number(id));if(saved){loadServiceToEdit(saved,{stayOnPage:true});navigate('/dashboard/services/marketplace?service='+id,{replace:true});}setDraftSavedAt(new Date());tSuccess(t('author_draft.saved_message'));}catch(e){tError(e.response?.data?.message||e.message);}finally{setSaving(false);}
+    if(saving||!authorWorkflowRef.current||!autoDraftStatus.canSave)return;
+    try {setSaving(true);const id=await authorWorkflowRef.current.saveDraft();autoDraftStatus.markSaved();const res=await api.get('/api/providers/services');setServices(res.data);const saved=res.data.find(s=>Number(s.id)===Number(id));if(saved){loadServiceToEdit(saved,{stayOnPage:true});navigate('/dashboard/services/marketplace?service='+id,{replace:true});}setDraftSavedAt(new Date());tSuccess(t('author_draft.saved_message'));}catch(e){tError(e.response?.data?.message||e.message);}finally{setSaving(false);}
   };
   const flushHistoryDraft=async()=>{
     for(let i=0;historySavingRef.current&&i<100;i++)await new Promise(resolve=>setTimeout(resolve,100));
@@ -2874,7 +2874,7 @@ export default function DashboardServices({ viewMode = "create" }) {
             {category && <ProviderCorrectionNote group="details"/>}
             {category==='author_tour'&&<AuthorTourTranslationEditor fields={authorTextFields} meta={details.authorTranslations} controller={tourTranslation}/>}
             {category==='author_tour'&&<div className="rounded-xl border border-slate-200 bg-white p-4 text-sm"><span role="status" aria-live="polite">{t('author_translation.'+tourTranslation.status)}</span>{tourTranslation.status==='error'&&<button type="button" onClick={tourTranslation.retry} className="ml-3 font-bold text-[#FF5722]">{t('author_translation.retry')}</button>}</div>}
-              {category === "author_tour" && <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4"><p className="text-sm text-slate-500"><span role="status" aria-live="polite">{t('author_draft.status.'+autoDraftStatus)}{draftSavedAt&&autoDraftStatus==='saved'?' · '+draftSavedAt.toLocaleTimeString(i18n.language==='uz'?'uz-UZ':i18n.language,{hour:'2-digit',minute:'2-digit'}):''}</span></p><button type="button" onClick={saveAuthorDraft} disabled={saving} className="rounded-lg bg-[#FF5722] px-5 py-3 text-sm font-bold text-white disabled:opacity-50">{saving?t('author_draft.saving'):t('author_draft.save')}</button></div>}
+              {category === "author_tour" && <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4"><p className="text-sm text-slate-500"><span role="status" aria-live="polite">{t('author_draft.status.'+autoDraftStatus.status)}{draftSavedAt&&autoDraftStatus.status==='saved'?' · '+draftSavedAt.toLocaleTimeString(i18n.language==='uz'?'uz-UZ':i18n.language,{hour:'2-digit',minute:'2-digit'}):''}</span></p><button type="button" onClick={saveAuthorDraft} disabled={saving||!autoDraftStatus.canSave} className="rounded-lg bg-[#FF5722] px-5 py-3 text-sm font-bold text-white disabled:opacity-50">{saving?t('author_draft.saving'):t('author_draft.save')}</button></div>}
             {category && (
               <div id="provider-service-fields" className={cx("mx-auto mt-2 grid gap-5 lg:grid-cols-[220px_minmax(0,1fr)] lg:items-start", category === "author_tour" ? "author-tour-workspace w-full" : "max-w-5xl")}>
                 <aside className="space-y-3 lg:sticky lg:top-5">
@@ -3506,13 +3506,13 @@ export default function DashboardServices({ viewMode = "create" }) {
                         {t("service_form.prev_step", { defaultValue: "Назад" })}
                       </button>
                     )}
-                    {category === "author_tour" && step < 5 && <button type="button" onClick={saveAuthorDraft} disabled={saving} className="shrink-0 rounded-lg border border-[#FF5722] bg-white px-4 py-3 text-sm font-bold text-[#FF5722] disabled:opacity-50">{t('author_draft.save')}</button>}
+                    {category === "author_tour" && step < 5 && <button type="button" onClick={saveAuthorDraft} disabled={saving||!autoDraftStatus.canSave} className="shrink-0 rounded-lg border border-[#FF5722] bg-white px-4 py-3 text-sm font-bold text-[#FF5722] disabled:opacity-50">{t('author_draft.save')}</button>}
                     {isExtended && step < 5 ? (
                       <button type="button" onClick={() => setStep((v) => Math.min(steps.length, v + 1))} className="w-full rounded-lg bg-slate-950 py-3 text-sm font-black text-white shadow-sm hover:bg-slate-800">
                         {t("service_form.next_step", { defaultValue: "Следующий шаг" })}
                       </button>
                     ) : (
-                      <button type="button" onClick={category === "author_tour" ? saveAuthorDraft : saveService} disabled={saving} className="w-full rounded-lg bg-orange-500 py-3 text-sm font-black text-white shadow-sm transition hover:bg-orange-600 disabled:opacity-60">
+                      <button type="button" onClick={category === "author_tour" ? saveAuthorDraft : saveService} disabled={saving||(category === "author_tour"&&!autoDraftStatus.canSave)} className="w-full rounded-lg bg-orange-500 py-3 text-sm font-black text-white shadow-sm transition hover:bg-orange-600 disabled:opacity-60">
                         {saving ? t("saving", { defaultValue: "Сохраняю…" }) : category === "author_tour" && (!selectedService || getServiceStatus(selectedService) === "draft") ? t('author_draft.save') : t("save_service", { defaultValue: "Сохранить услугу" })}
                       </button>
                     )}
