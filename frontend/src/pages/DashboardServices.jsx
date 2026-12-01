@@ -1750,6 +1750,8 @@ export default function DashboardServices({ viewMode = "create" }) {
 
   const loadCityOptions = useDebouncedLoader(loadCityOptionsRaw);
 
+  useEffect(()=>{if(step!==2||!profile?.id||profile.meeting_points)return;let active=true;const id=profile.id;api.get('/api/providers/service-editor-meeting-points',{timeout:10000}).then(res=>{if(active)setProfile(previous=>previous?.id===id?{...previous,meeting_points:Array.isArray(res.data)?res.data:[]}:previous);}).catch(()=>{});return()=>{active=false;};},[step,profile?.id,profile?.meeting_points,api]);
+
   const meetingPointOptions = useMemo(() => {
     const standard = [
       t("marketplace_form.meeting_hotel", { defaultValue: "Отель клиента" }),
