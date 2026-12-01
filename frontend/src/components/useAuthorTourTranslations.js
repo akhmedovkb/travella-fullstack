@@ -6,7 +6,7 @@ import {translatedTourText} from '../utils/authorTourContent';
 export default function useAuthorTourTranslations({enabled,identity,language,fields,meta,setDetails,projectId,beforeRestore,applySource}){
  const lang=String(language).slice(0,2),[status,setStatus]=useState('idle'),[retry,setRetry]=useState(0);
  const latest=useRef({fields,meta,identity,projectId,beforeRestore,applySource});latest.current={fields,meta,identity,projectId,beforeRestore,applySource};
- const failed=useRef(''),busy=useRef(false),mounted=useRef(true);
+ const attempts=useRef(new Map()),failed=useRef(''),busy=useRef(false),mounted=useRef(true);
  useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;};},[]);
  useEffect(()=>{const online=()=>{failed.current='';setRetry(x=>x+1);};window.addEventListener('online',online);return()=>window.removeEventListener('online',online);},[]);
  const serialized=JSON.stringify(fields),metadata=JSON.stringify(meta);
@@ -20,7 +20,7 @@ export default function useAuthorTourTranslations({enabled,identity,language,fie
    let length=0;const batch=[];for(const [key,value] of missing){if(batch.length===8||length+value.length>24000)break;length+=value.length;batch.push({key,text:value,language:meta?.fields?.[key]?.sourceLanguage||lang});}
    try{const result=await apiPost('/api/author-tour-projects/translate',{fields:batch},'provider');if(!mounted.current||latest.current.identity!==identity)return;
     setDetails(previous=>{const old=previous.authorTranslations||{},next={...old.fields};for(const row of result.fields||[]){if(latest.current.fields[row.key]!==row.sourceText)continue;next[row.key]=mergeDetectedTranslation(next[row.key]||{},row);}return {...previous,authorTranslations:{...old,fields:next}};});setStatus('done');
-   }catch{if(mounted.current&&latest.current.identity===identity){failed.current=signature;setStatus('error');}}
+   }catch{if(mounted.current&&latest.current.identity===identity){const count=(attempts.current.get(signature)||0)+1;attempts.current.set(signature,count);if(count>=2)failed.current=signature;setStatus(count>=2?'error':'translating');}}
    finally{busy.current=false;if(!cancelled&&mounted.current)setRetry(x=>x+1);}
   },1200);return()=>{cancelled=true;clearTimeout(timer);};
  },[enabled,identity,lang,serialized,metadata,retry]);

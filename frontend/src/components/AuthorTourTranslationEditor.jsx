@@ -55,6 +55,7 @@ export default function AuthorTourTranslationEditor({fields,meta,controller}){
         </label>
         {manual&&<>
          <p className="text-xs font-semibold text-emerald-700">{t('author_manual.protected')}</p>
+         {entry.automaticTranslations?.[language]&&entry.automaticTranslations[language]!==manual.text&&<details className="rounded-lg border bg-slate-50 p-3"><summary className="cursor-pointer text-xs font-semibold">{i18n.language.startsWith('ru')?'Автоперевод для сравнения — ручная версия сохранена':i18n.language.startsWith('uz')?'Taqqoslash uchun avtomatik tarjima — qoʻlda tahrir saqlandi':'Automatic translation for comparison — manual version preserved'}</summary><textarea readOnly aria-label={label(key)+' · '+language.toUpperCase()+' · auto'} className="mt-2 w-full rounded border bg-white p-2 text-sm" rows={4} value={entry.automaticTranslations[language]}/></details>}
          {needsReview&&<div className="space-y-2"><p className="text-xs font-semibold text-amber-800">{t('author_manual.stale')}</p><button type="button" className="rounded-lg border border-amber-300 bg-white px-3 py-2 text-xs font-bold text-amber-900" onClick={()=>controller.markReviewed(key,language)}>{t('author_manual.mark_reviewed')}</button></div>}
          <button type="button" className="text-xs font-bold text-[#FF5722] underline" onClick={()=>controller.unlock(key,language)}>{t('author_manual.reset')}</button>
         </>}
