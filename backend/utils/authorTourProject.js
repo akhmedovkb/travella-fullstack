@@ -58,7 +58,8 @@ function normalizeQuote(b = {}, today = new Date().toISOString().slice(0,10)) {
 function calculateProject(p, rows = [], today = new Date().toISOString().slice(0,10)) {
   const costing = rows.filter(x=>x.cost_included!==false);
   const chosen = costing.filter(x => x.selected);
-  const keys = [...new Set(costing.map(x=>x.component_key))];
+  const expected=costing.some(x=>x.request_context?.source==='tour_elements')?require('./authorTourRequestPlan').buildRequestPlan(p,p.sourcing_context||{}).filter(item=>item.selected).map(item=>item.key):[];
+  const keys = [...new Set([...costing.map(x=>x.component_key),...expected])];
   const missing = keys.filter(k=>!chosen.some(x=>x.component_key===k));
   const invalid = chosen.filter(x=>x.status!=='quoted' || !x.confirmed || !x.valid_until || isoDate(x.valid_until)<today || x.net_price==null);
   const supplier_net = money(chosen.reduce((sum,x)=>sum+Number(x.net_price||0)*(x.price_basis==='person'?Number(p.pax):1),0));

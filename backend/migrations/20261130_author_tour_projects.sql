@@ -69,3 +69,12 @@ CREATE INDEX IF NOT EXISTS author_tour_content_versions_project_idx ON author_to
 
 CREATE TABLE IF NOT EXISTS author_tour_notifications (id BIGSERIAL PRIMARY KEY,recipient_provider_id BIGINT NOT NULL REFERENCES providers(id),project_id UUID NOT NULL REFERENCES author_tour_projects(id) ON DELETE CASCADE,request_id UUID NOT NULL REFERENCES author_tour_requests(id) ON DELETE CASCADE,kind TEXT NOT NULL,event_key TEXT NOT NULL UNIQUE,title TEXT NOT NULL,created_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(),read_at TIMESTAMPTZ);
 CREATE INDEX IF NOT EXISTS author_tour_notifications_recipient_idx ON author_tour_notifications(recipient_provider_id,id DESC);
+-- Cabinet requests are unique per supplier. Manually entered offers are unique per external supplier name.
+DO $$
+DECLARE old_constraint TEXT;
+BEGIN
+ FOR old_constraint IN SELECT conname FROM pg_constraint WHERE conrelid='author_tour_requests'::regclass AND contype='u' AND pg_get_constraintdef(oid)='UNIQUE (project_id, component_key, supplier_provider_id)'
+ LOOP EXECUTE format('ALTER TABLE author_tour_requests DROP CONSTRAINT %I',old_constraint); END LOOP;
+END $$;
+CREATE UNIQUE INDEX IF NOT EXISTS author_tour_cabinet_request_identity ON author_tour_requests(project_id,component_key,supplier_provider_id) WHERE NOT entered_by_owner;
+CREATE UNIQUE INDEX IF NOT EXISTS author_tour_manual_offer_identity ON author_tour_requests(project_id,component_key,supplier_provider_id,LOWER(TRIM(COALESCE(external_supplier_name,'')))) WHERE entered_by_owner;

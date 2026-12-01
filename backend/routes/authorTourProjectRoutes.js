@@ -32,7 +32,7 @@ function createAuthorTourRouter({pool, authenticate, translate=createAuthorTourT
   }
   const rowsFor = async(db,id)=>(await db.query(`SELECT r.*,COALESCE(r.external_supplier_name,p.name) AS supplier_name FROM author_tour_requests r JOIN providers p ON p.id=r.supplier_provider_id WHERE project_id=$1 ORDER BY day_number,period,component_key,created_at`,[id])).rows;
   const bump = (db,id)=>db.query('UPDATE author_tour_projects SET revision=revision+1,updated_at=NOW() WHERE id=$1',[id]);
-  const packageQuote=rows=>rows.find(r=>r.component_key==='__supplier_package_net__'||r.request_context?.kind==='package')||((rows.filter(r=>r.cost_included!==false).length===1&&rows.find(r=>r.cost_included!==false)?.entered_by_owner)?rows.find(r=>r.cost_included!==false):null);
+  const packageQuote=rows=>rows.find(r=>r.component_key==='__supplier_package_net__'||r.request_context?.kind==='package')||((rows.filter(r=>r.cost_included!==false).length===1&&rows.find(r=>r.cost_included!==false)?.entered_by_owner&&rows.find(r=>r.cost_included!==false)?.request_context?.source!=='tour_elements')?rows.find(r=>r.cost_included!==false):null);
 
   async function notifyRequest(db,id){await db.query(`INSERT INTO author_tour_notifications(recipient_provider_id,project_id,request_id,kind,event_key,title) SELECT supplier_provider_id,project_id,id,'request','request:'||id::text||':'||brief_revision::text,title FROM author_tour_requests WHERE id=$1 ON CONFLICT(event_key) DO NOTHING`,[id]);}
   router.get('/notifications',run(async(req,res)=>{const rows=(await pool.query('SELECT n.id,n.project_id,n.request_id,n.kind,n.title,n.created_at,n.read_at,p.marketplace_service_id AS service_id FROM author_tour_notifications n JOIN author_tour_projects p ON p.id=n.project_id WHERE n.recipient_provider_id=$1 ORDER BY n.id DESC LIMIT 50',[req.user.id])).rows;const unread=Number((await pool.query('SELECT COUNT(*) AS n FROM author_tour_notifications WHERE recipient_provider_id=$1 AND read_at IS NULL',[req.user.id])).rows[0].n);res.json({items:rows,unread});}));
@@ -302,15 +302,24 @@ function createAuthorTourRouter({pool, authenticate, translate=createAuthorTourT
     });res.json(result);
   }));
   router.post('/:id/manual-quote',run(async(req,res)=>{
-    const q=normalizeQuote({...req.body,status:'quoted',confirmed:true});
-    if(req.body.confirmed!==true)fail('Confirm that this quote was received from the supplier');
-    const name=line(req.body.supplier_name,180),key=line(req.body.component_key,100),title=line(req.body.title,180),day=Number(req.body.day_number);
-    if(!name||!key||!title||q.terms.length<10)fail('Supplier, service, source and conditions required');
-    const r=await tx(async db=>{const p=await owned(db,req.params.id,req.user.id,true);
-      if(Number(req.body.revision)!==p.revision||req.body.currency!==p.currency){const e=Error('Project changed. Reload before entering a supplier price.');e.status=409;throw e;}
-      if(!Number.isInteger(day)||day<1||day>p.days.length||!['day','evening'].includes(req.body.period))fail('Valid itinerary day and period required');
-      const r=await db.query(`INSERT INTO author_tour_requests(id,project_id,supplier_provider_id,component_key,title,brief,day_number,period,status,net_price,price_basis,terms,valid_until,confirmed,entered_by_owner,external_supplier_name)
-        VALUES($1,$2,$3,$4,$5,'Entered from supplier quotation',$6,$7,'quoted',$8,$9,$10,$11,TRUE,TRUE,$12) RETURNING *`,[randomUUID(),p.id,req.user.id,key,title,day,req.body.period,q.net_price,q.price_basis,q.terms,q.valid_until,name]);await bump(db,p.id);return r.rows[0];});res.status(201).json(r);
+    const b=req.body,q=normalizeQuote({...b,status:'quoted',confirmed:true});
+    if(b.confirmed!==true)fail('Confirm that this quote was received from the supplier');
+    const name=line(b.supplier_name,180);if(!name||q.terms.length<10)fail('Supplier, source and conditions required');
+    const result=await tx(async db=>{const p=await owned(db,req.params.id,req.user.id,true);
+      if(Number(b.revision)!==p.revision||b.currency!==p.currency){const e=Error('Project changed. Reload before entering a supplier price.');e.status=409;throw e;}
+      let key=line(b.component_key,100),title=line(b.title,180),day=Number(b.day_number),period=b.period,context={},include=true,select=false;
+      if(b.element_key){
+        const saved=p.marketplace_service_id?(await db.query('SELECT details FROM services WHERE id=$1 AND provider_id=$2',[p.marketplace_service_id,req.user.id])).rows[0]?.details:{};
+        const details=b.card_details||saved||p.sourcing_context||{};const item=buildRequestPlan(p,details).find(item=>item.key===b.element_key);
+        if(!item||item.needs_program)fail('Выберите актуальный элемент тура с заполненной программой');
+        key=item.key;title=item.title;day=item.day_number;period=item.period;context={...item.context,entered_via:'manual'};
+        select=b.include_in_calculation===true;include=select;
+        const pack=packageQuote(await rowsFor(db,p.id));if(select&&pack?.cost_included!==false&&pack){const e=Error('Сначала переключите калькуляцию с пакета на отдельные услуги');e.status=409;throw e;}
+        if(select)await db.query('UPDATE author_tour_requests SET selected=FALSE WHERE project_id=$1 AND component_key=$2',[p.id,key]);
+      }
+      if(!key||!title||!Number.isInteger(day)||day<1||day>p.days.length||!['day','evening'].includes(period))fail('Valid tour element, day and period required');
+      const existing=b.element_key?(await db.query('SELECT id FROM author_tour_requests WHERE project_id=$1 AND component_key=$2 AND supplier_provider_id=$3 AND entered_by_owner AND LOWER(TRIM(external_supplier_name))=LOWER(TRIM($4))',[p.id,key,req.user.id,name])).rows[0]:null;
+      let row;if(existing){row=(await db.query("UPDATE author_tour_requests SET title=$2,day_number=$3,period=$4,status='quoted',net_price=$5,price_basis=$6,terms=$7,valid_until=$8,confirmed=TRUE,external_supplier_name=$9,request_context=$10::jsonb,cost_included=$11,selected=$12,updated_at=NOW() WHERE id=$1 RETURNING *",[existing.id,title,day,period,q.net_price,q.price_basis,q.terms,q.valid_until,name,JSON.stringify(context),include,select])).rows[0];}else row=(await db.query(`INSERT INTO author_tour_requests(id,project_id,supplier_provider_id,component_key,title,brief,day_number,period,status,net_price,price_basis,terms,valid_until,confirmed,entered_by_owner,external_supplier_name,request_context,cost_included,selected) VALUES($1,$2,$3,$4,$5,'Entered from supplier quotation',$6,$7,'quoted',$8,$9,$10,$11,TRUE,TRUE,$12,$13::jsonb,$14,$15) RETURNING *`,[randomUUID(),p.id,req.user.id,key,title,day,period,q.net_price,q.price_basis,q.terms,q.valid_until,name,JSON.stringify(context),include,select])).rows[0];await bump(db,p.id);return row;});res.status(201).json(result);
   }));
   router.post('/:id/requests',run(async(req,res)=>{
     const result=await tx(async db=>{

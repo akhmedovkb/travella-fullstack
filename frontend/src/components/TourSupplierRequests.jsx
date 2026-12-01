@@ -23,7 +23,7 @@ export default function TourSupplierRequests({project,projectInput,cardDetails,s
  const setBulk=value=>onDraftChange?.(previous=>({...previous,bulk:value}));
  const payload=JSON.stringify({project:{title:projectInput.title,country:projectInput.country,currency:projectInput.currency,pax:projectInput.pax,days:projectInput.days,included:projectInput.included,excluded:projectInput.excluded},card_details:{...publicDetails(cardDetails),requestLanguage:i18n.language.slice(0,2)}});
  useEffect(()=>{let active=true;setLoading(true);const timer=setTimeout(()=>apiPost(`${ROOT}/request-plan`,JSON.parse(payload),'provider').then(p=>{if(active){setPlan(p);setError('');}}).catch(e=>active&&setError(e.message)).finally(()=>active&&setLoading(false)),350);return()=>{active=false;clearTimeout(timer);};},[payload]);
- const choice=item=>{const existing=project?.requests?.find(r=>r.component_key===item.key&&!r.request_context?.obsolete);return choices[item.key]||{checked:!!existing||item.selected,supplier:existing?{id:existing.supplier_provider_id,name:existing.supplier_name}:null,note:existing?.request_context?.organizer_note||''};};
+ const choice=item=>{const existing=project?.requests?.find(r=>r.component_key===item.key&&!r.entered_by_owner&&!r.request_context?.obsolete);return choices[item.key]||{checked:!!existing||item.selected,supplier:existing?{id:existing.supplier_provider_id,name:existing.supplier_name}:null,note:existing?.request_context?.organizer_note||''};};
  const change=(item,next)=>setChoices(c=>({...c,[item.key]:{...choice(item),...next}}));
  const selected=plan.filter(p=>choice(p).checked&&!p.needs_program),missing=selected.filter(p=>!choice(p).supplier);
  const send=async()=>{

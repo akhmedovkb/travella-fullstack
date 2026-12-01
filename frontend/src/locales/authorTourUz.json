@@ -248,5 +248,15 @@
   "Prepare Marketplace card": "Marketplace kartochkasini tayyorlash",
   "The card is saved as a draft. Submit through existing moderation. Approved tours appear in Marketplace.": "Kartochka qoralama sifatida saqlandi. Moderatsiyaga yuboring. Tasdiqlangan turlar Marketplaceʼda koʻrinadi.",
   "Matching requires profile coverage and active Tour Builder services. A shared supplier must match every selected item.": "Profil hududlari va faol Tour Builder xizmatlari mos boʻlishi kerak. Umumiy hamkor barcha tanlangan xizmatlarga mos boʻlishi lozim.",
-  "No suppliers declare matching services and geographic coverage.": "Mos xizmatlar va hududlarni koʻrsatgan hamkorlar topilmadi."
+  "No suppliers declare matching services and geographic coverage.": "Mos xizmatlar va hududlarni koʻrsatgan hamkorlar topilmadi.",
+  "Внести NET по элементам тура": "Tur xizmatlari boʻyicha NET kiritish",
+  "Ручной NET": "Qoʻlda NET kiritish",
+  "Внести NET": "NET kiritish",
+  "Цена выбранного элемента": "Tanlangan xizmat narxi",
+  "Сразу учесть в калькуляции": "Hisob-kitobga darhol kiritish",
+  "Сохранить NET элемента": "Xizmat NET narxini saqlash",
+  "Выберите позицию из программы и внесите цену из письма. Услуга, день, город и группа сравнения определяются автоматически.": "Dasturdagi xizmatni tanlang va xatdagi narxni kiriting. Xizmat, kun, shahar va taqqoslash guruhi avtomatik belgilanadi.",
+  "Сейчас используется NET пакета. Сохраните предложение, затем переключите расчёт на отдельные услуги, чтобы не учитывать стоимость дважды.": "Hozir paket NET narxi qoʻllanmoqda. Taklifni saqlang, keyin xarajatni ikki marta hisoblamaslik uchun alohida xizmatlar boʻyicha hisoblashga oʻting.",
+  "Заполнено NET": "NET kiritilgan",
+  "Для полного расчёта внесите цены всех выбранных элементов.": "Toʻliq hisob-kitob uchun barcha tanlangan xizmatlar narxlarini kiriting."
 }
