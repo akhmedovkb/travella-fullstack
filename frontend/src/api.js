@@ -195,8 +195,9 @@ function safeJsonStringify(obj) {
   });
 }
 
-export async function apiGet(path, withAuthOrRole = true) {
+export async function apiGet(path, withAuthOrRole = true, options = {}) {
   const res = await fetch(buildUrl(path), {
+    ...options,
     headers: buildHeaders(withAuthOrRole, path),
     credentials: "include",
   });

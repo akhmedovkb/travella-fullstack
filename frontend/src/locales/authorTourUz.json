@@ -258,5 +258,8 @@
   "Выберите позицию из программы и внесите цену из письма. Услуга, день, город и группа сравнения определяются автоматически.": "Dasturdagi xizmatni tanlang va xatdagi narxni kiriting. Xizmat, kun, shahar va taqqoslash guruhi avtomatik belgilanadi.",
   "Сейчас используется NET пакета. Сохраните предложение, затем переключите расчёт на отдельные услуги, чтобы не учитывать стоимость дважды.": "Hozir paket NET narxi qoʻllanmoqda. Taklifni saqlang, keyin xarajatni ikki marta hisoblamaslik uchun alohida xizmatlar boʻyicha hisoblashga oʻting.",
   "Заполнено NET": "NET kiritilgan",
-  "Для полного расчёта внесите цены всех выбранных элементов.": "Toʻliq hisob-kitob uchun barcha tanlangan xizmatlar narxlarini kiriting."
+  "Для полного расчёта внесите цены всех выбранных элементов.": "Toʻliq hisob-kitob uchun barcha tanlangan xizmatlar narxlarini kiriting.",
+  "Retry loading": "Qayta yuklash",
+  "Retry loading tour data first.": "Avval tur maʼlumotlarini qayta yuklang.",
+  "The server did not respond in time. Retry loading. Your changes are saved on this device.": "Server oʻz vaqtida javob bermadi. Qayta yuklang. Kiritilgan oʻzgarishlar shu qurilmada saqlangan."
 }
