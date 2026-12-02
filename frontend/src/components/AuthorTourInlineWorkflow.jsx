@@ -15,7 +15,7 @@ const blankQuote=()=>({request_id:null,net_price:'',price_basis:'',supplier_name
 const quoteFrom=p=>{const active=(p.requests||[]).filter(r=>r.cost_included!==false);const r=active.length===1&&active[0].entered_by_owner&&active[0].request_context?.source!=='tour_elements'?active[0]:null;return r?{request_id:r.id,net_price:r.net_price??'',price_basis:r.price_basis,supplier_name:r.external_supplier_name||'',valid_until:r.valid_until?.slice(0,10)||'',terms:r.terms||'',confirmed:!!r.confirmed}:blankQuote();};
 const scope=p=>JSON.stringify({pax:Number(p.pax),currency:p.currency,country:p.country,days:p.days,included:p.included,excluded:p.excluded});
 const core=p=>JSON.stringify({title:p.title,country:p.country,currency:p.currency,pax:Number(p.pax),days:p.days,included:p.included,excluded:p.excluded,images:p.images});
-export default forwardRef(function AuthorTourInlineWorkflow({step,service,seed,cardDetails,onCardSaved,onPaxChange,onProjectCreated,onCurrencyChange,onDraftChange,onReadyChange,localDraft},ref){
+export default forwardRef(function AuthorTourInlineWorkflow({step,service,seed,cardDetails,onCardSaved,onPaxChange,onProjectCreated,onCurrencyChange,onDraftChange,localDraft},ref){
  const {i18n}=useTranslation(),tr=authorTourText(i18n.language);
  const draftSaving=useRef(false),mounted=useRef(true);
  useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;};},[]);
@@ -24,7 +24,6 @@ export default forwardRef(function AuthorTourInlineWorkflow({step,service,seed,c
  const [project,setProject]=useState(null),[cost,setCost]=useState({own_cost:0,reserve_cost:0,markup_type:'percent',markup_value:10});
  const [loadAttempt,setLoadAttempt]=useState(0);
  const [busy,setBusy]=useState(false),[loading,setLoading]=useState(true),[error,setError]=useState(''),[notice,setNotice]=useState(''),[workspace,setWorkspace]=useState({departures:[],bookings:[],payment:{}});
- useEffect(()=>{onReadyChange?.(!loading&&(!error||!!project));},[loading,!!error,!!project,onReadyChange]);
  const adopt=p=>{setProject(p);setSourcingDraft(p.draft_state?.sourcing||null);setCost({own_cost:p.own_cost,reserve_cost:p.reserve_cost,markup_type:p.markup_type,markup_value:p.markup_value});const q=p.draft_state?.supplier_quote||quoteFrom(p);setPrimary(q);setSavedPrimary(q);};
  const getProject=async url=>{const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),20000);try{const value=await apiGet(url+(url.includes('?')?'&':'?')+'compact=1','provider',{signal:controller.signal,cache:'no-store'});return value?.images_in_service?{...value,images:service?.images||seed.images||[]}:value;}catch(e){if(e.name==='AbortError')throw Error(tr('Сервер не ответил вовремя. Повторите загрузку. Введённые данные сохранены на этом устройстве.','The server did not respond in time. Retry loading. Your changes are saved on this device.'));throw e;}finally{clearTimeout(timer);}};
  const load=async id=>{const p=await getProject(`${ROOT}/${id}`);adopt(p);return p;};

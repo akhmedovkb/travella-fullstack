@@ -9,11 +9,11 @@ export async function clearAuthorDraft(accountId,serviceKey='new'){
  const key='travella:author-draft:'+accountId+':'+serviceKey;try{localStorage.removeItem(key);}catch{}
  const db=await database();try{await new Promise((resolve,reject)=>{const t=db.transaction('drafts','readwrite');t.objectStore('drafts').delete(key);t.oncomplete=resolve;t.onerror=()=>reject(t.error);});}finally{db.close();}
 }
-export default function useAuthorDraftAutosave({enabled,accountId,serviceKey,value,restore,saveRemote,remoteAllowed,serverUpdatedAt}){
- const [status,setStatus]=useState('idle'),[ready,setReady]=useState(false),[retry,setRetry]=useState(0);
- const callbacks=useRef({restore,saveRemote});callbacks.current={restore,saveRemote};
+export default function useAuthorDraftAutosave({enabled,accountId,serviceKey,value,restore,serverUpdatedAt}){
+ const [status,setStatus]=useState('idle'),[ready,setReady]=useState(false);
+ const callbacks=useRef({restore});callbacks.current={restore};
  const key=accountId?'travella:author-draft:'+accountId+':'+serviceKey:null;
- const current=useRef(null),saved=useRef(''),inFlight=useRef(false),generation=useRef(0);
+ const current=useRef(null),saved=useRef(''),generation=useRef(0);
  const fingerprint=authorDraftFingerprint(value),hasContent=serviceKey!=='new'||hasAuthorDraftContent(value);
  useEffect(()=>{setReady(false);saved.current='';const g=++generation.current;if(!enabled||!key)return;let alive=true;(async()=>{
   let emergency=null,stored=null;try{emergency=JSON.parse(localStorage.getItem(key)||'null');}catch{}try{stored=await read(key);}catch{}
@@ -28,14 +28,8 @@ export default function useAuthorDraftAutosave({enabled,accountId,serviceKey,val
   let alive=true;write(key,entry).then(()=>{if(alive)setStatus(s=>s==='saving'?'saving':entry.dirty?'local':'saved');}).catch(()=>{if(alive)setStatus('local-error');});
   return()=>{alive=false;};
  },[enabled,key,ready,fingerprint,hasContent]);
- useEffect(()=>{if(!enabled||!ready||!hasContent||!remoteAllowed||saved.current===fingerprint)return;const g=generation.current;const timer=setTimeout(async()=>{
-  if(inFlight.current){setRetry(x=>x+1);return;}
-  inFlight.current=true;setStatus('saving');
-  try{await callbacks.current.saveRemote();if(g===generation.current){saved.current=fingerprint;const c=current.current;if(c?.key===key&&c.fingerprint===fingerprint){c.entry.dirty=false;try{localStorage.setItem(key,JSON.stringify({...c.entry,value:{...c.entry.value,images:undefined}}));}catch{}await write(key,c.entry).catch(()=>{});}setStatus(c?.fingerprint===fingerprint?'saved':'local');}}
-  catch{if(g===generation.current)setStatus('offline');}
-  finally{inFlight.current=false;}
- },2000);return()=>clearTimeout(timer);},[enabled,key,ready,hasContent,remoteAllowed,fingerprint,retry]);
- useEffect(()=>{const flush=()=>{const c=current.current;if(c)try{localStorage.setItem(c.key,JSON.stringify({...c.entry,value:{...c.entry.value,images:undefined}}));}catch{}};const online=()=>setRetry(x=>x+1);window.addEventListener('pagehide',flush);window.addEventListener('travella:before-language-change',flush);window.addEventListener('online',online);return()=>{window.removeEventListener('pagehide',flush);window.removeEventListener('travella:before-language-change',flush);window.removeEventListener('online',online);};},[]);
+ // Server drafts are saved only by explicit editor actions. Local recovery stays automatic.
+ useEffect(()=>{const flush=()=>{const c=current.current;if(c)try{localStorage.setItem(c.key,JSON.stringify({...c.entry,value:{...c.entry.value,images:undefined}}));}catch{}};window.addEventListener('pagehide',flush);window.addEventListener('travella:before-language-change',flush);return()=>{window.removeEventListener('pagehide',flush);window.removeEventListener('travella:before-language-change',flush);};},[]);
  const markSaved=()=>{saved.current=fingerprint;const c=current.current;if(c?.fingerprint===fingerprint){c.entry.dirty=false;try{localStorage.setItem(c.key,JSON.stringify({...c.entry,value:{...c.entry.value,images:undefined}}));}catch{}write(c.key,c.entry).catch(()=>{});}setStatus(c?.fingerprint===fingerprint?'saved':'local');};
  return {status:!hasContent?'empty':status,canSave:ready&&hasContent&&saved.current!==fingerprint&&status!=='saving',markSaved};
 }
