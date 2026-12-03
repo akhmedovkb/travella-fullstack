@@ -42,3 +42,9 @@ test('search attribution stores only a channel, never the search query or referr
  const {seoChannel,seoEventPayload}=await import('../frontend/src/utils/seoEvents.js');assert.equal(seoChannel('https://www.google.com/search?q=PRIVATE_QUERY'),'organic_google');assert.equal(seoChannel('https://yandex.ru/search/?text=PRIVATE_QUERY'),'organic_yandex');assert.equal(seoChannel('https://google.com.attacker.invalid/?q=PRIVATE_QUERY'),'referral');assert.equal(seoChannel(''), 'direct');
  const e=seoEventPayload('seo_offer_open',{meta:{language:'uz',channel:'organic_yandex',referrer:'PRIVATE_QUERY'}});assert.equal(e.meta.channel,'organic_yandex');assert.doesNotMatch(JSON.stringify(e),/PRIVATE_QUERY/);
 });
+
+ test('error pages never canonicalize to home or advertise language alternates',async()=>{
+ for(const path of ['/en/services/1147','/not-real-seo']){const r=await request(path);assert.equal(r.code,404);assert.doesNotMatch(r.body,/<link rel="(?:canonical|alternate)"/);assert.doesNotMatch(r.body,/"@type":"BreadcrumbList"/);assert.match(r.body,/noindex,follow/);}
+ const unavailable=await request('/uz',false);assert.equal(unavailable.code,503);assert.doesNotMatch(unavailable.body,/<link rel="(?:canonical|alternate)"/);
+ const privatePage=await request('/admin/operations');assert.doesNotMatch(privatePage.body,/<link rel="alternate"/);
+});

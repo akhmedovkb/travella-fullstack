@@ -18,7 +18,7 @@ function applyHead(meta, lang, path, item = null) {
   [...holder.content.children].filter(node => node.tagName !== 'TITLE').forEach(node => { node.dataset.travellaSeo = 'true'; document.head.appendChild(node); });
   const schema = document.createElement('script');
   schema.type = 'application/ld+json'; schema.dataset.travellaSeo = 'true';
-  schema.textContent = JSON.stringify(structuredData(meta, lang, item));
+  schema.textContent = JSON.stringify(meta.url ? structuredData(meta, lang, item) : []);
   document.head.appendChild(schema);
 }
 export function SeoHead() {
@@ -66,7 +66,7 @@ export default function ServiceDetails() {
   }, [id]);
   useEffect(() => {
     if (state.item) applyHead(metadata(servicePath(state.item), lang, state.item), lang, servicePath(state.item), state.item);
-    else if (state.error === 'notFound') { const meta = metadata('/services/' + id, lang); meta.title = c[state.error] + ' | Travella'; meta.indexable = false; meta.languages = []; applyHead(meta, lang, '/services/' + id); }
+    else if (state.error === 'notFound') { const meta = metadata('/services/' + id, lang); meta.title = c[state.error] + ' | Travella'; meta.indexable = false; meta.languages = []; meta.url = null; applyHead(meta, lang, '/services/' + id); }
   }, [state, lang, id, c]);
   if (state.loading) return <main className="max-w-3xl mx-auto p-8" aria-busy="true">{u.loading}</main>;
   if (state.error) return <main className="max-w-3xl mx-auto p-8"><h1 className="text-2xl font-bold">{c[state.error]}</h1><p className="my-4">{c[state.error === 'notFound' ? 'notFoundHint' : 'retry']}</p><Link to="/">{c.back}</Link></main>;

@@ -14,9 +14,9 @@ const urlset=urls=>'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://
 const redirect=(res,to)=>res.status(308).setHeader('Location',to).end();
 function sendHtml(res,{status=200,lang='ru',page='/',item=null,items=[],provider=null,indexable=true,error=null,canonical=null}){
  const meta=provider?providerMetadata(provider,lang):metadata(page,lang,item);meta.indexable=indexable&&meta.indexable;if(canonical)meta.url=canonical;if(!meta.indexable)meta.languages=[];
- if(error){meta.title=copy[lang][error]+' | Travella';meta.description=copy[lang][error==='notFound'?'notFoundHint':'retry'];meta.languages=[];}
+ if(error){meta.title=copy[lang][error]+' | Travella';meta.description=copy[lang][error==='notFound'?'notFoundHint':'retry'];meta.languages=[];meta.url=null;}
  let source=htmlTemplate().replace(/<html\s+lang="[^"]*"/,'<html lang="'+lang+'"').replace(/<title>[\s\S]*?<\/title>/,'');
- const head=headTags(meta,lang,item?servicePath(item):page)+`<script type="application/ld+json">${json(structuredData(meta,lang,item))}</script><script type="application/json" id="travella-seo-data">${json({service:item,provider,offers:items,meta,language:lang,path:page})}</script>`;
+ const head=headTags(meta,lang,item?servicePath(item):page)+`<script type="application/ld+json">${json(error?[]:structuredData(meta,lang,item))}</script><script type="application/json" id="travella-seo-data">${json({service:item,provider,offers:items,meta,language:lang,path:page})}</script>`;
  const body=error?`<main style="max-width:800px;margin:60px auto;padding:24px;font-family:system-ui"><h1>${esc(copy[lang][error])}</h1><p>${esc(meta.description)}</p><a href="${localized('/',lang)}">${esc(copy[lang].back)}</a></main>`:provider?renderProviderBody(meta,lang,provider):renderBody(meta,lang,item?servicePath(item):page,item,items);
  source=source.replace('</head>',head+'</head>').replace('<div id="root"></div>','<div id="root">'+body+'</div>');
  res.status(status).setHeader('Content-Type','text/html; charset=utf-8');res.setHeader('Content-Language',lang);res.setHeader('X-Robots-Tag',meta.indexable?'index, follow':'noindex, follow');res.setHeader('Cache-Control',status===200?'public, max-age=0, s-maxage=60, stale-while-revalidate=120':'no-store');if(status===503)res.setHeader('Retry-After','60');res.send(source);
