@@ -310,7 +310,22 @@ function createAuthorTourRouter({pool, authenticate, translate=createAuthorTourT
         [current.id,req.user.id,p.title,p.country,p.currency,p.pax,JSON.stringify(p.days),p.included,p.excluded,JSON.stringify(p.images),p.own_cost,p.reserve_cost,p.markup_type,p.markup_value]);return r.rows[0];
     });res.json(result);
   }));
-  router.post('/:id/component-items/remove',run(async(req,res)=>{
+  router.post('/:id/component-items',run(async(req,res)=>{
+    res.json(await tx(async db=>{const p=await owned(db,req.params.id,req.user.id,true),b=req.body;
+      if(Number(b.revision)!==p.revision){const e=Error('Project changed. Reload before editing positions.');e.status=409;throw e;}
+      if(b.new_item_id&&!uuid.test(b.new_item_id))fail('Invalid new position ID');
+      if(b.net_price!==undefined&&b.net_price!==null&&b.net_price!=='')fail('Use Save NET to enter a price');
+      const saved=p.marketplace_service_id?(await db.query('SELECT details FROM services WHERE id=$1 AND provider_id=$2',[p.marketplace_service_id,req.user.id])).rows[0]?.details:{};
+      const original=buildRequestPlan(p,b.card_details||saved||p.sourcing_context||{}).find(x=>x.key===b.element_key);
+      if(!original||original.needs_program)fail('Choose a current tour component');
+      const key=b.new_item_id?'tour:item:'+b.new_item_id:original.key;
+      const quotes=await rowsFor(db,p.id);if(quotes.some(q=>q.component_key===key&&q.net_price!=null&&!q.request_context?.obsolete)){const e=Error('This position already has a NET price. Edit its quotation instead.');e.status=409;throw e;}
+      const entry={key,parent_key:original.context.parent_key||original.key,label:line(b.item_label,180),period:b.item_period||original.period,draft_quote:{supplier_name:line(b.supplier_name,180),terms:line(b.terms,5000),valid_until:line(b.valid_until,10),price_basis:b.price_basis==='person'?'person':'group'}};
+      const items=normalizeComponentItems([...(p.component_items||[]).filter(x=>x.key!==key),entry]);
+      await db.query('UPDATE author_tour_projects SET component_items=$2::jsonb WHERE id=$1',[p.id,JSON.stringify(items)]);await bump(db,p.id);return {key,price_pending:true};
+    }));
+  }));
+  router.post('/:id/component-items/remove' ,run(async(req,res)=>{
     res.json(await tx(async db=>{const p=await owned(db,req.params.id,req.user.id,true);
       if(Number(req.body.revision)!==p.revision){const e=Error('Project changed. Reload before editing positions.');e.status=409;throw e;}
       const key=line(req.body.key,100),entry=(p.component_items||[]).find(x=>x.key===key&&x.key!==x.parent_key);if(!entry)fail('Choose an additional tour position');

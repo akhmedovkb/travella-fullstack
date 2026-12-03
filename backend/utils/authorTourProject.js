@@ -36,7 +36,7 @@ function projectImages(value) {
 }
 function normalizeComponentItems(value){
  if(value==null)return [];if(!Array.isArray(value)||value.length>500)fail('Maximum 500 named tour positions');
- const rows=value.map(x=>({key:line(x.key,100),parent_key:line(x.parent_key,100),label:line(x.label,180),period:x.period}));
+ const rows=value.map(x=>({key:line(x.key,100),parent_key:line(x.parent_key,100),label:line(x.label,180),period:x.period,...(x.draft_quote?{draft_quote:{supplier_name:line(x.draft_quote.supplier_name,180),terms:line(x.draft_quote.terms,5000),valid_until:line(x.draft_quote.valid_until,10),price_basis:x.draft_quote.price_basis==='person'?'person':'group'}}:{})}));
  if(rows.some(x=>!x.key.startsWith('tour:')||!x.parent_key.startsWith('tour:')||!x.label||!['day','evening'].includes(x.period))||new Set(rows.map(x=>x.key)).size!==rows.length)fail('Invalid named tour positions');return rows;
 }
 function normalizeProject(b = {}) {

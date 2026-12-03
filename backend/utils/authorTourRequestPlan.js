@@ -75,7 +75,7 @@ function buildRequestPlan(project,details={}){
   }else add(option,indices,'day',`Дополнительная выбранная услуга: ${option.label}. Уточните объём и условия на весь тур.\n${itinerary}`);
  }
  const localized=result,named=project.component_items||[];
- const decorate=(base,entry)=>({...base,key:entry.key,period:entry.period,title:entry.label===base.context.selected_values.join(', ')?base.title:`${entry.label} · день ${base.context.day_numbers.join('–')}${base.city?' · '+base.city:''}`.slice(0,180),context:{...base.context,parent_key:entry.parent_key,item_label:entry.label,period:entry.period},brief:base.brief.replace(/^Услуга:.*$/m,`Услуга: ${entry.label}`).replace(/Период: [^\n]*\./,`Период: ${entry.period==='evening'?'вечер':'день / по программе'}.`).slice(0,18000)});
+ const decorate=(base,entry)=>({...base,key:entry.key,period:entry.period,...(entry.draft_quote?{draft_quote:entry.draft_quote}:{}),title:entry.label===base.context.selected_values.join(', ')?base.title:`${entry.label} · день ${base.context.day_numbers.join('–')}${base.city?' · '+base.city:''}`.slice(0,180),context:{...base.context,parent_key:entry.parent_key,item_label:entry.label,period:entry.period},brief:base.brief.replace(/^Услуга:.*$/m,`Услуга: ${entry.label}`).replace(/Период: [^\n]*\./,`Период: ${entry.period==='evening'?'вечер':'день / по программе'}.`).slice(0,18000)});
  const expanded=localized.map(base=>{const entry=named.find(x=>x.key===base.key&&x.parent_key===base.key);return entry?decorate(base,entry):base;});
  for(const entry of named.filter(x=>x.key!==x.parent_key)){const base=localized.find(x=>x.key===entry.parent_key);if(base)expanded.push(decorate(base,entry));}
  return localizePlan(expanded,project,details);

@@ -276,5 +276,9 @@
   "Position name": "Pozitsiya nomi",
   "Service period": "Xizmat vaqti",
   "For example: Sunder Nursery / restaurant lunch": "Masalan: Sunder Nursery / restoranda tushlik",
-  "Add each admission, meal or other service separately. Additional positions are added to the total. To compare another supplier for the same service, open the existing position.": "Har bir chipta, ovqatlanish yoki boshqa xizmatni alohida qoʻshing. Yangi pozitsiyalar umumiy narxga qoʻshiladi. Shu xizmat uchun boshqa yetkazib beruvchini solishtirishda mavjud pozitsiyani oching."
+  "Add each admission, meal or other service separately. Additional positions are added to the total. To compare another supplier for the same service, open the existing position.": "Har bir chipta, ovqatlanish yoki boshqa xizmatni alohida qoʻshing. Yangi pozitsiyalar umumiy narxga qoʻshiladi. Shu xizmat uchun boshqa yetkazib beruvchini solishtirishda mavjud pozitsiyani oching.",
+  "Save without NET": "NET narxisiz saqlash",
+  "Awaiting NET": "NET narxi kutilmoqda",
+  "Enter a position name.": "Pozitsiya nomini kiriting.",
+  "If the price is unknown, save the name and period. Supplier and notes are optional. Enter NET later.": "Narx hali nomaʼlum boʻlsa, nomi va vaqtini saqlang. Yetkazib beruvchi va izohlar ixtiyoriy. NET narxini keyin kiritishingiz mumkin."
 }
