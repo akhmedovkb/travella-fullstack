@@ -267,5 +267,7 @@
   "The itinerary is being saved. You can enter the price; saving NET will be available when it finishes.": "Dastur saqlanmoqda. Narxni kiritishingiz mumkin; jarayon tugagach NET narxini saqlash mumkin boʻladi.",
   "I am a travel agent — B2B booking": "Men turagentman — B2B bron qilish",
   "Phone / email": "Telefon / email",
-  "Loading departures…": "Safarlar yuklanmoqda…"
+  "Loading departures…": "Safarlar yuklanmoqda…",
+  "Choose departure": "Safar sanasini tanlang",
+  "places": "oʻrin"
 }

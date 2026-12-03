@@ -2371,8 +2371,7 @@ useEffect(() => {
         </div>
 
         {/* Right: Stats + Tabs */}
-        <div className="md:col-span-3 flex flex-wrap gap-3"><Link to="/author-tours" className="rounded-xl bg-orange-600 px-5 py-3 font-bold text-white">{t('client.authorTours.find',{defaultValue:'Авторские туры'})}</Link><Link to="/client/tour-bookings?tab=bookings" className="rounded-xl border bg-white px-5 py-3 font-semibold">{t('client.authorTours.bookings',{defaultValue:'Мои туры и оплаты'})}</Link></div>
-        <div className="md:col-span-2">
+        <div className="min-w-0 md:col-span-2">
         <MyInsideCard
           inside={inside}
           loading={loadingInside}
@@ -2388,7 +2387,7 @@ useEffect(() => {
           )}
 
           <div className="mt-6 bg-white rounded-xl shadow p-6 border">
-            <div className="flex items-center gap-3 border-b pb-3 mb-4">
+            <div className="flex flex-wrap items-center gap-3 border-b pb-3 mb-4">
               <TabButton tabKey="requests">
                 {t("tabs.my_requests", { defaultValue: "Мои запросы" })}
               </TabButton>

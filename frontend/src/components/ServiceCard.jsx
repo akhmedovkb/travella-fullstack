@@ -2368,13 +2368,13 @@ return (
                   className="w-full inline-flex items-center justify-center rounded-xl border border-orange-100 bg-white/80 px-2.5 py-1.5 text-[12px] font-bold text-orange-700 transition hover:bg-orange-50 hover:border-orange-200 hover:shadow-sm"
                   onClick={(e) => {
                     e.stopPropagation();
-                    if (managedAuthorTour) { navigate('/dashboard/tour-sales?service='+id); return; }
                     onBook?.(id, providerId, title, {
                       providerType: prov?.type || prov?.provider_type || prov?.category,
                       category: svc.category || details?.category || item?.category,
                       price: rawPrice,
                       currency,
                       maxGuests,
+                      authorProjectId: details?.authorProjectId,
                     });
                   }}
                 >

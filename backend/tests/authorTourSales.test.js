@@ -164,7 +164,7 @@ test('full HTTP tour sale: manual NET and margin, approved departure, inventory,
   await call(1,`/sales/bookings/${cb.id}/action`,'POST',{action:'confirm',reference:'Client supplier confirmation'});
   const co=await clientCall(1,`/sales/bookings/${cb.id}/payment-order`,'POST',{});
   const stored=(await db.query('SELECT * FROM topup_orders WHERE id=$1',[co.order_id])).rows[0];
-  assert.equal(stored.actor_role,'client');assert.match(stored.redirect_url,/client\/tour-bookings/);
+  assert.equal(stored.actor_role,'client');assert.match(stored.redirect_url,/client\/dashboard/);
   await rpc('CreateTransaction',{id:'client-online',time:Date.now(),account:{order_id:co.order_id},amount});
   assert.equal((await rpc('PerformTransaction',{id:'client-online'})).result.state,2);
   assert.equal((await clientCall(1,'/sales/bookings'))[0].status,'paid');

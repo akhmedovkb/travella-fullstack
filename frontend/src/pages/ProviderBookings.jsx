@@ -1,3 +1,4 @@
+import { MarketplaceTourOrders } from "./AuthorTourSales";
 // frontend/src/pages/ProviderBookings.jsx
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import axios from "axios";
@@ -210,7 +211,7 @@ export default function ProviderBookings() {
   const { t, i18n } = useTranslation();
   // под-вкладки
   const [inSubTab, setInSubTab] = useState("tb");  // tb | rest  (для входящих)
-  const [tab, setTab] = useState("incoming"); // incoming | outgoing
+  const [tab, setTab] = useState(() => new URLSearchParams(window.location.search).get("tab") === "outgoing" ? "outgoing" : "incoming"); // incoming | outgoing
   
   // под-вкладки только для исходящих
   const [outSubTab, setOutSubTab] = useState("tb"); // tb | rest
@@ -1225,6 +1226,7 @@ export default function ProviderBookings() {
 
   return (
     <div className="mx-auto max-w-7xl p-4 md:p-6">
+<MarketplaceTourOrders role="provider" mode={tab}/>
       <header className="mb-4 pb-2">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>

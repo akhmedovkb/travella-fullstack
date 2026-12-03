@@ -158,7 +158,6 @@ const TourPackageWorkspace = lazy(() => import("./pages/TourPackageWorkspace"));
 const TourPackageDocument = lazy(() => import("./pages/TourPackageDocument"));
 const TourPackages = lazy(() => import("./pages/TourPackages"));
 const AuthorTourProjects = lazy(() => import("./pages/AuthorTourProjects"));
-const AuthorTourSales = lazy(() => import("./pages/AuthorTourSales"));
 const AdminEntryFees = lazy(() => import("./pages/AdminEntryFees"));
 const IndiaLayout = lazy(() => import("./pages/landing/IndiaLayout"));
 const LandingHome = lazy(() => import("./pages/landing/Home"));
@@ -350,7 +349,7 @@ export default function App() {
                 </PrivateRoute>
               }
             />
-            <Route path="/dashboard/tour-sales" element={<PrivateRoute><AuthorTourSales /></PrivateRoute>} />
+            <Route path="/dashboard/tour-sales" element={<Navigate to="/marketplace?category=author_tour" replace />} />
             <Route path="/dashboard/author-tours" element={<PrivateRoute><AuthorTourProjects /></PrivateRoute>} />
             <Route
               path="/dashboard/tour-packages"
@@ -463,8 +462,8 @@ export default function App() {
 
             {/* Алиас старого пути MARKETPLACE */}
             <Route path="/marketplace" element={<Marketplace />} />
-            <Route path="/author-tours" element={<AuthorTourSales publicView />} />
-            <Route path="/client/tour-bookings" element={<ClientPrivateRoute><AuthorTourSales clientMode /></ClientPrivateRoute>} />
+            <Route path="/author-tours" element={<Navigate to="/marketplace?category=author_tour" replace />} />
+            <Route path="/client/tour-bookings" element={<Navigate to="/client/dashboard?tab=bookings" replace />} />
 
             {/* Клиент */}
             <Route path="/client/register" element={<ClientRegister />} />

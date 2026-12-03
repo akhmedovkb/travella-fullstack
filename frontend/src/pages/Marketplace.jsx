@@ -582,11 +582,13 @@ export default function Marketplace() {
     setBookingService({ serviceId, providerId, title: serviceTitle, ...meta });
   };
 
-  const submitBooking = async ({ dates, start, end, adults, children, message, isHotel }) => {
+  const submitBooking = async ({ dates, start, end, adults, children, message, isHotel, departure, tourInput }) => {
     if (!bookingService?.serviceId || !bookingService?.providerId) return;
     setBookingBusy(true);
     try {
-      await apiPost("/api/bookings", {
+      if (departure) {
+        await apiPost(`/api/author-tour-sales/departures/${departure.id}/bookings`,tourInput,role);
+      } else await apiPost("/api/bookings", {
         service_id: Number(bookingService.serviceId),
         provider_id: Number(bookingService.providerId),
         dates,
@@ -712,7 +714,7 @@ export default function Marketplace() {
   const now = nowMin * 60000;
 
   const [q, setQ] = useState("");
-  const [category, setCategory] = useState("");
+  const [category, setCategory] = useState(() => new URLSearchParams(window.location.search).get("category") || "");
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
   const [guests, setGuests] = useState(1);
@@ -1439,7 +1441,6 @@ const search = async (opts = {}) => {
         )}
 
       <section className="mb-5 border-b border-slate-200 pb-5">
-        <a href="/author-tours" className="mb-4 inline-flex rounded-xl bg-orange-600 px-5 py-3 font-bold text-white">{i18n.language.startsWith('ru')?'Авторские туры · выбрать заезд':i18n.language.startsWith('uz')?'Mualliflik turlari · sanani tanlash':'Author tours · choose a departure'}</a>
         <p className="mb-2 text-xs font-black uppercase text-orange-600">
           {t("marketplace.hero_eyebrow", { defaultValue: "Travella Marketplace" })}
         </p>

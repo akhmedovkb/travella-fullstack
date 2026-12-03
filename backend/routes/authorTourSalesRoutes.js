@@ -115,7 +115,7 @@ function createAuthorTourSalesRouter({pool,authenticate,env=process.env}){
    if(b.status!=='awaiting_payment'||new Date(b.hold_until)<=new Date())fail('A confirmed reservation within its payment deadline is required');
    const prior=(await db.query("SELECT * FROM topup_orders WHERE author_tour_booking_id=$1 AND status IN ('created','pending') AND expires_at>NOW() ORDER BY id DESC LIMIT 1",[b.id])).rows[0];if(prior?.pay_url)return {pay_url:prior.pay_url,order_id:prior.id};
    const amount=Math.round(Number(b.total_uzs)*100);if(!Number.isSafeInteger(amount)||amount<=0)fail('Invalid amount');
-   const redirect=`${String(env.SITE_URL||'https://travella.uz').replace(/\/+$/,'')}/ru/${isClient(req)?'client/tour-bookings':'dashboard/tour-sales'}?booking=${b.id}`;
+   const redirect=`${String(env.SITE_URL||'https://travella.uz').replace(/\/+$/,'')}/ru/${isClient(req)?'client/dashboard?tab=bookings&':'dashboard/bookings?tab=outgoing&'}booking=${b.id}`;
    const o=(await db.query(`INSERT INTO topup_orders(client_id,amount,amount_tiyin,provider,status,purpose,order_type,author_tour_booking_id,actor_role,actor_id,expires_at,redirect_url,meta)
     VALUES(NULL,$1,$1,'payme','created','author_tour_booking','author_tour_booking',$2,$7,$3,$4,$5,$6::jsonb) RETURNING *`,[amount,b.id,req.user.id,b.hold_until,redirect,JSON.stringify({booking_id:b.id}),req.user.role])).rows[0];
    const url=payUrl(o.id,amount,redirect,env);await db.query('UPDATE topup_orders SET pay_url=$2 WHERE id=$1',[o.id,url]);await event(db,b.id,req.user.id,'payment_order',{order_id:o.id,amount_uzs:b.total_uzs});return {pay_url:url,order_id:o.id};

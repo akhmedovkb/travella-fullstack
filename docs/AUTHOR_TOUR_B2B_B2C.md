@@ -4,11 +4,12 @@ The existing Marketplace editor remains the authoring entry point at `/dashboard
 
 ## Buyer journey
 
-- `/author-tours`: anonymous discovery, programme, dates, selling price, conditions and live remaining places. Linked from Marketplace and authored-tour service details.
-- B2B: `/dashboard/tour-sales`, with provider authentication.
-- B2C: `/client/tour-bookings`, with client authentication. Anonymous booking redirects through client login/registration and returns to the selected service. Client dashboard links to discovery and orders.
-- Both channels share departure inventory. A requested booking holds places for 24 hours. Organiser confirmation opens a 30 minute payment window. Bank payment requires organiser verification; Payme uses the existing merchant callbacks. Refreshes retrieve status and inventory every 15 seconds without saving editor drafts.
-- Buyers see only their own orders. Organisers see B2B and B2C requests in the embedded workspace. Explicit client tokens never acquire the identity of a provider with the same numeric ID.
+- Discovery uses the existing Marketplace and its Author tours category.
+- The existing card booking button opens the existing Marketplace booking modal. Managed tours select an available departure, traveler names and conditions inside that modal.
+- B2B orders appear in the existing provider incoming/outgoing booking workspace. B2C orders appear in the existing client dashboard booking tab. Organisers also retain the embedded editor workspace.
+- Both channels share departure inventory. Requested bookings hold places for 24 hours. Organiser confirmation opens a 30 minute payment window. Bank payment requires organiser verification; Payme uses the existing merchant callbacks and returns to the existing booking workspace.
+- Buyers see only their own orders. Explicit client tokens never acquire the identity of a provider with the same numeric ID. Tour booking statuses refresh every 15 seconds without saving editor drafts.
+- Legacy separate catalog/order URLs redirect to the existing Marketplace or booking workspace. No additional buyer product or navigation is introduced.
 
 ## Publication requirements
 

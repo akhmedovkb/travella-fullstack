@@ -1,3 +1,4 @@
+import { MarketplaceTourOrders } from "./AuthorTourSales";
 // frontend/src/pages/ClientBookings.jsx
 import React, { useEffect, useMemo, useState } from "react";
 import axios from "axios";
@@ -7,7 +8,7 @@ import BookingHoldCountdown from "../components/BookingHoldCountdown";
 import { redirectToPaymeGuide } from "../utils/paymeGuide";
 
 /* ========= helpers ========= */
-const API_BASE = import.meta.env.VITE_API_BASE_URL;
+const API_BASE = import.meta.env.VITE_API_BASE_URL || "";
 const getToken = () =>
   localStorage.getItem("clientToken") ||
   localStorage.getItem("token") ||
@@ -918,6 +919,7 @@ export default function ClientBookings() {
 
   return (
     <div>
+<MarketplaceTourOrders role="client"/>
       {/* ШАПКА */}
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-xl font-semibold">
