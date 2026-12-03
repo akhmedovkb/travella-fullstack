@@ -74,10 +74,10 @@ function buildRequestPlan(project,details={}){
    for(const i of matches.length?matches:indices){const eveningText=key(days[i]?.evening),isEvening=option.kind==='photo'?/фото|photo|shoot/.test(eveningText):eveningText.includes(key(option.label));add(option,[i],isEvening?'evening':'day',option.kind==='photo'?'Уточните длительность съёмки, локации и разрешения, количество обработанных материалов и сроки передачи.':'Подтвердите исполнителя, точную локацию, разрешения, продолжительность, ограничения и состав услуги.');}
   }else add(option,indices,'day',`Дополнительная выбранная услуга: ${option.label}. Уточните объём и условия на весь тур.\n${itinerary}`);
  }
- const localized=localizePlan(result,project,details),named=project.component_items||[];
- const decorate=(base,entry)=>({...base,key:entry.key,period:entry.period,title:entry.label===base.context.selected_values.join(', ')?base.title:`${entry.label} · ${base.title}`.slice(0,180),context:{...base.context,parent_key:entry.parent_key,item_label:entry.label,period:entry.period},brief:`${entry.label}\n\n${base.brief}`.slice(0,18000)});
+ const localized=result,named=project.component_items||[];
+ const decorate=(base,entry)=>({...base,key:entry.key,period:entry.period,title:entry.label===base.context.selected_values.join(', ')?base.title:`${entry.label} · ${base.title}`.slice(0,180),context:{...base.context,parent_key:entry.parent_key,item_label:entry.label,period:entry.period},brief:base.brief.replace(/^Услуга:.*$/m,`Услуга: ${entry.label}`).replace(/Период: [^\n]*\./,`Период: ${entry.period==='evening'?'вечер':'день / по программе'}.`).slice(0,18000)});
  const expanded=localized.map(base=>{const entry=named.find(x=>x.key===base.key&&x.parent_key===base.key);return entry?decorate(base,entry):base;});
  for(const entry of named.filter(x=>x.key!==x.parent_key)){const base=localized.find(x=>x.key===entry.parent_key);if(base)expanded.push(decorate(base,entry));}
- return expanded;
+ return localizePlan(expanded,project,details);
 }
 module.exports={buildRequestPlan,kindOf,stable,sourceContext};
