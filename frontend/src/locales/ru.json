@@ -573,6 +573,7 @@
   "clear_all": "Очистить всё",
   "clear_all_images_confirm": "Удалить все изображения?",
   "client": {
+    "authorTours": {"find": "Авторские туры", "bookings": "Мои туры и оплаты"},
     "profile": {
       "title": "Клиент"
     },

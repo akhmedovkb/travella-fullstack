@@ -2371,6 +2371,7 @@ useEffect(() => {
         </div>
 
         {/* Right: Stats + Tabs */}
+        <div className="md:col-span-3 flex flex-wrap gap-3"><Link to="/author-tours" className="rounded-xl bg-orange-600 px-5 py-3 font-bold text-white">{t('client.authorTours.find',{defaultValue:'Авторские туры'})}</Link><Link to="/client/tour-bookings?tab=bookings" className="rounded-xl border bg-white px-5 py-3 font-semibold">{t('client.authorTours.bookings',{defaultValue:'Мои туры и оплаты'})}</Link></div>
         <div className="md:col-span-2">
         <MyInsideCard
           inside={inside}

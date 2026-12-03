@@ -9,7 +9,7 @@ test('departure validates explicit FX, capacity, supplier deadline and real cale
 });
 test('full HTTP tour sale: manual NET and margin, approved departure, inventory, roles, bank payment, Payme callbacks and refunds',{skip:process.env.AUTHOR_TOUR_TEST_DB!=='1'},async()=>{
  const {PGlite}=require('@electric-sql/pglite'),express=require('express');const db=new PGlite();
- await db.exec(`CREATE TABLE providers(id BIGINT PRIMARY KEY,name TEXT,type TEXT);INSERT INTO providers VALUES(1,'TRAVELLA','agent'),(2,'Buying agency','agent'),(3,'Other agency','agent');
+ await db.exec(`CREATE TABLE IF NOT EXISTS clients(id BIGINT PRIMARY KEY,name TEXT); CREATE TABLE providers(id BIGINT PRIMARY KEY,name TEXT,type TEXT);INSERT INTO providers VALUES(1,'TRAVELLA','agent'),(2,'Buying agency','agent'),(3,'Other agency','agent');
  CREATE TABLE services(id BIGSERIAL PRIMARY KEY,provider_id BIGINT,title TEXT,description TEXT,price NUMERIC,category TEXT,images JSONB,availability JSONB,details JSONB,status TEXT,moderation_status TEXT,submitted_at TIMESTAMPTZ,updated_at TIMESTAMPTZ,deleted_at TIMESTAMPTZ);
  CREATE TABLE topup_orders(id BIGSERIAL PRIMARY KEY,client_id BIGINT NOT NULL,amount BIGINT,amount_tiyin BIGINT,provider TEXT,status TEXT,purpose TEXT,order_type TEXT,created_at TIMESTAMPTZ DEFAULT NOW());`);
   await db.exec(`ALTER TABLE providers ADD COLUMN location TEXT[] DEFAULT ARRAY['Delhi','Agra']; ALTER TABLE providers ADD COLUMN city_slugs TEXT[] DEFAULT ARRAY['delhi','agra']; CREATE TABLE provider_services(id BIGSERIAL PRIMARY KEY,provider_id BIGINT,category TEXT,is_active BOOLEAN DEFAULT TRUE,details JSONB);`);
@@ -24,7 +24,7 @@ test('full HTTP tour sale: manual NET and margin, approved departure, inventory,
  const payme=require('../controllers/paymeMerchantController');const oldEnv={};for(const [k,v]of Object.entries(env)){oldEnv[k]=process.env[k];process.env[k]=v;}
  app.post('/merchant',payme.handlePaymeMerchant);
  const server=app.listen(0,'127.0.0.1');await new Promise(r=>server.once('listening',r));const base=`http://127.0.0.1:${server.address().port}`;
- async function call(user,path,method='GET',body,status=200){const r=await fetch(base+path,{method,headers:{'Content-Type':'application/json',...(user?{'x-test-user':String(user)}:{})},body:body===undefined?undefined:JSON.stringify(body)}),t=await r.text();assert.equal(r.status,status,`${path}: ${t}`);try{return JSON.parse(t);}catch{return t;}}
+ async function call(user,path,method='GET',body,status=200,role='provider'){const r=await fetch(base+path,{method,headers:{'Content-Type':'application/json','x-test-role':role,...(user?{'x-test-user':String(user)}:{})},body:body===undefined?undefined:JSON.stringify(body)}),t=await r.text();assert.equal(r.status,status,`${path}: ${t}`);try{return JSON.parse(t);}catch{return t;}}
  async function rpc(method,params,unauth=false){return (await fetch(base+'/merchant',{method:'POST',headers:{'Content-Type':'application/json',authorization:unauth?'Basic invalid':`Basic ${Buffer.from('test:test-key').toString('base64')}`},body:JSON.stringify({jsonrpc:'2.0',id:1,method,params})})).json();}
  try{
   await call(null,'/sales/departures','GET',undefined,401);
@@ -146,6 +146,30 @@ test('full HTTP tour sale: manual NET and margin, approved departure, inventory,
   await rpc('CreateTransaction',{id:'expired-tour',time:Date.now(),account:{order_id:expiredOrder.order_id},amount});
   await db.query("UPDATE author_tour_sales_bookings SET hold_until=NOW()-INTERVAL '1 minute' WHERE id=$1",[expired.id]);
   assert.ok((await rpc('PerformTransaction',{id:'expired-tour'})).error);assert.equal((await call(2,'/sales/bookings')).find(x=>x.id===expired.id).status,'expired');
-  await call(1,`/sales/departures/${d.id}`,'PATCH',{active:false});assert.equal((await call(2,'/sales/departures')).length,0);
+  // B2C identity shares numeric IDs with providers but cannot see or act on their orders.
+  await db.query("INSERT INTO clients(id,name) VALUES(1,'Client One'),(2,'Client Two')");
+  const clientCall=(id,path,method='GET',body,status=200)=>call(id,path,method,body,status,'client');
+  const publicTours=await call(null,'/sales/public/departures');
+  assert.equal(publicTours.length,1);assert.equal(publicTours[0].bank_details,undefined);assert.equal(publicTours[0].snapshot.own_cost,undefined);
+  assert.equal((await clientCall(2,'/sales/bookings')).length,0,'Client ID 2 cannot see agency ID 2 orders');
+  const cb=await clientCall(1,`/sales/departures/${d.id}/bookings`,'POST',{...input,request_key:randomUUID()},201);
+  assert.equal(cb.agent_id,null);assert.equal(Number(cb.buyer_client_id),1);
+  assert.equal((await clientCall(1,'/sales/bookings'))[0].is_owner,false,'Client ID 1 is not organiser ID 1');
+  await clientCall(1,`/sales/bookings/${cb.id}/action`,'POST',{action:'confirm',reference:'fake'},409);
+  await clientCall(2,`/sales/bookings/${cb.id}/action`,'POST',{action:'cancel'},404);
+  await call(2,`/sales/bookings/${cb.id}/action`,'POST',{action:'cancel'},404);
+  await clientCall(1,`/sales/projects/${p.id}/workspace`,'GET',undefined,403);
+  assert.equal((await call(null,'/sales/public/departures'))[0].remaining,12);
+  assert.equal((await clientCall(1,`/sales/departures/${d.id}/bookings`,'POST',{...input,request_key:cb.request_key},201)).id,cb.id);
+  await call(1,`/sales/bookings/${cb.id}/action`,'POST',{action:'confirm',reference:'Client supplier confirmation'});
+  const co=await clientCall(1,`/sales/bookings/${cb.id}/payment-order`,'POST',{});
+  const stored=(await db.query('SELECT * FROM topup_orders WHERE id=$1',[co.order_id])).rows[0];
+  assert.equal(stored.actor_role,'client');assert.match(stored.redirect_url,/client\/tour-bookings/);
+  await rpc('CreateTransaction',{id:'client-online',time:Date.now(),account:{order_id:co.order_id},amount});
+  assert.equal((await rpc('PerformTransaction',{id:'client-online'})).result.state,2);
+  assert.equal((await clientCall(1,'/sales/bookings'))[0].status,'paid');
+  assert.ok((await call(1,`/sales/projects/${p.id}/workspace`)).bookings.some(x=>x.id===cb.id&&x.agent_name==='Client One'));
+  await call(1,`/sales/departures/${d.id}`,'PATCH',{active:false});
+  assert.equal((await call(null,'/sales/public/departures')).length,0);assert.equal((await call(2,'/sales/departures')).length,0);
  }finally{await new Promise(r=>server.close(r));await db.close();for(const[k,v]of Object.entries(oldEnv)){if(v===undefined)delete process.env[k];else process.env[k]=v;}for(const[p,entry]of saved){if(entry)require.cache[p]=entry;else delete require.cache[p];}}
 });

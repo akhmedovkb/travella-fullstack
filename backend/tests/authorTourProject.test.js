@@ -41,7 +41,7 @@ test('collaborative project lifecycle, role isolation, moderation and snapshot i
   const express=require('express');
   const {createAuthorTourRouter}=require('../routes/authorTourProjectRoutes');
   const db=new PGlite();
-  await db.exec(`CREATE TABLE providers(id BIGINT PRIMARY KEY,name TEXT,type TEXT);
+  await db.exec(`CREATE TABLE IF NOT EXISTS clients(id BIGINT PRIMARY KEY,name TEXT); CREATE TABLE providers(id BIGINT PRIMARY KEY,name TEXT,type TEXT);
     INSERT INTO providers VALUES(1,'Travella','agent'),(2,'Guide Delhi','guide'),(3,'Transport Delhi','transport'),(4,'Other Agency','agent');
     CREATE TABLE services(id BIGSERIAL PRIMARY KEY,provider_id BIGINT,title TEXT,description TEXT,price NUMERIC,category TEXT,images JSONB,availability JSONB,details JSONB,status TEXT,moderation_status TEXT,submitted_at TIMESTAMPTZ,updated_at TIMESTAMPTZ,deleted_at TIMESTAMPTZ);`);
   await db.exec(`ALTER TABLE providers ADD COLUMN location TEXT[] DEFAULT ARRAY['Delhi','Agra']; ALTER TABLE providers ADD COLUMN city_slugs TEXT[] DEFAULT ARRAY['delhi','agra']; CREATE TABLE provider_services(id BIGSERIAL PRIMARY KEY,provider_id BIGINT,category TEXT,is_active BOOLEAN DEFAULT TRUE,details JSONB);`);

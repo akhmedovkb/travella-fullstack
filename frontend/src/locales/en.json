@@ -593,6 +593,7 @@
   "clear_all": "Clear all",
   "clear_all_images_confirm": "Delete all images?",
   "client": {
+    "authorTours": {"find": "Author tours", "bookings": "My tours and payments"},
     "profile": {
       "title": "Client"
     },

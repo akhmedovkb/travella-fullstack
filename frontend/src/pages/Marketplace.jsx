@@ -534,7 +534,7 @@ function firstImageFrom(val) {
 
 export default function Marketplace() {
   
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   
     // авторизация: считаем залогиненным, если есть любой из токенов
   const [isLoggedIn, setIsLoggedIn] = useState(
@@ -1439,6 +1439,7 @@ const search = async (opts = {}) => {
         )}
 
       <section className="mb-5 border-b border-slate-200 pb-5">
+        <a href="/author-tours" className="mb-4 inline-flex rounded-xl bg-orange-600 px-5 py-3 font-bold text-white">{i18n.language.startsWith('ru')?'Авторские туры · выбрать заезд':i18n.language.startsWith('uz')?'Mualliflik turlari · sanani tanlash':'Author tours · choose a departure'}</a>
         <p className="mb-2 text-xs font-black uppercase text-orange-600">
           {t("marketplace.hero_eyebrow", { defaultValue: "Travella Marketplace" })}
         </p>

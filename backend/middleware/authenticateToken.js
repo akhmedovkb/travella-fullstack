@@ -117,7 +117,7 @@ module.exports = async function authenticateToken(req, res, next) {
 
     // пробуем понять провайдера по БД (и флаги + email/name)
     let pFlags = null;
-    if (id != null) {
+    if (id != null && String(role).toLowerCase() !== "client") {
       try {
         pFlags = await readProviderFlags(id);
       } catch (dbErr) {

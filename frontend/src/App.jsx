@@ -463,6 +463,8 @@ export default function App() {
 
             {/* Алиас старого пути MARKETPLACE */}
             <Route path="/marketplace" element={<Marketplace />} />
+            <Route path="/author-tours" element={<AuthorTourSales publicView />} />
+            <Route path="/client/tour-bookings" element={<ClientPrivateRoute><AuthorTourSales clientMode /></ClientPrivateRoute>} />
 
             {/* Клиент */}
             <Route path="/client/register" element={<ClientRegister />} />

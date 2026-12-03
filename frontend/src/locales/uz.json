@@ -591,6 +591,7 @@
   "clear_all": "Hammasini tozalash",
   "clear_all_images_confirm": "Barcha rasmlar o‘chirilsinmi?",
   "client": {
+    "authorTours": {"find": "Mualliflik turlari", "bookings": "Turlarim va toʻlovlarim"},
     "profile": {
       "title": "Klient"
     },
