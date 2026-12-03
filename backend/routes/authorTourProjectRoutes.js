@@ -6,7 +6,7 @@ const express = require('express');
 const {randomUUID} = require('crypto');
 const fs = require('fs');
 const path = require('path');
-const {normalizeProject,normalizeQuote,calculateProject,supplierView,line,fail,isoDate,money} = require('../utils/authorTourProject');
+const {normalizeProject,normalizeComponentItems,normalizeQuote,calculateProject,supplierView,line,fail,isoDate,money} = require('../utils/authorTourProject');
 const {buildRequestPlan,stable,sourceContext}=require('../utils/authorTourRequestPlan');
 
 function createAuthorTourRouter({pool, authenticate, translate=createAuthorTourTranslator()}) {
@@ -49,6 +49,7 @@ function createAuthorTourRouter({pool, authenticate, translate=createAuthorTourT
   }));
   router.post('/request-plan',run(async(req,res)=>{
     const p=normalizeProject({...req.body.project,title:req.body.project?.title||'Авторский тур',images:[]});
+    if(req.body.project_id){if(!uuid.test(req.body.project_id))fail('Invalid project ID');p.component_items=(await owned(pool,req.body.project_id,req.user.id)).component_items||[];}
     res.json(buildRequestPlan(p,req.body.card_details||{}));
   }));
   router.post('/sourcing-requests',run(async(req,res)=>{
@@ -67,6 +68,7 @@ function createAuthorTourRouter({pool, authenticate, translate=createAuthorTourT
     const result=await tx(async db=>{
       let current=(await db.query('SELECT * FROM author_tour_projects WHERE id=$1 FOR UPDATE',[id])).rows[0];
       if(current&&Number(current.owner_provider_id)!==Number(req.user.id)){const e=Error('Project not found');e.status=404;throw e;}
+      if(current&&stable(p.component_items)!==stable(current.component_items||[]))fail('Tour positions changed. Reload before requesting quotations');
       if(Number(req.body.revision)!==(current?.revision||0)){const e=Error('Данные тура изменились. Обновите расчёт перед созданием запросов.');e.status=409;throw e;}
       let serviceId=current?.marketplace_service_id||req.body.service_id||null;
       if(serviceId){
@@ -209,7 +211,7 @@ function createAuthorTourRouter({pool, authenticate, translate=createAuthorTourT
       if(draft){
         const b=req.body.supplier_quote||{};
         const picker=v=>v&&Number.isSafeInteger(Number(v.id))&&Number(v.id)>0?{id:Number(v.id),name:line(v.name,180)}:null;
-        const sourcing=req.body.draft_sourcing;const choices=sourcing?.choices&&typeof sourcing.choices==='object'?Object.fromEntries(Object.entries(sourcing.choices).slice(0,80).filter(([k])=>/^tour:[a-z_]+:[0-9]+-[0-9]+:[a-f0-9]+$/.test(k)).map(([k,v])=>[k,{checked:!!v?.checked,supplier:picker(v?.supplier),note:line(v?.note,2000)}])):{};
+        const sourcing=req.body.draft_sourcing;const choices=sourcing?.choices&&typeof sourcing.choices==='object'?Object.fromEntries(Object.entries(sourcing.choices).slice(0,80).filter(([k])=>/^tour:(?:[a-z_]+:[0-9]+-[0-9]+:[a-f0-9]+|item:[0-9a-f-]{36})$/.test(k)).map(([k,v])=>[k,{checked:!!v?.checked,supplier:picker(v?.supplier),note:line(v?.note,2000)}])):{};
         const draftState={sourcing:{choices,bulk:picker(sourcing?.bulk)},step:Math.max(1,Math.min(7,Number(req.body.draft_step)||1)),supplier_quote:{request_id:uuid.test(b.request_id||'')?b.request_id:null,net_price:b.net_price===''?'':money(b.net_price),price_basis:['group','person'].includes(b.price_basis)?b.price_basis:'',supplier_name:line(b.supplier_name,180),valid_until:line(b.valid_until,10),terms:line(b.terms,5000),confirmed:!!(unchangedDraft&&b.confirmed)}};
         await db.query('UPDATE author_tour_projects SET draft_state=$2::jsonb WHERE id=$1',[projectId,JSON.stringify(draftState)]);
       }else await db.query('UPDATE author_tour_projects SET draft_state=NULL WHERE id=$1',[projectId]);
@@ -308,6 +310,14 @@ function createAuthorTourRouter({pool, authenticate, translate=createAuthorTourT
         [current.id,req.user.id,p.title,p.country,p.currency,p.pax,JSON.stringify(p.days),p.included,p.excluded,JSON.stringify(p.images),p.own_cost,p.reserve_cost,p.markup_type,p.markup_value]);return r.rows[0];
     });res.json(result);
   }));
+  router.post('/:id/component-items/remove',run(async(req,res)=>{
+    res.json(await tx(async db=>{const p=await owned(db,req.params.id,req.user.id,true);
+      if(Number(req.body.revision)!==p.revision){const e=Error('Project changed. Reload before editing positions.');e.status=409;throw e;}
+      const key=line(req.body.key,100),entry=(p.component_items||[]).find(x=>x.key===key&&x.key!==x.parent_key);if(!entry)fail('Choose an additional tour position');
+      await db.query('UPDATE author_tour_projects SET component_items=$2::jsonb WHERE id=$1',[p.id,JSON.stringify(p.component_items.filter(x=>x.key!==key))]);
+      await db.query(`UPDATE author_tour_requests SET selected=FALSE,confirmed=FALSE,cost_included=FALSE,request_context=request_context||'{"obsolete":true}'::jsonb WHERE project_id=$1 AND component_key=$2`,[p.id,key]);await bump(db,p.id);return {ok:true};
+    }));
+  }));
   router.post('/:id/manual-quote',run(async(req,res)=>{
     const b=req.body,q=normalizeQuote({...b,status:'quoted',confirmed:true});
     if(b.confirmed!==true)fail('Confirm that this quote was received from the supplier');
@@ -316,6 +326,17 @@ function createAuthorTourRouter({pool, authenticate, translate=createAuthorTourT
       if(Number(b.revision)!==p.revision||b.currency!==p.currency){const e=Error('Project changed. Reload before entering a supplier price.');e.status=409;throw e;}
       let key=line(b.component_key,100),title=line(b.title,180),day=Number(b.day_number),period=b.period,context={},include=true,select=false;
       if(b.element_key){
+        const existingItems=p.component_items||[];
+        if(b.new_item_id&&!uuid.test(b.new_item_id))fail('Invalid new position ID');
+        if(b.new_item_id||b.item_label!==undefined||b.item_period!==undefined){
+          const original=buildRequestPlan(p,b.card_details||p.sourcing_context||{}).find(x=>x.key===b.element_key);
+          if(!original||original.needs_program)fail('Choose a current tour component');
+          const target=b.new_item_id?'tour:item:'+b.new_item_id:original.key;
+          const parent=original.context.parent_key||original.key;
+          const entry={key:target,parent_key:parent,label:line(b.item_label,180),period:b.item_period||original.period};
+          const items=normalizeComponentItems([...existingItems.filter(x=>x.key!==target),entry]);
+          await db.query('UPDATE author_tour_projects SET component_items=$2::jsonb WHERE id=$1',[p.id,JSON.stringify(items)]);p.component_items=items;b.element_key=target;
+        }
         const saved=p.marketplace_service_id?(await db.query('SELECT details FROM services WHERE id=$1 AND provider_id=$2',[p.marketplace_service_id,req.user.id])).rows[0]?.details:{};
         const details=b.card_details||saved||p.sourcing_context||{};const item=buildRequestPlan(p,details).find(item=>item.key===b.element_key);
         if(!item||item.needs_program)fail('Выберите актуальный элемент тура с заполненной программой');

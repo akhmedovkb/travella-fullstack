@@ -34,6 +34,11 @@ function projectImages(value) {
     return src;
   }).filter(Boolean);
 }
+function normalizeComponentItems(value){
+ if(value==null)return [];if(!Array.isArray(value)||value.length>500)fail('Maximum 500 named tour positions');
+ const rows=value.map(x=>({key:line(x.key,100),parent_key:line(x.parent_key,100),label:line(x.label,180),period:x.period}));
+ if(rows.some(x=>!x.key.startsWith('tour:')||!x.parent_key.startsWith('tour:')||!x.label||!['day','evening'].includes(x.period))||new Set(rows.map(x=>x.key)).size!==rows.length)fail('Invalid named tour positions');return rows;
+}
 function normalizeProject(b = {}) {
   const title = line(b.title, 180);
   const pax = Number(b.pax ?? 2);
@@ -43,7 +48,7 @@ function normalizeProject(b = {}) {
   if (!Array.isArray(b.days) || b.days.length > 60) fail('Invalid itinerary');
   const days = b.days.map(d => ({ city: line(d.city,120), daytime: line(d.daytime,5000), evening: line(d.evening,5000) }));
   const images = projectImages(b.images);
-  return {title,pax,currency,country:line(b.country,100),days,images,included:line(b.included,5000),excluded:line(b.excluded,5000),
+  return {component_items:normalizeComponentItems(b.component_items),title,pax,currency,country:line(b.country,100),days,images,included:line(b.included,5000),excluded:line(b.excluded,5000),
     own_cost:money(b.own_cost),reserve_cost:money(b.reserve_cost),markup_type:b.markup_type === 'fixed' ? 'fixed' : 'percent',markup_value:money(b.markup_value)};
 }
 function normalizeQuote(b = {}, today = new Date().toISOString().slice(0,10)) {
@@ -73,4 +78,4 @@ function supplierView(row) {
   // Explicit whitelist: no project cost, markup, other suppliers or customer data.
   return Object.fromEntries(['id','project_id','supplier_provider_id','component_key','title','brief','brief_revision','request_context','program','day_number','period','status','selected','net_price','price_basis','terms','valid_until','confirmed','project_title','currency','pax','city','organizer_name'].map(k=>[k,row[k]]));
 }
-module.exports={money,normalizeProject,normalizeQuote,calculateProject,supplierView,line,fail,isoDate,projectImages};
+module.exports={normalizeComponentItems,money,normalizeProject,normalizeQuote,calculateProject,supplierView,line,fail,isoDate,projectImages};

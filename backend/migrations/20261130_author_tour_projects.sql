@@ -78,3 +78,5 @@ BEGIN
 END $$;
 CREATE UNIQUE INDEX IF NOT EXISTS author_tour_cabinet_request_identity ON author_tour_requests(project_id,component_key,supplier_provider_id) WHERE NOT entered_by_owner;
 CREATE UNIQUE INDEX IF NOT EXISTS author_tour_manual_offer_identity ON author_tour_requests(project_id,component_key,supplier_provider_id,LOWER(TRIM(COALESCE(external_supplier_name,'')))) WHERE entered_by_owner;
+
+ALTER TABLE author_tour_projects ADD COLUMN IF NOT EXISTS component_items JSONB NOT NULL DEFAULT '[]';

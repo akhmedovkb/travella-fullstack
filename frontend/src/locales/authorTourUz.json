@@ -269,5 +269,12 @@
   "Phone / email": "Telefon / email",
   "Loading departures…": "Safarlar yuklanmoqda…",
   "Choose departure": "Safar sanasini tanlang",
-  "places": "oʻrin"
+  "places": "oʻrin",
+  "Add position": "Pozitsiya qoʻshish",
+  "Remove position": "Pozitsiyani olib tashlash",
+  "New position": "Yangi pozitsiya",
+  "Position name": "Pozitsiya nomi",
+  "Service period": "Xizmat vaqti",
+  "For example: Sunder Nursery / restaurant lunch": "Masalan: Sunder Nursery / restoranda tushlik",
+  "Add each admission, meal or other service separately. Additional positions are added to the total. To compare another supplier for the same service, open the existing position.": "Har bir chipta, ovqatlanish yoki boshqa xizmatni alohida qoʻshing. Yangi pozitsiyalar umumiy narxga qoʻshiladi. Shu xizmat uchun boshqa yetkazib beruvchini solishtirishda mavjud pozitsiyani oching."
 }
