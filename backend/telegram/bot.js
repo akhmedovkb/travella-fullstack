@@ -158,7 +158,7 @@ function getContactOperator(index) {
 }
 
 function getContactOperators() {
-  return [1, 2, 3].map((i) => getContactOperator(i));
+  return [getContactOperator(3)];
 }
 
 // Куда админ может публиковать public-safe карточки напрямую ботом.
@@ -5438,14 +5438,14 @@ function buildOperatorContactIntro(svc, serviceId) {
   const lines = [
     "💬 <b>Связаться с поставщиком</b>",
     "",
-    "Выберите оператора Travella — он примет заявку и поможет связаться с поставщиком.",
+    "Komil примет заявку и поможет связаться с поставщиком.",
     "",
     `📌 <b>${escapeHtml(title)}</b> <code>#R${escapeHtml(serviceId)}</code>`,
     `🏷 <b>${escapeHtml(category)}</b>`,
   ];
   if (direction) lines.push(`🌍 ${escapeHtml(direction)}`);
   if (dates) lines.push(`📅 ${escapeHtml(dates)}`);
-  lines.push("", "👇 Нажмите на одного из операторов:");
+  lines.push("", "👇 Нажмите «👤 Komil», чтобы связаться:");
   return lines.join("\n");
 }
 
@@ -5492,7 +5492,8 @@ function formatTelegramUserForOperator(ctx) {
 
 async function notifySelectedContactOperator(ctx, serviceId, operatorIndex) {
   const sid = Number(serviceId);
-  const op = getContactOperator(operatorIndex);
+  // Old menu callbacks must also route to the currently assigned operator.
+  const op = getContactOperators()[0];
   if (!op.chatId) {
     await ctx.answerCbQuery("Оператор не настроен", { show_alert: true });
     await safeReply(ctx, "⚠️ Сейчас оператор не настроен. Попробуйте позже или откройте карточку на сайте.");

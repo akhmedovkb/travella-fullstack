@@ -28,3 +28,21 @@ export function validateModerationEditor(form = {}, details = {}) {
 export function changedProviderContacts(form, original = {}) {
   return Object.fromEntries(["telegram_refused_chat_id", "telegram_web_chat_id", "telegram_chat_id"].filter((key) => String(form[key] ?? "") !== String(original[key] ?? "")).map((key) => [key, form[key]]));
 }
+
+// The editor and legacy cards must read the same date after an explicit edit.
+export function serviceDateKeys(category, edge) {
+  const hotel = category === 'refused_hotel';
+  return edge === 'start'
+    ? hotel ? ['startDate', 'checkIn', 'checkInDate', 'arrivalDate'] : ['startDate', 'departureFlightDate', 'departureDate', 'startFlightDate']
+    : hotel ? ['endDate', 'checkOut', 'checkOutDate', 'departureDate'] : ['endDate', 'returnFlightDate', 'returnDate', 'endFlightDate'];
+}
+export function editorServiceDate(details, category, edge) {
+  return first(...serviceDateKeys(category, edge).map(key => details[key])) || '';
+}
+export function updateEditorServiceDate(details, category, edge, value) {
+  const keys = serviceDateKeys(category, edge);
+  const next = { ...details, [keys[0]]: value };
+  // Keep unrelated stay dates, flight times and the sale deadline unchanged.
+  for (const key of keys.slice(1)) if (Object.hasOwn(details, key)) next[key] = value;
+  return next;
+}

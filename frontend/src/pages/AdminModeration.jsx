@@ -13,7 +13,7 @@ import { useTranslation } from "react-i18next";
 import { tSuccess, tError, tInfo } from "../shared/toast";
 import { getServiceUrgency } from "../utils/serviceUrgency";
 
-import { validateModerationEditor, changedProviderContacts } from "../utils/moderationEditor";
+import { validateModerationEditor, changedProviderContacts, editorServiceDate, updateEditorServiceDate } from "../utils/moderationEditor";
 
 import { correctionWaitLabel, nextModerationService, readQueueLocation, writeQueueLocation, queueRequestKey, fetchModerationQueue, createQueueRunner } from "../utils/moderationQueue";
 
@@ -3047,6 +3047,10 @@ export default function AdminModeration({ embedded = false }) {
     });
   };
 
+  const setServiceDate = (edge, value) => {
+    setEditDetailsRows(prev => detailsToRows(updateEditorServiceDate(rowsToDetails(prev), editForm.category, edge, value)));
+  };
+
   const setProofImages = (imagesOrUpdater) => {
     setEditDetailsRows((prev) => {
       const details = rowsToDetails(prev);
@@ -3833,15 +3837,15 @@ export default function AdminModeration({ embedded = false }) {
                     <TextField
                       label="Дата начала"
                       error={editErrors.startDate}
-                      value={formatDetailValue(editDetails.startDate || editDetails.departureDate || editDetails.departureFlightDate)}
-                      onChange={(value) => setDetailValue(detailKey(["startDate", "departureDate", "departureFlightDate"], "startDate"), value)}
+                      value={formatDetailValue(editorServiceDate(editDetails, editForm.category, "start"))}
+                      onChange={(value) => setServiceDate("start", value)}
                       placeholder="2026-09-23"
                     />
                     <TextField
                       label="Дата окончания"
                       error={editErrors.endDate}
-                      value={formatDetailValue(editDetails.endDate || editDetails.returnFlightDate || editDetails.returnDate)}
-                      onChange={(value) => setDetailValue(detailKey(["endDate", "returnFlightDate", "returnDate"], "endDate"), value)}
+                      value={formatDetailValue(editorServiceDate(editDetails, editForm.category, "end"))}
+                      onChange={(value) => setServiceDate("end", value)}
                       placeholder="2026-09-30"
                     />
                     <TextField
