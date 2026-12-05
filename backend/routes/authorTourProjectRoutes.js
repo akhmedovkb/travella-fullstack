@@ -320,9 +320,11 @@ function createAuthorTourRouter({pool, authenticate, translate=createAuthorTourT
       if(!original||original.needs_program)fail('Choose a current tour component');
       const key=b.new_item_id?'tour:item:'+b.new_item_id:original.key;
       const quotes=await rowsFor(db,p.id);if(quotes.some(q=>q.component_key===key&&q.net_price!=null&&!q.request_context?.obsolete)){const e=Error('This position already has a NET price. Edit its quotation instead.');e.status=409;throw e;}
-      const entry={key,parent_key:original.context.parent_key||original.key,label:line(b.item_label,180),period:b.item_period||original.period,draft_quote:{supplier_name:line(b.supplier_name,180),terms:line(b.terms,5000),valid_until:line(b.valid_until,10),price_basis:b.price_basis==='person'?'person':'group'}};
+      const entry={key,parent_key:original.context.parent_key||original.key,label:line(b.item_label,180),period:b.item_period||original.period,coverage_keys:b.coverage_keys??(p.component_items||[]).find(x=>x.key===key)?.coverage_keys,draft_quote:{supplier_name:line(b.supplier_name,180),terms:line(b.terms,5000),valid_until:line(b.valid_until,10),price_basis:b.price_basis==='person'?'person':'group'}};
       const items=normalizeComponentItems([...(p.component_items||[]).filter(x=>x.key!==key),entry]);
-      await db.query('UPDATE author_tour_projects SET component_items=$2::jsonb WHERE id=$1',[p.id,JSON.stringify(items)]);await bump(db,p.id);return {key,price_pending:true};
+      buildRequestPlan({...p,component_items:items},b.card_details||saved||p.sourcing_context||{});
+      await db.query('UPDATE author_tour_projects SET component_items=$2::jsonb WHERE id=$1',[p.id,JSON.stringify(items)]);
+      if(entry.coverage_keys?.length)await db.query('UPDATE author_tour_requests SET selected=FALSE,cost_included=FALSE WHERE project_id=$1 AND component_key=ANY($2::text[]) AND component_key<>$3',[p.id,entry.coverage_keys,entry.key]);await bump(db,p.id);return {key,price_pending:true};
     }));
   }));
   router.post('/:id/component-items/remove' ,run(async(req,res)=>{
@@ -348,13 +350,16 @@ function createAuthorTourRouter({pool, authenticate, translate=createAuthorTourT
           if(!original||original.needs_program)fail('Choose a current tour component');
           const target=b.new_item_id?'tour:item:'+b.new_item_id:original.key;
           const parent=original.context.parent_key||original.key;
-          const entry={key:target,parent_key:parent,label:line(b.item_label,180),period:b.item_period||original.period};
+          const entry={key:target,parent_key:parent,label:line(b.item_label,180),period:b.item_period||original.period,coverage_keys:b.coverage_keys??existingItems.find(x=>x.key===target)?.coverage_keys};
           const items=normalizeComponentItems([...existingItems.filter(x=>x.key!==target),entry]);
-          await db.query('UPDATE author_tour_projects SET component_items=$2::jsonb WHERE id=$1',[p.id,JSON.stringify(items)]);p.component_items=items;b.element_key=target;
+          buildRequestPlan({...p,component_items:items},b.card_details||p.sourcing_context||{});
+      await db.query('UPDATE author_tour_projects SET component_items=$2::jsonb WHERE id=$1',[p.id,JSON.stringify(items)]);
+      if(entry.coverage_keys?.length)await db.query('UPDATE author_tour_requests SET selected=FALSE,cost_included=FALSE WHERE project_id=$1 AND component_key=ANY($2::text[]) AND component_key<>$3',[p.id,entry.coverage_keys,entry.key]);p.component_items=items;b.element_key=target;
         }
         const saved=p.marketplace_service_id?(await db.query('SELECT details FROM services WHERE id=$1 AND provider_id=$2',[p.marketplace_service_id,req.user.id])).rows[0]?.details:{};
         const details=b.card_details||saved||p.sourcing_context||{};const item=buildRequestPlan(p,details).find(item=>item.key===b.element_key);
         if(!item||item.needs_program)fail('Выберите актуальный элемент тура с заполненной программой');
+        if(item.context.covered_by)fail('Эта услуга уже включена в единый пакет');
         key=item.key;title=item.title;day=item.day_number;period=item.period;context={...item.context,entered_via:'manual'};
         select=b.include_in_calculation===true;include=select;
         const pack=packageQuote(await rowsFor(db,p.id));if(select&&pack?.cost_included!==false&&pack){const e=Error('Сначала переключите калькуляцию с пакета на отдельные услуги');e.status=409;throw e;}
@@ -402,6 +407,7 @@ function createAuthorTourRouter({pool, authenticate, translate=createAuthorTourT
       const r=(await db.query('SELECT * FROM author_tour_requests WHERE id=$1 AND project_id=$2',[req.params.requestId,p.id])).rows[0];
       if(!r||r.status!=='quoted'||!r.confirmed||!r.valid_until||isoDate(r.valid_until)<new Date().toISOString().slice(0,10))fail('Select a confirmed, unexpired quote');
       if(r.request_context?.obsolete)fail('Эта услуга исключена из актуального состава тура');
+      const planned=buildRequestPlan(p,p.sourcing_context||{}).find(x=>x.key===r.component_key);if(planned?.context.covered_by)fail('Эта услуга уже включена в единый пакет');
       const rows=await rowsFor(db,p.id),pack=packageQuote(rows);
       if(pack?.id===r.id&&r.cost_included===false)fail('Сначала переключите калькуляцию на NET пакета');
       if(pack?.cost_included!==false&&pack&&pack.id!==r.id&&r.request_context?.source==='tour_elements'){const e=Error('Сейчас рассчитан пакет поставщика. Переключите калькуляцию на отдельные услуги, чтобы не считать их дважды.');e.status=409;throw e;}

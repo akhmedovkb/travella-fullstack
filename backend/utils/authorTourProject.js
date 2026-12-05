@@ -36,7 +36,8 @@ function projectImages(value) {
 }
 function normalizeComponentItems(value){
  if(value==null)return [];if(!Array.isArray(value)||value.length>500)fail('Maximum 500 named tour positions');
- const rows=value.map(x=>({key:line(x.key,100),parent_key:line(x.parent_key,100),label:line(x.label,180),period:x.period,...(x.draft_quote?{draft_quote:{supplier_name:line(x.draft_quote.supplier_name,180),terms:line(x.draft_quote.terms,5000),valid_until:line(x.draft_quote.valid_until,10),price_basis:x.draft_quote.price_basis==='person'?'person':'group'}}:{})}));
+ if(value.some(x=>x.coverage_keys!==undefined&&(!Array.isArray(x.coverage_keys)||x.coverage_keys.length>120||x.coverage_keys.some(k=>typeof k!=='string'||!k.startsWith('tour:')||k.length>100))))fail('Invalid package coverage');
+ const rows=value.map(x=>({key:line(x.key,100),parent_key:line(x.parent_key,100),label:line(x.label,180),period:x.period,...(x.coverage_keys?{coverage_keys:[...new Set(x.coverage_keys)]}:{}),...(x.draft_quote?{draft_quote:{supplier_name:line(x.draft_quote.supplier_name,180),terms:line(x.draft_quote.terms,5000),valid_until:line(x.draft_quote.valid_until,10),price_basis:x.draft_quote.price_basis==='person'?'person':'group'}}:{})}));
  if(rows.some(x=>!x.key.startsWith('tour:')||!x.parent_key.startsWith('tour:')||!x.label||!['day','evening'].includes(x.period))||new Set(rows.map(x=>x.key)).size!==rows.length)fail('Invalid named tour positions');return rows;
 }
 function normalizeProject(b = {}) {
@@ -62,10 +63,12 @@ function normalizeQuote(b = {}, today = new Date().toISOString().slice(0,10)) {
 }
 function calculateProject(p, rows = [], today = new Date().toISOString().slice(0,10)) {
   const costing = rows.filter(x=>x.cost_included!==false);
-  const chosen = costing.filter(x => x.selected);
+  const activeBundles=(p.component_items||[]).filter(x=>x.coverage_keys?.length);
+  const covered=new Set(activeBundles.flatMap(x=>x.coverage_keys.filter(key=>key!==x.key)));
+  const chosen = costing.filter(x => x.selected&&!covered.has(x.component_key));
   const plan=require('./authorTourRequestPlan').buildRequestPlan(p,p.sourcing_context||{});
   const expected=costing.some(x=>x.request_context?.source==='tour_elements')?plan.filter(item=>item.selected).map(item=>item.key):[];
-  const keys = [...new Set([...costing.filter(x=>x.selected||x.request_context?.source!=='tour_elements').map(x=>x.component_key),...expected])];
+  const keys = [...new Set([...costing.filter(x=>(x.selected&&!covered.has(x.component_key))||x.request_context?.source!=='tour_elements').map(x=>x.component_key),...expected])];
   const missing = keys.filter(k=>!chosen.some(x=>x.component_key===k));
   const invalid = chosen.filter(x=>x.status!=='quoted' || !x.confirmed || !x.valid_until || isoDate(x.valid_until)<today || x.net_price==null);
   const supplier_net = money(chosen.reduce((sum,x)=>sum+Number(x.net_price||0)*(x.price_basis==='person'?Number(p.pax):1),0));
