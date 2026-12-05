@@ -63,7 +63,8 @@ function normalizeQuote(b = {}, today = new Date().toISOString().slice(0,10)) {
 function calculateProject(p, rows = [], today = new Date().toISOString().slice(0,10)) {
   const costing = rows.filter(x=>x.cost_included!==false);
   const chosen = costing.filter(x => x.selected);
-  const expected=costing.some(x=>x.request_context?.source==='tour_elements')?require('./authorTourRequestPlan').buildRequestPlan(p,p.sourcing_context||{}).filter(item=>item.selected).map(item=>item.key):[];
+  const plan=require('./authorTourRequestPlan').buildRequestPlan(p,p.sourcing_context||{});
+  const expected=costing.some(x=>x.request_context?.source==='tour_elements')?plan.filter(item=>item.selected).map(item=>item.key):[];
   const keys = [...new Set([...costing.map(x=>x.component_key),...expected])];
   const missing = keys.filter(k=>!chosen.some(x=>x.component_key===k));
   const invalid = chosen.filter(x=>x.status!=='quoted' || !x.confirmed || !x.valid_until || isoDate(x.valid_until)<today || x.net_price==null);
@@ -71,7 +72,8 @@ function calculateProject(p, rows = [], today = new Date().toISOString().slice(0
   const net = money(supplier_net+Number(p.own_cost)+Number(p.reserve_cost));
   const markup = money(p.markup_type==='fixed'?p.markup_value:net*Number(p.markup_value)/100);
   const gross = money(net+markup);
-  return {supplier_net,net,markup,gross,per_person:money(gross/Number(p.pax)),missing,invalid:invalid.map(x=>x.title),
+  const missing_details=missing.map(key=>{const item=plan.find(x=>x.key===key),row=costing.find(x=>x.component_key===key);return {key,title:item?.title||row?.title||key,day_number:item?.day_number||row?.day_number||null};});
+  return {missing_details,supplier_net,net,markup,gross,per_person:money(gross/Number(p.pax)),missing,invalid:invalid.map(x=>x.title),
     ready: keys.length>0 && !missing.length && !invalid.length && gross>0 && p.days.length>0 && p.days.every(d=>d.city&&(d.daytime||d.evening))};
 }
 function supplierView(row) {

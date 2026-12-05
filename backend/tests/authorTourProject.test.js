@@ -155,3 +155,16 @@ test('collaborative project lifecycle, role isolation, moderation and snapshot i
     for(let i=0;i<32;i++)await saveContent('Page '+i,'EN '+i);history=await call(1,'/'+structuredId+'/content-history?field=title&language=en');assert.equal(history.versions.length,30);assert.ok(history.next);const earlier=await call(1,'/'+structuredId+'/content-history?field=title&language=en&before='+history.next);assert.ok(earlier.versions.length>0);assert.ok(BigInt(earlier.versions[0].id)<BigInt(history.next));
   }finally{await new Promise(r=>server.close(r));await db.close();}
 });
+
+test('incomplete element calculation lists named missing meals and keeps fourteen-guest totals',()=>{
+ const p={...project(),own_cost:0,reserve_cost:0,included:'Входные билеты; Обеды и ужины',sourcing_context:{startDate:'2027-02-11'}};
+ const plan=require('../utils/authorTourRequestPlan').buildRequestPlan(p,p.sourcing_context);
+ const entry=plan.find(x=>x.kind==='entry_fees');
+ const c=calculateProject(p,[quote({component_key:entry.key,net_price:2,price_basis:'person',request_context:{source:'tour_elements'}})]);
+ assert.equal(c.supplier_net,28);assert.equal(c.ready,false);
+ assert.ok(c.missing_details.some(x=>/Обеды|ужины|Питание/.test(x.title)));
+ assert.ok(c.missing_details.every(x=>x.key&&x.title&&!x.title.startsWith('tour:')));
+ assert.equal(c.missing_details.length,c.missing.length);
+ const complete=calculateProject(p,plan.filter(x=>x.selected).map((x,i)=>quote({id:String(i),component_key:x.key,net_price:2,price_basis:'person',request_context:{source:'tour_elements'}})));
+ assert.equal(complete.ready,true);assert.deepEqual(complete.missing_details,[]);
+});

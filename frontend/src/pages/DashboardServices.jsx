@@ -1,3 +1,4 @@
+import PreliminaryTourPrice from '../components/PreliminaryTourPrice';
 import AuthorTourTranslationEditor from '../components/AuthorTourTranslationEditor';
 import useAuthorTourTranslations from '../components/useAuthorTourTranslations';
 import {tourTextFields,translatedTourText,localizedTourDetails} from '../utils/authorTourContent';
@@ -1042,7 +1043,7 @@ function MarketplacePreviewCard({ category, title, routeText, dateRangeText, pri
         </div>
         <div className="rounded-2xl bg-slate-950 p-4 text-white">
           <div className="text-[10px] font-black uppercase tracking-[0.16em] text-white/45">{t("price", { defaultValue: "Цена" })}</div>
-          <div className="mt-1 text-3xl font-black tracking-[-0.04em]">{priceText || t("service_form.preview_price_empty", { defaultValue: "Цена появится здесь" })}</div>
+          <div className="mt-1 text-3xl font-black tracking-[-0.04em]">{priceText || t("service_form.preview_price_empty", { defaultValue: "Цена появится здесь" })}</div><PreliminaryTourPrice details={details} category={category}/>
         </div>
         {includedPreview.length > 0 && <div className="flex flex-wrap gap-1.5">{includedPreview.map((x) => <span key={x} className="rounded-full bg-emerald-50 px-2 py-1 text-xs font-black text-emerald-700 ring-1 ring-emerald-100">{x}</span>)}</div>}
         <div className="rounded-2xl bg-orange-50 p-3 text-xs font-semibold leading-5 text-orange-800 ring-1 ring-orange-100">

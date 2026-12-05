@@ -280,5 +280,10 @@
   "Save without NET": "NET narxisiz saqlash",
   "Awaiting NET": "NET narxi kutilmoqda",
   "Enter a position name.": "Pozitsiya nomini kiriting.",
-  "If the price is unknown, save the name and period. Supplier and notes are optional. Enter NET later.": "Narx hali nomaʼlum boʻlsa, nomi va vaqtini saqlang. Yetkazib beruvchi va izohlar ixtiyoriy. NET narxini keyin kiritishingiz mumkin."
+  "If the price is unknown, save the name and period. Supplier and notes are optional. Enter NET later.": "Narx hali nomaʼlum boʻlsa, nomi va vaqtini saqlang. Yetkazib beruvchi va izohlar ixtiyoriy. NET narxini keyin kiritishingiz mumkin.",
+  "Preliminary price. Some services are not priced or confirmed yet — the tour total will change.": "Dastlabki narx. Ayrim xizmatlarning narxi yoki tasdig‘i hali yo‘q — tur yakuniy narxi o‘zgaradi.",
+  "Without a selected price": "Tanlangan narxi yo‘q",
+  "Require confirmation or a current price": "Tasdiqlash yoki amaldagi narx kerak",
+  "Review terms": "Shartlarni tekshiring",
+  "Services still requiring prices": "Narxi yetishmayotgan xizmatlar"
 }

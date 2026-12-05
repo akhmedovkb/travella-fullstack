@@ -1,3 +1,4 @@
+import PreliminaryTourPrice from '../components/PreliminaryTourPrice';
 import React, { useEffect, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -80,7 +81,7 @@ export default function ServiceDetails() {
       <div className="grid lg:grid-cols-[1fr_340px] gap-8 mt-6"><div className="min-w-0"><h2 className="text-lg font-bold">{u.details}</h2><dl className="grid sm:grid-cols-[180px_1fr] gap-x-5 gap-y-3 my-5">{serviceFacts(item,lang).map(([label,value])=><React.Fragment key={label}><dt className="font-semibold text-slate-600">{label}</dt><dd className="min-w-0">{value}</dd></React.Fragment>)}</dl>
       {item.program&&<section className="my-6"><h2 className="text-xl font-bold">{u.program}</h2><p className="mt-3 whitespace-pre-line leading-7">{item.program}</p></section>}
       <section className="mt-6 border-t pt-6"><h2 className="text-lg font-bold">{u.terms}</h2><p className="mt-3 text-slate-600 leading-7">{u.termsHint}</p>{item.saleEnds&&<p className="mt-3"><b>{u.validUntil}:</b> {expiryText(item.saleEnds,lang)}</p>}</section>
-      </div><aside className="min-w-0"><section className="rounded-2xl bg-[#FFEAD2] p-5"><h2 className="font-semibold">{c.price}</h2><p className="text-2xl font-bold mt-3">{item.price!=null?money(item.price,item.currency,lang):c.unknown}</p>{item.price!=null&&<p className="mt-2 text-sm leading-6">{priceText(item,lang).split(' · ').slice(1).join(' · ')}</p>}
+      </div><aside className="min-w-0"><section className="rounded-2xl bg-[#FFEAD2] p-5"><h2 className="font-semibold">{c.price}</h2><PreliminaryTourPrice details={item} category={item.category}/><p className="text-2xl font-bold mt-3">{item.price!=null?money(item.price,item.currency,lang):c.unknown}</p>{item.price!=null&&<p className="mt-2 text-sm leading-6">{priceText(item,lang).split(' · ').slice(1).join(' · ')}</p>}
       {item.total!=null&&<p className="mt-4 border-t border-orange-200 pt-4"><span className="block text-sm">{u.total}</span><b className="block mt-1 text-xl">{priceText({...item,price:item.total,pricePeriod:'full'},lang)}</b></p>}
       {item.category.startsWith('refused_')&&<><h3 className="font-bold mt-5">{u.fees}</h3>{fees.length?<dl className="mt-2 space-y-3 text-sm">{fees.map(([name,value],index)=><div key={index}><dt className="font-semibold">{name}</dt><dd className="mt-1">{value}</dd></div>)}</dl>:<p className="mt-2 text-sm">{item.surchargesStatus==='none'?u.noFees:u.unknownFees}</p>}</>}
       {item.total==null&&<p className="mt-3 text-sm leading-6">{item.category.startsWith('refused_')?u.priceHint:c.contactHint}</p>}

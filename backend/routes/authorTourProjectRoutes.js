@@ -134,7 +134,7 @@ function createAuthorTourRouter({pool, authenticate, translate=createAuthorTourT
       const details={...oldDetails,...(cardDetails&&typeof cardDetails==='object'?cardDetails:{}),authorProjectId:p.id,authorProjectRevision:p.revision,program,programDaysText:program,programDays,
         directionCountry:p.country,directionFrom:cardDetails.directionFrom||oldDetails?.directionFrom||p.days[0]?.city||'',directionTo:cardDetails.directionTo||oldDetails?.directionTo||p.days[p.days.length-1]?.city||'',flexibleDates:cardDetails?.flexibleDates??oldDetails?.flexibleDates??true,durationDays:p.days.length,pax:p.pax,currency:p.currency,expire_at:validity?`${validity}T23:59:59Z`:null,
         // Marketplace NET is the organiser's supplier-facing selling tariff, not its private component costs.
-        authorContentRestore:undefined,netPrice:calc.per_person,grossPrice:calc.per_person,price:calc.per_person,priceBasis:'person',includedText:p.included,notIncludedText:p.excluded};
+        authorContentRestore:undefined,authorPriceStatus:calc.ready?'complete':'preliminary',authorMissingPriceCount:calc.missing.length,netPrice:calc.per_person,grossPrice:calc.per_person,price:calc.per_person,priceBasis:'person',includedText:p.included,notIncludedText:p.excluded};
       let serviceId=p.marketplace_service_id;
       if(serviceId){
         const updated=await db.query(`UPDATE services SET title=$3,description=$4,images=$5::jsonb,details=$6::jsonb,status='draft',moderation_status='draft',submitted_at=NULL,updated_at=NOW() WHERE id=$1 AND provider_id=$2 AND deleted_at IS NULL RETURNING id`,[serviceId,ownerId,p.title,sourceDescription,JSON.stringify(p.images),JSON.stringify(details)]);

@@ -1,3 +1,4 @@
+import PreliminaryTourPrice from './PreliminaryTourPrice';
 import {localizedTourDetails,translatedTourText} from '../utils/authorTourContent';
 import { localized, servicePath } from "../../../shared/seo";
 import { CompanionSummary } from "./Companion";
@@ -2026,6 +2027,7 @@ return (
             )}
           </div>
 
+          <PreliminaryTourPrice details={details} category={categoryRaw}/>
           {/* Price as hero block */}
           {prettyPrice && (
             <div className="mt-2.5 rounded-[1.15rem] bg-[radial-gradient(circle_at_top_left,_rgba(251,146,60,0.15),_transparent_34%),linear-gradient(135deg,#080e1a,#111827)] px-3.5 py-2.5 text-white shadow-[0_14px_30px_rgba(15,23,42,0.19)] ring-1 ring-white/10">
