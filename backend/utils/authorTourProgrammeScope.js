@@ -9,15 +9,15 @@ function programmeScope(rows, project) {
     const text = [day.daytime, day.evening].filter(Boolean).join('\n');
     const visit = /walk|visit|sightseeing|excursion|прогул|посет|осмотр|экскурс/i.test(text);
     const flight = /airport|аэропорт|рейс|flight/i.test(text);
+    const farewell = /at home|дома|uyda|свободное личное время|free personal time/i.test(text);
     let applies = true;
     if (!named && text.trim()) {
       if (/halal|халяль|халал|вегетариан|vegetarian|диетическ/i.test(label)) applies = false;
       else if (/мастер.класс|workshop|master.?class/i.test(label)) applies = /мастер.класс|workshop|master.?class/i.test(text);
       else if (/шоу|мероприятия|shows|events/i.test(label)) applies = /bollywood|болливуд|шоу|представлен|show|performance|concert|концерт/i.test(text);
-      else if (row.kind === 'entry_fees') applies = /ticket|admission|входн|билет|tomb|гробниц|nursery|н[её]рсери|mehtab|мехтаб|mahal|махал|museum|музе|fort\b|форт|palace|дворец/i.test(text);
+      else if (row.kind === 'entry_fees') applies = (!farewell || visit) && /ticket|admission|входн|билет|tomb|гробниц|nursery|н[её]рсери|mehtab|мехтаб|mahal|махал|museum|музе|fort\b|форт|palace|дворец/i.test(text);
       else if (row.kind === 'guide') applies = visit || /guide|гид|сопровожд/i.test(text);
       else if (row.kind === 'photo') {
-        const farewell = /at home|дома|uyda|свободное личное время|free personal time/i.test(text);
         applies = /фото|съ[её]м|photo|shoot|видео|video/i.test(text) && (!farewell || /фотосесси|photo.?shoot|filming session/i.test(text));
       } else if (row.kind === 'transport' && /междугород|intercity/i.test(label)) {
         applies = /переезд|по пути|путь в|drive|expressway|road transfer/i.test(text) || (!flight && /[-–—→]/.test(day.city || ''));

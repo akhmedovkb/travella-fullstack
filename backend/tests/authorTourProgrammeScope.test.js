@@ -6,7 +6,7 @@ function tour(){return {title:'Seven stories',pax:14,currency:'USD',own_cost:0,r
  {city:'Delhi',daytime:'Visit Humayun’s Tomb and Sunder Nursery. Lunch, photographs.',evening:'Private Bollywood evening at Haveli Dharampura. Choreographer, dance and dinner Lakhori.'},
  {city:'Delhi-Agra',daytime:'Drive to Agra. Mustard fields photo shoot, lunch Mughal Pavilion.',evening:'Visit Mehtab Bagh and photographs. Dinner Peshawri.'},
  {city:'Agra-Delhi',daytime:'Visit Taj Mahal, photographs, breakfast, lunch and return to Delhi.',evening:'Valentine dinner Sevilla.'},
- {city:'Delhi-Tashkent',daytime:'Hotel breakfast. Airport transfer and flight.',evening:'At home look through your photographs. Free personal time; no organised dinner.'}
+ {city:'Delhi-Tashkent',daytime:'Hotel breakfast. Airport transfer and flight.',evening:'At home look through your photographs and remember your first glimpse of the Taj Mahal. Free personal time; no organised dinner.'}
  ]};}
 test('programme scope excludes replicated services on departure/free days without changing keys',()=>{
  const p=tour(),plan=buildRequestPlan(p),required=plan.filter(x=>x.selected);
