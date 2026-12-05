@@ -212,8 +212,11 @@ async function broadcastApprovedService(serviceId, options = {}) {
     hasProviderPhoto: Boolean(providerCard.photoUrl),
   });
 
+  // A supplier account keeps its colleague price even when it also has a client profile.
+  // Assign overlapping chats once, to the provider audience.
+  const providerChatIds = new Set(audience.providerChatIds);
   const jobs = [
-    ...audience.clientChatIds.map((chatId) => ({
+    ...audience.clientChatIds.filter((chatId) => !providerChatIds.has(chatId)).map((chatId) => ({
       chatId,
       kind: "client",
       text: publicText,
@@ -221,7 +224,6 @@ async function broadcastApprovedService(serviceId, options = {}) {
       replyMarkup: publicReplyMarkup,
     })),
     ...audience.providerChatIds
-      .filter((chatId) => !audience.clientChatIds.includes(chatId))
       .map((chatId) => ({
         chatId,
         kind: "provider",
