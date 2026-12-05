@@ -59,7 +59,7 @@ export default forwardRef(function AuthorTourInlineWorkflow({step,service,seed,c
  };
  useImperativeHandle(ref,()=>({saveDraft}));
  const save=()=>act(async()=>{
-  const result=await apiPost(ROOT+'/calculation',{project_id:project?.id||draftId,revision:project?.revision||0,service_id:service?.id||null,project:{...seed,...cost},supplier_quote:simple?primary:undefined,card_details:{...cardDetails,requestLanguage:i18n.language.slice(0,2)}},'provider');
+  const result=await apiPost(ROOT+'/calculation',{project_id:project?.id||draftId,revision:project?.revision||0,service_id:service?.id||null,project:projectForSave(),supplier_quote:simple?primary:undefined,card_details:{...cardDetails,requestLanguage:i18n.language.slice(0,2)}},'provider');
   onProjectCreated?.(result.project_id);await load(result.project_id);await onCardSaved(result.service_id);setNotice(tr('Цена тура сохранена в карточке.','Tour price saved to the card.'));
  });
  useEffect(()=>{if(!loading&&onDraftChange)onDraftChange({cost,primary,sourcing:sourcingDraft,project_id:project?.id||draftId});},[loading,JSON.stringify(cost),JSON.stringify(primary),JSON.stringify(sourcingDraft),project?.id,draftId]);

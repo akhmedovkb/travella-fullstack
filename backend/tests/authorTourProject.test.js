@@ -92,6 +92,24 @@ test('collaborative project lifecycle, role isolation, moderation and snapshot i
     const service=(await db.query('SELECT * FROM services WHERE id=$1',[card.service_id])).rows[0];
     assert.equal(service.status,'draft');assert.equal(service.details.netPrice,detail.calculation.per_person);assert.equal(service.details.markup_value,undefined);
     assert.equal(service.images[0],image,'Uploaded photo survives applying calculation to Marketplace card');
+    // Saving the total uses saved image references, keeping the HTTP request small
+    // without removing photographs, supplier conditions or manual translations.
+    detail=await call(1,`/${p.id}`);
+    const translations={fields:{title:{sourceText:'Seven Love Stories',sourceLanguage:'en',translations:{en:'Seven Love Stories',ru:'Семь историй любви',uz:'Yetti sevgi hikoyasi'},manual:{ru:{text:'Семь историй любви',sourceText:'Seven Love Stories'}}}}};
+    const priceBody={project_id:p.id,service_id:card.service_id,revision:detail.revision,project:{...project(),country:detail.country,images:['saved-service-image:0'],markup_value:21},card_details:{authorTranslations:translations}};
+    assert.ok(Buffer.byteLength(JSON.stringify(priceBody))<4096);
+    const repriced=await call(1,'/calculation','POST',priceBody);
+    const repricedService=(await db.query('SELECT * FROM services WHERE id=$1',[card.service_id])).rows[0];
+    assert.equal(repricedService.details.netPrice,repriced.calculation.per_person);
+    assert.equal(repricedService.details.grossPrice,repriced.calculation.per_person);
+    assert.deepEqual(repricedService.images,service.images);
+    assert.deepEqual(repricedService.details.authorTranslations,translations);
+    const preserved=await call(1,`/${p.id}`);
+    assert.deepEqual(preserved.requests,detail.requests,'Repricing never rewrites supplier NET, terms or selections');
+    assert.equal(preserved.pax,14);
+    assert.deepEqual(preserved.days,detail.days);
+    await call(2,'/calculation','POST',{...priceBody,revision:preserved.revision},400);
+    await call(1,'/calculation','POST',{...priceBody,revision:preserved.revision,project:{...priceBody.project,images:['saved-service-image:99']}},400);
     await db.query("UPDATE services SET status='published',moderation_status='approved' WHERE id=$1",[card.service_id]);
     let catalog=await call(4,'/catalog');assert.equal(catalog.length,1);assert.equal(catalog[0].own_cost,undefined);
     const oldPrice=catalog[0].price;
