@@ -285,5 +285,7 @@
   "Without a selected price": "Tanlangan narxi yo‘q",
   "Require confirmation or a current price": "Tasdiqlash yoki amaldagi narx kerak",
   "Review terms": "Shartlarni tekshiring",
-  "Services still requiring prices": "Narxi yetishmayotgan xizmatlar"
+  "Services still requiring prices": "Narxi yetishmayotgan xizmatlar",
+  "Optional / alternative": "Ixtiyoriy / muqobil",
+  "Programme services only. Optional alternatives and repeated templates do not require NET.": "Faqat dasturdagi xizmatlar. Ixtiyoriy muqobillar va takroriy shablonlar uchun NET talab qilinmaydi."
 }
