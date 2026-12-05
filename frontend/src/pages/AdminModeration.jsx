@@ -363,7 +363,7 @@ function parseDateValue(value) {
   return Number.isNaN(d.getTime()) ? null : d;
 }
 
-function ProofLightbox({ image, onClose }) {
+export function ProofLightbox({ image, onClose, title = "Просмотр подтверждения", closeLabel = "Закрыть подтверждение" }) {
   const closeButtonRef = useRef(null);
   useEffect(() => {
     if (!image) return;
@@ -380,7 +380,7 @@ function ProofLightbox({ image, onClose }) {
 
   return createPortal(
     <div
-      role="dialog" aria-modal="true" aria-label="Просмотр подтверждения"
+      role="dialog" aria-modal="true" aria-label={title}
       onKeyDown={(event) => { if (event.key === "Escape") { event.stopPropagation(); onClose(); } }}
       className="fixed inset-0 z-[7000] bg-black/85 flex items-center justify-center p-4"
       onClick={onClose}
@@ -393,7 +393,7 @@ function ProofLightbox({ image, onClose }) {
           type="button"
           onClick={onClose}
           className="absolute -top-3 -right-3 w-9 h-9 rounded-full bg-white text-black shadow-lg text-lg font-semibold"
-          aria-label="Закрыть подтверждение"
+          aria-label={closeLabel}
           ref={closeButtonRef}
         >
           ×
@@ -2545,6 +2545,7 @@ export default function AdminModeration({ embedded = false }) {
   const [imageAddError, setImageAddError] = useState("");
   const [imageUploadBusy, setImageUploadBusy] = useState(false);
   const [proofUploadBusy, setProofUploadBusy] = useState(false);
+  const [photoViewer, setPhotoViewer] = useState(null);
   useEffect(() => {
     if (!editOpen) return;
     const previousOverflow = document.body.style.overflow;
@@ -4027,11 +4028,14 @@ export default function AdminModeration({ embedded = false }) {
                           key={`${img}-${idx}`}
                           className="relative w-28 h-24 rounded-lg overflow-hidden border bg-gray-50"
                         >
-                          <img
-                            src={img}
-                            alt=""
-                            className="w-full h-full object-cover"
-                          />
+                          <button
+                            type="button"
+                            onClick={() => setPhotoViewer(img)}
+                            aria-label={`Открыть фото карточки ${idx + 1}`}
+                            className="w-full h-full cursor-zoom-in focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#FF5722]"
+                          >
+                            <img src={img} alt={`Фото карточки ${idx + 1}`} className="w-full h-full object-cover" />
+                          </button>
                           <button
                             type="button"
                             onClick={() => removeEditImage(idx)}
@@ -4221,6 +4225,7 @@ export default function AdminModeration({ embedded = false }) {
         onRetry={retryBroadcast}
       />
 
+      <ProofLightbox image={photoViewer} title="Просмотр фото карточки" closeLabel="Закрыть фото" onClose={() => setPhotoViewer(null)} />
       <ProofLightbox
         image={proofViewer}
         onClose={() => setProofViewer(null)}
