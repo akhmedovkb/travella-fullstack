@@ -1,3 +1,7 @@
+import ProofLightbox from "../components/ServiceImageViewer";
+import { ChangesList, SaveReview } from "../components/ModerationReview";
+import { moderationChanges, moderationWarnings, reviewFacts } from "../utils/moderationReview";
+import ProofReviewActions from "../components/ProofReviewActions";
 import { CompanionEditor, CompanionSummary, companionError } from "../components/Companion";
 import { GalaDinnerEditor, GalaDinnerSummary, galaDinnerError } from "../components/GalaDinner";
 // frontend/src/pages/AdminModeration.jsx
@@ -363,51 +367,6 @@ function parseDateValue(value) {
   return Number.isNaN(d.getTime()) ? null : d;
 }
 
-export function ProofLightbox({ image, onClose, title = "Просмотр подтверждения", closeLabel = "Закрыть подтверждение" }) {
-  const closeButtonRef = useRef(null);
-  useEffect(() => {
-    if (!image) return;
-    const previousFocus = document.activeElement;
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    closeButtonRef.current?.focus();
-    return () => {
-      document.body.style.overflow = previousOverflow;
-      if (previousFocus?.isConnected) previousFocus.focus({ preventScroll: true });
-    };
-  }, [image]);
-  if (!image) return null;
-
-  return createPortal(
-    <div
-      role="dialog" aria-modal="true" aria-label={title}
-      onKeyDown={(event) => { if (event.key === "Escape") { event.stopPropagation(); onClose(); } }}
-      className="fixed inset-0 z-[7000] bg-black/85 flex items-center justify-center p-4"
-      onClick={onClose}
-    >
-      <div
-        className="relative max-w-[95vw] max-h-[95vh]"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <button
-          type="button"
-          onClick={onClose}
-          className="absolute -top-3 -right-3 w-9 h-9 rounded-full bg-white text-black shadow-lg text-lg font-semibold"
-          aria-label={closeLabel}
-          ref={closeButtonRef}
-        >
-          ×
-        </button>
-        <img
-          src={image}
-          alt=""
-          className="max-w-[95vw] max-h-[95vh] object-contain rounded-2xl shadow-2xl bg-white"
-        />
-      </div>
-    </div>,
-    document.body
-  );
-}
 
 function Card({
   item,
@@ -692,60 +651,12 @@ function Card({
             {providerTypeLabel ? ` (${providerTypeLabel})` : ""}
           </div>
 
-          <div className="text-sm mt-1">
-            {netPrice != null || grossPrice != null || oldPrice != null ? (
-              <div className="flex flex-wrap gap-x-3 gap-y-1">
-                {netPrice != null && <span>Netto: {fmt(netPrice)}</span>}
-                {grossPrice != null && <span>Gross: {fmt(grossPrice)}</span>}
-                {oldPrice != null && <span>Old: {fmt(oldPrice)}</span>}
-              </div>
-            ) : null}
-          </div>
+
         </div>
       </div>
 
-      {s.description && (
-        <div className="mt-3 text-sm text-gray-800 whitespace-pre-wrap">
-          {s.description}
-        </div>
-      )}
-
-      <div className="mt-3 grid grid-cols-2 gap-2 text-xs text-gray-700">
-        {d.direction && (
-          <div>
-            {t("moderation.direction", { defaultValue: "Направление" })}:{" "}
-            {d.direction}
-          </div>
-        )}
-        {d.startDate && (
-          <div>
-            {t("moderation.start", { defaultValue: "Старт" })}: {d.startDate}
-          </div>
-        )}
-        {d.endDate && (
-          <div>
-            {t("moderation.end", { defaultValue: "Конец" })}: {d.endDate}
-          </div>
-        )}
-        {d.location && (
-          <div>
-            {t("moderation.location", { defaultValue: "Локация" })}:{" "}
-            {d.location}
-          </div>
-        )}
-        {d.eventName && (
-          <div>
-            {t("moderation.event", { defaultValue: "Событие" })}:{" "}
-            {d.eventName}
-          </div>
-        )}
-        {d.airline && (
-          <div>
-            {t("moderation.airline", { defaultValue: "Авиакомпания" })}:{" "}
-            {d.airline}
-          </div>
-        )}
-      </div>
+      <dl className="mt-3 grid grid-cols-1 gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs sm:grid-cols-2">{reviewFacts({title:s.title,category:s.category,currency:s.currency||"USD",net_price:netPrice,gross_price:grossPrice,expiration_at:s.expiration_at},d).filter(([label,value]) => !["Название","Категория","Описание","Проверка подтверждений","Причина отклонения"].includes(label) && value !== "" && value != null).map(([label,value]) => <div key={label} className="min-w-0"><dt className="font-semibold text-slate-500">{label}</dt><dd className="break-words font-semibold text-slate-900">{String(value)}</dd></div>)}</dl>
+      {s.description && <details className="mt-2 text-sm"><summary className="cursor-pointer font-semibold">Описание поставщика</summary><p className="mt-2 whitespace-pre-wrap break-words">{s.description}</p></details>}
 
       {proofImages.length > 0 && (
         <div className="mt-3 rounded-xl border border-emerald-200 bg-gradient-to-br from-emerald-50 to-white p-3 shadow-sm">
@@ -790,7 +701,7 @@ function Card({
       )}
 
       {hasExtraDetails && (
-        <div className="mt-3 text-xs bg-gray-50 border border-gray-200 rounded-lg p-3 space-y-1">
+        <details className="mt-3 text-xs bg-gray-50 border border-gray-200 rounded-lg p-3 space-y-1"><summary className="cursor-pointer font-semibold text-slate-600">Все данные и служебные параметры</summary>
           <div className="font-semibold mb-1">
             {t("moderation.details_block_title", {
               defaultValue: "Детали услуги",
@@ -1048,7 +959,7 @@ function Card({
               </div>
             </div>
           )}
-        </div>
+        </details>
       )}
 
       {s.rejected_reason && ["rejected","waiting"].includes(tab) && (
@@ -2507,6 +2418,9 @@ export default function AdminModeration({ embedded = false }) {
   const [editOpen, setEditOpen] = useState(false);
   const [editLoading, setEditLoading] = useState(false);
   const [editBaseline, setEditBaseline] = useState("");
+  const [saveReview, setSaveReview] = useState(null);
+  const [saveNotice, setSaveNotice] = useState(null);
+  const [saveError, setSaveError] = useState("");
   const [editVersion, setEditVersion] = useState(null);
   const [providerEditVersion, setProviderEditVersion] = useState(null);
   const [editConflict, setEditConflict] = useState("");
@@ -2891,6 +2805,8 @@ export default function AdminModeration({ embedded = false }) {
     updateQueueLocation({ focus: id },true);
     setEditItemId(id);
     setEditBaseline("");
+    setSaveError("");
+    setSaveReview(null);
     setCorrectionReview(null);
     setDiscardConfirmOpen(false);
     setEditConflict("");
@@ -3110,7 +3026,7 @@ export default function AdminModeration({ embedded = false }) {
     setEditDetailsRows((prev) => [...prev, { key: "", value: "" }]);
   };
   
-  const saveEdit = async ({ approveAfter = false, forceApprove = false, warnings = [] } = {}) => {
+  const saveEdit = async ({ approveAfter = false, forceApprove = false, warnings = [], reviewed = false } = {}) => {
     if (editSaving || editLoading || imageUploadBusy || proofUploadBusy) return;
     if (Object.keys(editErrors).length) {
       setDiscardConfirmOpen(false);
@@ -3119,6 +3035,7 @@ export default function AdminModeration({ embedded = false }) {
     }
     if (editConflict) return tError("Сначала загрузите актуальную версию услуги. Ваш черновик остаётся в форме.");
     const details = rowsToDetails(editDetailsRows);
+    if (details.proofReviewStatus === "rejected" && !String(details.proofReviewNote || "").trim()) { navigateEditor("proof"); return tError("Укажите причину отклонения подтверждения."); }
     const companionValidation = companionError(details.companion);
     if (companionValidation) return tError(companionValidation);
     const galaError = galaDinnerError(details.galaDinner, details);
@@ -3153,7 +3070,12 @@ export default function AdminModeration({ embedded = false }) {
       return tInfo("Сначала заполните обязательные пункты чеклиста готовности.");
     }
 
+    const changesForSave = moderationChanges({form: baselineSnapshot.form || {}, details: rowsToDetails(baselineSnapshot.rows || []), images: baselineSnapshot.images || []}, {form:editForm, details, images});
+    if (!reviewed) { setSaveReview({ approveAfter, forceApprove, warnings, changes:changesForSave }); return; }
+    setSaveReview(null);
+    setSaveError("");
     setEditSaving(true);
+    let savedOnServer = false;
     try {
       await axios.put(
         `${API_BASE}/api/admin/services/${editItemId}`,
@@ -3180,6 +3102,7 @@ export default function AdminModeration({ embedded = false }) {
         cfg
       );
 
+      savedOnServer = true;
       let approveRes = null;
       if (approveAfter) {
         approveRes = await axios.post(
@@ -3199,6 +3122,7 @@ export default function AdminModeration({ embedded = false }) {
             : "Изменения сохранены",
         })
       );
+      setSaveNotice({ id: editItemId, changes: changesForSave, published: approveAfter, wasPublished: editServiceStatus === "published" });
       setEditOpen(false);
       setEditBaseline("");
       setDiscardConfirmOpen(false);
@@ -3223,6 +3147,12 @@ export default function AdminModeration({ embedded = false }) {
       if (approveAfter && autoNext && ["pending","returned"].includes(tab) && refreshed && queueKey===queueRequestKey(queueLocationRef.current)) setNextAfterPublish({id:nextModerationService(items,editItemId,refreshed.items),key:queueKey});
       await refreshCounts();
     } catch (error) {
+      if (savedOnServer) {
+        setEditConflict("Изменения сохранены, но публикация не завершилась. Загрузите сохранённую версию и проверьте статус перед повторной публикацией.");
+        setSaveError(error?.response?.data?.message || "Не удалось завершить публикацию. Сохранённые данные не потеряны.");
+        return;
+      }
+      setSaveError(error?.response?.data?.message || "Не удалось сохранить. Введённые данные остаются в форме — повторите попытку.");
       if (error?.response?.status === 409) {
         setDiscardConfirmOpen(false);
         setEditConflict(error.response.data?.message || "Услуга изменена другим администратором. Ваш черновик остался в форме.");
@@ -3267,6 +3197,9 @@ export default function AdminModeration({ embedded = false }) {
   const editDetails = rowsToDetails(editDetailsRows);
   const editProofImages = normalizeImages(editDetails.proofImages);
   const editProofStatus = String(editDetails.proofReviewStatus || "pending").toLowerCase();
+  const baselineSnapshot = parseJsonSafe(editBaseline, {});
+  const editChanges = moderationChanges({form: baselineSnapshot.form || {}, details: rowsToDetails(baselineSnapshot.rows || []), images: baselineSnapshot.images || []}, {form: editForm, details: editDetails, images: editImages});
+  const editWarnings = moderationWarnings(editForm, editDetails);
   const businessDetailRows = editDetailsRows
     .map((row, index) => ({ ...row, index }))
     .filter((row) => !QUICK_DETAIL_KEYS.has(row.key) && !INTERNAL_DETAIL_KEYS.has(row.key));
@@ -3467,6 +3400,7 @@ export default function AdminModeration({ embedded = false }) {
           </div>
         )}
 
+        {saveNotice && <section role="status" className="mb-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4"><div className="flex justify-between gap-3"><h2 className="font-bold text-emerald-900">✅ Услуга #{saveNotice.id}: изменения сохранены</h2><button type="button" aria-label="Закрыть результат сохранения" onClick={() => setSaveNotice(null)}>×</button></div><p className="mt-1 text-sm">{saveNotice.published ? "Результат публикации и Telegram-рассылки показан отдельно." : saveNotice.wasPublished ? "Сайт обновлён. Старые Telegram-сообщения не изменились. Повторная рассылка — отдельное действие в карточке." : "Данные сохранены. Публикация и уведомление поставщику не запускались."}</p><details className="mt-2"><summary className="cursor-pointer text-sm font-semibold">Что изменилось · {saveNotice.changes.length}</summary><ChangesList changes={saveNotice.changes}/></details></section>}
         {returnNotice && <div role="status" className="mb-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">{returnNotice}</div>}
         <nav aria-label="Страницы услуг" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-3">
           <div className="text-sm text-slate-600" role="status">{loading ? "Обновляем очередь…" : pagination && loadedQueueKey === queueKey ? `Найдено: ${pagination.total}. Страница ${pagination.page} из ${pagination.pages}` : "Очередь не загружена"}</div>
@@ -3549,6 +3483,7 @@ export default function AdminModeration({ embedded = false }) {
                 </button>
               </div>
 
+              {!editLoading && ["pending","returned"].includes(tab) && <p className="border-b bg-orange-50 px-4 py-2 text-xs font-semibold text-orange-900">📋 Осталось проверить в выбранной очереди: {queueMeta?.pagination?.total ?? items.length}. Фильтры и позиция сохраняются.</p>}
               {!editLoading && ["pending","returned"].includes(tab) && <label className="flex shrink-0 items-center gap-2 border-b bg-white px-4 py-2 text-xs text-slate-600"><input type="checkbox" checked={autoNext} onChange={e=>setAutoNext(e.target.checked)}/>Открывать следующую после решения</label>}
               {!editLoading && <nav aria-label="Разделы редактора" className="flex shrink-0 flex-wrap gap-1 border-b border-slate-200 bg-white px-4 py-2">
                 {[["main", "Данные"], ["proof", "Proof"], ["photos", "Фото"], ["details", "Параметры"], ["history", "История"]].map(([key, label]) => <button key={key} type="button" aria-current={editorSection === key ? "location" : undefined} onClick={() => navigateEditor(key)} className={`rounded-lg px-3 py-2 text-xs font-bold ${editorSection === key ? "bg-slate-900 text-white" : "text-slate-600 hover:bg-slate-100"}`}>{label}</button>)}
@@ -3579,6 +3514,10 @@ export default function AdminModeration({ embedded = false }) {
                       </article>)}
                     </div>
                   </details>
+                  {saveError && <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">❌ {saveError}</p>}
+                  {editWarnings.length > 0 && <section aria-label="Проверка связанных данных" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900"><h2 className="font-bold">⚠️ Проверьте связанные данные</h2><ul className="mt-2 space-y-1">{editWarnings.map(w => <li key={w.field}>{w.message}</li>)}</ul></section>}
+                  <details className="rounded-xl border border-slate-200 bg-white p-3"><summary className="cursor-pointer text-sm font-bold">📝 Изменения перед сохранением · {editChanges.length}</summary><div className="mt-3"><ChangesList changes={editChanges}/></div></details>
+                  {editServiceStatus === "published" && <p className="rounded-xl border border-sky-200 bg-sky-50 p-3 text-sm text-sky-900">🌐 Вы редактируете опубликованную услугу. Сохранение обновит сайт; Telegram-рассылка запускается отдельно.</p>}
                   {editConflict && <div id="moderation-editor-conflict" role="alert" className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950"><p className="font-semibold">{editConflict}</p><p className="mt-1 text-xs">Скопируйте нужные значения из черновика перед обновлением формы.</p><button type="button" onClick={() => setConfirmConflictReload(true)} className="mt-3 rounded-lg bg-slate-900 px-3 py-2 text-xs font-bold text-white">Загрузить актуальную версию</button></div>}
                   {Object.keys(editErrors).length > 0 && <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">Ошибок в полях: {Object.keys(editErrors).length}. Проверьте даты и цены перед сохранением.</div>}
                 <ReadinessChecklist items={readinessItems} />
@@ -3615,10 +3554,14 @@ export default function AdminModeration({ embedded = false }) {
                       <input type="file" accept="image/*" multiple className="sr-only" disabled={proofUploadBusy || editSaving || editProofImages.length >= 20} onChange={uploadProofImages} />
                       {proofUploadBusy ? "Загрузка..." : "Добавить подтверждение"}
                     </label>
-                    <button type="button" disabled={proofUploadBusy || editSaving || !editProofImages.length} onClick={() => setDetailValue("proofReviewStatus", "approved")} className={`rounded-lg border px-3 py-2 text-sm font-semibold ${editProofStatus === "approved" ? "border-emerald-600 bg-emerald-600 text-white" : "border-emerald-200 bg-white text-emerald-700"}`}>Подтвердить</button>
-                    <button type="button" disabled={proofUploadBusy || editSaving || !editProofImages.length} onClick={() => setDetailValue("proofReviewStatus", "rejected")} className={`rounded-lg border px-3 py-2 text-sm font-semibold ${editProofStatus === "rejected" ? "border-rose-600 bg-rose-600 text-white" : "border-rose-200 bg-white text-rose-700"}`}>Отклонить</button>
-                    {editProofStatus !== "pending" && <button type="button" disabled={proofUploadBusy || editSaving} onClick={() => setDetailValue("proofReviewStatus", "pending")} className="px-3 py-2 text-sm font-semibold text-slate-500">Сбросить</button>}
+                    <ProofReviewActions
+                      status={editProofStatus}
+                      savedStatus={String(rowsToDetails(parseJsonSafe(editBaseline, {}).rows || []).proofReviewStatus || "pending").toLowerCase()}
+                      disabled={proofUploadBusy || editSaving || !editProofImages.length}
+                      onChange={(status) => setDetailValue("proofReviewStatus", status)}
+                    />
                   </div>
+                  {editProofStatus === "rejected" && <label className="mt-3 block text-sm font-semibold">Причина отклонения подтверждения<textarea value={String(editDetails.proofReviewNote || "")} onChange={e => setDetailValue("proofReviewNote", e.target.value)} aria-required="true" className="mt-1 block w-full rounded-xl border border-rose-300 bg-white p-3 text-sm focus:ring-2 focus:ring-[#FF5722]" placeholder="Например: даты на документе не совпадают с услугой"/><span className="mt-1 block text-xs font-normal text-slate-600">Комментарий сохраняется для модерации. Чтобы отправить его поставщику, используйте «Запросить исправления».</span></label>}
                   <p className="mt-3 text-xs text-slate-600" role="status">
                     {proofUploadBusy ? "Дождитесь завершения загрузки перед сохранением." : `${editProofImages.length} из 20 · Изображения до 8 МБ. Добавление и удаление применяются после сохранения.`}
                   </p>
@@ -3851,6 +3794,7 @@ export default function AdminModeration({ embedded = false }) {
                     />
                     <TextField
                       label="Ночей"
+                      error={editWarnings.find(w=>w.field==="nights")?.message}
                       value={formatDetailValue(editDetails.nights)}
                       onChange={(value) => setDetailValue("nights", value)}
                       placeholder="7"
@@ -3897,6 +3841,7 @@ export default function AdminModeration({ embedded = false }) {
                     />
                     <TextField
                       label="За 1 человека"
+                      error={editWarnings.find(w=>w.field==="pricePerPerson")?.message}
                       value={formatDetailValue(editDetails.pricePerPerson)}
                       onChange={(value) => {
                         setDetailValue("pricePerPerson", value);
@@ -4136,13 +4081,13 @@ export default function AdminModeration({ embedded = false }) {
                 </button>
                 <button
                   type="button"
-                  onClick={saveEdit}
+                  onClick={() => saveEdit()}
                   disabled={editSaving || editLoading || imageUploadBusy || proofUploadBusy}
                   className="px-4 py-2 rounded-lg bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-60"
                 >
                   {editSaving
                     ? t("common.saving", { defaultValue: "Сохранение..." })
-                    : t("common.save", { defaultValue: "Сохранить" })}
+                    : "Сохранить изменения"}
                 </button>
                 <button
                   type="button"
@@ -4155,6 +4100,7 @@ export default function AdminModeration({ embedded = false }) {
                 </button>
                 <button
                   type="button"
+                  title="Откроется проверка замечаний перед отправкой поставщику"
                   onClick={openCorrectionFromEdit}
                   disabled={editSaving || editLoading || imageUploadBusy || proofUploadBusy || actionBusy === editItemId}
                   className="px-4 py-2 rounded-lg bg-rose-600 text-white hover:bg-rose-700 disabled:opacity-60"
@@ -4225,6 +4171,7 @@ export default function AdminModeration({ embedded = false }) {
         onRetry={retryBroadcast}
       />
 
+      {saveReview && createPortal(<SaveReview changes={saveReview.changes} warnings={editWarnings} published={editServiceStatus === "published"} publish={saveReview.approveAfter} onCancel={() => setSaveReview(null)} onConfirm={() => saveEdit({...saveReview, reviewed:true})}/>, document.body)}
       <ProofLightbox image={photoViewer} title="Просмотр фото карточки" closeLabel="Закрыть фото" onClose={() => setPhotoViewer(null)} />
       <ProofLightbox
         image={proofViewer}

@@ -12,8 +12,8 @@ export default function ServiceProofComparison({ serviceId, images, form, detail
     ["Начало", first(details.startDate, details.departureDate, details.departureFlightDate, details.checkInDate, details.eventDate)],
     ["Окончание", first(details.endDate, details.returnFlightDate, details.returnDate, details.checkOutDate)],
     ["Отель / объект", first(details.hotel, details.hotelName, details.eventName)],
-    ["Netto", first(details.netPrice, details.net_price, form.net_price)],
-    ["Gross", first(details.grossPrice, details.gross_price, details.price, form.gross_price, form.price)],
+    ["Цена для коллег", first(details.netPrice, details.net_price, form.net_price)],
+    ["Цена для туристов", first(details.grossPrice, details.gross_price, details.price, form.gross_price, form.price)],
   ];
   return (
     <section aria-label="Сверка proof" className="min-w-0 overflow-hidden rounded-2xl border border-violet-200 bg-violet-50 p-3 shadow-sm">
@@ -36,7 +36,7 @@ export default function ServiceProofComparison({ serviceId, images, form, detail
         <button type="button" disabled={!image} onClick={() => onOpenImage(image)} className="rounded-lg border border-violet-200 bg-white px-2 py-2 text-xs font-semibold disabled:opacity-40">Крупно</button>
         <button type="button" aria-expanded={!collapsed} onClick={() => setCollapsed((value) => !value)} className="rounded-lg px-2 py-2 text-xs font-semibold text-violet-800">{collapsed ? "Показать" : "Свернуть"}</button>
       </div>
-      {!collapsed && <dl className="mt-3 hidden grid-cols-2 gap-2 border-t border-violet-200 pt-3 lg:grid">{fields.map(([label, value]) => <div key={label} className={`min-w-0 ${label === "Отель / объект" ? "col-span-2" : ""}`}><dt className="text-[11px] font-semibold text-slate-500">{label}</dt><dd className="break-words text-xs font-semibold text-slate-900">{String(value)}{["Netto", "Gross"].includes(label) && value !== "—" ? ` ${form.currency || "USD"}` : ""}</dd></div>)}</dl>}
+      {!collapsed && <dl className="mt-3 hidden grid-cols-2 gap-2 border-t border-violet-200 pt-3 lg:grid">{fields.map(([label, value]) => <div key={label} className={`min-w-0 ${label === "Отель / объект" ? "col-span-2" : ""}`}><dt className="text-[11px] font-semibold text-slate-500">{label}</dt><dd className="break-words text-xs font-semibold text-slate-900">{String(value)}{["Цена для коллег", "Gross"].includes(label) && value !== "—" ? ` ${form.currency || "USD"}` : ""}</dd></div>)}</dl>}
     </section>
   );
 }
