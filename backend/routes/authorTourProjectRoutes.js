@@ -336,7 +336,8 @@ function createAuthorTourRouter({pool, authenticate, translate=createAuthorTourT
     }));
   }));
   router.post('/:id/manual-quote',run(async(req,res)=>{
-    const b=req.body,q=normalizeQuote({...b,status:'quoted',confirmed:true});
+    const b=req.body,unknownValidity=b.validity_unconfirmed===true,q=normalizeQuote({...b,status:'quoted',confirmed:true,...(unknownValidity?{valid_until:new Date().toISOString().slice(0,10)}:{})});
+    if(unknownValidity)q.valid_until=null;
     if(b.confirmed!==true)fail('Confirm that this quote was received from the supplier');
     const name=line(b.supplier_name,180);if(!name||q.terms.length<10)fail('Supplier, source and conditions required');
     const result=await tx(async db=>{const p=await owned(db,req.params.id,req.user.id,true);
@@ -365,6 +366,7 @@ function createAuthorTourRouter({pool, authenticate, translate=createAuthorTourT
         const pack=packageQuote(await rowsFor(db,p.id));if(select&&pack?.cost_included!==false&&pack){const e=Error('Сначала переключите калькуляцию с пакета на отдельные услуги');e.status=409;throw e;}
         if(select)await db.query('UPDATE author_tour_requests SET selected=FALSE WHERE project_id=$1 AND component_key=$2',[p.id,key]);
       }
+      if(unknownValidity)context.validity_unconfirmed=true;
       if(!key||!title||!Number.isInteger(day)||day<1||day>p.days.length||!['day','evening'].includes(period))fail('Valid tour element, day and period required');
       const existing=b.element_key?(await db.query('SELECT id FROM author_tour_requests WHERE project_id=$1 AND component_key=$2 AND supplier_provider_id=$3 AND entered_by_owner AND LOWER(TRIM(external_supplier_name))=LOWER(TRIM($4))',[p.id,key,req.user.id,name])).rows[0]:null;
       let row;if(existing){row=(await db.query("UPDATE author_tour_requests SET title=$2,day_number=$3,period=$4,status='quoted',net_price=$5,price_basis=$6,terms=$7,valid_until=$8,confirmed=TRUE,external_supplier_name=$9,request_context=$10::jsonb,cost_included=$11,selected=$12,updated_at=NOW() WHERE id=$1 RETURNING *",[existing.id,title,day,period,q.net_price,q.price_basis,q.terms,q.valid_until,name,JSON.stringify(context),include,select])).rows[0];}else row=(await db.query(`INSERT INTO author_tour_requests(id,project_id,supplier_provider_id,component_key,title,brief,day_number,period,status,net_price,price_basis,terms,valid_until,confirmed,entered_by_owner,external_supplier_name,request_context,cost_included,selected) VALUES($1,$2,$3,$4,$5,'Entered from supplier quotation',$6,$7,'quoted',$8,$9,$10,$11,TRUE,TRUE,$12,$13::jsonb,$14,$15) RETURNING *`,[randomUUID(),p.id,req.user.id,key,title,day,period,q.net_price,q.price_basis,q.terms,q.valid_until,name,JSON.stringify(context),include,select])).rows[0];await bump(db,p.id);return row;});res.status(201).json(result);

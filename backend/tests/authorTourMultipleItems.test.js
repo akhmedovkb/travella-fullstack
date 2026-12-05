@@ -33,5 +33,6 @@ test('HTTP named tickets/meals and other NET positions sum independently, surviv
  assert.equal(bp.component_items[0].coverage_keys.length,5);bundlePlan=await call('/request-plan',{project_id:bp.id,project:bundleInput});assert.equal(bundlePlan.filter(x=>x.selected).length,1);assert.equal(bundlePlan.filter(x=>x.context.covered_by===lead.key).length,5);assert.deepEqual(bundlePlan.find(x=>x.key===lead.key).context.day_numbers,[1,2,3]);
  await call('/'+bp.id+'/manual-quote',{...common,currency:'INR',element_key:coverage[0],revision:bp.revision},400);
  assert.equal((await call('/'+bp.id)).requests.find(x=>x.component_key===lead.key).terms,common.terms);
+ await call('/'+bp.id+'/manual-quote',{...common,currency:'INR',supplier_name:'Shaadi Vivah Studio',net_price:85000,price_basis:'group',element_key:lead.key,valid_until:'',validity_unconfirmed:true,revision:bp.revision},201);bp=await call('/'+bp.id);assert.equal(bp.calculation.supplier_net,85000);assert.equal(bp.calculation.ready,false);assert.equal(bp.calculation.invalid.length,1);assert.equal(bp.requests.find(x=>x.component_key===lead.key).valid_until,null);assert.equal(bp.component_items[0].coverage_keys.length,5);
  }finally{await new Promise(r=>server.close(r));await db.close();}
 });
