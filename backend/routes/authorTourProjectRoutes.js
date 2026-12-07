@@ -291,6 +291,15 @@ function createAuthorTourRouter({pool, authenticate, translate=createAuthorTourT
       VALUES($1,$2,$3,$4,$5,$6,$7::jsonb,$8,$9,$10::jsonb,$11,$12,$13,$14) RETURNING *`,
       [id,req.user.id,p.title,p.country,p.currency,p.pax,JSON.stringify(p.days),p.included,p.excluded,JSON.stringify(p.images),p.own_cost,p.reserve_cost,p.markup_type,p.markup_value]);res.status(201).json(r.rows[0]);
   }));
+  router.post('/:id/service-offers',run(async(req,res)=>{
+    const stored=await owned(pool,req.params.id,req.user.id);
+    const p=normalizeProject({...stored,...req.body.project,component_items:stored.component_items,images:[]}),details=req.body.card_details||stored.sourcing_context||{};
+    const item=buildRequestPlan(p,details).find(x=>x.key===req.body.element_key);
+    if(!item||item.needs_program)fail('Choose a current tour component');
+    const rows=(await pool.query(`SELECT s.id,s.provider_id,s.category,s.title,s.price,s.currency,s.is_active,s.details,p.name,p.type,to_jsonb(p)->'location' AS location,to_jsonb(p)->'city_slugs' AS city_slugs FROM provider_services s JOIN providers p ON p.id=s.provider_id WHERE s.is_active=TRUE ORDER BY p.name,s.id`)).rows;
+    const {tariffOffer}=require('../utils/authorTourTariffOffers');
+    res.json(rows.map(s=>tariffOffer({id:s.provider_id,name:s.name,type:s.type,location:s.location,city_slugs:s.city_slugs},s,item,p,details)).filter(Boolean).slice(0,200));
+  }));
   router.get('/:id/live',run(async(req,res)=>{const row=(await pool.query('SELECT id,revision,updated_at FROM author_tour_projects WHERE id=$1 AND owner_provider_id=$2',[req.params.id,req.user.id])).rows[0];if(!row){const e=Error('Project not found');e.status=404;throw e;}res.json(row);}));
   router.get('/:id',run(async(req,res)=>{
     const p=await owned(pool,req.params.id,req.user.id),requests=await rowsFor(pool,p.id);

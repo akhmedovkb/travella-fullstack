@@ -54,11 +54,11 @@ const PROVIDER_SERVICE_CATEGORY_SET = new Set(PROVIDER_SERVICE_CATEGORIES);
 
 function getAllowedProviderServiceCategories(providerType) {
   const type = String(providerType || "").trim().toLowerCase();
-  if (type === "transport") return [...TRANSPORT_SERVICE_CATEGORIES,...AUTHOR_SUPPLIER_SERVICES.filter(s=>s.kind==="transport").map(s=>s.id)];
+  if (type === "transport") return [...TRANSPORT_SERVICE_CATEGORIES,...AUTHOR_SUPPLIER_CATEGORIES];
   if (type === "guide" || type === "agent" || type === "tour_agent") {
     return PROVIDER_SERVICE_CATEGORIES;
   }
-  if(type==="hotel")return ["hotel_room","hotel_transfer","hall_rent",...AUTHOR_SUPPLIER_SERVICES.filter(s=>["hotel","meals"].includes(s.kind)).map(s=>s.id)];
+  if(type==="hotel")return ["hotel_room","hotel_transfer","hall_rent",...AUTHOR_SUPPLIER_CATEGORIES];
   return [];
 }
 

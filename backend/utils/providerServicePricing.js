@@ -2,6 +2,9 @@ const amount = (value, fallback = 0) => Number.isFinite(Number(value)) ? Number(
 const dateKey = (value) => String(value || "").slice(0, 10);
 
 function validateRateVariants(details = {}) {
+  if(details.price_unit&&!['group','person','person_day','room_night','vehicle_day','day','hour','item'].includes(details.price_unit))return 'price_unit_invalid';
+  if(details.quote_valid_until&&(!/^\d{4}-\d{2}-\d{2}$/.test(details.quote_valid_until)||!Number.isFinite(Date.parse(details.quote_valid_until))||new Date(details.quote_valid_until).toISOString().slice(0,10)!==details.quote_valid_until))return 'quote_validity_invalid';
+  if(details.rate_terms&&String(details.rate_terms).length>5000)return 'rate_terms_too_long';
   const variants = Array.isArray(details.rate_variants) ? details.rate_variants : [];
   const pricingMode = String(details.pricing_mode || "fixed").toLowerCase();
   const holidayDates = Array.isArray(details?.surcharges?.holiday_dates) ? details.surcharges.holiday_dates : [];

@@ -646,7 +646,7 @@ function providerServiceIdentity(service = {}) {
     destination: normalize(details.destination_city),
     vehicle: normalize(details.vehicle_model || service.vehicle_model),
     pricingMode: normalize(details.pricing_mode || "fixed"),
-    customName: service.category === "author_custom" ? normalize(details.author_value_name) : "",
+    customName: String(service.category||"").startsWith("author_") ? normalize(details.service_name||details.author_value_name) : "",
   };
 }
 
@@ -663,7 +663,7 @@ async function findProviderServiceDuplicate(providerId, service, excludeId = nul
         AND LOWER(TRIM(COALESCE(details->>'vehicle_model', vehicle_model, ''))) = $6
         AND LOWER(TRIM(COALESCE(details->>'pricing_mode', 'fixed'))) = $7
         AND ($8::bigint IS NULL OR id <> $8::bigint)
-        AND LOWER(TRIM(CASE WHEN category='author_custom' THEN COALESCE(details->>'author_value_name','') ELSE '' END)) = $9
+        AND LOWER(TRIM(CASE WHEN category LIKE 'author_%' THEN COALESCE(details->>'service_name',details->>'author_value_name','') ELSE '' END)) = $9
       LIMIT 1`,
     [
       providerId,

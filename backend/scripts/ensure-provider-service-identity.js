@@ -14,7 +14,7 @@ async function ensureDuplicateTrigger() {
            AND LOWER(TRIM(COALESCE(OLD.details->>'origin_city', ''))) = LOWER(TRIM(COALESCE(NEW.details->>'origin_city', '')))
            AND LOWER(TRIM(COALESCE(OLD.details->>'destination_city', ''))) = LOWER(TRIM(COALESCE(NEW.details->>'destination_city', '')))
            AND LOWER(TRIM(COALESCE(OLD.details->>'vehicle_model', OLD.vehicle_model, ''))) = LOWER(TRIM(COALESCE(NEW.details->>'vehicle_model', NEW.vehicle_model, '')))
-           AND LOWER(TRIM(CASE WHEN OLD.category='author_custom' THEN COALESCE(OLD.details->>'author_value_name','') ELSE '' END)) = LOWER(TRIM(CASE WHEN NEW.category='author_custom' THEN COALESCE(NEW.details->>'author_value_name','') ELSE '' END))
+           AND LOWER(TRIM(CASE WHEN OLD.category LIKE 'author_%' THEN COALESCE(OLD.details->>'service_name',OLD.details->>'author_value_name','') ELSE '' END)) = LOWER(TRIM(CASE WHEN NEW.category LIKE 'author_%' THEN COALESCE(NEW.details->>'service_name',NEW.details->>'author_value_name','') ELSE '' END))
            AND LOWER(TRIM(COALESCE(OLD.details->>'pricing_mode', 'fixed'))) = LOWER(TRIM(COALESCE(NEW.details->>'pricing_mode', 'fixed')))
         THEN
           RETURN NEW;
@@ -32,7 +32,7 @@ async function ensureDuplicateTrigger() {
            AND LOWER(TRIM(COALESCE(existing.details->>'origin_city', ''))) = LOWER(TRIM(COALESCE(NEW.details->>'origin_city', '')))
            AND LOWER(TRIM(COALESCE(existing.details->>'destination_city', ''))) = LOWER(TRIM(COALESCE(NEW.details->>'destination_city', '')))
            AND LOWER(TRIM(COALESCE(existing.details->>'vehicle_model', existing.vehicle_model, ''))) = LOWER(TRIM(COALESCE(NEW.details->>'vehicle_model', NEW.vehicle_model, '')))
-           AND LOWER(TRIM(CASE WHEN existing.category='author_custom' THEN COALESCE(existing.details->>'author_value_name','') ELSE '' END)) = LOWER(TRIM(CASE WHEN NEW.category='author_custom' THEN COALESCE(NEW.details->>'author_value_name','') ELSE '' END))
+           AND LOWER(TRIM(CASE WHEN existing.category LIKE 'author_%' THEN COALESCE(existing.details->>'service_name',existing.details->>'author_value_name','') ELSE '' END)) = LOWER(TRIM(CASE WHEN NEW.category LIKE 'author_%' THEN COALESCE(NEW.details->>'service_name',NEW.details->>'author_value_name','') ELSE '' END))
            AND LOWER(TRIM(COALESCE(existing.details->>'pricing_mode', 'fixed'))) = LOWER(TRIM(COALESCE(NEW.details->>'pricing_mode', 'fixed')))
       ) THEN
         RAISE EXCEPTION 'duplicate provider service'
@@ -64,7 +64,7 @@ async function main() {
                LOWER(TRIM(COALESCE(details->>'destination_city', ''))),
                LOWER(TRIM(COALESCE(details->>'vehicle_model', vehicle_model, ''))),
                LOWER(TRIM(COALESCE(details->>'pricing_mode', 'fixed'))),
-               LOWER(TRIM(CASE WHEN category='author_custom' THEN COALESCE(details->>'author_value_name','') ELSE '' END))
+               LOWER(TRIM(CASE WHEN category LIKE 'author_%' THEN COALESCE(details->>'service_name',details->>'author_value_name','') ELSE '' END))
           FROM provider_services
          GROUP BY 1, 2, 3, 4, 5, 6, 7, 8
         HAVING COUNT(*) > 1
@@ -79,7 +79,7 @@ async function main() {
   }
 
   const existingIndex=await pool.query('SELECT indexdef FROM pg_indexes WHERE indexname=$1',[INDEX_NAME]);
-  if(existingIndex.rows[0] && !existingIndex.rows[0].indexdef.includes('author_value_name'))await pool.query('DROP INDEX IF EXISTS '+INDEX_NAME);
+  if(existingIndex.rows[0] && !existingIndex.rows[0].indexdef.includes('service_name'))await pool.query('DROP INDEX IF EXISTS '+INDEX_NAME);
   await pool.query(`
     CREATE UNIQUE INDEX IF NOT EXISTS ${INDEX_NAME}
       ON provider_services (
@@ -90,7 +90,7 @@ async function main() {
         LOWER(TRIM(COALESCE(details->>'destination_city', ''))),
         LOWER(TRIM(COALESCE(details->>'vehicle_model', vehicle_model, ''))),
         LOWER(TRIM(COALESCE(details->>'pricing_mode', 'fixed'))),
-        LOWER(TRIM(CASE WHEN category='author_custom' THEN COALESCE(details->>'author_value_name','') ELSE '' END))
+        LOWER(TRIM(CASE WHEN category LIKE 'author_%' THEN COALESCE(details->>'service_name',details->>'author_value_name','') ELSE '' END))
       )
   `);
   await pool.query(`DROP TRIGGER IF EXISTS ${TRIGGER_NAME} ON provider_services`);
