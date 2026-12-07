@@ -129,9 +129,14 @@ const blankForm = () => ({
   rateVariants: [],
 });
 
-function pricingLabel(service, w) {
+function pricingLabel(service, w, language="ru") {
   const details = serviceDetails(service);
   if(details.price_on_request)return w("price_on_request");
+  if(details.price_unit && (!details.pricing_mode||details.pricing_mode==="fixed")) {
+    const labels={group:["пакет","package","paket"],person:["человек","person","kishi"],person_day:["человек / день","person / day","kishi / kun"],room_night:["номер / ночь","room / night","xona / tun"],vehicle_day:["машина / день","vehicle / day","avtomobil / kun"],day:["день","day","kun"],hour:["час","hour","soat"],item:["единица","item","dona"]};
+    const label=labels[details.price_unit]?.[language.startsWith("ru")?0:language.startsWith("uz")?2:1]||details.price_unit;
+    return `${money(service.price)} ${service.currency} / ${label}`;
+  }
   const vat = Math.max(0, number(details.vat_percent));
   const suffix = vat > 0 ? ` · ${w("vat_short", { percent: vat })}` : "";
   if (details.pricing_mode === "hourly") return `${w("pricing_hourly_summary", { price: money(service.price), hours: details.minimum_hours || 1 })}${suffix}`;
@@ -654,7 +659,7 @@ export default function ProviderServicesWorkspace({ providerId, providerType }) 
             return <div id={`provider-service-${row.id}`} key={row.id} className={`scroll-mt-24 py-4 ${expanded ? "bg-orange-50/30" : ""}`}>
               <div className="grid items-center gap-4 md:grid-cols-[minmax(240px,1.5fr)_minmax(220px,1fr)_120px_auto]">
                 <div><div className="font-semibold text-slate-950">{storedServiceTitle(row)}</div><div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-sm text-slate-500"><span>{serviceLabel(row.category)}{rowVehicle ? ` · ${rowVehicle}` : ""}{rowSeats ? ` · ${w("seats_count", { count: rowSeats })}` : ""}</span>{guideCategory(row.category) && <span className={`rounded px-1.5 py-0.5 text-[11px] font-semibold ${includesTransport(row) ? "bg-blue-50 text-blue-700" : "bg-violet-50 text-violet-700"}`}>{includesTransport(row) ? f("transport_included") : f("guide_only")}</span>}</div></div>
-                <div><div className="font-semibold text-slate-900">{pricingLabel(row, w).replaceAll("UZS",row.currency||"UZS")} {({group:w("per_service"),person:i18n.language.startsWith("ru")?"за человека":i18n.language.startsWith("uz")?"kishi uchun":"per person",room_night:i18n.language.startsWith("ru")?"номер / ночь":i18n.language.startsWith("uz")?"xona / tun":"room / night"})[serviceDetails(row).price_unit]||serviceDetails(row).price_unit||""}</div><div className="text-xs text-slate-500">{rateConditionsSummary(row, w) || w("tour_builder_rate")}</div></div>
+                <div><div className="font-semibold text-slate-900">{pricingLabel(row,w,i18n.language).replaceAll("UZS",row.currency||"UZS")}</div><div className="text-xs text-slate-500">{rateConditionsSummary(row, w) || w("tour_builder_rate")}</div></div>
                 <div className={`text-sm font-semibold ${row.is_active ? 'text-emerald-700' : 'text-slate-400'}`}>{row.is_active ? w("enabled") : w("disabled")}</div>
                 <div className="flex justify-end gap-2"><button type="button" onClick={() => expanded ? (setEditingId(null), setDraft(null)) : beginEdit(row)} className="h-9 rounded-md border border-slate-300 px-3 text-sm font-semibold text-slate-700 hover:bg-slate-50">{expanded ? w("close") : w("edit")}</button><button type="button" onClick={() => patchService(row.id, { is_active: !row.is_active })} className="h-9 rounded-md border border-slate-300 px-3 text-sm text-slate-600">{row.is_active ? w("disable") : w("enable")}</button><button type="button" onClick={() => setPendingDelete(row)} disabled={deletingId === row.id} title={w("delete")} aria-label={w("delete")} className="grid h-9 w-9 shrink-0 place-items-center rounded-md border border-rose-200 text-rose-600 hover:bg-rose-50 disabled:cursor-wait disabled:opacity-50"><Trash2 size={16} aria-hidden="true" /></button></div>
               </div>
