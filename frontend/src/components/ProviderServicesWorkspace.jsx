@@ -287,13 +287,16 @@ export default function ProviderServicesWorkspace({ providerId, providerType }) 
 
   useEffect(() => { setFormError(""); }, [form]);
 
-  const setField = (key, value) => setForm(current => {
+  const setField = (key, value) => {
+    if(key==="category"&&catalogCategory(value)==="author_ae2b8a32b89b"){navigate("/dashboard/hotels");return;}
+    setForm(current => {
     if(key==='category'&&current.category!==value){
       if(current.category)creationDrafts.current.set(current.category,current);
       return creationDrafts.current.get(value)||{...blankForm(),catalogGroup:current.catalogGroup,category:value};
     }
     return {...current,[key]:value,...(key==='taxIncluded'&&value?{vatPercent:'0'}:{})};
   });
+  };
   const chooseGroup = groupId => {if(form.category)creationDrafts.current.set(form.category,form);setForm({...blankForm(),catalogGroup:groupId});};
   const chooseCatalogService = (service,group) => {if(group.id==='catalog_hotels'&&['author_ae2b8a32b89b','hotel_room'].includes(catalogCategory(service.id))){navigate("/dashboard/hotels");return;}if(form.category)creationDrafts.current.set(form.category,form);setForm(creationDrafts.current.get(service.id)||{...blankForm(),catalogGroup:group.id,category:service.id});goView('create');};
   const applyVehicle = (value) => {
@@ -368,6 +371,7 @@ export default function ProviderServicesWorkspace({ providerId, providerType }) 
   });
 
   async function addService() {
+    if(catalogCategory(form.category)==="author_ae2b8a32b89b"){navigate("/dashboard/hotels");return;}
     const error = validate(form);
     if (error) {
       setFormError(error);
@@ -569,7 +573,7 @@ export default function ProviderServicesWorkspace({ providerId, providerType }) 
             <FormStep icon={Layers3} number="1" title={w("choose_service")} description={w("catalog_same_for_all")} stepLabel={w("step")} status={stepOneComplete ? "complete" : "current"} statusLabels={{ complete: w("step_complete"), current: w("step_current"), pending: w("step_pending") }}>
               <div className="grid gap-4 md:grid-cols-2">
                 <SelectField label={w("category")} value={activeCategoryGroup?.id || ""} onChange={chooseGroup} options={categoryGroups.map((group) => ({ value: group.id, label: groupLabel(group) }))} placeholder={w("choose_category")} />
-                <SelectField label={w("service")} value={form.category} disabled={!activeCategoryGroup} onChange={(value) => setField("category", value)} options={(activeCategoryGroup?.services || []).map((service) => ({ value: service.id, label: serviceLabel(service.id) }))} placeholder={w("choose_specific_service")} />
+                <SelectField label={w("service")} value={form.category} disabled={!activeCategoryGroup} onChange={(value) => setField("category", value)} options={(activeCategoryGroup?.services || []).filter(service=>catalogCategory(service.id)!=="author_ae2b8a32b89b").map((service) => ({ value: service.id, label: serviceLabel(service.id) }))} placeholder={w("choose_specific_service")} />
               </div>
             </FormStep>
 
