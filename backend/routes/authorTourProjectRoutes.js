@@ -291,6 +291,15 @@ function createAuthorTourRouter({pool, authenticate, translate=createAuthorTourT
       VALUES($1,$2,$3,$4,$5,$6,$7::jsonb,$8,$9,$10::jsonb,$11,$12,$13,$14) RETURNING *`,
       [id,req.user.id,p.title,p.country,p.currency,p.pax,JSON.stringify(p.days),p.included,p.excluded,JSON.stringify(p.images),p.own_cost,p.reserve_cost,p.markup_type,p.markup_value]);res.status(201).json(r.rows[0]);
   }));
+  router.post('/:id/hotel-offers',run(async(req,res)=>{
+    const stored=await owned(pool,req.params.id,req.user.id);
+    const p=normalizeProject({...stored,...req.body.project,component_items:stored.component_items,images:[]}),details=req.body.card_details||stored.sourcing_context||{};
+    const item=buildRequestPlan(p,details).find(x=>x.key===req.body.element_key);
+    if(!item||item.kind!=='hotel'||item.needs_program)fail('Choose a current accommodation component');
+    const {hotelOffers,hotelSelection}=require('../utils/authorTourHotelOffers');
+    if(req.body.selection){const result=await hotelSelection(pool,item,p,details,req.body.selection,require('../utils/hotelQuote').quoteHotelWithDb);return res.json(result);}
+    res.json(await hotelOffers(pool,item,p,details));
+  }));
   router.post('/:id/service-offers',run(async(req,res)=>{
     const stored=await owned(pool,req.params.id,req.user.id);
     const p=normalizeProject({...stored,...req.body.project,component_items:stored.component_items,images:[]}),details=req.body.card_details||stored.sourcing_context||{};
@@ -374,6 +383,16 @@ function createAuthorTourRouter({pool, authenticate, translate=createAuthorTourT
         select=b.include_in_calculation===true;include=select;
         const pack=packageQuote(await rowsFor(db,p.id));if(select&&pack?.cost_included!==false&&pack){const e=Error('Сначала переключите калькуляцию с пакета на отдельные услуги');e.status=409;throw e;}
         if(select)await db.query('UPDATE author_tour_requests SET selected=FALSE WHERE project_id=$1 AND component_key=$2',[p.id,key]);
+      }
+      if(b.hotel_selection){
+        if(!b.element_key||b.new_item_id)fail('Select an existing accommodation component');
+        const hotelItem=buildRequestPlan(p,b.card_details||p.sourcing_context||{}).find(x=>x.key===key);
+        if(hotelItem?.kind!=='hotel')fail('Hotel rates can only be used for accommodation');
+        const {hotelSelection}=require('../utils/authorTourHotelOffers');
+        const result=await hotelSelection(db,hotelItem,p,b.card_details||p.sourcing_context||{},b.hotel_selection,require('../utils/hotelQuote').quoteHotelWithDb);
+        if(Math.abs(q.net_price-result.total)>0.01||q.price_basis!=='group')fail('Hotel price changed. Calculate the hotel rate again before saving');
+        context.hotel_quote=result.quote;context.hotel_selection=result.selection;context.hotel_provider_id=result.offer.provider_id;
+        context.taxes_unconfirmed=!result.taxesConfirmed;context.net_unconfirmed=result.offer.terms?.is_net!==true;context.availability_checked_at=result.quote.quoted_at;
       }
       if(unknownValidity)context.validity_unconfirmed=true;
       if(!key||!title||!Number.isInteger(day)||day<1||day>p.days.length||!['day','evening'].includes(period))fail('Valid tour element, day and period required');

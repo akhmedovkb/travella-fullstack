@@ -70,7 +70,7 @@ function calculateProject(p, rows = [], today = new Date().toISOString().slice(0
   const expected=costing.some(x=>x.request_context?.source==='tour_elements')?plan.filter(item=>item.selected).map(item=>item.key):[];
   const keys = [...new Set([...costing.filter(x=>(x.selected&&!covered.has(x.component_key))||x.request_context?.source!=='tour_elements').map(x=>x.component_key),...expected])];
   const missing = keys.filter(k=>!chosen.some(x=>x.component_key===k));
-  const invalid = chosen.filter(x=>x.status!=='quoted' || !x.confirmed || !x.valid_until || isoDate(x.valid_until)<today || x.net_price==null);
+  const invalid = chosen.filter(x=>x.status!=='quoted' || !x.confirmed || !x.valid_until || isoDate(x.valid_until)<today || x.net_price==null || x.request_context?.net_unconfirmed || x.request_context?.taxes_unconfirmed || x.request_context?.validity_unconfirmed);
   const supplier_net = money(chosen.reduce((sum,x)=>sum+Number(x.net_price||0)*(x.price_basis==='person'?Number(p.pax):1),0));
   const net = money(supplier_net+Number(p.own_cost)+Number(p.reserve_cost));
   const markup = money(p.markup_type==='fixed'?p.markup_value:net*Number(p.markup_value)/100);

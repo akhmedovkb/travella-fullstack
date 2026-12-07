@@ -63,10 +63,20 @@ function supplierMatches(provider,requirement){
 }
 const selection=`p.id,p.name,p.type,to_jsonb(p)->'location' AS location,to_jsonb(p)->'city_slugs' AS city_slugs,
  COALESCE((SELECT jsonb_agg(jsonb_build_object('id',s.id,'category',s.category,'details',jsonb_build_object('city_slug',s.details->>'city_slug','city',s.details->>'city','origin_city',s.details->>'origin_city','destination_city',s.details->>'destination_city','author_value_name',s.details->>'author_value_name'))) FROM provider_services s WHERE s.provider_id=p.id AND s.is_active=TRUE),'[]'::jsonb) AS offerings`;
-async function loadSuppliers(db,ids){return (await db.query('SELECT '+selection+' FROM providers p WHERE p.id=ANY($1::bigint[])',[ids])).rows;}
+async function hotelCapabilities(db,providers){
+ if(!providers.length)return providers;
+ const exists=(await db.query("SELECT to_regclass('public.hotel_offers') IS NOT NULL AS ready")).rows[0]?.ready;
+ if(!exists)return providers;
+ const hotels=(await db.query(`SELECT o.provider_id,o.id,h.city FROM hotel_offers o JOIN hotels h ON h.id=o.hotel_id
+   WHERE o.provider_id=ANY($1::bigint[]) AND o.status='active' AND COALESCE(o.ownership_claim_status,'approved')='approved'
+     AND (o.valid_to IS NULL OR o.valid_to>=CURRENT_DATE)
+     AND EXISTS(SELECT 1 FROM hotel_offer_rates r WHERE r.offer_id=o.id AND r.date_to>=CURRENT_DATE)`,[providers.map(p=>p.id)])).rows;
+ return providers.map(p=>({...p,offerings:[...(p.offerings||[]),...hotels.filter(h=>Number(h.provider_id)===Number(p.id)).map(h=>({id:'hotel-offer:'+h.id,category:'hotel_room',details:{city:h.city}}))]}));
+}
+async function loadSuppliers(db,ids){return hotelCapabilities(db,(await db.query('SELECT '+selection+' FROM providers p WHERE p.id=ANY($1::bigint[])',[ids])).rows);}
 async function searchSuppliers(db,owner,q,requirements){
  if(String(q||'').trim().length<2||!requirements.length||requirements.some(r=>!r.places.length))return [];
- const rows=(await db.query('SELECT '+selection+" FROM providers p WHERE p.id<>$1 AND p.name ILIKE $2 AND EXISTS(SELECT 1 FROM provider_services s WHERE s.provider_id=p.id AND s.is_active=TRUE) ORDER BY p.name,p.id",[owner,'%'+String(q).trim().slice(0,100)+'%'])).rows;
+ const rows=await hotelCapabilities(db,(await db.query('SELECT '+selection+" FROM providers p WHERE p.id<>$1 AND p.name ILIKE $2 ORDER BY p.name,p.id",[owner,'%'+String(q).trim().slice(0,100)+'%'])).rows);
  return rows.filter(p=>requirements.every(r=>supplierMatches(p,r))).slice(0,20).map(p=>({id:p.id,name:p.name,type:p.type,regions:[...new Set(requirements.flatMap(r=>r.places))]}));
 }
 function validateAuthorServiceProfile(profile,category,details={}){if(!byId.has(category))return null;const set=new Set([...list(profile.city_slugs),...list(profile.location)].map(geo).filter(Boolean));const city=geo(details.city_slug||details.citySlug||details.city);if(!city||!set.has(city))return 'Укажите город услуги из регионов деятельности в профиле';if(category==='author_custom'&&!String(details.author_value_name||'').trim())return 'Укажите название услуги';return null;}

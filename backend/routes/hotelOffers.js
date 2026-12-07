@@ -560,7 +560,7 @@ router.post('/', async (req, res, next) => {
     const supplierTypeRaw = String(req.body?.supplier_type || provider.type || 'supplier').toLowerCase();
     const supplierType = providerIsHotel ? 'hotel' : (SUPPLIER_TYPES.has(supplierTypeRaw) ? supplierTypeRaw : 'supplier');
     const currency = String(req.body?.currency || 'UZS').toUpperCase();
-    if (!['UZS', 'USD'].includes(currency)) return res.status(400).json({ error: 'bad_currency' });
+    if (!['UZS', 'USD', 'INR', 'EUR', 'GBP'].includes(currency)) return res.status(400).json({ error: 'bad_currency' });
     // A new offer starts as a draft. Activation is a separate reviewed action
     // after at least one valid rate has been saved.
     const status = 'draft';
@@ -718,14 +718,14 @@ router.put('/:offerId', async (req, res, next) => {
     const offer = await getOffer(offerId, hotelId);
     if (!offer) return res.status(404).json({ error: 'offer_not_found' });
     const canEdit = canEditOffer(req, offer);
-    if (!canEdit && !(await canManageHotelInventory(req, hotelId))) return res.status(403).json({ error: 'forbidden' });
+    if (!canEdit) return res.status(403).json({ error: 'forbidden' });
 
     const requestedStatus = String(req.body?.status || offer.status).toLowerCase();
     let status = offer.status;
     if (requestedStatus === 'paused' && ['active', 'pending_review'].includes(offer.status)) status = 'paused';
     if (requestedStatus === 'draft' && isAdmin(req.user) && offer.status !== 'archived') status = 'draft';
     const currency = String(req.body?.currency || offer.currency).toUpperCase();
-    if (!['UZS', 'USD'].includes(currency)) return res.status(400).json({ error: 'bad_currency' });
+    if (!['UZS', 'USD', 'INR', 'EUR', 'GBP'].includes(currency)) return res.status(400).json({ error: 'bad_currency' });
     const validFrom = req.body?.valid_from ? isoDate(req.body.valid_from) : null;
     const validTo = req.body?.valid_to ? isoDate(req.body.valid_to) : null;
     if ((req.body?.valid_from && !validFrom) || (req.body?.valid_to && !validTo) || (validFrom && validTo && validFrom > validTo)) {

@@ -1,7 +1,8 @@
+import HotelOfferPicker from './HotelOfferPicker';
 import React,{useEffect,useState} from 'react';
 import {useTranslation} from 'react-i18next';
 import {apiPost} from '../../api';
-export default function SupplierOfferPicker({project,item,payload,onChoose,disabled}){
+function CatalogueOfferPicker({project,item,payload,onChoose,disabled}){
  const {i18n}=useTranslation(),lang=i18n.language.slice(0,2),t=(ru,en,uz)=>lang==='ru'?ru:lang==='uz'?uz:en;
  const [offers,setOffers]=useState([]),[loading,setLoading]=useState(true),[error,setError]=useState(''),[selected,setSelected]=useState(null),[quantity,setQuantity]=useState(''),[fx,setFx]=useState(''),[search,setSearch]=useState('');
  useEffect(()=>{let active=true;setLoading(true);apiPost(`/api/author-tour-projects/${project.id}/service-offers`,{...JSON.parse(payload),element_key:item.key},'provider').then(rows=>{if(active){setOffers(rows);setError('');}}).catch(e=>active&&setError(e.message)).finally(()=>active&&setLoading(false));return()=>{active=false;};},[project.id,item.key,payload]);
@@ -17,3 +18,5 @@ export default function SupplierOfferPicker({project,item,payload,onChoose,disab
  {selected&&<div className="space-y-3 rounded-lg bg-orange-50 p-3"><strong>{selected.title}</strong><label className="block text-sm">{t('Количество единиц','Number of units','Birliklar soni')} · {units[selected.unit]}<input className="mt-1 w-full rounded-lg border p-2" type="number" min="0.01" step="0.01" value={quantity} onChange={e=>setQuantity(e.target.value)}/></label>{selected.currency!==project.currency&&<label className="block text-sm">1 {selected.currency} = ? {project.currency}<input type="number" min="0" step="any" className="mt-1 w-full rounded-lg border p-2" value={fx} onChange={e=>setFx(e.target.value)}/></label>}<p>{t('Итого за группу','Total for group','Guruh uchun jami')}: {Number.isFinite(total)?total.toFixed(2):'—'} {project.currency}</p><button type="button" className="rounded-lg bg-[#FF5722] px-3 py-2 font-bold text-white disabled:opacity-40" disabled={disabled||!Number.isFinite(total)||total<=0||!rate} onClick={()=>{onChoose({supplier_name:`${selected.provider_name} · ${selected.title}`,net_price:Math.round(total*100)/100,price_basis:'group',valid_until:selected.valid_until,validity_unconfirmed:false,confirmed:false,terms:`Supplier catalogue service #${selected.id}. ${selected.start_date} — ${selected.end_date}.\n${selected.price} ${selected.currency} × ${quantity} (${selected.unit})${selected.currency!==project.currency?` × FX ${rate} ${project.currency}/${selected.currency}`:''} = ${total.toFixed(2)} ${project.currency} per group. NET; taxes included.\n${selected.terms}`});setSelected(null);}}>{t('Подставить в эту позицию','Use for this item','Shu pozitsiyaga qo‘llash')}</button></div>}
  </div></details>;
 }
+
+export default function SupplierOfferPicker(props){return props.item.kind==='hotel'?<HotelOfferPicker {...props}/>:<CatalogueOfferPicker {...props}/>;}
