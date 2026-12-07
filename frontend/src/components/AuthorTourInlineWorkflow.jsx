@@ -31,15 +31,16 @@ export default forwardRef(function AuthorTourInlineWorkflow({step,service,seed,c
  const [busy,setBusy]=useState(false),[loading,setLoading]=useState(true),[error,setError]=useState(''),[notice,setNotice]=useState(''),[workspace,setWorkspace]=useState({departures:[],bookings:[],payment:{}});
  const adopt=p=>{setProject(p);setSourcingDraft(p.draft_state?.sourcing||null);setCost({own_cost:p.own_cost,reserve_cost:p.reserve_cost,markup_type:p.markup_type,markup_value:p.markup_value});const q=p.draft_state?.supplier_quote||quoteFrom(p);setPrimary(q);setSavedPrimary(q);};
 const requestProject=async url=>{const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),20000);try{const value=await apiGet(url+(url.includes('?')?'&':'?')+'compact=1','provider',{signal:controller.signal,cache:'no-store'});return value?.images_in_service?{...value,images:service?.images||seed.images||[]}:value;}catch(e){if(e.name==='AbortError')throw Error(tr('Сервер не ответил вовремя. Повторите загрузку. Введённые данные сохранены на этом устройстве.','The server did not respond in time. Retry loading. Your changes are saved on this device.'));throw e;}finally{clearTimeout(timer);}};
- const getProject=url=>{if(projectLoads.current.has(url))return projectLoads.current.get(url);const pending=requestProject(url).finally(()=>projectLoads.current.delete(url));projectLoads.current.set(url,pending);return pending;};
+ const initialProject=url=>{if(projectLoads.current.has(url))return projectLoads.current.get(url);const pending=requestProject(url).finally(()=>projectLoads.current.delete(url));projectLoads.current.set(url,pending);return pending;};
+ const getProject=requestProject;
  const load=async id=>{const p=await getProject(`${ROOT}/${id}`);adopt(p);return p;};
  useEffect(()=>{if(project?.id&&((service?.id&&Number(project.marketplace_service_id)===Number(service.id))||(!service?.id&&project.id===(cardDetails.authorProjectId||localDraft?.project_id)))){setLoading(false);return;}let active=true;setLoading(true);setProject(null);setError('');(async()=>{
-  if(!service?.id){if(cardDetails.authorProjectId||localDraft?.project_id){try{const p=await getProject(ROOT+'/'+(cardDetails.authorProjectId||localDraft.project_id));if(active)adopt(p);}catch(e){if(cardDetails.authorProjectId||e.status!==404)throw e;}}if(active)setLoading(false);return;}
+  if(!service?.id){if(cardDetails.authorProjectId||localDraft?.project_id){try{const p=await initialProject(ROOT+'/'+(cardDetails.authorProjectId||localDraft.project_id));if(active)adopt(p);}catch(e){if(cardDetails.authorProjectId||e.status!==404)throw e;}}if(active)setLoading(false);return;}
   if(project?.marketplace_service_id&&Number(project.marketplace_service_id)===Number(service.id))return;
   const knownId=cardDetails.authorProjectId||service.details?.authorProjectId||localDraft?.project_id;
-  if(knownId){try{const known=await getProject(`${ROOT}/${knownId}`);if(Number(known.marketplace_service_id)===Number(service.id)){if(active)adopt(known);return;}}catch(e){if(e.status!==404)throw e;}}
-  const linked=await getProject(`${ROOT}/for-service/${service.id}`);
-  if(linked?.id){const p=await getProject(`${ROOT}/${linked.id}`);if(active)adopt(p);}
+  if(knownId){try{const known=await initialProject(`${ROOT}/${knownId}`);if(Number(known.marketplace_service_id)===Number(service.id)){if(active)adopt(known);return;}}catch(e){if(e.status!==404)throw e;}}
+  const linked=await initialProject(`${ROOT}/for-service/${service.id}`);
+  if(linked?.id){const p=await initialProject(`${ROOT}/${linked.id}`);if(active)adopt(p);}
  })().catch(e=>active&&setError(e.message)).finally(()=>active&&setLoading(false));return()=>{active=false;};},[service?.id,cardDetails.authorProjectId,localDraft?.project_id,loadAttempt]);
  useEffect(()=>{if(!project?.id||![6,7].includes(step))return;let active=true;apiGet(`${SALES}/projects/${project.id}/workspace`,'provider').then(x=>active&&setWorkspace(x)).catch(e=>active&&setError(e.message));return()=>{active=false;};},[step,project?.id]);
  const act=async fn=>{if(busy||draftSaving.current)return;setBusy(true);setError('');setNotice('');try{await fn();}catch(e){setError(e.message);}finally{setBusy(false);}};
