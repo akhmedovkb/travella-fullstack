@@ -1,0 +1,12 @@
+[
+ {"id":"hotel","ru":"Отель","en":"Hotel","uz":"Mehmonxona"},
+ {"id":"apartment","ru":"Апартаменты","en":"Apartment","uz":"Apartament"},
+ {"id":"guesthouse","ru":"Гостевой дом","en":"Guest house","uz":"Mehmon uyi"},
+ {"id":"camping","ru":"Кемпинг","en":"Campsite","uz":"Kemping"},
+ {"id":"glamping","ru":"Глэмпинг","en":"Glamping","uz":"Glemping"},
+ {"id":"villa","ru":"Вилла","en":"Villa","uz":"Villa"},
+ {"id":"hostel","ru":"Хостел","en":"Hostel","uz":"Hostel"},
+ {"id":"tent_camp","ru":"Палаточный лагерь","en":"Tent camp","uz":"Chodirli lager"},
+ {"id":"yurt","ru":"Юрта","en":"Yurt","uz":"O‘tov"},
+ {"id":"lodge","ru":"Горный домик / lodge","en":"Lodge","uz":"Tog‘ uyi / lodge"}
+]

@@ -1,4 +1,5 @@
-import {Link,useNavigate} from 'react-router-dom';
+import AdminHotelsTable from '../pages/admin/AdminHotelsTable';
+import {useNavigate} from 'react-router-dom';
 import SupplierCatalogPanel,{SupplierWorkspaceHeader} from './SupplierCatalogPanel';
 import '../styles/supplierServicesWorkspace.css';
 import SupplierTariffFields from './SupplierTariffFields';
@@ -298,7 +299,7 @@ export default function ProviderServicesWorkspace({ providerId, providerType }) 
   });
   };
   const chooseGroup = groupId => {if(form.category)creationDrafts.current.set(form.category,form);setForm({...blankForm(),catalogGroup:groupId});};
-  const chooseCatalogService = (service,group) => {if(group.id==='catalog_hotels'&&['author_ae2b8a32b89b','hotel_room'].includes(catalogCategory(service.id))){navigate("/dashboard/hotels");return;}if(form.category)creationDrafts.current.set(form.category,form);setForm(creationDrafts.current.get(service.id)||{...blankForm(),catalogGroup:group.id,category:service.id});goView('create');};
+  const chooseCatalogService = (service,group) => {if(group.id==='catalog_hotels'){navigate("/dashboard/hotels");return;}if(form.category)creationDrafts.current.set(form.category,form);setForm(creationDrafts.current.get(service.id)||{...blankForm(),catalogGroup:group.id,category:service.id});goView('create');};
   const applyVehicle = (value) => {
     const car = fleet.find((item, index) => String(item.id ?? index) === value);
     if (!car) return;
@@ -554,8 +555,7 @@ export default function ProviderServicesWorkspace({ providerId, providerType }) 
   return (
     <div className="supplier-workspace">
       <SupplierWorkspaceHeader language={i18n.language} profile={profile} rows={rows} cities={cities} view={view} onView={goView} onRefresh={load} loading={loading}/>
-      <section className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-orange-200 bg-white p-4"><div><strong>{i18n.language.startsWith('ru')?'Проживание — единая база объектов размещения':i18n.language.startsWith('uz')?'Turar joy — yagona joylashtirish obyektlari bazasi':'Accommodation — shared property database'}</strong><p className="mt-1 text-sm text-slate-500">{i18n.language.startsWith('ru')?'Номера, питание, тарифы и allotment связаны с карточкой объекта размещения. Существующие ручные тарифы сохранены.':i18n.language.startsWith('uz')?'Xonalar, ovqatlanish, tarif va kvotalar joylashtirish obyekti kartasiga bog‘langan. Avvalgi qo‘lda kiritilgan tariflar saqlangan.':'Rooms, meals, rates and allotments are linked to the property. Existing manual rates are preserved.'}</p></div><Link className="rounded-xl bg-slate-950 px-4 py-3 font-bold text-white" to="/dashboard/hotels">{i18n.language.startsWith('ru')?'Объекты размещения и мои предложения':i18n.language.startsWith('uz')?'Joylashtirish obyektlari va takliflarim':'Accommodation properties and my offers'} →</Link></section>
-      <div className="sw-view" hidden={view!=="catalog"}><SupplierCatalogPanel language={i18n.language} groups={categoryGroups} rows={rows} canonical={catalogCategory} label={serviceLabel} onCreate={chooseCatalogService} onRates={(service,group)=>{setCategoryFilter(group.id);setQuery(serviceLabel(service.id));setCityFilter('all');setStatusFilter('all');goView('rates');}}/></div>
+      <div className="sw-view" hidden={view!=="catalog"}><SupplierCatalogPanel accommodation={<AdminHotelsTable scope="provider" embedded/>} language={i18n.language} groups={categoryGroups} rows={rows} canonical={catalogCategory} label={serviceLabel} onCreate={chooseCatalogService} onRates={(service,group)=>{setCategoryFilter(group.id);setQuery(serviceLabel(service.id));setCityFilter('all');setStatusFilter('all');goView('rates');}}/></div>
       <section id="provider-new-tariff" hidden={view!=="create"} className="sw-view sw-create">
         <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
           <div>
@@ -572,7 +572,7 @@ export default function ProviderServicesWorkspace({ providerId, providerType }) 
           <div className="overflow-hidden rounded-lg border border-slate-200 bg-white">
             <FormStep icon={Layers3} number="1" title={w("choose_service")} description={w("catalog_same_for_all")} stepLabel={w("step")} status={stepOneComplete ? "complete" : "current"} statusLabels={{ complete: w("step_complete"), current: w("step_current"), pending: w("step_pending") }}>
               <div className="grid gap-4 md:grid-cols-2">
-                <SelectField label={w("category")} value={activeCategoryGroup?.id || ""} onChange={chooseGroup} options={categoryGroups.map((group) => ({ value: group.id, label: groupLabel(group) }))} placeholder={w("choose_category")} />
+                <SelectField label={w("category")} value={activeCategoryGroup?.id || ""} onChange={chooseGroup} options={categoryGroups.filter(group=>group.id!=="catalog_hotels").map((group) => ({ value: group.id, label: groupLabel(group) }))} placeholder={w("choose_category")} />
                 <SelectField label={w("service")} value={form.category} disabled={!activeCategoryGroup} onChange={(value) => setField("category", value)} options={(activeCategoryGroup?.services || []).filter(service=>catalogCategory(service.id)!=="author_ae2b8a32b89b").map((service) => ({ value: service.id, label: serviceLabel(service.id) }))} placeholder={w("choose_specific_service")} />
               </div>
             </FormStep>

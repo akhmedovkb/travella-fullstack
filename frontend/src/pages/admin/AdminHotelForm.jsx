@@ -1,3 +1,4 @@
+import accommodationTypes from '../../../../backend/config/accommodationTypes.json';
 // frontend/src/pages/admin/AdminHotelForm.jsx
 import { useEffect, useMemo, useRef, useState, useCallback } from "react";
 import { useNavigate, useParams } from "react-router-dom";
@@ -357,6 +358,7 @@ export default function AdminHotelForm({ hotelIdProp, onSaved } = {}) {
   // проставляем значения из записи отеля
   const fillFromHotel = (h) => {
     setName(h?.name || "");
+    setPropertyType(h?.attrs?.property_type||"hotel");
     setAddress(h?.address || "");
     setContact(sanitizeAlnumContact(h?.contact ?? ""));
     setCurrency(h?.currency || "UZS");
@@ -408,6 +410,7 @@ export default function AdminHotelForm({ hotelIdProp, onSaved } = {}) {
 
   // Основные поля
   const [name, setName] = useState("");
+  const [propertyType,setPropertyType]=useState("hotel");
   const [address, setAddress] = useState("");
   const [contact, setContact] = useState("");
   const [images, setImages] = useState([]);
@@ -705,6 +708,7 @@ export default function AdminHotelForm({ hotelIdProp, onSaved } = {}) {
 
     const payload = {
       name: name.trim(),
+      property_type:propertyType,
       country: countryOpt?.label || "",
       city: cityOpt?.label || null,
       address: address.trim(),
@@ -885,7 +889,7 @@ export default function AdminHotelForm({ hotelIdProp, onSaved } = {}) {
           </div>
           <h1 className="mt-3 text-2xl font-black tracking-[-0.03em] text-slate-950">
             {isNew
-              ? (canCreateHotel ? t("admin.new_hotel_title", { defaultValue: "Новый отель" }) : "Добавить отель из базы")
+              ? (canCreateHotel ? (i18n.language.startsWith('ru')?'Новый объект размещения':i18n.language.startsWith('uz')?'Yangi joylashtirish obyekti':'New accommodation property') : "Добавить объект или предложение")
               : t("admin.edit_hotel_title", { defaultValue: "Редактирование отеля" })}
           </h1>
           <p className="mt-1 max-w-3xl text-sm font-medium leading-6 text-slate-600">
@@ -965,6 +969,7 @@ export default function AdminHotelForm({ hotelIdProp, onSaved } = {}) {
       <div className="rounded-3xl border border-slate-200 bg-white p-4 shadow-sm lg:p-6">
         {activeTab === "main" && (
           <div className="space-y-5">
+            <label className="block text-sm font-bold">{i18n.language.startsWith('ru')?'Тип объекта размещения':i18n.language.startsWith('uz')?'Joylashtirish obyekti turi':'Accommodation property type'}<select className="mt-2 block w-full rounded-xl border border-slate-300 bg-white p-3" value={propertyType} onChange={e=>setPropertyType(e.target.value)}>{accommodationTypes.map(type=><option key={type.id} value={type.id}>{type[(i18n.language||'ru').slice(0,2)]||type.en}</option>)}</select></label>
             <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
               <div className="lg:col-span-6">
                 <label className={formLabelClass}>{t("name", { defaultValue: "Название" })}</label>

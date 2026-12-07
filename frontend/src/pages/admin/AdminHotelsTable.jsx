@@ -1,3 +1,5 @@
+import {useTranslation} from 'react-i18next';
+import accommodationTypes from '../../../../backend/config/accommodationTypes.json';
 // frontend/src/pages/admin/AdminHotelsTable.jsx
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
@@ -49,7 +51,7 @@ const isProviderRole = ({ roles, role, type }) =>
 
 /* ====== api helpers ====== */
 async function apiHotelReadiness({ name = "", city = "", filter = "all", sort = "name", dir = "asc", limit = 50, page = 1, providerMode = false } = {}) {
-  const qs = new URLSearchParams({ name, city, filter, sort, dir, limit, page }).toString();
+  const qs = new URLSearchParams({ name, city, filter, sort, dir, limit, page, ...(providerMode?{scope:"provider"}:{}) }).toString();
   return apiGet(`/api/hotels/readiness?${qs}`, providerMode ? "provider" : "admin");
 }
 
@@ -59,6 +61,7 @@ const normalizeText = (v) => String(v ?? "").trim();
 const normalizeHotel = (h) => ({
   id: h.id ?? h.hotel_id ?? null,
   name: normalizeText(h.name || h.label),
+  propertyType:h.property_type||"hotel",
   city: normalizeText(h.city || h.city_local || h.city_en || h.location),
   country: normalizeText(h.country || h.country_name),
   stars: h.stars ?? h.star_rating ?? "",
@@ -150,11 +153,14 @@ function StatCard({ label, value, hint }) {
 }
 
 export default function AdminHotelsTable({
+  embedded = false,
   scope = "admin", // "admin" | "provider"
   providerId, // оставлено для совместимости
   onEdit, // (row) => void
   onNew, // () => void
 } = {}) {
+  const {i18n}=useTranslation();
+  const text=(ru,en,uz)=>i18n.language.startsWith('ru')?ru:i18n.language.startsWith('uz')?uz:en;
   const who = useMemo(() => parseJwtRoles(), []);
   const admin = isAdminLike(who);
   const provider = isProviderRole(who);
@@ -270,20 +276,20 @@ export default function AdminHotelsTable({
   );
 
   return (
-    <div className="min-h-screen bg-slate-50 px-4 py-6">
+    <div className={embedded?"space-y-4":"min-h-screen bg-slate-50 px-4 py-6"}>
       <div className="mx-auto max-w-7xl space-y-4">
         <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
           <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
             <div>
               <div className="inline-flex rounded-full bg-orange-50 px-3 py-1 text-[11px] font-black uppercase tracking-[0.16em] text-orange-600 ring-1 ring-orange-100">
-                Travella Hotels
+                TRAVELLA / ПРОЖИВАНИЕ
               </div>
               <h1 className="mt-3 text-2xl font-black tracking-[-0.03em] text-slate-950">
-                {providerMode ? "Мои отели" : "Отели (админ)"}
+                {providerMode ? text("Объекты размещения и мои предложения","Accommodation properties and my offers","Joylashtirish obyektlari va takliflarim") : "Отели (админ)"}
               </h1>
               <p className="mt-1 max-w-2xl text-sm font-medium leading-6 text-slate-600">
                 {providerMode
-                  ? "Быстрый контроль карточек, городов и тарифных предложений ваших отелей."
+                  ? text("Ваши объекты и предложения. Откройте объект, чтобы настроить номера, цены и квоты.","Your properties and offers. Open a property to manage rooms, rates and allocations.","Obyekt va takliflaringiz. Xonalar, tariflar va kvotalarni boshqarish uchun obyektni oching.")
                   : "Быстрый контроль базы отелей: карточки, города, владельцы и тарифные предложения."}
               </p>
             </div>
@@ -302,14 +308,14 @@ export default function AdminHotelsTable({
                 className="inline-flex items-center justify-center rounded-2xl bg-orange-600 px-4 py-2.5 text-sm font-black text-white shadow-sm transition hover:bg-orange-700"
               >
                 {providerMode
-                  ? (canCreateHotel ? "+ Добавить отель" : "+ Добавить из базы")
+                  ? text("+ Добавить объект или предложение","+ Add a property or offer","+ Obyekt yoki taklif qo‘shish")
                   : "+ Новый отель"}
               </Link>
             ) : null}
           </div>
         </div>
 
-        <div className={`grid gap-3 md:grid-cols-2 ${providerMode ? "xl:grid-cols-5" : "xl:grid-cols-6"}`}>
+        <div hidden={embedded} className={`grid gap-3 md:grid-cols-2 ${providerMode ? "xl:grid-cols-5" : "xl:grid-cols-6"}`}>
           <StatCard label="Всего" value={stats.total} hint="загружено в список" />
           <StatCard label="Профиль готов" value={stats.profileReady} hint="карточка заполнена" />
           <StatCard label="Цены готовы" value={stats.pricingReady} hint="опубликованные тарифы" />
@@ -432,7 +438,7 @@ export default function AdminHotelsTable({
                 ) : visibleItems.length === 0 ? (
                   <tr>
                     <td colSpan={providerMode ? 6 : 7} className="px-4 py-10 text-center text-sm font-bold text-slate-500">
-                      Ничего не найдено
+                      {embedded?text("Пока нет добавленных объектов или предложений. Используйте кнопку «Добавить объект или предложение».","No properties or offers yet. Use Add a property or offer.","Hali obyekt yoki taklif yo‘q. Obyekt yoki taklif qo‘shish tugmasidan foydalaning."):"Ничего не найдено"}
                     </td>
                   </tr>
                 ) : (
@@ -442,7 +448,7 @@ export default function AdminHotelsTable({
                       <tr key={h.id ?? `${h.name}-${h.city}`} className="transition hover:bg-orange-50/25">
                         <td className="px-4 py-3 text-sm font-black text-slate-500">{h.id ?? "—"}</td>
                         <td className="px-4 py-3">
-                          <div className="font-black text-slate-950">{h.name || "Без названия"}</div>
+                          <div className="font-black text-slate-950">{h.name || "Без названия"}<span className="ml-2 text-xs font-medium text-slate-500">{accommodationTypes.find(type=>type.id===h.propertyType)?.[i18n.language.slice(0,2)]||h.propertyType}</span></div>
                           <div className="mt-1 flex flex-wrap gap-1.5">
                             {h.currency ? <Badge tone="sky">{h.currency}</Badge> : <Badge>валюта не указана</Badge>}
                             {h.country ? <Badge>{h.country}</Badge> : null}

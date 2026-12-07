@@ -1,3 +1,4 @@
+const accommodationTypes=new Set(require('../config/accommodationTypes.json').map(t=>t.id));
 //backend/controllers/hotelsController.js
 
 /* eslint-disable no-console */
@@ -431,6 +432,7 @@ async function createHotel(req, res) {
   let client = null;
   try {
     const p = req.body || {};
+    if(p.property_type!==undefined&&!accommodationTypes.has(p.property_type))return res.status(400).json({error:'invalid_property_type'});
     const now = new Date();
     const actorId = parseIntSafe(req.user?.id) ?? null;
     let actorProviderType = '';
@@ -481,12 +483,13 @@ async function createHotel(req, res) {
 
       const support = await tableHasColumns("hotels", [
         "address","currency","rooms","extra_bed_price","taxes",
-        "amenities","services","images","stars","contact","country","city","location","provider_id"
+        "amenities","services","images","stars","contact","country","city","location","provider_id","attrs"
       ], client);
 
       const cols = ["name"];
       const vals = [(p.name || "").trim()];
 
+      if(support.attrs&&p.property_type){cols.push("attrs");vals.push(JSON.stringify({property_type:p.property_type}));}
       if (support.country)  { cols.push("country");  vals.push(p.country || null); }
       if (support.city)     { cols.push("city");     vals.push(p.city || null); }
       else if (support.location && p.city) { cols.push("location"); vals.push(p.city); }
@@ -675,12 +678,13 @@ async function listHotelReadiness(req, res) {
     ? String(req.query.sort).toLowerCase()
     : 'name';
   const sortDir = String(req.query.dir || '').toLowerCase() === 'desc' ? -1 : 1;
+  const providerScoped=req.query.scope==='provider'||!isAdminLike(req.user);
   const params = [];
   const where = [];
   let viewerProviderType = null;
 
   try {
-    if (!isAdminLike(req.user)) {
+    if (providerScoped) {
       const viewerResult = await db.query(`SELECT type FROM providers WHERE id=$1 LIMIT 1`, [Number(req.user?.id) || 0]);
       viewerProviderType = String(viewerResult.rows[0]?.type || '').toLowerCase() || null;
       params.push(Number(req.user?.id) || 0);
@@ -700,7 +704,7 @@ async function listHotelReadiness(req, res) {
     await ensureInspectionsTable();
     await ensureHotelOfferTables();
     const { rows } = await db.query(
-      `SELECT h.id, h.name, COALESCE(h.city,h.location) AS city, h.country, h.address,
+      `SELECT h.id, h.name, COALESCE(h.attrs->>'property_type','hotel') AS property_type, COALESCE(h.city,h.location) AS city, h.country, h.address,
               h.stars, h.provider_id, h.currency, h.updated_at,
               CASE
                 WHEN jsonb_typeof(h.images)='array' THEN jsonb_array_length(h.images) > 0
@@ -738,7 +742,7 @@ async function listHotelReadiness(req, res) {
          ) o ON o.hotel_id=h.id
          LEFT JOIN hotel_offers mine_offer
            ON mine_offer.hotel_id=h.id
-          AND mine_offer.provider_id=${!isAdminLike(req.user) ? '$1' : 'h.provider_id'}
+          AND mine_offer.provider_id=${providerScoped ? '$1' : 'h.provider_id'}
           AND mine_offer.status <> 'archived'
          LEFT JOIN LATERAL (
            SELECT COUNT(*)::int AS pending_claim_count,
@@ -807,6 +811,7 @@ async function updateHotel(req, res) {
   try {
     await assertCanTouchHotel(req, id);
     const p = req.body || {};
+    if(p.property_type!==undefined&&!accommodationTypes.has(p.property_type))return res.status(400).json({error:'invalid_property_type'});
     const now = new Date();
 
     const currentResult = await db.query(
@@ -834,13 +839,14 @@ async function updateHotel(req, res) {
     try {
       const support = await tableHasColumns("hotels", [
         "address","currency","rooms","extra_bed_price","taxes",
-        "amenities","services","images","stars","contact","country","city","location","provider_id"
+        "amenities","services","images","stars","contact","country","city","location","provider_id","attrs"
       ]);
 
       const sets = ["name=$1"];
       const params = [(p.name || "").trim()];
       let i = params.length;
 
+      if(support.attrs&&p.property_type){sets.push(`attrs=COALESCE(attrs,'{}'::jsonb)||$${++i}::jsonb`);params.push(JSON.stringify({property_type:p.property_type}));}
       if (support.country)  { sets.push(`country=$${++i}`);  params.push(p.country || null); }
       if (support.city)     { sets.push(`city=$${++i}`);     params.push(p.city || null); }
       else if (support.location) { sets.push(`location=$${++i}`); params.push(p.city || p.address || null); }
