@@ -7,6 +7,7 @@ import { CarFront, CheckCircle2, Layers3, MapPin, Plus, RefreshCw, Search, Trash
 import { tError, tSuccess } from "../shared/toast";
 import ConfirmModal from "./ConfirmModal";
 import {
+  unifiedProviderServiceGroups, canonicalServiceCategory,
   GUIDE_SERVICE_GROUPS,
   TRANSPORT_SERVICE_GROUPS,
   TRANSPORT_CATEGORY_IDS,
@@ -21,7 +22,7 @@ const INTERCITY_CATEGORIES = new Set(["intercity_transfer", "border_transfer", "
 const LEGACY_GUIDE_WITH_TRANSPORT = "city_tour_guide_with_transport";
 const guideCategory = (value) => GUIDE_SERVICE_GROUPS.some((group) => group.services.some((service) => service.id === value))
   || value === LEGACY_GUIDE_WITH_TRANSPORT;
-const catalogCategory = (value) => value === LEGACY_GUIDE_WITH_TRANSPORT ? "city_tour_guide" : value;
+const catalogCategory = canonicalServiceCategory;
 const catalogGroup = (value, groups) => findServiceGroup(catalogCategory(value), groups);
 const number = (value) => (Number.isFinite(Number(value)) ? Number(value) : 0);
 const money = (value) => new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 0 }).format(number(value));
@@ -207,8 +208,9 @@ export default function ProviderServicesWorkspace({ providerId, providerType }) 
   const preview = calculatedPreview(form, w);
   const previewVat = preview.total * Math.max(0, number(form.vatPercent)) / 100;
   const previewTotal = preview.total + previewVat;
-  const serviceLabel = (category) => authorLabels[category] ? (category==="author_custom"?w("custom_service"):authorTourLabel(authorLabels[category],i18n.language)) : t(`provider_services.items.${category}`, { defaultValue: LABELS[category] || category || "Услуга" });
-  const groupLabel = (group) => group.id.startsWith("author_values_")?w("author_services")+" · "+authorTourLabel(group.label,i18n.language):t(`provider_services.groups.${group.id}`, { defaultValue: group.label });
+  const rawServiceLabel = (category) => authorLabels[category] ? (category==="author_custom"?w("custom_service"):authorTourLabel(authorLabels[category],i18n.language)) : t(`provider_services.items.${category}`, { defaultValue: LABELS[category] || category || "Услуга" });
+  const serviceLabel = category => rawServiceLabel(catalogCategory(category));
+  const groupLabel = group => group.labels?.[i18n.language.slice(0,2)] || group.label;
   const serviceTitle = (current) => current.serviceName?.trim() || (current.category==="author_custom"?current.customName:INTERCITY_CATEGORIES.has(current.category)
     ? `${serviceLabel(current.category)} · ${cityLabel(current.originCity) || t("provider_services.from", "Откуда")} → ${cityLabel(current.destinationCity) || t("provider_services.to", "Куда")}`
     : `${serviceLabel(current.category)}${current.citySlug ? ` · ${cityLabel(current.citySlug)}` : ""}`);
@@ -245,12 +247,7 @@ export default function ProviderServicesWorkspace({ providerId, providerType }) 
     vehicle_model: current.vehicleModel,
   });
 
-  const categoryGroups = useMemo(() => {
-    const extras=AUTHOR_SUPPLIER_GROUPS;
-    if(providerType==='transport')return [...TRANSPORT_SERVICE_GROUPS,...extras];
-    if(providerType==='hotel')return extras;
-    return [...GUIDE_SERVICE_GROUPS,...TRANSPORT_SERVICE_GROUPS,...extras];
-  },[providerType]);
+  const categoryGroups = useMemo(()=>unifiedProviderServiceGroups(providerType),[providerType]);
   const activeCategoryGroup = categoryGroups.find((group) => group.id === form.catalogGroup)
     || catalogGroup(form.category, categoryGroups);
   const stepOneComplete = Boolean(form.category);
@@ -413,7 +410,7 @@ export default function ProviderServicesWorkspace({ providerId, providerType }) 
     setEditingId(row.id);
     setDraft({
       catalogGroup: group?.id || "",
-      category: catalogCategory(row.category),
+      category: row.category===LEGACY_GUIDE_WITH_TRANSPORT?"city_tour_guide":row.category,
       title: row.title || "",
       citySlug: firstStored(details.city_slug, details.citySlug, details.city),
       originCity: firstStored(details.origin_city, details.originCity, details.from_city, details.fromCity, details.city_slug, details.citySlug),
@@ -539,7 +536,7 @@ export default function ProviderServicesWorkspace({ providerId, providerType }) 
         <button type="button" onClick={load} disabled={loading} title={w("refresh")} className="grid h-10 w-10 place-items-center rounded-md border border-slate-300 bg-white text-slate-600 hover:bg-slate-50 disabled:opacity-50"><RefreshCw size={18} className={loading ? "animate-spin" : ""} /></button>
       </header>
 
-      <details className="border-b p-5"><summary className="cursor-pointer text-lg font-bold">{i18n.language.startsWith('ru')?'Каталог услуг — отметьте, что вы предоставляете':i18n.language.startsWith('uz')?'Xizmatlar katalogi — taqdim etadigan xizmatlaringiz':'Service catalogue — services you provide'}</summary><p className="my-3 text-sm text-slate-500">{i18n.language.startsWith('ru')?'Выберите услугу, укажите город и сохраните тариф ниже. Активные услуги доступны организаторам авторских туров.':i18n.language.startsWith('uz')?'Xizmatni tanlang, shahar va tarifni kiriting. Faol xizmatlar tur tashkilotchilariga ko‘rinadi.':'Choose a service, set its city and save a rate below. Active services are available to tour organisers.'}</p><div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">{categoryGroups.map(group=><details key={group.id} className="rounded-xl border bg-white p-3"><summary className="cursor-pointer font-semibold">{groupLabel(group)} · {group.services.length}</summary><div className="mt-3 grid gap-2">{group.services.map(service=>{const active=rows.some(row=>row.category===service.id&&row.is_active);return <button type="button" key={service.id} className={`flex items-center gap-2 rounded-lg border p-2 text-left text-sm ${active?'border-emerald-200 bg-emerald-50':'hover:border-orange-400'}`} onClick={()=>{setForm(current=>({...current,catalogGroup:group.id,category:service.id}));document.getElementById('provider-new-tariff')?.scrollIntoView({behavior:'smooth',block:'start'});}}><span aria-hidden="true">{active?'✓':'+'}</span>{serviceLabel(service.id)}</button>;})}</div></details>)}</div></details>
+      <details className="border-b p-5"><summary className="cursor-pointer text-lg font-bold">{i18n.language.startsWith('ru')?'Каталог услуг — отметьте, что вы предоставляете':i18n.language.startsWith('uz')?'Xizmatlar katalogi — taqdim etadigan xizmatlaringiz':'Service catalogue — services you provide'}</summary><p className="my-3 text-sm text-slate-500">{i18n.language.startsWith('ru')?'Выберите услугу, укажите город и сохраните тариф ниже. Активные услуги доступны организаторам авторских туров.':i18n.language.startsWith('uz')?'Xizmatni tanlang, shahar va tarifni kiriting. Faol xizmatlar tur tashkilotchilariga ko‘rinadi.':'Choose a service, set its city and save a rate below. Active services are available to tour organisers.'}</p><div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">{categoryGroups.map(group=><details key={group.id} className="rounded-xl border bg-white p-3"><summary className="cursor-pointer font-semibold">{groupLabel(group)} · {group.services.length}</summary><div className="mt-3 grid gap-2">{group.services.map(service=>{const active=rows.some(row=>catalogCategory(row.category)===service.id&&row.is_active);return <button type="button" key={service.id} className={`flex items-center gap-2 rounded-lg border p-2 text-left text-sm ${active?'border-emerald-200 bg-emerald-50':'hover:border-orange-400'}`} onClick={()=>{setForm(current=>({...current,catalogGroup:group.id,category:service.id}));document.getElementById('provider-new-tariff')?.scrollIntoView({behavior:'smooth',block:'start'});}}><span aria-hidden="true">{active?'✓':'+'}</span>{serviceLabel(service.id)}</button>;})}</div></details>)}</div></details>
       <section id="provider-new-tariff" className="border-b border-slate-200 bg-slate-50 px-5 py-6">
         <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
           <div>
@@ -682,7 +679,7 @@ export default function ProviderServicesWorkspace({ providerId, providerType }) 
                     </label>
                     <label className="text-xs font-semibold text-slate-600">{w("specific_service")}
                       <select
-                        value={draft.category}
+                        value={catalogCategory(draft.category)}
                         disabled={!draftCategoryGroup}
                         onChange={(event) => setDraft({ ...draft, category: event.target.value, priceOnRequest:false })}
                         className="mt-1 h-10 w-full rounded border border-slate-300 bg-white px-3 text-sm font-normal disabled:bg-slate-100"

@@ -63,7 +63,10 @@ function getAllowedProviderServiceCategories(providerType) {
 }
 
 function isProviderServiceCategoryAllowed(providerType, category) {
-  return getAllowedProviderServiceCategories(providerType).includes(String(category || ""));
+  const aliases=require('../config/providerServiceAliases.json');
+  const allowed=getAllowedProviderServiceCategories(providerType);
+  const requested=String(category||'');
+  return !!requested&&(allowed.includes(requested)||allowed.some(id=>aliases[id]===requested));
 }
 
 module.exports = {

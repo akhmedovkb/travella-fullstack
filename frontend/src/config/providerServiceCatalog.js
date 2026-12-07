@@ -1,3 +1,4 @@
+import SERVICE_ALIASES from '../../../backend/config/providerServiceAliases.json';
 import AUTHOR_SUPPLIER_GROUPS from '../../../backend/config/authorTourSupplierCatalog.json';
 export const GUIDE_SERVICE_GROUPS = [
   {
@@ -145,3 +146,30 @@ export const TRANSPORT_BUILDER_TYPES = [
 
 export const findServiceGroup = (category, groups) =>
   groups.find((group) => group.services.some((service) => service.id === category)) || null;
+
+// Presentation aliases only: persisted category IDs and supplier prices stay intact.
+export const canonicalServiceCategory = category => SERVICE_ALIASES[category] || category;
+const uniqueServices = services => [...new Map(services.map(service => {
+  const id=canonicalServiceCategory(service.id);
+  const original=[...GUIDE_SERVICE_GROUPS,...TRANSPORT_SERVICE_GROUPS,...HOTEL_SERVICE_GROUPS,...AUTHOR_SUPPLIER_GROUPS].flatMap(group=>group.services).find(item=>item.id===id);
+  return [id,original||{...service,id}];
+})).values()];
+const unifiedGroup=(id,ru,en,uz,services)=>({id,label:ru,labels:{ru,en,uz},services:uniqueServices(services)});
+const authorServices=AUTHOR_SUPPLIER_GROUPS.flatMap(group=>group.services);
+export const UNIFIED_PROVIDER_SERVICE_GROUPS=[
+ unifiedGroup('catalog_hotels','Проживание','Accommodation','Turar joy',authorServices.filter(s=>s.kind==='hotel').concat([{id:'hotel_room',label:'Номер в отеле'},{id:'hall_rent',label:'Аренда зала'}])),
+ unifiedGroup('catalog_meals','Питание','Meals','Ovqatlanish',authorServices.filter(s=>s.kind==='meals'&&s.label!=='Halal питание')),
+ unifiedGroup('catalog_transport','Транспорт и трансферы','Transport and transfers','Transport va transferlar',[...TRANSPORT_SERVICE_GROUPS.flatMap(g=>g.services),...authorServices.filter(s=>s.kind==='transport')]),
+ unifiedGroup('catalog_guides','Гиды и сопровождение','Guides and assistance','Gidlar va hamrohlik',[...GUIDE_SERVICE_GROUPS.filter(g=>g.id!=='guide_tours').flatMap(g=>g.services),...authorServices.filter(s=>s.kind==='guide')]),
+ unifiedGroup('catalog_excursions','Экскурсии и мероприятия','Excursions and events','Ekskursiyalar va tadbirlar',[...GUIDE_SERVICE_GROUPS.find(g=>g.id==='guide_tours').services,...authorServices.filter(s=>s.kind==='excursions')]),
+ unifiedGroup('catalog_tickets','Билеты и посещения','Tickets and admission','Chiptalar va tashriflar',authorServices.filter(s=>s.kind==='entry_fees')),
+ unifiedGroup('catalog_media','Фото и видео','Photo and video','Foto va video',authorServices.filter(s=>s.kind==='photo')),
+ unifiedGroup('catalog_activities','Активности','Activities','Faoliyatlar',authorServices.filter(s=>s.kind==='activities')),
+ ...AUTHOR_SUPPLIER_GROUPS.filter(g=>['author_values_6','author_values_7','author_values_8'].includes(g.id)).map(g=>unifiedGroup(g.id,...(g.id==='author_values_6'?['Дополнительные услуги','Additional services','Qo‘shimcha xizmatlar']:g.id==='author_values_7'?['Для семей','For families','Oilalar uchun']:['Специальные условия','Special requirements','Maxsus talablar']),g.services.filter(s=>s.kind!=='guide')))
+];
+
+export function unifiedProviderServiceGroups(type){
+ const originals=type==='hotel'?['hotel_room','hotel_transfer','hall_rent']:type==='transport'?TRANSPORT_CATEGORY_IDS:[...GUIDE_CATEGORY_IDS,...TRANSPORT_CATEGORY_IDS];
+ const allowed=new Set([...originals,...authorServices.map(s=>s.id)].map(canonicalServiceCategory));
+ return UNIFIED_PROVIDER_SERVICE_GROUPS.map(g=>({...g,services:g.services.filter(s=>allowed.has(s.id))})).filter(g=>g.services.length);
+}

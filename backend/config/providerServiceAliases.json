@@ -1,0 +1,16 @@
+{
+  "city_tour_guide_with_transport": "city_tour_guide",
+  "hotel_room": "author_ae2b8a32b89b",
+  "author_21ec87e1d91c": "airport_to_hotel_transfer",
+  "author_4ea97487b46f": "hotel_to_airport_transfer",
+  "author_1e8e22b20e8c": "station_to_hotel_transfer",
+  "author_6a6ba8782f2e": "hotel_to_station_transfer",
+  "author_c144e800edbe": "city_tour_transport",
+  "author_a73a9e6a6f82": "intercity_transfer",
+  "author_7210c3bccbad": "group_bus",
+  "author_e5678ca8a254": "vip_transfer",
+  "author_7f974ae1c566": "author_aae1b977b5bc",
+  "author_e78f06e66bac": "group_escort",
+  "author_bcd9cc74471b": "translation",
+  "author_8deca208c32d": "event_coordinator"
+}

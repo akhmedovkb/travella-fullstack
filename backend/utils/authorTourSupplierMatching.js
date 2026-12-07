@@ -9,6 +9,9 @@ const geo=v=>{const slug=slugifyCity(String(v||'').replace(/\([^)]*\)/g,'').trim
 const list=v=>Array.isArray(v)?v:typeof v==='string'?v.split(/[,;\n]/):[];
 const canonical=new Map(Object.entries(labels).flatMap(([key,value])=>[[norm(key),key],[norm(value.en),key],[norm(value.uz),key]]));
 const byId=new Map(AUTHOR_SUPPLIER_SERVICES.map(s=>[s.id,s]));
+const serviceAliases=require('../config/providerServiceAliases.json');
+const categoryOfLabel=new Map(AUTHOR_SUPPLIER_SERVICES.map(s=>[s.label,s.id]));
+const serviceCategory=id=>serviceAliases[id]||id;
 const guideCore=GUIDE_SERVICE_CATEGORIES.filter(c=>/tour_guide|group_escort/.test(c));
 const legacy={
  'Отель':['hotel_room'], 'Услуги гида':guideCore,'Локальный гид':guideCore,'Экскурсии по программе':guideCore,'Турлидер':['group_escort'],'Сопровождающий':['group_escort'],'Переводчик':['translation'],'Координатор группы':['event_coordinator'],'Посещение рынка / базара':['shopping_assistance'],
@@ -34,6 +37,7 @@ function requirementFor(item,project={},details={}){
 function serviceSupports(service,value,kind){
  const item=byId.get(service.category),canonicalValue=canonical.get(norm(value))||value;
  if(item?.id==='author_custom')return norm(service.details?.author_value_name)===norm(value);
+ if(categoryOfLabel.has(canonicalValue)&&serviceCategory(service.category)===serviceCategory(categoryOfLabel.get(canonicalValue)))return true;
  if(item?.label===canonicalValue)return true;
  if((legacy[canonicalValue]||[]).includes(service.category))return true;
  if(kind==='hotel'&&!canonical.has(norm(value)))return item?.kind==='hotel'||service.category==='hotel_room';
