@@ -304,7 +304,7 @@ export default function AdminHotelsTable({
               </button>
             ) : (canCreateHotel || canAttachExistingHotel) ? (
               <Link
-                to={providerMode ? "/dashboard/hotels/new" : "/admin/hotels/new"}
+                to={providerMode ? `/dashboard/hotels/new${embedded?"?from=catalog":""}` : "/admin/hotels/new"}
                 className="inline-flex items-center justify-center rounded-2xl bg-orange-600 px-4 py-2.5 text-sm font-black text-white shadow-sm transition hover:bg-orange-700"
               >
                 {providerMode
@@ -315,14 +315,14 @@ export default function AdminHotelsTable({
           </div>
         </div>
 
-        <div hidden={embedded} className={`grid gap-3 md:grid-cols-2 ${providerMode ? "xl:grid-cols-5" : "xl:grid-cols-6"}`}>
+        {!embedded&&<div className={`grid gap-3 md:grid-cols-2 ${providerMode ? "xl:grid-cols-5" : "xl:grid-cols-6"}`}>
           <StatCard label="Всего" value={stats.total} hint="загружено в список" />
           <StatCard label="Профиль готов" value={stats.profileReady} hint="карточка заполнена" />
           <StatCard label="Цены готовы" value={stats.pricingReady} hint="опубликованные тарифы" />
           <StatCard label="Tour Builder" value={stats.tourBuilderReady} hint="можно рассчитывать" />
           <StatCard label="Инспекция" value={stats.passportReady} hint="проверка опубликована" />
           {!providerMode ? <StatCard label="Без владельца" value={stats.withoutOwner} hint="provider_id пустой" /> : null}
-        </div>
+        </div>}
 
         <div className="rounded-3xl border border-slate-200 bg-white p-4 shadow-sm">
           <form onSubmit={onSubmit} className="grid gap-3 lg:grid-cols-[1fr_260px_auto]">
@@ -420,7 +420,7 @@ export default function AdminHotelsTable({
               <thead className="bg-slate-50">
                 <tr className="text-left text-xs uppercase tracking-[0.08em] text-slate-500">
                   <th className="w-[90px] px-4 py-3"><SortButton id="id">ID</SortButton></th>
-                  <th className="px-4 py-3"><SortButton id="name">Отель</SortButton></th>
+                  <th className="px-4 py-3"><SortButton id="name">{text("Объект","Property","Obyekt")}</SortButton></th>
                   <th className="w-[220px] px-4 py-3"><SortButton id="city">Локация</SortButton></th>
                   <th className="w-[110px] px-4 py-3">Звёзды</th>
                   {!providerMode ? <th className="w-[140px] px-4 py-3">Владелец</th> : null}

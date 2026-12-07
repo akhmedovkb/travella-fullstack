@@ -1,7 +1,7 @@
 import accommodationTypes from '../../../../backend/config/accommodationTypes.json';
 // frontend/src/pages/admin/AdminHotelForm.jsx
 import { useEffect, useMemo, useRef, useState, useCallback } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams, useLocation } from "react-router-dom";
 import { Link } from "react-router-dom";
 
 import { useTranslation } from "react-i18next";
@@ -313,6 +313,7 @@ export default function AdminHotelForm({ hotelIdProp, onSaved } = {}) {
   const { t, i18n } = useTranslation();
   const geoLang = useGeoLang(i18n);
   const navigate = useNavigate();
+  const fromCatalogue=new URLSearchParams(useLocation().search).get("from")==="catalog";
   const { id: rawId } = useParams();
   const routedId = !rawId || rawId === "new" ? null : rawId;
   const effId    = hotelIdProp === "new" ? null : (hotelIdProp ?? routedId);
@@ -903,7 +904,7 @@ export default function AdminHotelForm({ hotelIdProp, onSaved } = {}) {
 
         <div className="flex flex-wrap items-center gap-2">
           <Link
-            to={isAdminLike ? "/admin/hotels" : "/dashboard/hotels"}
+            to={fromCatalogue?"/dashboard/services/tourbuilder":isAdminLike ? "/admin/hotels" : "/dashboard/hotels"}
             className="inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-bold text-slate-700 shadow-sm transition hover:bg-slate-50"
           >
             ← {t("back", { defaultValue: "Назад" })}
