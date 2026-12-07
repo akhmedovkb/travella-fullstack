@@ -79,9 +79,9 @@ export default function ProviderServicesTourBuilder() {
   const isAllowed = allowedTypes.includes(profile.type);
 
   return (
-    <main className="min-h-[calc(var(--vh,1vh)*100)] bg-gray-50 p-4 pb-[env(safe-area-inset-bottom)] md:p-6">
-      <div className="mx-auto w-full max-w-6xl">
-        <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+    <main className="min-h-[calc(var(--vh,1vh)*100)] bg-gray-50 p-4 pb-[env(safe-area-inset-bottom)] md:p-6 supplier-services-page">
+      <div className="mx-auto w-full max-w-[1600px]">
+        <div className="sr-only">
           <h1 className="text-2xl md:text-3xl font-bold">
             {t("provider_services_tourbuilder_title")}
           </h1>

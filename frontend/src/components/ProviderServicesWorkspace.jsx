@@ -1,7 +1,9 @@
+import SupplierCatalogPanel,{SupplierWorkspaceHeader} from './SupplierCatalogPanel';
+import '../styles/supplierServicesWorkspace.css';
 import SupplierTariffFields from './SupplierTariffFields';
 import AUTHOR_SUPPLIER_GROUPS from '../../../backend/config/authorTourSupplierCatalog.json';
 import {authorTourLabel} from '../utils/authorTourLabel';
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { CarFront, CheckCircle2, Layers3, MapPin, Plus, RefreshCw, Search, Trash2, UserRound, WalletCards, X } from "lucide-react";
 import { tError, tSuccess } from "../shared/toast";
@@ -183,6 +185,9 @@ export default function ProviderServicesWorkspace({ providerId, providerType }) 
   const f = (key, options = {}) => t(`provider_services_filters.${key}`, options);
   const pid = Number(providerId);
   const [rows, setRows] = useState([]);
+  const [view,setView]=useState("catalog");
+  const creationDrafts=useRef(new Map());
+  const goView=next=>{setView(next);window.requestAnimationFrame(()=>document.getElementById("supplier-workspace-nav")?.scrollIntoView({behavior:"smooth",block:"start"}));};
   const [profile, setProfile] = useState({});
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -220,6 +225,7 @@ export default function ProviderServicesWorkspace({ providerId, providerType }) 
   };
   const storedServiceTitle = (row) => {
     const details = serviceDetails(row);
+    if(details.service_name)return details.service_name;
     const destination = firstStored(details.destination_city, details.destinationCity, details.to_city, details.toCity);
     const origin = firstStored(details.origin_city, details.originCity, details.from_city, details.fromCity, details.city_slug, details.citySlug);
     const city = firstStored(details.city_slug, details.citySlug, details.city);
@@ -279,7 +285,15 @@ export default function ProviderServicesWorkspace({ providerId, providerType }) 
 
   useEffect(() => { setFormError(""); }, [form]);
 
-  const setField = (key, value) => setForm((current) => ({ ...current, [key]: value, ...(key === "taxIncluded" && value ? {vatPercent:"0"}:{}), ...(key === "category" ? {priceOnRequest:false} : {}) }));
+  const setField = (key, value) => setForm(current => {
+    if(key==='category'&&current.category!==value){
+      if(current.category)creationDrafts.current.set(current.category,current);
+      return creationDrafts.current.get(value)||{...blankForm(),catalogGroup:current.catalogGroup,category:value};
+    }
+    return {...current,[key]:value,...(key==='taxIncluded'&&value?{vatPercent:'0'}:{})};
+  });
+  const chooseGroup = groupId => {if(form.category)creationDrafts.current.set(form.category,form);setForm({...blankForm(),catalogGroup:groupId});};
+  const chooseCatalogService = (service,group) => {if(form.category)creationDrafts.current.set(form.category,form);setForm(creationDrafts.current.get(service.id)||{...blankForm(),catalogGroup:group.id,category:service.id});goView('create');};
   const applyVehicle = (value) => {
     const car = fleet.find((item, index) => String(item.id ?? index) === value);
     if (!car) return;
@@ -376,7 +390,10 @@ export default function ProviderServicesWorkspace({ providerId, providerType }) 
         const refreshedProfile = await fetchJSON("/api/providers/profile").catch(() => null);
         if (refreshedProfile) setProfile(refreshedProfile);
       }
+      creationDrafts.current.delete(form.category);
       setForm(blankForm());
+      clearFilters();
+      goView("rates");
       setFormError("");
       tSuccess(w("created"));
     } catch (error) {
@@ -407,6 +424,7 @@ export default function ProviderServicesWorkspace({ providerId, providerType }) 
     const surcharges = details.surcharges && typeof details.surcharges === "object" ? details.surcharges : {};
     const rateVariants = firstStored(details.rate_variants, details.rateVariants, details.pricing_conditions, details.pricingConditions);
     const group = catalogGroup(row.category, categoryGroups);
+    setView("rates");
     setEditingId(row.id);
     setDraft({
       catalogGroup: group?.id || "",
@@ -451,6 +469,7 @@ export default function ProviderServicesWorkspace({ providerId, providerType }) 
 
   function openExistingService(row) {
     if (!row) return;
+    clearFilters();
     beginEdit(row);
     window.setTimeout(() => document.getElementById(`provider-service-${row.id}`)?.scrollIntoView({ behavior: "smooth", block: "center" }), 0);
     tError(w("duplicate_opened"));
@@ -527,17 +546,10 @@ export default function ProviderServicesWorkspace({ providerId, providerType }) 
   }), [rows, query, categoryFilter, cityFilter, statusFilter, categoryGroups]);
 
   return (
-    <div className="rounded-lg border border-slate-200 bg-white">
-      <header className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 px-5 py-4">
-        <div>
-          <h2 className="text-lg font-bold text-slate-950">{w("catalog_title")}</h2>
-          <p className="mt-0.5 text-sm text-slate-500">{w("services_available", { total: rows.length, active: rows.filter((row) => row.is_active).length })}</p>
-        </div>
-        <button type="button" onClick={load} disabled={loading} title={w("refresh")} className="grid h-10 w-10 place-items-center rounded-md border border-slate-300 bg-white text-slate-600 hover:bg-slate-50 disabled:opacity-50"><RefreshCw size={18} className={loading ? "animate-spin" : ""} /></button>
-      </header>
-
-      <details className="border-b p-5"><summary className="cursor-pointer text-lg font-bold">{i18n.language.startsWith('ru')?'Каталог услуг — отметьте, что вы предоставляете':i18n.language.startsWith('uz')?'Xizmatlar katalogi — taqdim etadigan xizmatlaringiz':'Service catalogue — services you provide'}</summary><p className="my-3 text-sm text-slate-500">{i18n.language.startsWith('ru')?'Выберите услугу, укажите город и сохраните тариф ниже. Активные услуги доступны организаторам авторских туров.':i18n.language.startsWith('uz')?'Xizmatni tanlang, shahar va tarifni kiriting. Faol xizmatlar tur tashkilotchilariga ko‘rinadi.':'Choose a service, set its city and save a rate below. Active services are available to tour organisers.'}</p><div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">{categoryGroups.map(group=><details key={group.id} className="rounded-xl border bg-white p-3"><summary className="cursor-pointer font-semibold">{groupLabel(group)} · {group.services.length}</summary><div className="mt-3 grid gap-2">{group.services.map(service=>{const active=rows.some(row=>catalogCategory(row.category)===service.id&&row.is_active);return <button type="button" key={service.id} className={`flex items-center gap-2 rounded-lg border p-2 text-left text-sm ${active?'border-emerald-200 bg-emerald-50':'hover:border-orange-400'}`} onClick={()=>{setForm(current=>({...current,catalogGroup:group.id,category:service.id}));document.getElementById('provider-new-tariff')?.scrollIntoView({behavior:'smooth',block:'start'});}}><span aria-hidden="true">{active?'✓':'+'}</span>{serviceLabel(service.id)}</button>;})}</div></details>)}</div></details>
-      <section id="provider-new-tariff" className="border-b border-slate-200 bg-slate-50 px-5 py-6">
+    <div className="supplier-workspace">
+      <SupplierWorkspaceHeader language={i18n.language} profile={profile} rows={rows} cities={cities} view={view} onView={goView} onRefresh={load} loading={loading}/>
+      <div className="sw-view" hidden={view!=="catalog"}><SupplierCatalogPanel language={i18n.language} groups={categoryGroups} rows={rows} canonical={catalogCategory} label={serviceLabel} onCreate={chooseCatalogService} onRates={(service,group)=>{setCategoryFilter(group.id);setQuery(serviceLabel(service.id));setCityFilter('all');setStatusFilter('all');goView('rates');}}/></div>
+      <section id="provider-new-tariff" hidden={view!=="create"} className="sw-view sw-create">
         <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
           <div>
             <div className="text-xs font-bold uppercase text-orange-600">{w("new_rate")}</div>
@@ -553,7 +565,7 @@ export default function ProviderServicesWorkspace({ providerId, providerType }) 
           <div className="overflow-hidden rounded-lg border border-slate-200 bg-white">
             <FormStep icon={Layers3} number="1" title={w("choose_service")} description={w("catalog_same_for_all")} stepLabel={w("step")} status={stepOneComplete ? "complete" : "current"} statusLabels={{ complete: w("step_complete"), current: w("step_current"), pending: w("step_pending") }}>
               <div className="grid gap-4 md:grid-cols-2">
-                <SelectField label={w("category")} value={activeCategoryGroup?.id || ""} onChange={(value) => setForm((current) => ({ ...current, catalogGroup: value, category: "", title: "" }))} options={categoryGroups.map((group) => ({ value: group.id, label: groupLabel(group) }))} placeholder={w("choose_category")} />
+                <SelectField label={w("category")} value={activeCategoryGroup?.id || ""} onChange={chooseGroup} options={categoryGroups.map((group) => ({ value: group.id, label: groupLabel(group) }))} placeholder={w("choose_category")} />
                 <SelectField label={w("service")} value={form.category} disabled={!activeCategoryGroup} onChange={(value) => setField("category", value)} options={(activeCategoryGroup?.services || []).map((service) => ({ value: service.id, label: serviceLabel(service.id) }))} placeholder={w("choose_specific_service")} />
               </div>
             </FormStep>
@@ -607,7 +619,7 @@ export default function ProviderServicesWorkspace({ providerId, providerType }) 
         </div>
       </section>
 
-      <section className="px-5 py-5">
+      <section hidden={view!=="rates"} className="sw-view sw-rates">
         <div>
           <h3 className="font-bold text-slate-950">{w("my_services")}</h3>
           <p className="text-sm text-slate-500">{w("services_enabled", { total: rows.length, active: rows.filter((row) => row.is_active).length })}</p>
