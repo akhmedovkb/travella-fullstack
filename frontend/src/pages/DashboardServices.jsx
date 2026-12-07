@@ -1,3 +1,4 @@
+import AuthorDayServices from '../components/AuthorDayServices';
 import PreliminaryTourPrice from '../components/PreliminaryTourPrice';
 import AuthorTourTranslationEditor from '../components/AuthorTourTranslationEditor';
 import useAuthorTourTranslations from '../components/useAuthorTourTranslations';
@@ -700,10 +701,11 @@ function normalizeAuthorProgramDays(value) {
       return {
         day: Number(day?.day) || idx + 1,
         location,
+        services:Array.isArray(day?.services)?day.services:[],
         items: items.length ? items : [""],
       };
     })
-    .filter((day) => hasFilled(day.location) || day.items.some(hasFilled))
+    .filter((day) => hasFilled(day.location) || day.items.some(hasFilled) || day.services?.length)
     .map((day, idx) => ({ ...day, day: idx + 1, items: day.items.filter((item, itemIdx) => hasFilled(item) || itemIdx === 0) }));
 }
 
@@ -734,6 +736,7 @@ function normalizeAuthorProgramDaysDraft(value) {
 
     return {
       day: idx + 1,
+      services:Array.isArray(day?.services)?day.services:[],
       location: String(day?.location || day?.city || day?.place || day?.title || day?.name || ""),
       items: items.length ? items : [""],
     };
@@ -1536,7 +1539,7 @@ function AuthorTourIncludedBuilder({ values, otherValue, searchValue, onSearchCh
 }
 
 
-function AuthorProgramDaysEditor({ value, activeIndex, setActiveIndex, onChange, t, textFor=(_key,value)=>value, onTextEdit=()=>{} }) {
+function AuthorProgramDaysEditor({ serviceContext, value, activeIndex, setActiveIndex, onChange, t, textFor=(_key,value)=>value, onTextEdit=()=>{} }) {
   const days = normalizeAuthorProgramDaysDraft(value);
   const safeIndex = Math.min(Math.max(activeIndex || 0, 0), days.length - 1);
   const activeDay = days[safeIndex] || days[0];
@@ -1602,6 +1605,7 @@ function AuthorProgramDaysEditor({ value, activeIndex, setActiveIndex, onChange,
           />
         </Field>
 
+        <AuthorDayServices key={safeIndex} days={days} index={safeIndex} onChange={emit} context={serviceContext}/>
         <div>
           <div className="mb-1.5 block text-xs font-black uppercase tracking-wide text-slate-500">
             {t("service_form.day_program", { defaultValue: "Программа дня" })}
@@ -2920,7 +2924,7 @@ export default function DashboardServices({ viewMode = "create" }) {
 
                 <div className="min-w-0">
                 <div className="space-y-5">
-                  {category === "author_tour" && <AuthorTourInlineWorkflow ref={authorWorkflowRef} onDraftChange={setPrivateDraft} localDraft={recoveredPrivate} key={selectedService?.id || 'new-author-tour'} step={step} service={selectedService} seed={{title,country:details.directionCountry||'',currency:details.currency||profile?.currency||'USD',pax:Number(details.maxPax||details.pax||14),days:normalizeAuthorProgramDays(details.programDays?.length?details.programDays:parseAuthorProgramDays(authorProgramText(details))).map(d=>({city:d.location||details.directionFrom||'',daytime:d.items.filter(Boolean).join('\n'),evening:''})),images,included:normalizeAuthorTourDetailsForSave(details).includedText||'',excluded:normalizeAuthorTourDetailsForSave(details).notIncludedText||''}} cardDetails={{...normalizeAuthorTourDetailsForSave(details),authorRootDescription:description}} onCurrencyChange={currency=>patchDetails({currency})} onPaxChange={pax=>patchDetails({pax})} onProjectCreated={id=>patchDetails({authorProjectId:id})} onCardSaved={async id=>{const res=await api.get('/api/providers/services/'+id);const saved=res.data;if(!saved)throw new Error('Saved tour card could not be loaded');setServices(previous=>[saved,...previous.filter(s=>Number(s.id)!==Number(id))]);loadServiceToEdit(saved,{stayOnPage:true});setStep(4);navigate('/dashboard/services/marketplace?service='+id,{replace:true});}}/>}
+                  {category === "author_tour" && <AuthorTourInlineWorkflow ref={authorWorkflowRef} onDraftChange={setPrivateDraft} localDraft={recoveredPrivate} key={selectedService?.id || 'new-author-tour'} step={step} service={selectedService} seed={{title,country:details.directionCountry||'',currency:details.currency||profile?.currency||'USD',pax:Number(details.maxPax||details.pax||14),days:normalizeAuthorProgramDays(details.programDays?.length?details.programDays:parseAuthorProgramDays(authorProgramText(details))).map(d=>({city:d.location||details.directionFrom||'',daytime:d.items.filter(Boolean).join('\n')||(d.services||[]).map(s=>s.label).join('\n'),evening:''})),images,included:normalizeAuthorTourDetailsForSave(details).includedText||'',excluded:normalizeAuthorTourDetailsForSave(details).notIncludedText||''}} cardDetails={{...normalizeAuthorTourDetailsForSave(details),authorRootDescription:description}} onCurrencyChange={currency=>patchDetails({currency})} onPaxChange={pax=>patchDetails({pax})} onProjectCreated={id=>patchDetails({authorProjectId:id})} onCardSaved={async id=>{const res=await api.get('/api/providers/services/'+id);const saved=res.data;if(!saved)throw new Error('Saved tour card could not be loaded');setServices(previous=>[saved,...previous.filter(s=>Number(s.id)!==Number(id))]);loadServiceToEdit(saved,{stayOnPage:true});setStep(4);navigate('/dashboard/services/marketplace?service='+id,{replace:true});}}/>}
                   {!isExtended ? (
                     <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
                       <div className="flex items-center gap-3 border-b border-slate-100 px-5 py-4">
@@ -3250,6 +3254,7 @@ export default function DashboardServices({ viewMode = "create" }) {
                                     {t("service_form.author_program", { defaultValue: "Программа тура" })}
                                   </div>
                                   <AuthorProgramDaysEditor
+                                    serviceContext={{title,pax:Number(details.maxPax||details.pax||14),currency:details.currency||profile?.currency||'USD',country:details.directionCountry||'',details}}
                                     value={details.programDays?.length ? details.programDays : parseAuthorProgramDays(authorProgramText(details))}
                                     activeIndex={authorProgramDayIndex}
                                     setActiveIndex={setAuthorProgramDayIndex}

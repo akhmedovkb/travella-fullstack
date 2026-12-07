@@ -25,7 +25,7 @@ function requirementFor(item,project={},details={}){
  const rawCity=String(context.city||item.city||'');
  let places=rawCity.split(/\s*(?:→|->|[–—]|\s-\s|\/|,)\s*/u).map(geo).filter(Boolean);
  if(places.length===1&&rawCity.includes('-')&&!aliases[slugifyCity(rawCity)]){const parts=rawCity.split('-').map(geo);const routeCities=new Set(['tashkent','delhi','agra','jaipur','samarkand','bukhara','mumbai','goa']);if(parts.length>1&&parts.every(p=>routeCities.has(p)))places=parts;}
- let values=(context.selected_values||[defaults[kind]||item.title||'']).map(v=>canonical.get(norm(v))||v);
+ let values=(context.service_category?[context.service_category]:context.selected_values||[defaults[kind]||item.title||'']).map(v=>canonical.get(norm(v))||v);
  const country=geo(project.country||details.directionCountry);
  // A tour's international departure city is not a local service location.
  const knownCountry={tashkent:'uzbekistan',samarkand:'uzbekistan',bukhara:'uzbekistan',delhi:'india',agra:'india',jaipur:'india',mumbai:'india',goa:'india',kerala:'india'};
@@ -35,6 +35,7 @@ function requirementFor(item,project={},details={}){
  return {kind,values,places:[...new Set(places)],country};
 }
 function serviceSupports(service,value,kind){
+ if(serviceCategory(service.category)===serviceCategory(value))return true;
  const item=byId.get(service.category),canonicalValue=canonical.get(norm(value))||value;
  if(item?.id==='author_custom')return norm(service.details?.author_value_name)===norm(value);
  if(categoryOfLabel.has(canonicalValue)&&serviceCategory(service.category)===serviceCategory(categoryOfLabel.get(canonicalValue)))return true;

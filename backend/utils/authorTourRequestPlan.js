@@ -9,7 +9,7 @@ const iso=v=>/^\d{4}-\d{2}-\d{2}$/.test(String(v||''))&&Number.isFinite(Date.par
 const plus=(date,n)=>date?new Date(Date.parse(date)+n*86400000).toISOString().slice(0,10):null;
 const hash=s=>crypto.createHash('sha256').update(s).digest('hex').slice(0,12);
 const stable=v=>JSON.stringify(v&&typeof v==='object'?(Array.isArray(v)?v.map(x=>JSON.parse(stable(x))):Object.fromEntries(Object.keys(v).sort().map(k=>[k,JSON.parse(stable(v[k]))]))):v??null);
-function sourceContext(d={}){return {startDate:iso(d.startDate),endDate:iso(d.endDate),hotel:clean(d.hotel),hotels:Array.isArray(d.hotels)?d.hotels.map(h=>typeof h==='string'?clean(h):{name:clean(h.name||h.hotel),city:clean(h.city),category:clean(h.category||h.roomType)}):[],food:clean(d.food),accommodation:clean(d.accommodation||d.accommodationCategory),guideLanguage:clean(d.guideLanguage||d.guideLanguages?.join(', ')),meetingPoint:clean(d.meetingPoint)};}
+function sourceContext(d={}){return {...(d.programDays?.some(day=>day.services?.length)?{programDays:d.programDays.map(day=>({services:(day.services||[]).map(r=>({id:r.id,category:r.category,label:clean(r.label,180),period:r.period,selection:r.selection||null}))}))}:{}),startDate:iso(d.startDate),endDate:iso(d.endDate),hotel:clean(d.hotel),hotels:Array.isArray(d.hotels)?d.hotels.map(h=>typeof h==='string'?clean(h):{name:clean(h.name||h.hotel),city:clean(h.city),category:clean(h.category||h.roomType)}):[],food:clean(d.food),accommodation:clean(d.accommodation||d.accommodationCategory),guideLanguage:clean(d.guideLanguage||d.guideLanguages?.join(', ')),meetingPoint:clean(d.meetingPoint)};}
 function kindOf(text){
  const t=key(text),group=key(catalog.get(t)||'');
  if(/проживание/.test(group))return 'hotel';
@@ -78,6 +78,6 @@ function buildRequestPlan(project,details={}){
  const decorate=(base,entry)=>({...base,key:entry.key,period:entry.period,...(entry.draft_quote?{draft_quote:entry.draft_quote}:{}),title:entry.label===base.context.selected_values.join(', ')?base.title:`${entry.label} · день ${base.context.day_numbers.join('–')}${base.city?' · '+base.city:''}`.slice(0,180),context:{...base.context,parent_key:entry.parent_key,item_label:entry.label,period:entry.period},brief:base.brief.replace(/^Услуга:.*$/m,`Услуга: ${entry.label}`).replace(/Период: [^\n]*\./,`Период: ${entry.period==='evening'?'вечер':'день / по программе'}.`).slice(0,18000)});
  const expanded=localized.map(base=>{const entry=named.find(x=>x.key===base.key&&x.parent_key===base.key);return entry?decorate(base,entry):base;});
  for(const entry of named.filter(x=>x.key!==x.parent_key)){const base=localized.find(x=>x.key===entry.parent_key);if(base)expanded.push(decorate(base,entry));}
- return localizePlan(require('./authorTourBundleCoverage').bundleCoverage(require('./authorTourProgrammeScope').programmeScope(expanded,project),project),project,details);
+ return require('./authorTourProgrammeServices').mergeProgrammeItems(localizePlan(require('./authorTourBundleCoverage').bundleCoverage(require('./authorTourProgrammeScope').programmeScope(expanded,project),project),project,details),project,details);
 }
 module.exports={buildRequestPlan,kindOf,stable,sourceContext};

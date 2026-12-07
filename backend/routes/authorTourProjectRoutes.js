@@ -23,7 +23,7 @@ function createAuthorTourRouter({pool, authenticate, translate=createAuthorTourT
   });
   const run = fn => async(req,res,next)=>{try {await fn(req,res);}catch(e){next(e);}};
   const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-  router.param('id',(req,res,next,id)=>uuid.test(id)?next():res.status(400).json({message:'Invalid project ID'}));
+  router.param('id',(req,res,next,id)=>(uuid.test(id)||(id==='programme-preview'&&req.method==='POST'&&/^\/programme-preview\/(?:hotel|service)-offers$/.test(req.path)))?next():res.status(400).json({message:'Invalid project ID'}));
   router.param('requestId',(req,res,next,id)=>uuid.test(id)?next():res.status(400).json({message:'Invalid request ID'}));
   const tx = async fn => {const c=await pool.connect();try{await c.query('BEGIN');const v=await fn(c);await c.query('COMMIT');return v;}catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}};
   async function owned(db,id,uid,lock=false,compact=false) {
@@ -122,9 +122,9 @@ function createAuthorTourRouter({pool, authenticate, translate=createAuthorTourT
 
   async function writeMarketplaceDraft(db,p,requests,calc,ownerId,cardDetails={}) {
       // Snapshot is immutable until organiser explicitly prepares a new draft. Never expose component costs.
-      const formDays=Array.isArray(cardDetails.programDays)?cardDetails.programDays.slice(0,60).map((d,i)=>({day:i+1,location:line(d.location,120),items:(Array.isArray(d.items)?d.items:[]).slice(0,40).map(x=>line(x,5000))})):null;
+      const formDays=Array.isArray(cardDetails.programDays)?cardDetails.programDays.slice(0,60).map((d,i)=>({day:i+1,location:line(d.location,120),...(Array.isArray(d.services)&&d.services.length?{services:d.services.map(r=>({id:r.id,category:r.category,label:line(r.label,180),period:r.period,selection:r.selection||null}))}:{}),items:(Array.isArray(d.items)?d.items:[]).slice(0,40).map(x=>line(x,5000))})):null;
       const sameProgram=formDays?.length===p.days.length&&formDays.every((d,i)=>d.location===p.days[i].city&&!p.days[i].evening&&[d.items.filter(Boolean).join('\\n'),d.items.filter(Boolean).join('\n')].includes(p.days[i].daytime));
-      const programDays=sameProgram?formDays:p.days.map((d,i)=>({day:i+1,location:d.city,items:[d.daytime,d.evening].filter(Boolean)}));
+      const programDays=sameProgram?formDays:p.days.map((d,i)=>({day:i+1,location:d.city,items:[d.daytime,d.evening].filter(Boolean),...(formDays?.[i]?.services?.length?{services:formDays[i].services}:{})}));
       const validity=requests.filter(r=>r.selected&&r.valid_until).map(r=>isoDate(r.valid_until)).sort()[0]||null;
       const snapshot=calc.ready&&p.images.length?{title:p.title,country:p.country,currency:p.currency,pax:p.pax,days:p.days,images:p.images,included:p.included,excluded:p.excluded,price:calc.per_person,price_basis:'person',valid_until:validity,translations:cardDetails.authorTranslations||null,programDays}:null;
       const program=p.days.map((d,i)=>`Day ${i+1}: ${d.city}\nDaytime: ${d.daytime}\nEvening: ${d.evening}`).join('\n\n');
@@ -178,7 +178,7 @@ function createAuthorTourRouter({pool, authenticate, translate=createAuthorTourT
       const before=current?await rowsFor(db,projectId):[];
       if(current&&input.days.length<current.days.length&&before.some(r=>r.day_number>input.days.length))fail('Remove affected supplier requests before removing itinerary days');
       const requestSource=sourceContext(req.body.card_details||{});
-      const scopeChanged=current&&(current.pax!==input.pax||current.currency!==input.currency||current.country!==input.country||current.included!==input.included||current.excluded!==input.excluded||JSON.stringify(current.days)!==JSON.stringify(input.days)||(current.sourcing_context&&stable(current.sourcing_context)!==stable(requestSource)));
+      const scopeChanged=current&&(current.pax!==input.pax||current.currency!==input.currency||current.country!==input.country||current.included!==input.included||current.excluded!==input.excluded||JSON.stringify(current.days)!==JSON.stringify(input.days)||(current.sourcing_context&&stable({...current.sourcing_context,programDays:undefined})!==stable({...requestSource,programDays:undefined})));
       const oldPackage=packageQuote(before),draftQuote=req.body.supplier_quote;
       const unchangedDraft=draft&&current&&!scopeChanged&&['title','country','currency','included','excluded','markup_type'].every(k=>input[k]===current[k])&&['pax','own_cost','reserve_cost','markup_value'].every(k=>Number(input[k])===Number(current[k]))&&stable(input.images)===stable(current.images)&&(!draftQuote||(oldPackage&&Number(draftQuote.net_price)===Number(oldPackage.net_price)&&draftQuote.price_basis===oldPackage.price_basis&&(draftQuote.supplier_name||'')===(oldPackage.external_supplier_name||'')&&(draftQuote.terms||'')===(oldPackage.terms||'')&&(draftQuote.valid_until||'')===(isoDate(oldPackage.valid_until)||'')&&draftQuote.confirmed===oldPackage.confirmed));
       let quote=null;
@@ -207,6 +207,7 @@ function createAuthorTourRouter({pool, authenticate, translate=createAuthorTourT
         }else await db.query(`INSERT INTO author_tour_requests(id,project_id,supplier_provider_id,component_key,title,brief,day_number,period,status,selected,net_price,price_basis,terms,valid_until,confirmed,entered_by_owner,external_supplier_name)
           VALUES($1,$2,$3,'__supplier_package_net__','Supplier package NET','NET entered in author tour form',1,'day','quoted',TRUE,$4,$5,$6,$7,$8,TRUE,$9)`,[randomUUID(),projectId,req.user.id,quote.price,quote.basis,quote.terms,quote.date,quote.confirmed,quote.name]);
       }
+      if(requestSource.programDays?.some(day=>day.services.length)||current?.sourcing_context?.programDays?.some(day=>day.services.length))await require('../utils/syncProgrammeServices').syncProgrammeServices(db,{...input,id:projectId},req.body.card_details||{},req.user.id);
       const p=await owned(db,projectId,req.user.id),requests=await rowsFor(db,projectId),calculation=calculateProject(p,requests);
       if(!draft&&calculation.gross<=0&&(quote||!current))fail('Введите NET поставщика или выберите действующие предложения');
       if(draft){
@@ -293,8 +294,8 @@ function createAuthorTourRouter({pool, authenticate, translate=createAuthorTourT
       [id,req.user.id,p.title,p.country,p.currency,p.pax,JSON.stringify(p.days),p.included,p.excluded,JSON.stringify(p.images),p.own_cost,p.reserve_cost,p.markup_type,p.markup_value]);res.status(201).json(r.rows[0]);
   }));
   router.post('/:id/hotel-offers',run(async(req,res)=>{
-    const stored=await owned(pool,req.params.id,req.user.id);
-    const p=normalizeProject({...stored,...req.body.project,component_items:stored.component_items,images:[]}),details=req.body.card_details||stored.sourcing_context||{};
+    const stored=req.params.id==='programme-preview'?{}:await owned(pool,req.params.id,req.user.id);
+    const p=normalizeProject({...stored,...req.body.project,component_items:stored.component_items||[],images:[]}),details=req.body.card_details||stored.sourcing_context||{};
     const item=buildRequestPlan(p,details).find(x=>x.key===req.body.element_key);
     if(!item||item.kind!=='hotel'||item.needs_program)fail('Choose a current accommodation component');
     const {hotelOffers,hotelSelection}=require('../utils/authorTourHotelOffers');
@@ -302,13 +303,13 @@ function createAuthorTourRouter({pool, authenticate, translate=createAuthorTourT
     res.json(await hotelOffers(pool,item,p,details));
   }));
   router.post('/:id/service-offers',run(async(req,res)=>{
-    const stored=await owned(pool,req.params.id,req.user.id);
-    const p=normalizeProject({...stored,...req.body.project,component_items:stored.component_items,images:[]}),details=req.body.card_details||stored.sourcing_context||{};
+    const stored=req.params.id==='programme-preview'?{}:await owned(pool,req.params.id,req.user.id);
+    const p=normalizeProject({...stored,...req.body.project,component_items:stored.component_items||[],images:[]}),details=req.body.card_details||stored.sourcing_context||{};
     const item=buildRequestPlan(p,details).find(x=>x.key===req.body.element_key);
     if(!item||item.needs_program)fail('Choose a current tour component');
     const rows=(await pool.query(`SELECT s.id,s.provider_id,s.category,s.title,s.price,s.currency,s.is_active,s.details,p.name,p.type,to_jsonb(p)->'location' AS location,to_jsonb(p)->'city_slugs' AS city_slugs FROM provider_services s JOIN providers p ON p.id=s.provider_id WHERE s.is_active=TRUE ORDER BY p.name,s.id`)).rows;
     const {tariffOffer}=require('../utils/authorTourTariffOffers');
-    res.json(rows.map(s=>tariffOffer({id:s.provider_id,name:s.name,type:s.type,location:s.location,city_slugs:s.city_slugs},s,item,p,details)).filter(Boolean).slice(0,200));
+    res.json(rows.filter(s=>!item.context.service_category||((require('../config/providerServiceAliases.json')[s.category]||s.category)===item.context.service_category)).map(s=>tariffOffer({id:s.provider_id,name:s.name,type:s.type,location:s.location,city_slugs:s.city_slugs},s,item,p,details)).filter(Boolean).slice(0,200));
   }));
   router.get('/:id/live',run(async(req,res)=>{const row=(await pool.query('SELECT id,revision,updated_at FROM author_tour_projects WHERE id=$1 AND owner_provider_id=$2',[req.params.id,req.user.id])).rows[0];if(!row){const e=Error('Project not found');e.status=404;throw e;}res.json(row);}));
   router.get('/:id',run(async(req,res)=>{
