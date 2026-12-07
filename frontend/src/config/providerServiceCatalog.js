@@ -158,11 +158,11 @@ const unifiedGroup=(id,ru,en,uz,services)=>({id,label:ru,labels:{ru,en,uz},servi
 const authorServices=AUTHOR_SUPPLIER_GROUPS.flatMap(group=>group.services);
 export const UNIFIED_PROVIDER_SERVICE_GROUPS=[
  unifiedGroup('catalog_hotels','Проживание','Accommodation','Turar joy',authorServices.filter(s=>s.kind==='hotel').concat([{id:'hotel_room',label:'Номер в отеле'},{id:'hall_rent',label:'Аренда зала'}])),
- unifiedGroup('catalog_meals','Питание','Meals','Ovqatlanish',authorServices.filter(s=>s.kind==='meals'&&s.label!=='Halal питание')),
  unifiedGroup('catalog_transport','Транспорт и трансферы','Transport and transfers','Transport va transferlar',[...TRANSPORT_SERVICE_GROUPS.flatMap(g=>g.services),...authorServices.filter(s=>s.kind==='transport')]),
  unifiedGroup('catalog_guides','Гиды и сопровождение','Guides and assistance','Gidlar va hamrohlik',[...GUIDE_SERVICE_GROUPS.filter(g=>g.id!=='guide_tours').flatMap(g=>g.services),...authorServices.filter(s=>s.kind==='guide')]),
- unifiedGroup('catalog_excursions','Экскурсии и мероприятия','Excursions and events','Ekskursiyalar va tadbirlar',[...GUIDE_SERVICE_GROUPS.find(g=>g.id==='guide_tours').services,...authorServices.filter(s=>s.kind==='excursions')]),
+ unifiedGroup('catalog_meals','Питание','Meals','Ovqatlanish',authorServices.filter(s=>s.kind==='meals'&&s.label!=='Halal питание')),
  unifiedGroup('catalog_tickets','Билеты и посещения','Tickets and admission','Chiptalar va tashriflar',authorServices.filter(s=>s.kind==='entry_fees')),
+ unifiedGroup('catalog_excursions','Экскурсии и мероприятия','Excursions and events','Ekskursiyalar va tadbirlar',[...GUIDE_SERVICE_GROUPS.find(g=>g.id==='guide_tours').services,...authorServices.filter(s=>s.kind==='excursions')]),
  unifiedGroup('catalog_media','Фото и видео','Photo and video','Foto va video',authorServices.filter(s=>s.kind==='photo')),
  unifiedGroup('catalog_activities','Активности','Activities','Faoliyatlar',authorServices.filter(s=>s.kind==='activities')),
  ...AUTHOR_SUPPLIER_GROUPS.filter(g=>['author_values_6','author_values_7','author_values_8'].includes(g.id)).map(g=>unifiedGroup(g.id,...(g.id==='author_values_6'?['Дополнительные услуги','Additional services','Qo‘shimcha xizmatlar']:g.id==='author_values_7'?['Для семей','For families','Oilalar uchun']:['Специальные условия','Special requirements','Maxsus talablar']),g.services.filter(s=>s.kind!=='guide')))
