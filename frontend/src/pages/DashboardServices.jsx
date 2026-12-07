@@ -1643,7 +1643,9 @@ export default function DashboardServices({ viewMode = "create" }) {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const location = useLocation();
-  const API_BASE = import.meta.env.VITE_API_BASE_URL;
+  // Production uses the same-origin API proxy, avoiding a separate cross-origin
+  // connection and preflight for every private editor request.
+  const API_BASE = import.meta.env.DEV ? import.meta.env.VITE_API_BASE_URL : "";
   const api = useMemo(() => {
     const instance = axios.create({ baseURL: API_BASE });
     instance.interceptors.request.use((cfg) => {
