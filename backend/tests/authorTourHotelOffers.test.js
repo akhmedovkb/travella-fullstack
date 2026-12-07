@@ -79,6 +79,11 @@ test('hotel source, supplier allotment, calculation and reload use one shared se
       assert.equal((await call(`/${p.id}/manual-quote`,{...save,net_price:1})).status,400);
       assert.equal((await call(`/${p.id}/manual-quote`,save)).status,201);
       p=(await call(`/${p.id}`)).data;assert.equal(p.requests.length,1);assert.equal(p.requests[0].request_context.hotel_quote.offer.id,12);assert.equal(p.requests[0].request_context.hotel_selection.rooms,7);assert.equal(p.requests[0].request_context.taxes_unconfirmed,true);assert.equal(p.calculation.supplier_net,1260);assert.equal(p.calculation.per_person,90);assert.equal(p.calculation.ready,false);
+      await db.query(`UPDATE author_tour_projects SET images=$2::jsonb,publication_snapshot=$3::jsonb WHERE id=$1`,[p.id,JSON.stringify(['kept original image']),JSON.stringify({price:1260,valid_until:'2027-01-31',images:['kept publication image']})]);
+      const compact=(await call(`/${p.id}?compact=1`)).data;
+      assert.deepEqual(compact.images,[]);assert.equal(compact.images_in_service,true);assert.equal(compact.calculation.supplier_net,1260);assert.equal(compact.requests[0].request_context.hotel_selection.rooms,7);assert.equal(compact.publication_snapshot.price,1260);assert.deepEqual(compact.publication_snapshot.images,[]);
+      const full=(await call(`/${p.id}`)).data;assert.deepEqual(full.images,['kept original image']);assert.deepEqual(full.publication_snapshot.images,['kept publication image']);
+      assert.equal((await call(`/${p.id}?compact=1`,undefined,3)).status,404);
       // Saving the same selection twice is an update, not a second charge.
       assert.equal((await call(`/${p.id}/manual-quote`,{...save,revision:p.revision})).status,201);
       p=(await call(`/${p.id}`)).data;assert.equal(p.requests.length,1);assert.equal(p.calculation.supplier_net,1260);

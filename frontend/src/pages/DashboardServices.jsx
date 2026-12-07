@@ -1811,6 +1811,7 @@ export default function DashboardServices({ viewMode = "create" }) {
     try {
       setLoading(true);setLoadError(null);
       const requestedId=new URLSearchParams(location.search).get("service");
+      const startedAt=Date.now();
       const [profileRes, servicesRes] = await Promise.all([
         api.get("/api/providers/service-editor-context",{timeout:15000}),
         viewMode==="manage"?api.get("/api/providers/services",{timeout:30000}):requestedId?api.get("/api/providers/services/"+encodeURIComponent(requestedId),{timeout:20000}).then(r=>({data:[r.data]})):Promise.resolve({data:[]}),
@@ -1818,6 +1819,7 @@ export default function DashboardServices({ viewMode = "create" }) {
       setProfile(profileRes.data || {});
       const loadedServices = Array.isArray(servicesRes.data) ? servicesRes.data : [];
       setServices(loadedServices);
+      console.debug('[service-editor] initial data ready', {service:requestedId||'new',ms:Date.now()-startedAt});
     } catch (err) {
       console.error(err);setLoadError(err);
       tError(t("services_load_error", { defaultValue: "Не удалось загрузить услуги" }));

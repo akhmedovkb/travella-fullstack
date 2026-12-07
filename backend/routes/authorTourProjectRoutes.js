@@ -26,8 +26,9 @@ function createAuthorTourRouter({pool, authenticate, translate=createAuthorTourT
   router.param('id',(req,res,next,id)=>uuid.test(id)?next():res.status(400).json({message:'Invalid project ID'}));
   router.param('requestId',(req,res,next,id)=>uuid.test(id)?next():res.status(400).json({message:'Invalid request ID'}));
   const tx = async fn => {const c=await pool.connect();try{await c.query('BEGIN');const v=await fn(c);await c.query('COMMIT');return v;}catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}};
-  async function owned(db,id,uid,lock=false) {
-    const r=await db.query(`SELECT * FROM author_tour_projects WHERE id=$1 AND owner_provider_id=$2 ${lock?'FOR UPDATE':''}`,[id,uid]);
+  async function owned(db,id,uid,lock=false,compact=false) {
+    const columns=compact?"id,owner_provider_id,title,country,currency,pax,days,included,excluded,own_cost,reserve_cost,markup_type,markup_value,revision,marketplace_service_id,published_revision,created_at,updated_at,sourcing_context,draft_state,component_items,'[]'::jsonb AS images,true AS images_in_service,(publication_snapshot-'images') AS publication_snapshot":"*";
+    const r=await db.query(`SELECT ${columns} FROM author_tour_projects WHERE id=$1 AND owner_provider_id=$2 ${lock?'FOR UPDATE':''}`,[id,uid]);
     if(!r.rows[0]) {const e=new Error('Project not found');e.status=404;throw e;}return r.rows[0];
   }
   const rowsFor = async(db,id)=>(await db.query(`SELECT r.*,COALESCE(r.external_supplier_name,p.name) AS supplier_name FROM author_tour_requests r JOIN providers p ON p.id=r.supplier_provider_id WHERE project_id=$1 ORDER BY day_number,period,component_key,created_at`,[id])).rows;
@@ -311,7 +312,7 @@ function createAuthorTourRouter({pool, authenticate, translate=createAuthorTourT
   }));
   router.get('/:id/live',run(async(req,res)=>{const row=(await pool.query('SELECT id,revision,updated_at FROM author_tour_projects WHERE id=$1 AND owner_provider_id=$2',[req.params.id,req.user.id])).rows[0];if(!row){const e=Error('Project not found');e.status=404;throw e;}res.json(row);}));
   router.get('/:id',run(async(req,res)=>{
-    const p=await owned(pool,req.params.id,req.user.id),requests=await rowsFor(pool,p.id);
+    const p=await owned(pool,req.params.id,req.user.id,false,req.query.compact==='1'),requests=await rowsFor(pool,p.id);
     res.set('Cache-Control','private, no-store');
     const view=req.query.compact==='1'?{...p,images:[],images_in_service:true,publication_snapshot:p.publication_snapshot?{...p.publication_snapshot,images:[]}:null}:p;
     res.json({...view,requests,calculation:calculateProject(p,requests)});
