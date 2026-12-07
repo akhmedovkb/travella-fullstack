@@ -2751,7 +2751,7 @@ export default function DashboardServices({ viewMode = "create" }) {
 
           {viewMode !== "manage" && (
           <section className="min-w-0 bg-slate-50/70 p-4 sm:p-5">
-            {selectedService && <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            {selectedService && category!=="author_tour" && <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <div className="text-xl font-black tracking-[-0.03em] text-slate-950">
                   {selectedService
@@ -2793,7 +2793,7 @@ export default function DashboardServices({ viewMode = "create" }) {
 
 
             {selectedService && (
-              <div className="mb-5 overflow-hidden rounded-[1.75rem] border border-orange-100 bg-gradient-to-br from-orange-50 via-white to-slate-50 shadow-sm">
+              <div className={cx("mb-5 overflow-hidden rounded-[1.75rem] border border-orange-100 bg-gradient-to-br from-orange-50 via-white to-slate-50 shadow-sm",category==="author_tour"&&"tc-identity")}>
                 <div className="flex flex-col gap-4 p-4 md:flex-row md:items-center">
                   <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-orange-100">
                     {images?.[0] ? <img src={images[0]} alt="" className="h-full w-full object-cover" /> : <ImageIcon aria-hidden="true" className="h-8 w-8 text-orange-500" />}
