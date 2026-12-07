@@ -775,6 +775,7 @@ router.get('/:offerId/rates', async (req, res, next) => {
               WHERE candidate.offer_id=$2 AND (
                 candidate.source_rate_id=source.id OR (
                   candidate.source_rate_id IS NULL AND candidate.inventory_pool_id=source.inventory_pool_id
+                  AND candidate.occupancy_code=source.occupancy_code AND candidate.guest_count=source.guest_count
                   AND candidate.meal_plan=source.meal_plan AND candidate.residency=source.residency
                   AND candidate.date_from=source.date_from AND candidate.date_to=source.date_to
                 )
