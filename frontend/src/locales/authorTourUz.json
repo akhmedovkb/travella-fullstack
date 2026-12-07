@@ -290,5 +290,8 @@
   "Programme services only. Optional alternatives and repeated templates do not require NET.": "Faqat dasturdagi xizmatlar. Ixtiyoriy muqobillar va takroriy shablonlar uchun NET talab qilinmaydi.",
   "Single package — included components": "Yagona paket — kiritilgan xizmatlar",
   "Select services included in this price. Charge the package once per group; covered items are not added separately.": "Ushbu narxga kiradigan xizmatlarni belgilang. Paket butun guruh uchun bir marta hisoblanadi; kiritilgan xizmatlar alohida qo‘shilmaydi.",
-  "Supplier has not specified price validity": "Yetkazib beruvchi narxning amal qilish muddatini ko‘rsatmagan"
+  "Supplier has not specified price validity": "Yetkazib beruvchi narxning amal qilish muddatini ko‘rsatmagan",
+  "Search services": "Xizmatlarni qidirish",
+  "Find a service, restaurant or day…": "Xizmat, restoran yoki kunni qidiring…",
+  "items": "pozitsiya"
 }
