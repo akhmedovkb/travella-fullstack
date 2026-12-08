@@ -4,6 +4,12 @@
   "outputDirectory": "frontend/dist",
   "routes": [
     {
+      "src": "/(ru|uz|en)/?",
+      "has": [{ "type": "host", "value": "avia.travella.uz" }],
+      "headers": { "Location": "/$1/flights" },
+      "status": 307
+    },
+    {
       "src": "/",
       "has": [{ "type": "host", "value": "avia.travella.uz" }],
       "headers": { "Location": "/ru/flights" },

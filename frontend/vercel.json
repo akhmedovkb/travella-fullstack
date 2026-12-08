@@ -3,6 +3,18 @@
   "routes": [
     {
       "src": "/",
+      "has": [{ "type": "host", "value": "avia.travella.uz" }],
+      "headers": { "Location": "/ru/flights" },
+      "status": 307
+    },
+    {
+      "src": "/(ru|uz|en)/?",
+      "has": [{ "type": "host", "value": "avia.travella.uz" }],
+      "headers": { "Location": "/$1/flights" },
+      "status": 307
+    },
+    {
+      "src": "/",
       "has": [
         {
           "type": "host",
