@@ -4,6 +4,12 @@
   "outputDirectory": "frontend/dist",
   "routes": [
     {
+      "src": "/",
+      "has": [{ "type": "host", "value": "avia.travella.uz" }],
+      "headers": { "Location": "/ru/flights" },
+      "status": 307
+    },
+    {
       "src": "/tikka/(sw\\.js|manifest\\.webmanifest)",
       "headers": { "Cache-Control": "no-cache, max-age=0, must-revalidate" },
       "continue": true
