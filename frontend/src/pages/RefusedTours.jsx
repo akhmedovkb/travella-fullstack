@@ -34,7 +34,7 @@ export default function RefusedTours() {
     return () => {controller.abort(); clearInterval(timer);};
   }, []);
   const items = selectRefusedTours(state.items);
-  return <main className="max-w-6xl mx-auto p-4 sm:p-8">
+  return <div className="max-w-6xl mx-auto p-4 sm:p-8">
     <Link to="/" className="text-slate-700 underline">← {c.back}</Link>
     <header className="mt-6 rounded-2xl bg-[#FFEAD2] p-6 sm:p-8">
       <p className="text-sm font-bold">Travella Marketplace</p>
@@ -49,5 +49,5 @@ export default function RefusedTours() {
         <dt className="font-bold">{question}</dt><dd className="mt-2 text-slate-600 leading-7">{answer}</dd>
       </div>)}</dl>
     </section>
-  </main>;
+  </div>;
 }

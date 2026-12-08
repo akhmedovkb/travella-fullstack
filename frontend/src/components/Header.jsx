@@ -587,6 +587,12 @@ export default function Header() {
                         icon={<IconChecklist />}
                       />
 
+                      <DropdownItem
+                        to={REFUSED_TOURS_PATH}
+                        label={refusedToursContent((i18n.resolvedLanguage || "ru").split("-")[0]).title}
+                        icon={<IconTicket />}
+                      />
+
                       {role === "provider" && (
                         <DropdownItem
                           to="/tour-builder"
@@ -614,7 +620,6 @@ export default function Header() {
                   )}
                 </div>
               
-                <NavItemDark to={REFUSED_TOURS_PATH} label={refusedToursContent((i18n.resolvedLanguage || "ru").split("-")[0]).menu} icon={<IconTicket />} />
               </nav>
           </div>
 
