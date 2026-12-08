@@ -25,7 +25,7 @@ test('daily programme services preview, save, reload and re-save preserve separa
   const legacy=(await call('/',seed)).data,legacyDetails={startDate:'2027-02-12',endDate:'2027-02-13'};
   const legacyItem=(await call('/request-plan',{project:seed,card_details:legacyDetails})).data.find(x=>x.kind==='entry_fees');
   const originalTerms='Existing supplier conditions: all original payment and cancellation clauses remain unchanged.';
-  const existingQuote=await call('/'+legacy.id+'/manual-quote',{element_key:legacyItem.key,card_details:legacyDetails,revision:legacy.revision,currency:'USD',supplier_name:'Original supplier',net_price:7,price_basis:'person',valid_until:'2027-01-31',terms:originalTerms,confirmed:true,include_in_calculation:true});assert.equal(existingQuote.status,201);
+  const existingQuote=await call('/'+legacy.id+'/manual-quote',{new_item_id:randomUUID(),item_label:'Legacy Sunder Nursery',item_period:'day',element_key:legacyItem.key,card_details:legacyDetails,revision:legacy.revision,currency:'USD',supplier_name:'Original supplier',net_price:7,price_basis:'person',valid_until:'2027-01-31',terms:originalTerms,confirmed:true,include_in_calculation:true});assert.equal(existingQuote.status,201);
   const legacyCurrent=(await call('/'+legacy.id)).data;
   const newDetails={...legacyDetails,programDays:[{location:'Delhi',items:['Visit'],services:[{id:randomUUID(),category,label:'Additional admission',period:'day'}]}]};
   const preserved=await call('/calculation',{save_draft:true,project_id:legacy.id,revision:legacyCurrent.revision,project:seed,card_details:newDetails});assert.equal(preserved.status,200,JSON.stringify(preserved.data));

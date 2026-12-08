@@ -57,7 +57,7 @@ const requestProject=async url=>{const controller=new AbortController(),timer=se
  const supplierNet=simple?numeric(primary.net_price)*(primary.price_basis==='person'?Number(seed.pax):1):numeric(project?.calculation.supplier_net);
  const liveNet=round(supplierNet+numeric(cost.own_cost)+numeric(cost.reserve_cost)),liveMarkup=round(cost.markup_type==='percent'?liveNet*numeric(cost.markup_value)/100:numeric(cost.markup_value)),liveTotal=round(liveNet+liveMarkup);
  const showPrice=!simple||(primary.net_price!==''&&!!primary.price_basis);
- const projectForSave=()=>({...seed,...cost,images:(seed.images||[]).map(src=>{const index=service?.images?.indexOf(src)??-1;return index>=0?'saved-service-image:'+index:src;})});
+ const projectForSave=()=>({...seed,...cost,component_items:project?.component_items||[],images:(seed.images||[]).map(src=>{const index=service?.images?.indexOf(src)??-1;return index>=0?'saved-service-image:'+index:src;})});
  const saveDraft=async({silent=false}={})=>{
   if(error&&!project)throw Error(tr('Сначала повторите загрузку данных тура.','Retry loading tour data first.'));
   if(loading||busy||draftSaving.current)throw Error(tr('Дождитесь загрузки или завершения сохранения.','Wait for loading or saving to finish.'));

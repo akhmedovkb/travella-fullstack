@@ -208,7 +208,7 @@ function createAuthorTourRouter({pool, authenticate, translate=createAuthorTourT
         }else await db.query(`INSERT INTO author_tour_requests(id,project_id,supplier_provider_id,component_key,title,brief,day_number,period,status,selected,net_price,price_basis,terms,valid_until,confirmed,entered_by_owner,external_supplier_name)
           VALUES($1,$2,$3,'__supplier_package_net__','Supplier package NET','NET entered in author tour form',1,'day','quoted',TRUE,$4,$5,$6,$7,$8,TRUE,$9)`,[randomUUID(),projectId,req.user.id,quote.price,quote.basis,quote.terms,quote.date,quote.confirmed,quote.name]);
       }
-      if(requestSource.programDays?.some(day=>day.services.length)||current?.sourcing_context?.programDays?.some(day=>day.services.length))await require('../utils/syncProgrammeServices').syncProgrammeServices(db,{...input,id:projectId,sourcing_context:requestSource},{...req.body.card_details,legacy_quote_keys:requestSource.legacy_quote_keys},req.user.id);
+      if(requestSource.programDays?.some(day=>day.services.length)||current?.sourcing_context?.programDays?.some(day=>day.services.length))await require('../utils/syncProgrammeServices').syncProgrammeServices(db,{...input,component_items:current?.component_items||input.component_items,id:projectId,sourcing_context:requestSource},{...req.body.card_details,legacy_quote_keys:requestSource.legacy_quote_keys},req.user.id);
       const p=await owned(db,projectId,req.user.id),requests=await rowsFor(db,projectId),calculation=calculateProject(p,requests);
       if(!draft&&calculation.gross<=0&&(quote||!current))fail('Введите NET поставщика или выберите действующие предложения');
       if(draft){
