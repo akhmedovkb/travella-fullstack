@@ -1,4 +1,5 @@
 import {offerCopy,displayValue,stayNights,destinationPages,destinationContent,supplementLines,money,expiryText,destinationKey,travellersText} from './offerPresentation.js';
+import {REFUSED_TOURS_PATH, refusedToursContent} from './refusedTours.js';
 import pageContent from './publicPageContent.json' with {type:'json'};
 export const SITE='https://travella.uz';
 export const LANGUAGES=['ru','uz','en'];
@@ -8,7 +9,7 @@ export const copy={
  en:{home:'Tours, hotels and flights in Uzbekistan',intro:'Compare travel offers: tours, hotel stays, flights, guides and transport services. Check current terms on the offer page.',services:'Current offers',hotels:'Hotel directory',hotelsIntro:'Explore hotels, published accommodation offers and hotel inspections on Travella.',community:'Travella community',communityIntro:'News, reviews and travel offers from members of the Travella community.',tour:'Resale tour',hotel:'Resale hotel stay',flight:'Resale flight ticket',service:'Travel service',origin:'Departure city',destination:'Destination',country:'Country',dates:'Travel dates',room:'Room type',accommodation:'Accommodation',food:'Meals',price:'Tourist price',unknown:'Confirm price terms',open:'View offer',marketplace:'Marketplace',contact:'Contact and booking',contactHint:'Contact the supplier through the marketplace to confirm availability, supplements and booking terms.',notFound:'Page not found',notFoundHint:'The offer may have been withdrawn or its sale period may have ended.',unavailable:'Page temporarily unavailable',retry:'Please refresh the page later.',back:'All offers',perPerson:'per person',perRoom:'per room',total:'for the whole offer',night:'per night',full:'for the full stay',india:'Travel and treatment in India',indiaIntro:'Trips to India, including itineraries, Ayurveda, health checks and treatment. Confirm the program and terms with Travella.',workspace:'Account',footer:'Travella travel platform'}
 };
 export const publicShell=path=>/^\/page\/[^/]+$/.test(path)||/^\/profile\/provider\/\d+$/.test(path)||/^\/hotels\/(?:\d+(?:\/inspections)?|inspections)$/.test(path);
-export const staticPages=['/','/hotels','/community','/landing','/india/inside','/india/ayurveda','/india/checkup','/india/treatment','/india/b2b','/india/clinics','/india/contacts',...Object.keys(destinationPages).map(key=>'/destinations/'+key)];
+export const staticPages=[REFUSED_TOURS_PATH,'/','/hotels','/community','/landing','/india/inside','/india/ayurveda','/india/checkup','/india/treatment','/india/b2b','/india/clinics','/india/contacts',...Object.keys(destinationPages).map(key=>'/destinations/'+key)];
 export function languagePath(path){const m=String(path||'/').match(/^\/(ru|uz|en)(?=\/|$)/);return {language:m?.[1]||'ru',prefix:m?.[0]||'',path:m?(path.slice(m[0].length)||'/'):path||'/'};}
 export const localized=(path,lang='ru')=>'/'+lang+(path==='/'?'':path);
 export const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -21,6 +22,7 @@ export function serviceFacts(item,lang){const c=copy[lang],u=offerCopy(lang);ret
 export function priceText(item,lang){const c=copy[lang];if(item.price===null)return c.unknown;return new Intl.NumberFormat({ru:'ru-RU',uz:'uz-UZ',en:'en-GB'}[lang]).format(item.price)+' '+item.currency+(item.priceBasis?' · '+c[{person:'perPerson',room:'perRoom',total:'total'}[item.priceBasis]]:' · '+offerCopy(lang).unitUnknown)+(item.pricePeriod?' · '+c[item.pricePeriod==='night'?'night':'full']:'');}
 export function metadata(path,lang='ru',item=null){const c=copy[lang];let title=c.home,description=c.intro,canonicalPath=path;
  if(item){canonicalPath=servicePath(item);title=item.title+' — '+categoryName(item,lang);description=[categoryName(item,lang),[item.origin,item.destination].filter(Boolean).join(' → '),item.hotel,[dateLabel(item.start,lang),dateLabel(item.end,lang)].filter(Boolean).join(' — '),item.price!==null?priceText(item,lang):''].filter(Boolean).join('. ');}
+ else if(path===REFUSED_TOURS_PATH){const content=refusedToursContent(lang);title=content.seoTitle;description=content.intro;}
  else if(path==='/hotels'){title=c.hotels;description=c.hotelsIntro;}
  else if(path==='/community'){title=c.community;description=c.communityIntro;}
  else if(path.startsWith('/india/')||path==='/landing'){const names={inside:['India Inside','India Inside','India Inside'],ayurveda:['Аюрведа в Индии','Hindistonda ayurveda','Ayurveda in India'],checkup:['Обследование в Индии','Hindistonda tekshiruv','Health checks in India'],treatment:['Лечение в Индии','Hindistonda davolanish','Treatment in India'],b2b:['Партнёрство по Индии','Hindiston bo‘yicha hamkorlik','India travel partnerships'],clinics:['Клиники Индии','Hindiston klinikalari','Clinics in India'],contacts:['Контакты Travella India','Travella India aloqalari','Contact Travella India']};title=path==='/landing'?c.india:names[path.split('/').at(-1)]?.[LANGUAGES.indexOf(lang)]||c.india;description=c.indiaIntro;}
@@ -36,7 +38,7 @@ export function offerLinks(items,lang,title=''){
 }
 export function renderBody(meta,lang,path,item=null,items=[]){
  const c=copy[lang],u=offerCopy(lang),destination=destinationContent(path.split('/destinations/')[1],lang),content=pageContent[lang]?.[path];
- const header=`<header><a href="${localized('/',lang)}"><img src="/logo-travella-dark.png" alt="Travella" width="144" height="44" style="object-fit:contain"></a><nav aria-label="Languages">${LANGUAGES.map(l=>`<a style="margin:8px" hreflang="${l}" href="${esc(localized(path,l))}">${l.toUpperCase()}</a>`).join('')}</nav></header>`;
+ const header=`<header><a href="${localized('/',lang)}"><img src="/logo-travella-dark.png" alt="Travella" width="144" height="44" style="object-fit:contain"></a><nav aria-label="Languages">${LANGUAGES.map(l=>`<a style="margin:8px" hreflang="${l}" href="${esc(localized(path,l))}">${l.toUpperCase()}</a>`).join('')}</nav><nav aria-label="Travella"><a href="${localized(REFUSED_TOURS_PATH,lang)}">${esc(refusedToursContent(lang).title)}</a></nav></header>`;
  let body='';
  if(item){
   const key=destinationKey(item),fees=supplementLines(item,lang);
@@ -50,12 +52,15 @@ export function renderBody(meta,lang,path,item=null,items=[]){
   if(item.providerId)body+=`<p>${esc(u.supplier)}: <a href="${localized('/profile/provider/'+item.providerId,lang)}">${esc(item.providerName||u.supplierProfile)}</a></p>`;
   if(key)body+=`<p><a href="${localized('/destinations/'+key,lang)}">${esc(destinationContent(key,lang).title)}</a></p>`;
   if(items.length)body+=offerLinks(items,lang,u.related);
+ }else if(path===REFUSED_TOURS_PATH){
+  const content=refusedToursContent(lang);
+  body=`<p>${esc(content.intro)}</p><h2>${esc(content.offers)}</h2>`+(items.length?'<ul>'+items.map(s=>`<li style="margin:24px 0"><h3><a href="${esc(localized(servicePath(s),lang))}">${esc(s.title)}</a></h3><dl>${serviceFacts(s,lang).map(([k,v])=>`<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl><p>${esc(priceText(s,lang))}</p>${s.saleEnds?`<p>${esc(u.validUntil)}: ${esc(expiryText(s.saleEnds,lang))}</p>`:''}</li>`).join('')+'</ul>':`<p>${esc(content.empty)}</p>`)+`<h2>${esc(content.faqTitle)}</h2><dl>`+content.faq.map(([q,a])=>`<dt><h3>${esc(q)}</h3></dt><dd>${esc(a)}</dd>`).join('')+'</dl>';
  }else if(destination){
   body=`<p>${esc(destination.intro)}</p>`+(items.length?offerLinks(items,lang,u.browse):`<p>${esc(u.noOffers)}</p>`)+`<h2>${esc(u.faq)}</h2><dl>`+destination.faq.map(([q,a])=>`<dt><h3>${esc(q)}</h3></dt><dd>${esc(a)}</dd>`).join('')+'</dl>';
  }else if(content){
   body=`<p>${esc(meta.description)}</p>`+(content.sections||[]).map(section=>`<section style="margin:28px 0">${section.title?`<h2>${esc(section.title)}</h2>`:''}${section.intro?`<p>${esc(section.intro)}</p>`:''}${section.items.map(row=>`<div style="margin:16px 0">${row.title?`<h3>${esc(row.title)}</h3>`:''}<p>${esc(row.text)}</p></div>`).join('')}</section>`).join('');
  }else body=`<p>${esc(meta.description)}</p>`+offerLinks(items.slice(0,30),lang,c.services);
- return `<div style="max-width:1100px;margin:0 auto;padding:24px;font-family:Manrope,sans-serif;line-height:1.6">${header}<main><h1>${esc(item?item.title:meta.title.replace(/ \| Travella$/,''))}</h1>${body}</main><footer><p>${esc(c.footer)}</p><a href="${localized('/hotels',lang)}">${esc(c.hotels)}</a><nav>${Object.keys(destinationPages).map(key=>`<a style="margin:8px" href="${localized('/destinations/'+key,lang)}">${esc(destinationContent(key,lang).name)}</a>`).join('')}</nav></footer></div>`;
+ return `<div style="max-width:1100px;margin:0 auto;padding:24px;font-family:Manrope,sans-serif;line-height:1.6">${header}<main><h1>${esc(item?item.title:path===REFUSED_TOURS_PATH?refusedToursContent(lang).title:meta.title.replace(/ \| Travella$/,''))}</h1>${body}</main><footer><p>${esc(c.footer)}</p><a href="${localized('/hotels',lang)}">${esc(c.hotels)}</a><nav>${Object.keys(destinationPages).map(key=>`<a style="margin:8px" href="${localized('/destinations/'+key,lang)}">${esc(destinationContent(key,lang).name)}</a>`).join('')}</nav></footer></div>`;
 }
 
 export function providerMetadata(provider,lang='ru'){

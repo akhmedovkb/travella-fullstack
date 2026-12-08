@@ -97,6 +97,7 @@
   "/landing",
   "/login",
   "/marketplace",
+  "/otkaznye-tury-iz-tashkenta",
   "/page/:slug",
   "/payme/guide",
   "/profile/client/:id",

@@ -1,3 +1,4 @@
+import {REFUSED_TOURS_PATH,loadRefusedTours} from '../shared/refusedTours.js';
 import {relatedOffers,destinationKey} from '../shared/offerPresentation.js';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -64,6 +65,7 @@ export default async function handler(req,res){
   if(page.startsWith('/destinations/')&&!staticPages.includes(page))return sendHtml(res,{status:404,lang,indexable:false,error:'notFound'});
   if(staticPages.includes(page)){
    if(!parsed.prefix)return redirect(res,localized(page,lang)+suffix);
+   if(page===REFUSED_TOURS_PATH){const items=await loadRefusedTours(after=>data('services?limit=500&after='+after));return sendHtml(res,{lang,page,items,indexable:![...params.keys()].some(k=>!/^utm_|^(gclid|fbclid)$/.test(k))});}
    const list=(['/','/hotels'].includes(page)||page.startsWith('/destinations/'))?await data('services?limit=500'):null;
    const items=(list?.items||[]).filter(s=>page!=='/hotels'||s.category==='refused_hotel').filter(s=>!page.startsWith('/destinations/')||destinationKey(s)===page.split('/').at(-1));
    return sendHtml(res,{lang,page,items,indexable:![...params.keys()].some(k=>!/^utm_|^(gclid|fbclid)$/.test(k))});

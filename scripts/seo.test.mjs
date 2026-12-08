@@ -1,6 +1,35 @@
 import test from 'node:test';import assert from 'node:assert/strict';import handler from '../api/seo.js';import {metadata,headTags,servicePath,json,LANGUAGES} from '../shared/seo.js';
+import {REFUSED_TOURS_PATH,selectRefusedTours,loadRefusedTours} from '../shared/refusedTours.js';
 const item={id:1237,title:'Tour <script>',category:'refused_tour',origin:'Tashkent',destination:'Phu Quoc',start:'2099-12-29',end:'2100-01-05',price:4180,currency:'USD',image:null,updated:'2026-11-25T00:00:00.000Z'};
 const realFetch=global.fetch;
+test('Tashkent resale selection excludes other origins, categories, past departures and expired sales',()=>{
+ const now=Date.parse('2026-12-08T20:00:00Z'); // Already December 9 in Tashkent.
+ const valid={...item,start:'2026-12-10',saleEnds:'2026-12-10T00:00:00Z'};
+ const offers=[valid,{...valid,id:2,origin:'Ташкент'},{...valid,id:3,origin:'Toshkent'},
+ {...valid,id:4,origin:'Самарканд'},{...valid,id:5,category:'refused_hotel'},
+ {...valid,id:6,saleEnds:'2026-12-08T20:00:00Z'},{...valid,id:7,start:'2026-12-08'},
+ {...valid,id:8,origin:'Москва — Ташкент'},{...valid,id:9,start:'2026-12-09'}];
+ assert.deepEqual(selectRefusedTours(offers,now).map(s=>s.id),[9,1237,3,2]);
+});
+test('resale catalogue follows cursors even when a page contains no current offers',async()=>{
+ const calls=[];
+ const items=await loadRefusedTours(async after=>{calls.push(after);return after===0?{items:[],nextCursor:500}:{items:[item],nextCursor:null};});
+ assert.deepEqual(calls,[0,500]);assert.deepEqual(items.map(s=>s.id),[1237]);
+ await assert.rejects(()=>loadRefusedTours(async()=>({items:[],nextCursor:0})),/CURSOR/);
+});
+test('resale landing has indexable HTML, exact H1, canonical, public cards, menu and sitemap links',async()=>{
+ const r=await request('/ru'+REFUSED_TOURS_PATH);
+ assert.equal(r.code,200);assert.equal(r.headers['X-Robots-Tag'],'index, follow');
+ assert.match(r.body,/<h1>Отказные туры из Ташкента<\/h1>/);
+ assert.match(r.body,/<title>Отказные туры из Ташкента — актуальные цены \| Travella<\/title>/);
+ assert.ok(r.body.includes('rel="canonical" href="https://travella.uz/ru'+REFUSED_TOURS_PATH+'"'));
+ const body=r.body.split('<div id="root">')[1];assert.ok(body.includes('/ru'+servicePath(item)));assert.match(body,/4\s*180/);
+ assert.ok((await request('/ru')).body.includes('href="/ru'+REFUSED_TOURS_PATH+'"'));
+ assert.ok((await request('/sitemaps/pages.xml')).body.includes('/ru'+REFUSED_TOURS_PATH));
+ assert.equal((await request('/ru'+REFUSED_TOURS_PATH,false)).code,503);
+ assert.equal((await request('/ru'+REFUSED_TOURS_PATH+'?sort=price')).headers['X-Robots-Tag'],'noindex, follow');
+ for(const lang of LANGUAGES)assert.equal((await request('/'+lang+REFUSED_TOURS_PATH)).code,200);
+});
 async function request(path,upstream=true){global.fetch=async url=>{if(!upstream)throw Error('upstream');if(/services\/1147|providers\/999/.test(url))return {status:404};return {status:200,ok:true,json:async()=>String(url).includes('providers/')?{item:{id:Number(String(url).split('/').at(-1)),name:'Supplier '+String(url).split('/').at(-1),location:'Tashkent',languages:['en'],services:[item]}}:String(url).includes('services/')?{item}:{items:[item],maxId:1237,nextCursor:null}};};const u=new URL(path,'https://travella.uz');const res={code:200,headers:{},status(c){this.code=c;return this;},setHeader(k,v){this.headers[k]=v;return this;},send(body){this.body=body;return this;},end(){return this;}};await handler({url:u.pathname+u.search,query:{path:u.pathname,...Object.fromEntries(u.searchParams)},headers:{host:'travella.uz'}},res);global.fetch=realFetch;return res;}
 test('three languages have canonical, reciprocal alternates and escaped metadata',()=>{for(const lang of LANGUAGES){const meta=metadata(servicePath(item),lang,item);const html=headTags(meta,lang,servicePath(item));assert.ok(html.includes('https://travella.uz/'+lang+'/services/1237'));for(const alternate of LANGUAGES)assert.ok(html.includes('hreflang="'+alternate+'"'));assert.ok(!html.includes('<script>'));}assert.ok(!json({title:'</script>'}).includes('</script>'));});
 test('service HTML contains content and public price before JavaScript',async()=>{const r=await request('/ru'+servicePath(item));assert.equal(r.code,200);assert.ok(r.body.includes('<h1>Tour &lt;script&gt;</h1>'));assert.ok(r.body.includes('4180'));assert.ok(r.body.includes('application/ld+json'));});
