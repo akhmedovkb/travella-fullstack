@@ -29,6 +29,6 @@ async function syncProgrammeServices(db,project,details,owner){
   else await db.query("INSERT INTO author_tour_requests(id,project_id,supplier_provider_id,component_key,title,brief,day_number,period,status,net_price,price_basis,terms,valid_until,external_supplier_name,request_context,selected,confirmed,cost_included,entered_by_owner) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'group',$11,$12,$13,$14::jsonb,$15,$15,TRUE,TRUE)",[randomUUID(),project.id,owner,item.key,item.title,item.brief,item.day_number,item.period,price!==null?'quoted':'requested',price,terms,valid,name,JSON.stringify(context),price!==null]);
  }
  // The structured day replaces its generated placeholders, retaining their quotations as history.
- if(plan.length){const currentKeys=require('./authorTourRequestPlan').buildRequestPlan(project,details).map(x=>x.key);await db.query("UPDATE author_tour_requests SET selected=FALSE,cost_included=FALSE WHERE project_id=$1 AND request_context->>'source'='tour_elements' AND NOT(component_key=ANY($2::text[]))",[project.id,currentKeys]);}
+ if(plan.length){const currentKeys=require('./authorTourRequestPlan').buildRequestPlan({...project,sourcing_context:details},details).map(x=>x.key);await db.query("UPDATE author_tour_requests SET selected=FALSE,cost_included=FALSE WHERE project_id=$1 AND request_context->>'source'='tour_elements' AND NOT(component_key=ANY($2::text[]))",[project.id,currentKeys]);}
 }
 module.exports={syncProgrammeServices};

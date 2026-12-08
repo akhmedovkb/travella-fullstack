@@ -22,5 +22,15 @@ test('daily programme services preview, save, reload and re-save preserve separa
   const card=(await db.query('SELECT details FROM services WHERE id=$1',[saved.data.service_id])).rows[0];assert.equal(card.details.programDays[0].services.length,4);
   details.programDays[0].services=details.programDays[0].services.filter(s=>s.id!==second);assert.equal((await save(loaded.revision)).status,200);loaded=(await call('/'+id)).data;assert.equal(loaded.calculation.supplier_net,28);assert.equal(loaded.requests.length,4,'Removed quote retained as history');
 
+  const legacy=(await call('/',seed)).data,legacyDetails={startDate:'2027-02-12',endDate:'2027-02-13'};
+  const legacyItem=(await call('/request-plan',{project:seed,card_details:legacyDetails})).data.find(x=>x.kind==='entry_fees');
+  const originalTerms='Existing supplier conditions: all original payment and cancellation clauses remain unchanged.';
+  const existingQuote=await call('/'+legacy.id+'/manual-quote',{element_key:legacyItem.key,card_details:legacyDetails,revision:legacy.revision,currency:'USD',supplier_name:'Original supplier',net_price:7,price_basis:'person',valid_until:'2027-01-31',terms:originalTerms,confirmed:true,include_in_calculation:true});assert.equal(existingQuote.status,201);
+  const legacyCurrent=(await call('/'+legacy.id)).data;
+  const newDetails={...legacyDetails,programDays:[{location:'Delhi',items:['Visit'],services:[{id:randomUUID(),category,label:'Additional admission',period:'day'}]}]};
+  const preserved=await call('/calculation',{save_draft:true,project_id:legacy.id,revision:legacyCurrent.revision,project:seed,card_details:newDetails});assert.equal(preserved.status,200,JSON.stringify(preserved.data));
+  const legacyReload=(await call('/'+legacy.id)).data,old=legacyReload.requests.find(x=>x.id===existingQuote.data.id);
+  assert.equal(old.terms,originalTerms);assert.equal(old.selected,true);assert.notEqual(old.cost_included,false);assert.equal(Number(old.net_price),7);assert.equal(legacyReload.calculation.supplier_net,98);assert.equal(legacyReload.calculation.missing.length,1);
+
  }finally{await new Promise(r=>server.close(r));await db.close();}
 });

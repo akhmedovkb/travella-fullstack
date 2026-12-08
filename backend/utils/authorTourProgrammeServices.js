@@ -28,6 +28,7 @@ function programmeItems(project,details={}){
 function mergeProgrammeItems(plan,project,details){
  const explicit=programmeItems(project,details);
  if(!explicit.length)return plan;
- return [...plan.filter(p=>!explicit.some(e=>e.day_number===p.day_number&&e.kind===p.kind&&p.context?.day_numbers?.length===1&&(p.context.selected_values||[]).some(value=>require('./authorTourSupplierMatching').serviceSupports({category:e.context.service_category},value,e.kind)))),...explicit];
+ const preserved=new Set(details.legacy_quote_keys||project.sourcing_context?.legacy_quote_keys||[]);
+ return [...plan.filter(p=>preserved.has(p.key)||!explicit.some(e=>e.day_number===p.day_number&&e.kind===p.kind&&p.context?.day_numbers?.length===1&&(p.context.selected_values||[]).some(value=>require('./authorTourSupplierMatching').serviceSupports({category:e.context.service_category},value,e.kind)))),...explicit];
 }
 module.exports={programmeItems,mergeProgrammeItems,serviceDefinition};
