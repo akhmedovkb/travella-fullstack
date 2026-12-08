@@ -1,3 +1,5 @@
+import {brotliCompressSync, gzipSync, constants} from 'node:zlib';
+
 const HOP_BY_HOP_HEADERS = new Set([
   "connection",
   "content-encoding",
@@ -62,5 +64,23 @@ export default async function handler(req, res) {
   });
 
   const body = Buffer.from(await upstream.arrayBuffer());
+  // fetch decodes the upstream response. Recompress large JSON before returning
+  // it through the function; embedded photos otherwise expand back to megabytes.
+  if (/^providers\/services\/\d+$/.test(path) && body.length > 65536 && /application\/json/i.test(upstream.headers.get('content-type') || '')) {
+    const accepted = String(req.headers['accept-encoding'] || '');
+    const vary = res.getHeader('Vary');
+    res.setHeader('Vary', vary ? `${vary}, Accept-Encoding` : 'Accept-Encoding');
+    if (/\bbr\b/.test(accepted)) {
+      res.setHeader('Content-Encoding', 'br');
+      return res.send(brotliCompressSync(body, {params:{
+        [constants.BROTLI_PARAM_QUALITY]:4,
+        [constants.BROTLI_PARAM_LGWIN]:24,
+      }}));
+    }
+    if (/\bgzip\b/.test(accepted)) {
+      res.setHeader('Content-Encoding', 'gzip');
+      return res.send(gzipSync(body));
+    }
+  }
   res.send(body);
 }
