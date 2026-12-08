@@ -81,6 +81,7 @@
   "/destinations/:destination",
   "/donas-dosas/finance",
   "/donas-dosas/investor",
+  "/flights",
   "/hotels",
   "/hotels/:hotelId",
   "/hotels/:hotelId/inspections",

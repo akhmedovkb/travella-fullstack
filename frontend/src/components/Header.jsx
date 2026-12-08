@@ -1,4 +1,5 @@
 import {REFUSED_TOURS_PATH, refusedToursContent} from "../../../shared/refusedTours";
+import { FLIGHTS_PATH, flightsContent } from "../../../shared/flights";
 import AuthorTourNotifications from './AuthorTourNotifications';
 // frontend/src/components/Header.jsx
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -593,6 +594,8 @@ export default function Header() {
                         icon={<IconTicket />}
                       />
 
+                      <DropdownItem to={FLIGHTS_PATH} label={flightsContent((i18n.resolvedLanguage || "ru").split("-")[0]).title} icon={<IconTicket />} />
+
                       {role === "provider" && (
                         <DropdownItem
                           to="/tour-builder"
@@ -892,6 +895,7 @@ export default function Header() {
           <nav className="space-y-2 pb-3">
             <RowGroupDark title={t("nav.products")}>
               <NavItemMobileDark to="/" label={t("nav.marketplace")} icon={<IconChecklist />} end />
+              <NavItemMobileDark to={FLIGHTS_PATH} label={flightsContent((i18n.resolvedLanguage || "ru").split("-")[0]).title} icon={<IconTicket />} />
               <NavItemMobileDark to={REFUSED_TOURS_PATH} label={refusedToursContent((i18n.resolvedLanguage || "ru").split("-")[0]).title} icon={<IconTicket />} />
               {role === "provider" && <NavItemMobileDark to="/tour-builder" label={t("nav.tour_builder")} icon={<IconDoc />} />}
               <NavItemMobileDark to="/hotels" label={t("nav.hotel_catalog")} icon={<IconHotel />} />

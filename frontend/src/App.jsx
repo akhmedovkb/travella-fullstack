@@ -89,6 +89,7 @@ const Dashboard = lazy(() => import("./pages/Dashboard"));
 const RefusedTours = lazy(() => import("./pages/RefusedTours"));
 const DestinationOffers = lazy(() => import("./pages/DestinationOffers"));
 const Marketplace = lazy(() => import("./pages/Marketplace"));
+const Flights = lazy(() => import("./pages/Flights"));
 const Community = lazy(() => import("./pages/Community"));
 const ProviderFavorites = lazy(() => import("./pages/ProviderFavorites"));
 const ProviderProfile = lazy(() => import("./pages/ProviderProfile"));
@@ -257,6 +258,7 @@ export default function App() {
 <Route path="manage" element={<TikkaStaffShell/>}><Route index element={<TikkaStaffOrders/>}/><Route path="menu" element={<TikkaStaffMenu/>}/><Route path="point" element={<TikkaStaffPoint/>}/><Route path="team" element={<TikkaStaffTeam/>}/><Route path="business" element={<TikkaBusiness/>}><Route index element={<TikkaStaffBusiness/>}/><Route path="business-concept" element={<DonasKnowledge key="business-concept" kind="business-concept"/>}/><Route path="product-bible" element={<DonasKnowledge key="product-bible" kind="product-bible"/>}/><Route path="product-lab" element={<DonasProductLab/>}/><Route path="inventory" element={<DonasDosasInventory/>}/><Route path="menu" element={<DonasDosasMenuLayout/>}><Route index element={<Navigate to="ingredients" replace/>}/><Route path="ingredients" element={<DonasIngredients/>}/><Route path="items" element={<DonasMenuItems/>}/><Route path="builder" element={<DonasMenuBuilder/>}/></Route><Route path="finance" element={<DonasDosasFinanceLayout/>}><Route index element={<DonasDosasFinanceOverview/>}/><Route path="months" element={<DonasDosasFinanceMonths/>}/><Route path="sales" element={<DonasDosasFinanceSales/>}/><Route path="sales-margin" element={<DonasDosasMonthlySalesMargin/>}/><Route path="opex" element={<DonasOpex/>}/><Route path="capex" element={<DonasCapex/>}/><Route path="cogs" element={<DonasDosasCogsTab/>}/><Route path="profit" element={<DonasDosasProfitTab/>}/><Route path="investor" element={<DonasInvestor/>}/></Route><Route path="*" element={<TikkaNotFound/>}/></Route><Route path="*" element={<TikkaNotFound/>}/></Route><Route path="*" element={<TikkaNotFound/>}/></Route>
             {/* --- Главная: сразу MARKETPLACE --- */}
             <Route path="/" element={<Marketplace />} />
+            <Route path="/flights" element={<Flights />} />
             <Route path="/community" element={<Community />} />
 
 
