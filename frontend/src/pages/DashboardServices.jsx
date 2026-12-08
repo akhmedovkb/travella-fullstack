@@ -1678,6 +1678,7 @@ export default function DashboardServices({ viewMode = "create" }) {
   const [supportPayError, setSupportPayError] = useState("");
   const editBaselineRef = useRef(null);
   const authorWorkflowRef=useRef(null);
+  const [authorProgrammeProject,setAuthorProgrammeProject]=useState(null);
   const historySavingRef=useRef(false);historySavingRef.current=saving;
   const [draftSavedAt,setDraftSavedAt]=useState(null);
   const [privateDraft,setPrivateDraft]=useState(null),[recoveredPrivate,setRecoveredPrivate]=useState(null);
@@ -2924,7 +2925,7 @@ export default function DashboardServices({ viewMode = "create" }) {
 
                 <div className="min-w-0">
                 <div className="space-y-5">
-                  {category === "author_tour" && <AuthorTourInlineWorkflow ref={authorWorkflowRef} onDraftChange={setPrivateDraft} localDraft={recoveredPrivate} key={selectedService?.id || 'new-author-tour'} step={step} service={selectedService} seed={{title,country:details.directionCountry||'',currency:details.currency||profile?.currency||'USD',pax:Number(details.maxPax||details.pax||14),days:normalizeAuthorProgramDays(details.programDays?.length?details.programDays:parseAuthorProgramDays(authorProgramText(details))).map(d=>({city:d.location||details.directionFrom||'',daytime:d.items.filter(Boolean).join('\n')||(d.services||[]).map(s=>s.label).join('\n'),evening:''})),images,included:normalizeAuthorTourDetailsForSave(details).includedText||'',excluded:normalizeAuthorTourDetailsForSave(details).notIncludedText||''}} cardDetails={{...normalizeAuthorTourDetailsForSave(details),authorRootDescription:description}} onCurrencyChange={currency=>patchDetails({currency})} onPaxChange={pax=>patchDetails({pax})} onProjectCreated={id=>patchDetails({authorProjectId:id})} onCardSaved={async id=>{const res=await api.get('/api/providers/services/'+id);const saved=res.data;if(!saved)throw new Error('Saved tour card could not be loaded');setServices(previous=>[saved,...previous.filter(s=>Number(s.id)!==Number(id))]);loadServiceToEdit(saved,{stayOnPage:true});setStep(4);navigate('/dashboard/services/marketplace?service='+id,{replace:true});}}/>}
+                  {category === "author_tour" && <AuthorTourInlineWorkflow onProjectChange={setAuthorProgrammeProject} ref={authorWorkflowRef} onDraftChange={setPrivateDraft} localDraft={recoveredPrivate} key={selectedService?.id || 'new-author-tour'} step={step} service={selectedService} seed={{title,country:details.directionCountry||'',currency:details.currency||profile?.currency||'USD',pax:Number(details.maxPax||details.pax||14),days:normalizeAuthorProgramDays(details.programDays?.length?details.programDays:parseAuthorProgramDays(authorProgramText(details))).map(d=>({city:d.location||details.directionFrom||'',daytime:d.items.filter(Boolean).join('\n')||(d.services||[]).map(s=>s.label).join('\n'),evening:''})),images,included:normalizeAuthorTourDetailsForSave(details).includedText||'',excluded:normalizeAuthorTourDetailsForSave(details).notIncludedText||''}} cardDetails={{...normalizeAuthorTourDetailsForSave(details),authorRootDescription:description}} onCurrencyChange={currency=>patchDetails({currency})} onPaxChange={pax=>patchDetails({pax})} onProjectCreated={id=>patchDetails({authorProjectId:id})} onCardSaved={async id=>{const res=await api.get('/api/providers/services/'+id);const saved=res.data;if(!saved)throw new Error('Saved tour card could not be loaded');setServices(previous=>[saved,...previous.filter(s=>Number(s.id)!==Number(id))]);loadServiceToEdit(saved,{stayOnPage:true});setStep(4);navigate('/dashboard/services/marketplace?service='+id,{replace:true});}}/>}
                   {!isExtended ? (
                     <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
                       <div className="flex items-center gap-3 border-b border-slate-100 px-5 py-4">
@@ -3254,7 +3255,7 @@ export default function DashboardServices({ viewMode = "create" }) {
                                     {t("service_form.author_program", { defaultValue: "Программа тура" })}
                                   </div>
                                   <AuthorProgramDaysEditor
-                                    serviceContext={{title,pax:Number(details.maxPax||details.pax||14),currency:details.currency||profile?.currency||'USD',country:details.directionCountry||'',details}}
+                                    serviceContext={{projectId:details.authorProjectId,project:authorProgrammeProject&&Number(authorProgrammeProject.marketplace_service_id)===Number(selectedService?.id)?authorProgrammeProject:null,title,pax:Number(details.maxPax||details.pax||14),currency:details.currency||profile?.currency||'USD',country:details.directionCountry||'',details}}
                                     value={details.programDays?.length ? details.programDays : parseAuthorProgramDays(authorProgramText(details))}
                                     activeIndex={authorProgramDayIndex}
                                     setActiveIndex={setAuthorProgramDayIndex}
