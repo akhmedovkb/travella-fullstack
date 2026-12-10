@@ -33,3 +33,9 @@ export function calculationRows(project = {}) {
   };
   return { chosen, missing, covered, dayFor, itemFor };
 }
+
+export function cityIdentity(value) {
+ const raw=String(value||'').trim().toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[ʻʼ‘’']/g,'').replace(/\s+/g,'-');
+ const aliases={'new-delhi':'delhi','дели':'delhi','нью-дели':'delhi',deli:'delhi',toshkent:'tashkent','ташкент':'tashkent',samarqand:'samarkand','самарканд':'samarkand',buxoro:'bukhara','бухара':'bukhara','агра':'agra'};
+ return aliases[raw]||raw;
+}

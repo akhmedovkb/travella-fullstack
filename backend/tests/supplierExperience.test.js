@@ -1,6 +1,6 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const source=fs.readFileSync(require('node:path').join(__dirname,'../../frontend/src/utils/supplierExperience.js'),'utf8').replace(/export function /g,'function ');
-const context={module:{exports:{}}};vm.runInNewContext(source+'\nmodule.exports={profileProgress,tariffStatus,calculationRows};',context);
+const context={module:{exports:{}}};vm.runInNewContext(source+'\nmodule.exports={profileProgress,tariffStatus,calculationRows,cityIdentity};',context);
 const {profileProgress,tariffStatus,calculationRows}=context.module.exports;
 test('required UI progress matches the backend gate across supplier roles',()=>{
   const ready={name:'Supplier',email:'supplier@example.com',phone:'+998901234567',address:'Tashkent',location:['Tashkent'],languages:['ru']};
@@ -30,3 +30,5 @@ test('day/category displays count a selected bundle once and omit alternatives a
   assert.equal(model.chosen.reduce((sum,row)=>sum+row.net_price*(row.price_basis==='person'?14:1),0),1140);
   assert.equal(project.requests.length,5);assert.equal(project.component_items[0].coverage_keys.length,3);
 });
+
+test('localised city aliases share the existing canonical service location',()=>{const {cityIdentity}=context.module.exports;for(const name of ['New Delhi','Дели','Delhi','Нью-Дели'])assert.equal(cityIdentity(name),'delhi');for(const name of ['Tashkent','Ташкент','Toshkent'])assert.equal(cityIdentity(name),'tashkent');});
