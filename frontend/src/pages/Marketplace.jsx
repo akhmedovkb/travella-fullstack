@@ -1466,15 +1466,15 @@ useEffect(()=>{if(['q','category','start_date','end_date','guests','companion_on
 
           <label className="relative">
             <span className="mp-field-label">{t("marketplace.date_from", { defaultValue: "Дата начала" })}</span>
-            <input type="date" value={startDate} min={new Date().toISOString().slice(0, 10)} onChange={(e) => { setStartDate(e.target.value); if (endDate && e.target.value > endDate) setEndDate(e.target.value); }} className="h-12 w-full rounded-lg border border-slate-300 px-3 text-sm font-semibold text-slate-700 outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-100" title={t("marketplace.date_from", { defaultValue: "Дата начала" })} />
+            <input type="date" onInput={e=>{setStartDate(e.currentTarget.value);if(endDate&&e.currentTarget.value>endDate)setEndDate(e.currentTarget.value);}} value={startDate} min={new Date().toISOString().slice(0, 10)} onChange={(e) => { setStartDate(e.target.value); if (endDate && e.target.value > endDate) setEndDate(e.target.value); }} className="h-12 w-full rounded-lg border border-slate-300 px-3 text-sm font-semibold text-slate-700 outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-100" title={t("marketplace.date_from", { defaultValue: "Дата начала" })} />
           </label>
           <label className="relative">
             <span className="mp-field-label">{t("marketplace.date_to", { defaultValue: "Дата окончания" })}</span>
-            <input type="date" value={endDate} min={startDate || new Date().toISOString().slice(0, 10)} onChange={(e) => setEndDate(e.target.value)} className="h-12 w-full rounded-lg border border-slate-300 px-3 text-sm font-semibold text-slate-700 outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-100" title={t("marketplace.date_to", { defaultValue: "Дата окончания" })} />
+            <input type="date" onInput={e=>setEndDate(e.currentTarget.value)} value={endDate} min={startDate || new Date().toISOString().slice(0, 10)} onChange={(e) => setEndDate(e.target.value)} className="h-12 w-full rounded-lg border border-slate-300 px-3 text-sm font-semibold text-slate-700 outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-100" title={t("marketplace.date_to", { defaultValue: "Дата окончания" })} />
           </label>
           <label className="relative">
             <span className="mp-field-label">{t("marketplace.guests", { defaultValue: "Гости" })}</span>
-            <select value={guests} onChange={(e) => setGuests(Number(e.target.value))} className="h-12 w-full rounded-lg border border-slate-300 px-3 text-sm font-semibold text-slate-700 outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-100" title={t("marketplace.guests", { defaultValue: "Гости" })}>
+            <select aria-label={t("marketplace.guests",{defaultValue:"Гости"})} value={guests} onChange={(e) => setGuests(Number(e.target.value))} className="h-12 w-full rounded-lg border border-slate-300 px-3 text-sm font-semibold text-slate-700 outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-100" title={t("marketplace.guests", { defaultValue: "Гости" })}>
               {Array.from({length:100},(_,i)=>i+1).map((count) => <option key={count} value={count}>{t("marketplace.guests_count", { count, defaultValue: `${count} гостей` })}</option>)}
             </select>
           </label>
