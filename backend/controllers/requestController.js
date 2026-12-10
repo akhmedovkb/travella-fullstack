@@ -178,6 +178,7 @@ exports.getProviderOutgoingRequests = async (req, res) => {
         r.created_at,
         COALESCE(r.status, 'new') AS status,
         r.note,
+        to_jsonb(td) AS telegram_delivery,
         json_build_object('id', s.id, 'title', COALESCE(s.title, '—')) AS service,
         json_build_object(
           'id', s.provider_id,
@@ -187,6 +188,7 @@ exports.getProviderOutgoingRequests = async (req, res) => {
           'type', p.type
         ) AS provider
       FROM requests r
+      LEFT JOIN request_telegram_deliveries td ON td.request_id=r.id
       JOIN services  s ON s.id = r.service_id
       LEFT JOIN providers p ON p.id = s.provider_id
       WHERE r.client_id = $1
@@ -195,7 +197,7 @@ exports.getProviderOutgoingRequests = async (req, res) => {
       [clientId]
     );
 
-    res.json({ items: q.rows });
+    res.json({ items: q.rows.map(row=>({...row,telegram_delivery:require("../utils/requestTelegramDelivery").publicDelivery(row.telegram_delivery)})) });
   } catch (err) {
     console.error("provider outbox error:", err);
     res.status(500).json({ error: "outbox_load_failed" });
@@ -351,6 +353,7 @@ exports.createQuickRequest = async (req, res) => {
       [service_id, clientId, note || composedNote]
     );
     const newId = ins.rows?.[0]?.id;
+    let telegramDelivery={status:"unconfirmed"};
     if (newId) {
       await logProviderFunnelEvent({
         source: source || "web_quick_request",
@@ -392,12 +395,11 @@ exports.createQuickRequest = async (req, res) => {
         },
       });
 
-      tg.notifyReqNew({ request_id: newId }).catch(e => {
-        console.error("tg.notifyReqNew failed:", e?.response?.data || e?.message || e);
-      });
+      try { telegramDelivery=await tg.notifyReqNew({request_id:newId,provider_id:svc.provider_id}); }
+      catch { telegramDelivery={status:"unconfirmed",error_code:"delivery_record_failed"}; }
     }
 
-    return res.status(201).json(ins.rows[0]);
+    return res.status(201).json({...ins.rows[0],telegram_delivery:telegramDelivery});
   } catch (err) {
     console.error("quick request (TB) error:", err);
     return res.status(500).json({ error: "request_create_failed" });
@@ -422,6 +424,7 @@ exports.getProviderRequests = async (req, res) => {
         r.created_at,
         COALESCE(r.status, 'new') AS status,
         r.note,
+        to_jsonb(td) AS telegram_delivery,
         json_build_object('id', s.id, 'title', COALESCE(s.title, '—')) AS service,
                 json_build_object(
           'id', COALESCE(c.id, p.id),
@@ -432,6 +435,7 @@ exports.getProviderRequests = async (req, res) => {
           'provider_id', p2.id
         ) AS client
       FROM requests r
+      LEFT JOIN request_telegram_deliveries td ON td.request_id=r.id
       JOIN services s ON s.id = r.service_id
       LEFT JOIN clients   c ON c.id = r.client_id
       LEFT JOIN providers p ON p.id = r.client_id AND c.id IS NULL
@@ -443,7 +447,7 @@ exports.getProviderRequests = async (req, res) => {
       [providerIds]
     );
 
-    res.json({ items: q.rows });
+    res.json({ items: q.rows.map(row=>({...row,telegram_delivery:require("../utils/requestTelegramDelivery").publicDelivery(row.telegram_delivery)})) });
   } catch (err) {
     console.error("provider inbox error:", err);
     res.status(500).json({ error: "inbox_load_failed" });
@@ -763,4 +767,23 @@ exports.deleteByProvider = async (req, res) => {
     console.error("deleteRequest error:", e);
     res.status(500).json({ error: "delete_failed" });
   }
+};
+
+/** Read-only receipt and attempt history, visible only to the request parties. */
+exports.getTelegramDelivery = async (req,res,next) => {
+ try {
+  const id=Number(req.params.id),user=req.user||{};
+  if(!Number.isSafeInteger(id)||id<=0)return res.status(400).json({error:'invalid_request_id'});
+  const found=await db.query('SELECT r.id,r.client_id,s.provider_id,c.email,c.phone FROM requests r JOIN services s ON s.id=r.service_id LEFT JOIN clients c ON c.id=r.client_id WHERE r.id=$1',[id]);
+  const row=found.rows[0];if(!row)return res.status(404).json({error:'request_not_found'});
+  let allowed=user.is_admin===true || user.role==='client'&&Number(row.client_id)===Number(user.id) || user.role==='provider'&&Number(row.provider_id)===Number(user.id);
+  if(!allowed&&user.role==='provider'){
+   const sender=await db.query("SELECT id FROM providers WHERE id=$1 AND ((NULLIF($2::text,'') IS NOT NULL AND lower(email)=lower($2)) OR (NULLIF($3::text,'') IS NOT NULL AND phone=$3))",[user.id,row.email,row.phone]);allowed=sender.rowCount>0;
+  }
+  if(!allowed)return res.status(403).json({error:'forbidden'});
+  const receipt=(await db.query('SELECT * FROM request_telegram_deliveries WHERE request_id=$1',[id])).rows[0];
+  const view=require('../utils/requestTelegramDelivery').publicDelivery(receipt);
+  const attempts=receipt?(await db.query('SELECT id,bot_key,bot_id,stage,status,telegram_message_id,error_code,error_description,started_at,finished_at FROM request_telegram_delivery_attempts WHERE delivery_id=$1 ORDER BY id',[receipt.id])).rows:[];
+  res.set('Cache-Control','private, no-store').json({...view,request_id:id,attempts});
+ }catch(error){next(error);}
 };

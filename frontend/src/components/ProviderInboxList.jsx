@@ -1,3 +1,4 @@
+import RequestTelegramDelivery from './RequestTelegramDelivery';
 // frontend/src/components/ProviderInboxList.jsx
 
 import React, { useEffect, useState } from "react";
@@ -206,6 +207,7 @@ const ProviderInboxList = ({ showHeader = false }) => {
                 <span>•</span>
                 <span>{formatDate(r.created_at)}</span>
                 <StatusBadge status={r.status || "new"} />
+                <RequestTelegramDelivery requestId={r.id} delivery={r.telegram_delivery} />
               </div>
 
               {/* Заголовок услуги */}

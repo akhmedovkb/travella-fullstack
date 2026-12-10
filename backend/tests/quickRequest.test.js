@@ -1,4 +1,5 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
+const deliveryUtils=require('../utils/requestTelegramDelivery');
 const {resolveRequestClientId}=require('../utils/quickRequestIdentity');
 function loadModule(file,imports,env={}){
   const mod={exports:{}};
@@ -23,14 +24,15 @@ test('quick request HTTP → PostgreSQL → supplier inbox and Telegram payload,
       INSERT INTO providers(id,name,email,type,telegram_refused_chat_id) VALUES(7,'Test Agent','agent@example.invalid','agent',NULL),(42,'Test Supplier','supplier@example.invalid','agent','-100000000042'),(99,'Unrelated Supplier',NULL,'guide',NULL);
       INSERT INTO clients(id,name,email,password_hash) VALUES(7,'Test Guest','guest@example.invalid','no-login');
       INSERT INTO services(id,provider_id,title,category,status,moderation_status,details) VALUES(100,42,'Isolated quick request test','refused_tour','published','approved','{}'),(101,42,'Unavailable service','refused_tour','draft','approved','{}');`);
+    await client.query(deliveryUtils.schemaSql.replaceAll('CREATE TABLE IF NOT EXISTS','CREATE TEMP TABLE'));
     const db={query:(sql,args)=>client.query(sql,args)};
-    const telegram=loadModule('../utils/telegram.js',{'../db':db,'axios':{post:async(url,payload)=>{sent.push({url,payload});return {data:{ok:true,result:{message_id:sent.length}}};}},'../services/telegramOperationsService':{isNotificationEnabled:async()=>true}},{TELEGRAM_BOT_TOKEN:'test-only-token'});
-    const controller=loadModule('../controllers/requestController.js',{'../db':db,'../utils/quickRequestIdentity':{resolveRequestClientId},'../utils/telegram':{notifyReqNew:params=>{const promise=telegram.notifyReqNew(params);pending.push(promise);return promise;}},'../utils/providerFunnel':{logProviderFunnelEvent:async()=>{}},'../utils/providerLeadCrm':{upsertProviderLeadCrm:async()=>{},updateProviderLeadCrmStatus:async()=>{}}});
+    const telegram=loadModule('../utils/telegram.js',{'../db':db,'./requestTelegramDelivery':{...deliveryUtils,createRequestTelegramDelivery:opts=>deliveryUtils.createRequestTelegramDelivery({...opts,env:{TELEGRAM_CLIENT_BOT_TOKEN:'100001:test-only-token'}})},'axios':{post:async(url,payload)=>{if(url.endsWith('/getChat'))return {data:{ok:true,result:{id:Number(payload.chat_id)}}};sent.push({url,payload});return {data:{ok:true,result:{message_id:sent.length}}};}},'../services/telegramOperationsService':{isNotificationEnabled:async()=>true}},{TELEGRAM_CLIENT_BOT_TOKEN:'100001:test-only-token'});
+    const controller=loadModule('../controllers/requestController.js',{'../db':db,'../utils/requestTelegramDelivery':deliveryUtils,'../utils/quickRequestIdentity':{resolveRequestClientId},'../utils/telegram':{notifyReqNew:params=>{const promise=telegram.notifyReqNew(params);pending.push(promise);return promise;}},'../utils/providerFunnel':{logProviderFunnelEvent:async()=>{}},'../utils/providerLeadCrm':{upsertProviderLeadCrm:async()=>{},updateProviderLeadCrmStatus:async()=>{}}});
     const app=express();app.use(express.json());app.use((req,res,next)=>{const kind=req.get('x-test-user');req.user=kind==='guest'?{id:7,role:'client'}:kind==='supplier'?{id:42,role:'provider'}:{id:7,role:'provider'};next();});
-    app.post('/api/requests',controller.createQuickRequest);app.get('/api/requests/provider',controller.getProviderRequests);app.get('/api/requests/provider/outgoing',controller.getProviderOutgoingRequests);
+    app.get('/api/requests/:id/telegram-delivery',controller.getTelegramDelivery);app.post('/api/requests',controller.createQuickRequest);app.get('/api/requests/provider',controller.getProviderRequests);app.get('/api/requests/provider/outgoing',controller.getProviderOutgoingRequests);
     server=app.listen(0,'127.0.0.1');await new Promise(resolve=>server.once('listening',resolve));
     const call=async(method,route,who,body)=>{const r=await fetch(`http://127.0.0.1:${server.address().port}${route}`,{method,headers:{'content-type':'application/json','x-test-user':who},...(body?{body:JSON.stringify(body)}:{})});return {status:r.status,data:await r.json()};};
-    const b2b=await call('POST','/api/requests','agent',{service_id:100,note:'Проверка B2B',source:'marketplace'});assert.equal(b2b.status,201);assert.notEqual(b2b.data.client_id,7);
+    const b2b=await call('POST','/api/requests','agent',{service_id:100,note:'Проверка B2B',source:'marketplace'});assert.equal(b2b.status,201);assert.notEqual(b2b.data.client_id,7);assert.equal(b2b.data.telegram_delivery.status,'sent');
     const duplicate=await call('POST','/api/requests','agent',{service_id:100,note:'Проверка B2B',source:'marketplace'});assert.equal(duplicate.status,409);
     const b2c=await call('POST','/api/requests','guest',{service_id:100,note:'Проверка B2C',source:'marketplace'});assert.equal(b2c.status,201);assert.equal(b2c.data.client_id,7);
     assert.equal((await call('POST','/api/requests','supplier',{service_id:100,note:'self'})).data.error,'self_request_forbidden');
@@ -38,7 +40,8 @@ test('quick request HTTP → PostgreSQL → supplier inbox and Telegram payload,
     const inbox=await call('GET','/api/requests/provider','supplier');assert.equal(inbox.status,200);assert.equal(inbox.data.items.length,2);assert.equal(new Set(inbox.data.items.map(row=>row.id)).size,2);
     assert.equal(inbox.data.items.find(row=>row.id===b2b.data.id).client.name,'Test Agent');assert.equal(inbox.data.items.find(row=>row.id===b2c.data.id).client.name,'Test Guest');
     const outgoing=await call('GET','/api/requests/provider/outgoing','agent');assert.equal(outgoing.data.items.length,1);assert.equal(outgoing.data.items[0].id,b2b.data.id);
-    await Promise.all(pending);assert.equal(sent.length,2);assert.ok(sent.every(row=>row.payload.chat_id===-100000000042));assert.ok(sent.some(row=>row.payload.text.includes('Test Agent')));assert.ok(sent.some(row=>row.payload.text.includes('Test Guest')));
+    const receipt=await call('GET','/api/requests/'+b2b.data.id+'/telegram-delivery','supplier');assert.equal(receipt.status,200);assert.equal(receipt.data.status,'sent');assert.equal(receipt.data.attempts.length,1);assert.equal(receipt.data.attempts[0].bot_key,'refused');assert.ok(!JSON.stringify(receipt.data).includes('test-only-token'));assert.ok(!JSON.stringify(receipt.data).includes('chat_id'));assert.equal((await call('GET','/api/requests/'+b2b.data.id+'/telegram-delivery','agent')).status,200);assert.equal((await call('GET','/api/requests/'+b2b.data.id+'/telegram-delivery','guest')).status,403);
+    await Promise.all(pending);assert.equal(sent.length,2);assert.ok(sent.every(row=>String(row.payload.chat_id)==='-100000000042'));assert.ok(sent.some(row=>row.payload.text.includes('Test Agent')));assert.ok(sent.some(row=>row.payload.text.includes('Test Guest')));
     assert.ok(sent.every(row=>row.payload.text.includes('Isolated quick request test')));
   }finally{if(server)await new Promise(resolve=>server.close(resolve));await client.end();}
 });

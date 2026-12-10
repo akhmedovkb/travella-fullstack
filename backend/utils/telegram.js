@@ -3,6 +3,8 @@
 /* eslint-disable no-useless-escape */
 const pool = require("../db");
 const axios = require("axios");
+const {createRequestTelegramDelivery,publicDelivery}=require("./requestTelegramDelivery");
+const requestDelivery=createRequestTelegramDelivery({db:pool,http:axios});
 const { isNotificationEnabled } = require("../services/telegramOperationsService");
 
 // старый (основной) бот — ВСЕ callback/edit/getChat по нему ДЛЯ СТАРЫХ СЦЕНАРИЕВ
@@ -590,6 +592,7 @@ async function getRequestActors(requestId) {
       COALESCE(p2.telegram_web_chat_id, p2.telegram_chat_id) AS agent_chat,
 
       p.id AS provider_id,
+      p.telegram_web_chat_id, p.telegram_chat_id, p.telegram_refused_chat_id,
       COALESCE(p.telegram_web_chat_id, p.telegram_chat_id, p.telegram_refused_chat_id) AS provider_chat
     FROM requests r
     LEFT JOIN services  s ON s.id = r.service_id
@@ -1081,10 +1084,11 @@ async function notifyBookingRefunded({ booking }) {
 }
 
 /* ================== REQUESTS ================== */
-async function notifyReqNew({ request_id }) {
+async function notifyReqNew({ request_id, provider_id }) {
   try {
+    if(provider_id)await requestDelivery.ensure(request_id,provider_id);
     const a = await getRequestActors(request_id);
-    if (!a?.toProviderChat) return;
+    if(!a)return {status:"unconfirmed",error_code:"request_not_found"};
 
     const lines = [];
     lines.push(`<b>🆕 Новая заявка №${a.row.id}</b>`);
@@ -1101,9 +1105,11 @@ async function notifyReqNew({ request_id }) {
     lines.push("");
     lines.push(`🔗 Открыть: ${urlProvider("requests")}`);
 
-    await tgSend(a.toProviderChat, lines.join("\n"));
+    const receipt=await requestDelivery.send({requestId:request_id,providerId:a.row.to_provider_id,bindings:a.row,category:a.row.service_category,text:lines.join("\n")});
+    return publicDelivery(receipt);
   } catch (e) {
-    console.error("[tg] notifyReqNew failed:", e?.response?.data || e?.message || e);
+    console.error("[tg] request delivery journal failed", {request_id,code:e?.code||"internal_error"});
+    return {status:"unconfirmed",error_code:"delivery_record_failed"};
   }
 }
 

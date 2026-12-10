@@ -22,6 +22,8 @@ const {
 
 const has = (fn) => typeof fn === "function";
 
+router.get("/:id/telegram-delivery",authenticateToken,ctrl.getTelegramDelivery);
+
 /* ---------- Создать быстрый запрос ---------- */
 if (!has(createQuickRequest)) {
   throw new Error("requestController.createQuickRequest is not exported");

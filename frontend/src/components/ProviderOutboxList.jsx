@@ -1,3 +1,4 @@
+import RequestTelegramDelivery from './RequestTelegramDelivery';
 // src/components/ProviderOutboxList.jsx
 
 import React, { useEffect, useState } from "react";
@@ -157,6 +158,7 @@ export default function ProviderOutboxList({ showHeader = false }) {
           return (
             <div key={r.id} className="bg-white border rounded-xl p-4 overflow-hidden">
               <div className="font-semibold leading-tight break-words line-clamp-2">{serviceTitle}</div>
+              <RequestTelegramDelivery requestId={r.id} delivery={r.telegram_delivery} />
 
               {/* Кому */}
               <div className="mt-2 text-sm text-gray-700 min-w-0">
