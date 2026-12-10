@@ -38,10 +38,10 @@ export default function MarketplaceBookingModal({ open, service, busy, onClose, 
 
   useEffect(() => {
     if (!open) return;
-    setStart("");
-    setEnd("");
-    setDateMode("single");
-    setAdults(1);
+    setStart(service?.searchStart||"");
+    setEnd(service?.searchEnd||"");
+    setDateMode(service?.searchEnd&&service.searchEnd!==service.searchStart?"range":"single");
+    setAdults(service?.searchGuests||1);
     setChildren(0);
     setMessage("");
   }, [open, service?.serviceId]);

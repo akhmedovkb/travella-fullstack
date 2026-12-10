@@ -1,3 +1,4 @@
+const {validateSearchInput,searchConstraints}=require('../utils/marketplaceSearchFilters');
 // backend/controllers/marketplaceController.js
 const db = require("../db");
 const pg = db?.query ? db : db?.pool;
@@ -397,6 +398,7 @@ module.exports.search = async (req, res, next) => {
     tr.attach(res); // заголовки для Network
 
     const src = { ...(req.query || {}), ...(req.body || {}) };
+    const invalid=validateSearchInput(src);if(invalid)return res.status(400).json({error:invalid});
     tr.log("incoming src", { q: src.q, category: src.category, sort: src.sort, only_active: src.only_active, limit: src.limit, offset: src.offset });
 
     const q           = typeof src.q === "string" ? src.q.trim() : "";
@@ -502,7 +504,9 @@ module.exports.search = async (req, res, next) => {
       tr.log("fallback text filter enabled", { patterns: textPatterns.length });
     }
 
-    let orderBy = "s.created_at DESC";
+    where.push(...searchConstraints(src,params));p=params.length+1;
+    let orderBy = "s.created_at DESC, s.id DESC";
+    if (sort === "oldest") orderBy="s.created_at ASC, s.id ASC";
     if (sort === "price_asc")  orderBy = `${PRICE_SQL} ASC NULLS LAST`;
     if (sort === "price_desc") orderBy = `${PRICE_SQL} DESC NULLS LAST`;
 
@@ -548,7 +552,7 @@ module.exports.search = async (req, res, next) => {
   
   tr.done();
   
-  return res.json({ items: safeRows, limit, offset });
+  return res.json({ items: safeRows, limit, offset, has_more:rows.length===limit, next_offset:offset+limit });
   } catch (err) {
     console.error("[MP:search ERR]", err?.message || err);
     next(err);

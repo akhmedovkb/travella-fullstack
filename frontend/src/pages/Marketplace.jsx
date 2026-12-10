@@ -1,3 +1,6 @@
+import {useSearchParams} from 'react-router-dom';
+import {Search,SlidersHorizontal,RotateCcw,ArrowRight} from 'lucide-react';
+import '../styles/marketplaceProduct.css';
 //frontend/src/pages/Marketplace.jsx
 
 import { useEffect, useMemo, useState, useRef } from "react";
@@ -579,7 +582,7 @@ export default function Marketplace() {
       tInfo(t("auth.login_required", { defaultValue: "Войдите, чтобы забронировать услугу" }));
       return;
     }
-    setBookingService({ serviceId, providerId, title: serviceTitle, ...meta });
+    setBookingService({ serviceId, providerId, title: serviceTitle, ...meta,searchStart:appliedFilters?.start_date||startDate,searchEnd:appliedFilters?.end_date||endDate,searchGuests:Number(appliedFilters?.guests||guests)||1 });
   };
 
   const submitBooking = async ({ dates, start, end, adults, children, message, isHotel, departure, tourInput }) => {
@@ -658,19 +661,26 @@ export default function Marketplace() {
   }, []);
   const now = nowMin * 60000;
 
-  const [q, setQ] = useState("");
+  const [urlParams,setUrlParams]=useSearchParams();
+  const initialSearch=useRef(new URLSearchParams(window.location.search));
+  const [q,setQ]=useState(()=>initialSearch.current.get('q')||'');
+  const [sort,setSort]=useState(()=>initialSearch.current.get('sort')||'newest');
+  const searchVersion=useRef(0),suggestVersion=useRef(0);
+  const [hasMore,setHasMore]=useState(false),[nextOffset,setNextOffset]=useState(0);
+  const [appliedFilters,setAppliedFilters]=useState(null),[validation,setValidation]=useState('');
+  const [activeSuggestion,setActiveSuggestion]=useState(-1);
   const [category, setCategory] = useState(() => new URLSearchParams(window.location.search).get("category") || "");
-  const [startDate, setStartDate] = useState("");
-  const [endDate, setEndDate] = useState("");
-  const [guests, setGuests] = useState(1);
-  const [companionOnly, setCompanionOnly] = useState(false);
+  const [startDate, setStartDate] = useState(()=>initialSearch.current.get('start_date')||'');
+  const [endDate, setEndDate] = useState(()=>initialSearch.current.get('end_date')||'');
+  const [guests, setGuests] = useState(()=>Math.min(100,Math.max(1,Number(initialSearch.current.get('guests'))||1)));
+  const [companionOnly, setCompanionOnly] = useState(()=>initialSearch.current.get('companion_only')==='true');
     // подсказки поиска
   const [suggestions, setSuggestions] = useState([]);
   const [showSuggest, setShowSuggest] = useState(false);
   const suggestTimer = useRef(null);
 
       // ===== Режимы и состояние лент секций (Top/New/Upcoming) =====
-  const [searchMode, setSearchMode] = useState(false);
+  const [searchMode, setSearchMode] = useState(()=>['q','category','start_date','end_date','guests','companion_only'].some(k=>initialSearch.current.has(k)));
   const [sec, setSec] = useState({
     top:      { items: [], loading: false, error: null, page: 1, total: 0 },
     new:      { items: [], loading: false, error: null, page: 1, total: 0 },
@@ -682,13 +692,14 @@ export default function Marketplace() {
   const filters = useMemo(
     () => ({
       q: q?.trim() || undefined,
+      sort,
       category: category || undefined,
       start_date: startDate || undefined,
       end_date: endDate || startDate || undefined,
       guests: Number(guests) > 0 ? Number(guests) : undefined,
       companion_only: companionOnly || undefined,
     }),
-    [q, category, startDate, endDate, guests, companionOnly]
+    [q, category, startDate, endDate, guests, companionOnly,sort]
   );
 
   const openedParams = useMemo(() => new URLSearchParams(window.location.search), []);
@@ -1000,68 +1011,23 @@ function scoreItem(query, it) {
 
   /* ===================== search ===================== */
 const search = async (opts = {}) => {
-  setLoading(true);
-  setError(null);
-
-  try {
-        // авто-категория, если юзер не выбрал явно
-    const autoCat = !category && filters?.q ? detectCategoryFromQuery(filters.q) : null;
-    const rawPayload = opts?.all ? {} : { ...filters, ...(autoCat ? { category: autoCat } : {}) };
-    const payload = Object.fromEntries(
-      Object.entries(rawPayload).filter(([, v]) =>
-        v != null && (typeof v === "number" ? true : String(v).trim() !== "")
-      )
-    );
-
-    // 1) основной вызов
-    let res;
-    try {
-      res = await apiPost("/api/marketplace/search", payload);
-    } catch (e) {
-      if (opts?.fallback !== false) {
-        const qs = new URLSearchParams(
-          Object.entries(payload).filter(([, v]) => v != null && String(v).trim() !== "")
-        ).toString();
-        res = await apiGet(`/api/marketplace/search?${qs}`);
-      } else {
-        throw e;
-      }
-    }
-
-    let list = normalizeList(res);
-    console.log('[MP] server items:', list?.length, list?.slice?.(0,3));
-
-       // 🎯 Marketplace: только опубликованные и актуальные
-    list = list.filter((it) => {
-      const svc = it?.service || it || {};
-      const st = String(svc.status || "").toLowerCase();
-      const published = !st || ["published", "active", "approved"].includes(st);
-      return published && isMarketplaceVisible(it, now);
-    });
-
-    // Сортировка по релевантности при наличии текстового запроса
-    if (filters?.q) {
-      const qLocal = filters.q;
-      list.sort((a, b) => scoreItem(qLocal, b) - scoreItem(qLocal, a));
-    }
-    setItems(list);
-
-  } catch {
-    setItems([]);
-    setError(t("common.loading_error") || "Не удалось загрузить данные");
-  } finally {
-    setLoading(false);
-    setShowSuggest(false);
-  }
+ const chosen=opts.more?appliedFilters:{...filters,...opts.overrides};
+ if(chosen.start_date&&chosen.end_date&&chosen.end_date<chosen.start_date){setValidation(t('marketplace_product.invalid_dates'));return;}
+ suggestVersion.current++;clearTimeout(suggestTimer.current);setValidation('');setSearchMode(true);setLoading(true);setError(null);setShowSuggest(false);
+ const version=++searchVersion.current;
+ const payload=Object.fromEntries(Object.entries({...chosen,limit:24,offset:opts.more?nextOffset:0}).filter(([,v])=>v!==undefined&&v!==null&&v!==''));
+ if(!opts.more){setAppliedFilters(chosen);const params=new URLSearchParams(urlParams);['q','category','start_date','end_date','guests','companion_only','sort'].forEach(k=>{params.delete(k);if(payload[k]!==undefined)params.set(k,String(payload[k]));});setUrlParams(params,{replace:true});}
+ try{
+  const res=await apiPost('/api/marketplace/search',payload);
+  if(version!==searchVersion.current)return;
+  let list=normalizeList(res).filter(it=>isMarketplaceVisible(it,now));
+  setItems(previous=>opts.more?[...new Map([...previous,...list].map(it=>[getServiceId(it),it])).values()]:list);
+  setHasMore(Boolean(res.has_more));setNextOffset(Number(res.next_offset)||0);
+ }catch{if(version===searchVersion.current){if(!opts.more)setItems([]);setError(t('marketplace_product.load_error'));}}
+ finally{if(version===searchVersion.current)setLoading(false);}
 };
-
-
-   // стартовая загрузка лент секций
-  useEffect(() => {
-    ["top","new","upcoming"].forEach((k) => loadSection(k, 1));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
+const resetSearch=()=>{searchVersion.current++;suggestVersion.current++;setQ('');setCategory('');setStartDate('');setEndDate('');setGuests(1);setCompanionOnly(false);setSort('newest');setItems([]);setError(null);setValidation('');setShowSuggest(false);setSuggestions([]);setAppliedFilters(null);setHasMore(false);setLoading(false);setSearchMode(false);const params=new URLSearchParams(urlParams);['q','category','start_date','end_date','guests','companion_only','sort'].forEach(k=>params.delete(k));setUrlParams(params,{replace:true});};
+useEffect(()=>{if(['q','category','start_date','end_date','guests','companion_only'].some(k=>initialSearch.current.has(k)))search();return()=>{searchVersion.current++;suggestVersion.current++;clearTimeout(suggestTimer.current);};},[]);
 
       // универсальная загрузка секции
   const loadSection = async (key, nextPage = 1) => {
@@ -1089,7 +1055,7 @@ const search = async (opts = {}) => {
   useEffect(() => {
     if (!searchMode) ["top","new","upcoming"].forEach((k) => loadSection(k, 1));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [category]);
+  }, [category,searchMode]);
  
 
   useEffect(() => {
@@ -1220,9 +1186,7 @@ const search = async (opts = {}) => {
   ];
 
   const runSearch = () => {
-    const wantSearch = Boolean(q.trim() || category || startDate || endDate || companionOnly || Number(guests) > 1);
-    setSearchMode(wantSearch);
-    wantSearch ? search() : ["top", "new", "upcoming"].forEach((key) => loadSection(key, 1));
+    search();
   };
 
         // ====== Рендер открытой после оплаты услуги ======
@@ -1337,7 +1301,7 @@ const search = async (opts = {}) => {
             )}
             {!data.loading && data.error && <div className="text-red-600">{data.error}</div>}
             {!data.loading && !data.error && data.items.length === 0 && (
-              <div className="text-gray-500">{t("marketplace.no_results") || "Нет результатов"}</div>
+              <div className="mp-empty"><Search size={30}/><h3>{t('marketplace.no_results')}</h3><p>{t('marketplace_product.empty_hint')}</p><button type="button" onClick={resetSearch}>{t('marketplace_product.reset')}</button></div>
             )}
             {!data.loading && !data.error && !!data.items.length && (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
@@ -1367,7 +1331,7 @@ const search = async (opts = {}) => {
   };
  
   return (
-    <div className="mx-auto max-w-7xl px-4 py-5 md:px-6 md:py-8">
+    <div className="mp-product mx-auto max-w-7xl px-4 py-5 md:px-6 md:py-8">
       {!isLoggedIn && (
           <div className="mb-5 flex items-center justify-end gap-3">
             <a
@@ -1385,7 +1349,7 @@ const search = async (opts = {}) => {
           </div>
         )}
 
-      <section className="mb-5 border-b border-slate-200 pb-5">
+      <section className="mp-hero">
         <p className="mb-2 text-xs font-black uppercase text-orange-600">
           {t("marketplace.hero_eyebrow", { defaultValue: "Travella Marketplace" })}
         </p>
@@ -1396,14 +1360,13 @@ const search = async (opts = {}) => {
           {t("marketplace.hero_subtitle", { defaultValue: "Гиды, транспорт, отели и туры от проверенных поставщиков в одном месте." })}
         </p>
 
-        <div className="mt-5 flex gap-2 overflow-x-auto pb-1 lg:flex-wrap lg:overflow-visible" role="tablist" aria-label={t("marketplace.categories", { defaultValue: "Категории услуг" })}>
+        <div className="mp-categories" role="group" aria-label={t("marketplace.categories", { defaultValue: "Категории услуг" })}>
           {quickCategories.map((option) => (
             <button
               key={option.value || "all"}
               type="button"
-              role="tab"
-              aria-selected={category === option.value}
-              onClick={() => setCategory(option.value)}
+              aria-pressed={category === option.value}
+              onClick={() => {setCategory(option.value);search({overrides:{category:option.value}});}}
               className={`min-h-10 shrink-0 rounded-lg border px-4 text-sm font-bold transition ${category === option.value ? "border-slate-950 bg-slate-950 text-white" : "border-slate-200 bg-white text-slate-700 hover:border-slate-400"}`}
             >
               {option.label}
@@ -1412,19 +1375,21 @@ const search = async (opts = {}) => {
         </div>
       </section>
 
-      <div className="mb-6 rounded-lg border border-slate-200 bg-white p-3 shadow-sm md:p-4">
+      <div className="mp-search-panel"><div className="mp-search-heading"><Search size={18}/><h2>{t("marketplace_product.search_title")}</h2><span>{t("marketplace_product.live_hint")}</span></div>
         <div className="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(260px,1fr)_160px_160px_120px_auto]">
           <div className="relative">
-          <input
+          <span className="mp-field-label">{t("marketplace_product.destination")}</span><input
+            role="combobox" aria-autocomplete="list" aria-expanded={showSuggest&&suggestions.length>0} aria-controls="marketplace-suggestions" aria-activedescendant={showSuggest&&activeSuggestion>=0?'mp-suggestion-'+activeSuggestion:undefined} aria-label={t('marketplace.search_placeholder')}
             ref={inputRef}
             value={q}
             onKeyDown={(e) => {
-              if (e.key === 'Enter') {
-                runSearch();
-              }
+              if(e.key==='Escape'){setShowSuggest(false);return;}
+              if(e.key==='ArrowDown'){e.preventDefault();setActiveSuggestion(i=>Math.min(i+1,suggestions.length-1));return;}
+              if(e.key==='ArrowUp'){e.preventDefault();setActiveSuggestion(i=>Math.max(0,i-1));return;}
+              if(e.key==='Enter'){e.preventDefault();if(showSuggest&&activeSuggestion>=0&&suggestions[activeSuggestion]){const value=suggestions[activeSuggestion];setQ(value);search({overrides:{q:value}});}else runSearch();}
             }}
             onChange={(e) => {
-              const val = e.target.value;
+              const val = e.target.value;const suggestionId=++suggestVersion.current;setActiveSuggestion(-1);
               setQ(val);
               // debounce подсказок
               clearTimeout(suggestTimer.current);
@@ -1464,10 +1429,11 @@ const search = async (opts = {}) => {
                       .filter((s) => (seen.has(s) ? false : (seen.add(s), true)))
                       .slice(0, 8);
                   }
+                  if(suggestionId!==suggestVersion.current)return;
                   setSuggestions(list);
                   setShowSuggest(true);
                 } catch {
-                  setSuggestions([]);
+                  if(suggestionId!==suggestVersion.current)return;setSuggestions([]);
                   setShowSuggest(false);
                 }
               }, 250);
@@ -1479,15 +1445,16 @@ const search = async (opts = {}) => {
           />
           {/* выпадающий список подсказок */}
           {showSuggest && suggestions.length > 0 && (
-            <ul className="absolute left-0 right-0 top-[52px] z-20 max-h-72 overflow-auto rounded-lg border bg-white shadow-lg">
+            <ul id="marketplace-suggestions" role="listbox" className="absolute left-0 right-0 top-full z-20 max-h-72 overflow-auto rounded-lg border bg-white shadow-lg">
               {suggestions.map((sug, i) => (
                 <li
+                  id={`mp-suggestion-${i}`} role="option" aria-selected={activeSuggestion===i}
                   key={`${sug}-${i}`}
                   className="px-3 py-2 text-sm hover:bg-gray-50 cursor-pointer"
                   onMouseDown={() => {
                     setQ(sug);
                     setShowSuggest(false);
-                    search({ fallback: true });
+                    search({overrides:{q:sug}});
                   }}
                 >
                   {sug}
@@ -1498,42 +1465,44 @@ const search = async (opts = {}) => {
           </div>
 
           <label className="relative">
-            <span className="sr-only">{t("marketplace.date_from", { defaultValue: "Дата начала" })}</span>
+            <span className="mp-field-label">{t("marketplace.date_from", { defaultValue: "Дата начала" })}</span>
             <input type="date" value={startDate} min={new Date().toISOString().slice(0, 10)} onChange={(e) => { setStartDate(e.target.value); if (endDate && e.target.value > endDate) setEndDate(e.target.value); }} className="h-12 w-full rounded-lg border border-slate-300 px-3 text-sm font-semibold text-slate-700 outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-100" title={t("marketplace.date_from", { defaultValue: "Дата начала" })} />
           </label>
           <label className="relative">
-            <span className="sr-only">{t("marketplace.date_to", { defaultValue: "Дата окончания" })}</span>
+            <span className="mp-field-label">{t("marketplace.date_to", { defaultValue: "Дата окончания" })}</span>
             <input type="date" value={endDate} min={startDate || new Date().toISOString().slice(0, 10)} onChange={(e) => setEndDate(e.target.value)} className="h-12 w-full rounded-lg border border-slate-300 px-3 text-sm font-semibold text-slate-700 outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-100" title={t("marketplace.date_to", { defaultValue: "Дата окончания" })} />
           </label>
           <label className="relative">
-            <span className="sr-only">{t("marketplace.guests", { defaultValue: "Гости" })}</span>
+            <span className="mp-field-label">{t("marketplace.guests", { defaultValue: "Гости" })}</span>
             <select value={guests} onChange={(e) => setGuests(Number(e.target.value))} className="h-12 w-full rounded-lg border border-slate-300 px-3 text-sm font-semibold text-slate-700 outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-100" title={t("marketplace.guests", { defaultValue: "Гости" })}>
-              {[1, 2, 3, 4, 5, 6, 7, 8].map((count) => <option key={count} value={count}>{t("marketplace.guests_count", { count, defaultValue: `${count} гостей` })}</option>)}
+              {Array.from({length:100},(_,i)=>i+1).map((count) => <option key={count} value={count}>{t("marketplace.guests_count", { count, defaultValue: `${count} гостей` })}</option>)}
             </select>
           </label>
 
         <button
           onClick={runSearch}
-          className="h-12 rounded-lg bg-slate-950 px-6 text-sm font-black text-white transition hover:bg-orange-600 disabled:opacity-60"
+          className="mp-find h-12 rounded-lg bg-slate-950 px-6 text-sm font-black text-white transition hover:bg-orange-600 disabled:opacity-60"
           disabled={loading}
         >
           {t("common.find") || "Найти"}
         </button>
         </div>
-        <label className="mt-3 flex w-fit max-w-full items-center gap-2 text-sm font-semibold text-slate-700"><input type="checkbox" checked={companionOnly} onChange={event => setCompanionOnly(event.target.checked)} className="h-4 w-4 accent-orange-600" />{t("marketplace.companion_only", { defaultValue: "👥 Ищут попутчика" })}</label>
+        <label className="mt-3 flex w-fit max-w-full items-center gap-2 text-sm font-semibold text-slate-700"><input type="checkbox" checked={companionOnly} onChange={event => {setCompanionOnly(event.target.checked);search({overrides:{companion_only:event.target.checked}});}} className="h-4 w-4 accent-orange-600" />{t("marketplace.companion_only", { defaultValue: "👥 Ищут попутчика" })}</label>
         <div className="mt-3 flex items-center justify-between gap-3 border-t border-slate-100 pt-3">
           <p className="text-xs font-medium text-slate-500">{t("marketplace.search_hint", { defaultValue: "Укажите направление или выберите категорию — подходящие варианты появятся ниже." })}</p>
-          {(startDate || endDate || Number(guests) > 1) && <button type="button" onClick={() => { setStartDate(""); setEndDate(""); setGuests(1); }} className="shrink-0 text-xs font-bold text-slate-600 underline underline-offset-4 hover:text-orange-600">{t("marketplace.clear_dates", { defaultValue: "Сбросить даты" })}</button>}
+          <button type="button" onClick={resetSearch} className="mp-reset"><RotateCcw size={14}/>{t('marketplace_product.reset')}</button>
         </div>
       </div>
 
+      {searchMode&&appliedFilters&&<div className="mp-applied" aria-label={t('marketplace_product.applied')}><SlidersHorizontal size={16}/>{[appliedFilters.q,quickCategories.find(c=>c.value===appliedFilters.category)?.label,appliedFilters.start_date,appliedFilters.end_date&&appliedFilters.end_date!==appliedFilters.start_date?appliedFilters.end_date:null,t('marketplace.guests_count',{count:Number(appliedFilters.guests)||1})].filter(Boolean).map((value,index)=><span key={index}>{value}</span>)}<p>{t('marketplace_product.availability')}</p></div>}
+      {validation&&<p className="mp-validation" role="alert">{validation}</p>}
       {renderOpenedServiceBlock()}
 
             {/* Список / секции */}
       {searchMode ? (
-        <div className="bg-white rounded-xl shadow p-6 border">
+        <div className="mp-results" aria-busy={loading}><div className="mp-results-heading"><div><h2>{t('marketplace_product.results')}</h2><p aria-live="polite">{loading?t('common.loading'):t('marketplace_product.loaded',{count:items.length})}</p></div><label><span className="mp-field-label">{t('marketplace_product.sort')}</span><select value={sort} onChange={e=>{setSort(e.target.value);search({overrides:{sort:e.target.value}});}}>{['newest','oldest'].map(key=><option key={key} value={key}>{t('marketplace_product.'+key)}</option>)}</select></label></div>
           {loading && <div className="text-gray-500">{t("common.loading") || "Загрузка…"}.</div>}
-          {!loading && error && <div className="text-red-600">{error}</div>}
+          {!loading && error && <div className="mp-error" role="alert">{error}<button type="button" onClick={()=>search()}>{t('marketplace_product.retry')}</button></div>}
           {!loading && !error && !items.length && (
             <div className="text-gray-500">{t("marketplace.no_results") || "Нет результатов"}</div>
           )}
@@ -1547,7 +1516,7 @@ const search = async (opts = {}) => {
                     item={it}
                     now={now}
                     viewerRole={role}
-                    highlightQuery={q}             // 🔍 подсветка
+                    highlightQuery={appliedFilters?.q||""}             // 🔍 подсветка
                     isFav={sid ? favIds.has(String(sid)) : false}
                     onToggleFavorite={() => sid && toggleFavorite(sid)}
                     onQuickRequest={(serviceId, providerId, title) =>
@@ -1559,6 +1528,7 @@ const search = async (opts = {}) => {
               })}
             </div>
           )}
+          {!loading&&!error&&hasMore&&<button className="mp-more" type="button" onClick={()=>search({more:true})}>{t('marketplace_product.more')}<ArrowRight size={16}/></button>}
        </div>
       ) : (
         <>
