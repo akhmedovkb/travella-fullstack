@@ -25,7 +25,7 @@ export function SupplierWorkspaceHeader({language,profile,rows,cities,view,onVie
 
 export default function SupplierCatalogPanel({language,groups,rows,canonical,label,onCreate,onRates,accommodation}) {
   const t=words(language),[selected,setSelected]=useState(groups[0]?.id||''),[query,setQuery]=useState('');
-  const existing=useMemo(()=>{const map=new Map();for(const row of rows){const id=canonical(row.category);const entries=map.get(id)||[];entries.push(row);map.set(id,entries);}return map;},[rows,canonical]);
+  const existing=useMemo(()=>{const map=new Map();for(const row of rows){const id=canonical(row.category,row);const entries=map.get(id)||[];entries.push(row);map.set(id,entries);}return map;},[rows,canonical]);
   const group=groups.find(item=>item.id===selected)||groups[0];
   const matches=useMemo(()=>{const text=query.trim().toLocaleLowerCase();return (text?groups:[group]).filter(Boolean).flatMap(g=>g.services.filter(service=>!text||`${label(service.id)} ${g.labels?.[language.slice(0,2)]||g.label}`.toLocaleLowerCase().includes(text)).map(service=>({...service,group:g})));},[query,groups,group,label,language]);
   const groupName=g=>g.labels?.[language.slice(0,2)]||g.label;

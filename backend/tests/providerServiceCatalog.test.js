@@ -19,12 +19,15 @@ test("transport providers retain transport services and can declare author-tour 
   assert.equal(isProviderServiceCategoryAllowed("transport", "city_tour_guide_with_transport"), false);
 });
 
-test("guides and agents receive guide and transport services", () => {
-  assert.equal(getAllowedProviderServiceCategories("guide").length, 35 + require("../utils/providerServiceCatalog").AUTHOR_SUPPLIER_SERVICES.length);
+test("guides can offer only a guide or a guide with transport; agents retain the full catalogue", () => {
+  assert.deepEqual(getAllowedProviderServiceCategories("guide"), ["city_tour_guide", "city_tour_guide_with_transport"]);
   assert.equal(getAllowedProviderServiceCategories("agent").length, 35 + require("../utils/providerServiceCatalog").AUTHOR_SUPPLIER_SERVICES.length);
   assert.equal(isProviderServiceCategoryAllowed("guide", "city_tour_guide_with_transport"), true);
   assert.equal(isProviderServiceCategoryAllowed("guide", GUIDE_SERVICE_CATEGORIES[0]), true);
-  assert.equal(isProviderServiceCategoryAllowed("guide", TRANSPORT_SERVICE_CATEGORIES[0]), true);
+  assert.equal(isProviderServiceCategoryAllowed("guide", TRANSPORT_SERVICE_CATEGORIES[0]), false);
+  for (const service of require("../utils/providerServiceCatalog").AUTHOR_SUPPLIER_SERVICES) {
+    assert.equal(isProviderServiceCategoryAllowed("guide",service.id), false, service.id);
+  }
 });
 
 test("unknown provider types and categories are rejected", () => {
@@ -33,4 +36,4 @@ test("unknown provider types and categories are rejected", () => {
   assert.equal(isProviderServiceCategoryAllowed("guide", "unknown_service"), false);
 });
 
-test("every supported supplier can declare any author-tour service it provides",()=>{for(const type of ["guide","agent","tour_agent","hotel","transport"])for(const service of require("../utils/providerServiceCatalog").AUTHOR_SUPPLIER_SERVICES)assert.equal(isProviderServiceCategoryAllowed(type,service.id),true,`${type}: ${service.id}`);});
+test("other supported suppliers retain their author-tour services",()=>{for(const type of ["agent","tour_agent","hotel","transport"])for(const service of require("../utils/providerServiceCatalog").AUTHOR_SUPPLIER_SERVICES)assert.equal(isProviderServiceCategoryAllowed(type,service.id),true,`${type}: ${service.id}`);});

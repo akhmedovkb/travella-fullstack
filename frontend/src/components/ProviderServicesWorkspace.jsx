@@ -26,8 +26,6 @@ const INTERCITY_CATEGORIES = new Set(["intercity_transfer", "border_transfer", "
 const LEGACY_GUIDE_WITH_TRANSPORT = "city_tour_guide_with_transport";
 const guideCategory = (value) => GUIDE_SERVICE_GROUPS.some((group) => group.services.some((service) => service.id === value))
   || value === LEGACY_GUIDE_WITH_TRANSPORT;
-const catalogCategory = canonicalServiceCategory;
-const catalogGroup = (value, groups) => findServiceGroup(catalogCategory(value), groups);
 const number = (value) => (Number.isFinite(Number(value)) ? Number(value) : 0);
 const money = (value) => new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 0 }).format(number(value));
 const cityLabel = (value) => String(value || "").trim().replace(/(^|[\s-])\p{L}/gu, (letter) => letter.toUpperCase());
@@ -184,6 +182,12 @@ function calculatedPreview(form, w) {
 export default function ProviderServicesWorkspace({ providerId, providerType }) {
   const navigate=useNavigate();
   const { t,i18n } = useTranslation();
+  const isGuideProvider=String(providerType||'').trim().toLowerCase()==='guide';
+  const catalogCategory=(category,row)=>isGuideProvider && (guideCategory(category)||AUTHOR_SUPPLIER_GROUPS.some(g=>g.services.some(s=>s.id===category&&s.kind==='guide')))
+    ? (category===LEGACY_GUIDE_WITH_TRANSPORT||serviceDetails(row).transport_included===true||serviceDetails(row).transportIncluded===true?LEGACY_GUIDE_WITH_TRANSPORT:'city_tour_guide')
+    : canonicalServiceCategory(category);
+  const catalogGroup=(category,groups)=>findServiceGroup(catalogCategory(category),groups);
+  const guideFormat=category=>isGuideProvider?{transportIncluded:category===LEGACY_GUIDE_WITH_TRANSPORT}:{};
   const w = (key, options = {}) => t(`provider_services.workspace.${key}`, options);
   const f = (key, options = {}) => t(`provider_services_filters.${key}`, options);
   const pid = Number(providerId);
@@ -217,7 +221,9 @@ export default function ProviderServicesWorkspace({ providerId, providerType }) 
   const previewVat = preview.total * Math.max(0, number(form.vatPercent)) / 100;
   const previewTotal = preview.total + previewVat;
   const rawServiceLabel = (category) => authorLabels[category] ? (category==="author_custom"?w("custom_service"):authorTourLabel(authorLabels[category],i18n.language)) : t(`provider_services.items.${category}`, { defaultValue: LABELS[category] || category || "Услуга" });
-  const serviceLabel = category => rawServiceLabel(catalogCategory(category));
+  const serviceLabel = category => isGuideProvider&&['city_tour_guide',LEGACY_GUIDE_WITH_TRANSPORT].includes(catalogCategory(category))
+    ? (i18n.language.startsWith('ru')?(category===LEGACY_GUIDE_WITH_TRANSPORT?'Гид с транспортом':'Гид'):i18n.language.startsWith('uz')?(category===LEGACY_GUIDE_WITH_TRANSPORT?'Transportli gid':'Gid'):(category===LEGACY_GUIDE_WITH_TRANSPORT?'Guide with transport':'Guide'))
+    : rawServiceLabel(catalogCategory(category));
   const groupLabel = group => group.labels?.[i18n.language.slice(0,2)] || group.label;
   const serviceTitle = (current) => current.serviceName?.trim() || (current.category==="author_custom"?current.customName:INTERCITY_CATEGORIES.has(current.category)
     ? `${serviceLabel(current.category)} · ${cityLabel(current.originCity) || t("provider_services.from", "Откуда")} → ${cityLabel(current.destinationCity) || t("provider_services.to", "Куда")}`
@@ -234,13 +240,13 @@ export default function ProviderServicesWorkspace({ providerId, providerType }) 
     const city = firstStored(details.city_slug, details.citySlug, details.city);
     return destination
       ? `${serviceLabel(row.category)} · ${cityLabel(origin)} → ${cityLabel(destination)}`
-      : `${serviceLabel(row.category)}${city ? ` · ${cityLabel(city)}` : ""}`;
+      : `${serviceLabel(catalogCategory(row.category,row))}${city ? ` · ${cityLabel(city)}` : ""}`;
   };
   const duplicateKey = (service) => {
     const details = serviceDetails(service);
     const normalize = (value) => String(value || "").trim().toLowerCase();
     return [
-      normalize(service.category),
+      normalize(service.category===LEGACY_GUIDE_WITH_TRANSPORT?'city_tour_guide':service.category),
       normalize(details.city_slug),
       normalize(details.origin_city),
       normalize(details.destination_city),
@@ -293,13 +299,13 @@ export default function ProviderServicesWorkspace({ providerId, providerType }) 
     setForm(current => {
     if(key==='category'&&current.category!==value){
       if(current.category)creationDrafts.current.set(current.category,current);
-      return creationDrafts.current.get(value)||{...blankForm(),catalogGroup:current.catalogGroup,category:value};
+      return creationDrafts.current.get(value)||{...blankForm(),catalogGroup:current.catalogGroup,category:value,...guideFormat(value)};
     }
     return {...current,[key]:value,...(key==='taxIncluded'&&value?{vatPercent:'0'}:{})};
   });
   };
   const chooseGroup = groupId => {if(form.category)creationDrafts.current.set(form.category,form);setForm({...blankForm(),catalogGroup:groupId});};
-  const chooseCatalogService = (service,group) => {if(group.id==='catalog_hotels'){navigate("/dashboard/hotels");return;}if(form.category)creationDrafts.current.set(form.category,form);setForm(creationDrafts.current.get(service.id)||{...blankForm(),catalogGroup:group.id,category:service.id});goView('create');};
+  const chooseCatalogService = (service,group) => {if(group.id==='catalog_hotels'){navigate("/dashboard/hotels");return;}if(form.category)creationDrafts.current.set(form.category,form);setForm(creationDrafts.current.get(service.id)||{...blankForm(),catalogGroup:group.id,category:service.id,...guideFormat(service.id)});goView('create');};
   const applyVehicle = (value) => {
     const car = fleet.find((item, index) => String(item.id ?? index) === value);
     if (!car) return;
@@ -435,7 +441,7 @@ export default function ProviderServicesWorkspace({ providerId, providerType }) 
     setEditingId(row.id);
     setDraft({
       catalogGroup: group?.id || "",
-      category: row.category===LEGACY_GUIDE_WITH_TRANSPORT?"city_tour_guide":row.category,
+      category: isGuideProvider?catalogCategory(row.category,row):row.category===LEGACY_GUIDE_WITH_TRANSPORT?"city_tour_guide":row.category,
       title: row.title || "",
       citySlug: firstStored(details.city_slug, details.citySlug, details.city),
       originCity: firstStored(details.origin_city, details.originCity, details.from_city, details.fromCity, details.city_slug, details.citySlug),
@@ -543,7 +549,7 @@ export default function ProviderServicesWorkspace({ providerId, providerType }) 
   const filtered = useMemo(() => rows.filter((row) => {
     const details = serviceDetails(row);
     const rowCities = serviceCities(row);
-    const text = `${row.title || ""} ${serviceLabel(row.category)} ${rowCities.map(cityLabel).join(" ")} ${firstStored(details.vehicle_model, details.vehicleModel, row.vehicle_model, row.vehicleModel)}`.toLowerCase();
+    const text = `${row.title || ""} ${serviceLabel(catalogCategory(row.category,row))} ${rowCities.map(cityLabel).join(" ")} ${firstStored(details.vehicle_model, details.vehicleModel, row.vehicle_model, row.vehicleModel)}`.toLowerCase();
     const matchesText = text.includes(query.trim().toLowerCase());
     const matchesCategory = categoryFilter === "all"
       || catalogGroup(row.category, categoryGroups)?.id === categoryFilter;
@@ -586,7 +592,7 @@ export default function ProviderServicesWorkspace({ providerId, providerType }) 
                 </> : <CitySelect label={w("service_city")} value={form.citySlug} cities={cities} onChange={(value) => setField("citySlug", value)} placeholder={w("choose_city")} />}
               </div>
               {isNewDestination && <div className="mt-3 flex items-center gap-2 rounded-md border border-sky-200 bg-sky-50 px-3 py-2 text-sm font-medium text-sky-800"><Plus size={16} className="shrink-0" />{w("destination_will_be_added", { city: cityLabel(form.destinationCity) })}</div>}
-              {isGuideService && <TransportMode
+              {isGuideService && !isGuideProvider && <TransportMode
                 value={form.transportIncluded}
                 labels={{ title: f("service_format"), guide: f("guide_only"), guideHint: f("guide_only_hint"), transport: f("guide_with_transport"), transportHint: f("guide_with_transport_hint") }}
                 onChange={(transportIncluded) => setForm((current) => ({
@@ -700,7 +706,7 @@ export default function ProviderServicesWorkspace({ providerId, providerType }) 
                       <select
                         value={catalogCategory(draft.category)}
                         disabled={!draftCategoryGroup}
-                        onChange={(event) => setDraft({ ...draft, category: event.target.value, priceOnRequest:false })}
+                        onChange={(event) => setDraft({ ...draft, category: event.target.value, ...guideFormat(event.target.value), priceOnRequest:false })}
                         className="mt-1 h-10 w-full rounded border border-slate-300 bg-white px-3 text-sm font-normal disabled:bg-slate-100"
                       >
                         <option value="">{w("choose_service_option")}</option>
@@ -714,7 +720,7 @@ export default function ProviderServicesWorkspace({ providerId, providerType }) 
                   </div>
 
                   <SupplierTariffFields value={draft} onChange={(key,value)=>setDraft(c=>({...c,[key]:value,...(key==="taxIncluded"&&value?{vatPercent:"0"}:{})}))} language={i18n.language}/>
-                  {draftIsGuide && <TransportMode
+                  {draftIsGuide && !isGuideProvider && <TransportMode
                     compact
                     value={draft.transportIncluded}
                     labels={{ title: f("service_format"), guide: f("guide_only"), guideHint: f("guide_only_hint"), transport: f("guide_with_transport"), transportHint: f("guide_with_transport_hint") }}
