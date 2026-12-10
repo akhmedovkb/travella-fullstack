@@ -1495,6 +1495,7 @@ useEffect(()=>{if(['q','category','start_date','end_date','guests','companion_on
       </div>
 
       {searchMode&&appliedFilters&&<div className="mp-applied" aria-label={t('marketplace_product.applied')}><SlidersHorizontal size={16}/>{[appliedFilters.q,quickCategories.find(c=>c.value===appliedFilters.category)?.label,appliedFilters.start_date,appliedFilters.end_date&&appliedFilters.end_date!==appliedFilters.start_date?appliedFilters.end_date:null,t('marketplace.guests_count',{count:Number(appliedFilters.guests)||1})].filter(Boolean).map((value,index)=><span key={index}>{value}</span>)}<p>{t('marketplace_product.availability')}</p></div>}
+      {searchMode&&appliedFilters&&Object.keys(filters).some(key=>String(filters[key]||'')!==String(appliedFilters[key]||''))&&<p className="mb-4 rounded-lg border border-orange-100 bg-orange-50 px-4 py-3 text-sm text-orange-800" role="status">{t('marketplace_product.filters_changed')}</p>}
       {validation&&<p className="mp-validation" role="alert">{validation}</p>}
       {renderOpenedServiceBlock()}
 
@@ -1504,7 +1505,7 @@ useEffect(()=>{if(['q','category','start_date','end_date','guests','companion_on
           {loading && <div className="text-gray-500">{t("common.loading") || "Загрузка…"}.</div>}
           {!loading && error && <div className="mp-error" role="alert">{error}<button type="button" onClick={()=>search()}>{t('marketplace_product.retry')}</button></div>}
           {!loading && !error && !items.length && (
-            <div className="text-gray-500">{t("marketplace.no_results") || "Нет результатов"}</div>
+            <div className="mp-empty"><Search size={30}/><h3>{t('marketplace.no_results')}</h3><p>{t('marketplace_product.empty_hint')}</p><button type="button" onClick={resetSearch}>{t('marketplace_product.reset')}</button></div>
           )}
           {!loading && !error && !!items.length && (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
