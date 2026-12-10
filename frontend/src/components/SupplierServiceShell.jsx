@@ -1,5 +1,5 @@
 import React from 'react';
-import {NavLink,useLocation} from 'react-router-dom';
+import {Link,useLocation} from 'react-router-dom';
 import {useTranslation} from 'react-i18next';
 import {Layers3,WalletCards,Store,MessagesSquare,ArrowUpRight} from 'lucide-react';
 import '../styles/supplierExperience.css';
@@ -20,7 +20,7 @@ export default function SupplierServiceShell({children}) {
  return <div className="supplier-experience sp-workspace" data-section={current}>
   <header className="se-workspace-nav sp-header">
    <div className="sp-heading"><div><span className="se-eyebrow">TRAVELLA / {t('supplier_ux.workspace')}</span><h1>{t('supplier_ux.my_services')}</h1><p>{t(`supplier_workspace_ui.${current}_hint`)}</p></div><span className="sp-area-label"><ArrowUpRight size={16}/>{t(`supplier_ux.${current}`)}</span></div>
-   <nav aria-label={t('supplier_ux.my_services')}>{links.map(([to,key,active,Icon])=><NavLink key={key} to={to} aria-current={active?'page':undefined} className={active?'is-current':''}><Icon size={17} aria-hidden="true"/><span>{t(`supplier_ux.${key}`)}</span></NavLink>)}</nav>
+   <nav aria-label={t('supplier_ux.my_services')}>{links.map(([to,key,active,Icon])=><Link key={key} to={to} aria-current={active?'page':undefined} className={active?'is-current':''}><Icon size={17} aria-hidden="true"/><span>{t(`supplier_ux.${key}`)}</span></Link>)}</nav>
   </header>
   <div className="sp-content">{children}</div>
  </div>;
