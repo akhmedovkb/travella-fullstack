@@ -348,7 +348,7 @@ module.exports.getById = async (req, res, next) => {
 
     const sql = `
       SELECT
-        s.id, s.provider_id, s.title, s.description, s.category, s.price, s.images, s.availability,
+        s.id, s.provider_id, s.title, s.description, s.category, s.price, to_jsonb(s)->>'currency' AS currency, s.images, s.availability,
         s.created_at, s.status, s.moderation_status, s.details, s.expiration_at,
         EXISTS (
           SELECT 1
@@ -514,7 +514,7 @@ module.exports.search = async (req, res, next) => {
 
     const sql = `
       SELECT
-        s.id, s.provider_id, s.title, s.description, s.category, s.price, s.images, s.availability,
+        s.id, s.provider_id, s.title, s.description, s.category, s.price, to_jsonb(s)->>'currency' AS currency, s.images, s.availability,
         s.created_at, s.status, s.moderation_status, s.details, s.expiration_at,
         EXISTS (
           SELECT 1

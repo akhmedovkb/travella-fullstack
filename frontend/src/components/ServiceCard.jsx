@@ -888,7 +888,7 @@ const dates =
         details?.flight_info,
         Array.isArray(details?.flights) ? details.flights.join("\n") : null
       );
-  const currency = firstNonEmpty(details?.currency, svc.currency, item.currency, "UZS");
+  const currency = String(firstNonEmpty(details?.currency,svc.currency,item.currency, String(svc.category||item.category||'').startsWith('refused_')||String(svc.category||item.category||'')==='author_tour'?'USD':'UZS')).toUpperCase();
   const maxGuests = toPositiveInt(firstNonEmpty(details?.maxGuests, details?.max_guests, details?.pax, svc.max_guests));
 
   return {
@@ -2041,7 +2041,7 @@ return (
                       {prettyPrice}
                     </div>
                     <div className="mb-1 text-[12px] font-bold text-orange-300">
-                      {t("marketplace.price_currency", { defaultValue: "у.е." })}
+                      {currency}
                     </div>
                   </div>
                   {priceDisplay?.totalLabel && (
@@ -2056,7 +2056,7 @@ return (
                   )}
                   {priceDisplay?.perUnit && (
                     <div className="mt-1 inline-flex rounded-full bg-white/10 px-2 py-1 text-[11px] font-black text-emerald-100 ring-1 ring-white/15">
-                      {priceDisplay.perLabel}: {priceDisplay.perUnit} {t("marketplace.price_currency", { defaultValue: "у.е." })}
+                      {priceDisplay.perLabel}: {priceDisplay.perUnit} {currency}
                     </div>
                   )}
                 </div>
@@ -2518,7 +2518,7 @@ return (
                     {prettyPrice}
                   </div>
                   <div className="mt-0.5 text-xs font-black text-white/85">
-                    {t("marketplace.price_currency", { defaultValue: "у.е." })}
+                    {currency}
                     {priceDisplay?.totalLabel ? ` · ${priceDisplay.totalLabel}` : ""}
                   </div>
                   {priceDisplay?.note && (
@@ -2528,7 +2528,7 @@ return (
                   )}
                   {priceDisplay?.perUnit && (
                     <div className="mt-1 rounded-full bg-white/18 px-2 py-1 text-[11px] font-black text-white">
-                      {priceDisplay.perLabel}: {priceDisplay.perUnit} {t("marketplace.price_currency", { defaultValue: "у.е." })}
+                      {priceDisplay.perLabel}: {priceDisplay.perUnit} {currency}
                     </div>
                   )}
                 </div>
@@ -2864,7 +2864,7 @@ return (
                           {prettyPrice}
                         </div>
                         <div className="pb-0.5 text-xs font-black text-orange-600">
-                          {t("marketplace.price_currency", { defaultValue: "у.е." })}
+                          {currency}
                         </div>
                       </div>
                       {priceDisplay?.totalLabel && (
@@ -2879,7 +2879,7 @@ return (
                       )}
                       {priceDisplay?.perUnit && (
                         <div className="mt-2 inline-flex rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-black text-emerald-700 ring-1 ring-emerald-100">
-                          {priceDisplay.perLabel}: {priceDisplay.perUnit} {t("marketplace.price_currency", { defaultValue: "у.е." })}
+                          {priceDisplay.perLabel}: {priceDisplay.perUnit} {currency}
                         </div>
                       )}
                     </div>
