@@ -8,7 +8,10 @@ import React, {
   useState,
 } from "react";
 import axios from "axios";
-import { Link, useLocation } from "react-router-dom";
+import ProviderProfileWizard from "./ProviderProfileWizard";
+import ServiceGeographyPicker from "./ServiceGeographyPicker";
+import { profileProgress } from "../utils/supplierExperience";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import useProviderTelegramLink from "../hooks/useProviderTelegramLink";
 import { useTranslation } from "react-i18next";
 import AsyncCreatableSelect from "react-select/async-creatable";
@@ -375,6 +378,7 @@ const ProviderProfile = () => {
   }, [API_BASE]);
 
   const routeLocation = useLocation();
+  const navigate = useNavigate();
   const [activeSection, setActiveSection] = useState(routeLocation.state?.completeServiceProfile ? "profile" : "overview");
 
   // якоря для ProviderCompleteness
@@ -436,6 +440,8 @@ const ProviderProfile = () => {
   const [newName, setNewName] = useState("");
   const [newEmail, setNewEmail] = useState("");
   const [stats, setStats] = useState(null);
+  const [wizardLanguages,setWizardLanguages]=useState([]);
+  const [savingProfile,setSavingProfile]=useState(false);
 
   const langRef = useRef(null);
 
@@ -539,6 +545,7 @@ const ProviderProfile = () => {
         setNewPhone(p.phone || "");
         setNewName(p.name || "");
         setNewEmail(p.email || "");
+        setWizardLanguages(Array.isArray(p.languages)?p.languages:[]);
         setNewAddress(p.address || "");
         setCarFleet(Array.isArray(p.car_fleet) ? p.car_fleet : []);
       })
@@ -676,6 +683,7 @@ const ProviderProfile = () => {
       return;
     }
 
+    setSavingProfile(true);
     api
       .put(`/api/providers/profile`, updated)
       .then((res) => {
@@ -701,6 +709,11 @@ const ProviderProfile = () => {
         setNewPhoto(null);
         setNewCertificate(null);
         setIsEditing(false);
+        const saved = p || { ...profile, ...updated };
+        if (routeLocation.state?.returnTo && profileProgress(saved).ready) {
+          const target = routeLocation.state.returnTo;
+          if (/^\/dashboard\/(services|hotels)(\/|\?|$)/.test(target)) window.setTimeout(() => navigate(target), 0);
+        }
         tSuccess(
           t("profile_updated") || "Профиль обновлён"
         );
@@ -712,7 +725,7 @@ const ProviderProfile = () => {
             t("update_error") ||
             "Ошибка обновления профиля"
         );
-      });
+      }).finally(()=>setSavingProfile(false));
   };
 
   const handleCancelEditing = () => {
@@ -741,6 +754,8 @@ const ProviderProfile = () => {
   const isTgReady = Boolean(profile?.telegram_chat_id || profile?.tg_chat_id || telegramDisplay);
   const certStatus = Boolean(certObjectUrl);
   const trust = getProviderTrust(profile, stats);
+  const requiredProfile = profileProgress(profile);
+  const verifiedPartner = profile.is_verified === true || profile.verification_status === "approved";
   const requiresLanguages = ["guide", "transport", "agent", "tour_agent", "hotel", "restaurant"].includes(
     String(profile?.type || "").toLowerCase()
   );
@@ -766,13 +781,13 @@ const ProviderProfile = () => {
                 <div id="anchor-logo" />
                 <img src={heroPhoto} className="h-16 w-16 rounded-lg border border-white/20 object-cover" alt="Provider logo" />
                 <span className="absolute -bottom-2 -right-2 rounded-full bg-emerald-500 px-3 py-1 text-[11px] font-black uppercase tracking-wide text-white shadow-lg">
-                  {trust.score >= 85 ? "Trusted" : "Profile"}
+                  {t(verifiedPartner ? "supplier_ux.verified" : "supplier_ux.profile")}
                 </span>
               </div>
 
               <div className="min-w-0">
                 <div className="inline-flex rounded-full bg-white/10 px-3 py-1 text-[11px] font-black uppercase tracking-[0.16em] text-orange-100 ring-1 ring-white/10">
-                  Travella verified partner
+                  {t(verifiedPartner ? "supplier_ux.verified_partner" : "supplier_ux.provider_account")}
                 </div>
                 <h1 className="mt-1 truncate text-2xl font-black">{publicName}</h1>
                 <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs font-semibold text-white/85">
@@ -788,20 +803,20 @@ const ProviderProfile = () => {
             <div className="flex min-w-[280px] items-center gap-4 rounded-lg bg-white/10 p-3 ring-1 ring-white/10">
               <div className="flex items-end justify-between gap-3">
                 <div>
-                  <div className="text-xs font-black uppercase tracking-[0.16em] text-white/55">Trust Score</div>
-                  <div className="text-2xl font-black">{trust.score}/100</div>
+                  <div className="text-xs font-black uppercase tracking-[0.16em] text-white/55">{t("supplier_ux.profile_readiness")}</div>
+                  <div className="text-2xl font-black">{requiredProfile.completed}/{requiredProfile.total}</div>
                 </div>
-                <div className="text-right text-xs font-bold text-white/65">{t("provider_profile_ui.trust_profile")}</div>
+                <div className="text-right text-xs font-bold text-white/65">{t(requiredProfile.ready ? "supplier_ux.ready" : "supplier_ux.incomplete")}</div>
               </div>
               <div className="h-2 flex-1 overflow-hidden rounded-full bg-white/15">
-                <div className="h-full rounded-full bg-orange-400 transition-all" style={{ width: `${trust.score}%` }} />
+                <div className="h-full rounded-full bg-orange-400 transition-all" style={{ width: `${requiredProfile.completed / requiredProfile.total * 100}%` }} />
               </div>
             </div>
           </div>
 
           <div className="mt-3 flex flex-wrap gap-2">
             {!isEditing && (
-              <button type="button" onClick={() => setIsEditing(true)} className="inline-flex items-center gap-2 rounded-lg bg-white px-4 py-2 text-sm font-black text-slate-950 transition hover:bg-orange-50"><Pencil aria-hidden="true" className="h-4 w-4" />{t("edit", { defaultValue: "Редактировать" })}</button>
+              <button type="button" onClick={() => {setIsEditing(true);setActiveSection("profile");}} className="inline-flex items-center gap-2 rounded-lg bg-white px-4 py-2 text-sm font-black text-slate-950 transition hover:bg-orange-50"><Pencil aria-hidden="true" className="h-4 w-4" />{t("edit", { defaultValue: "Редактировать" })}</button>
             )}
             <a href={publicPreviewUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-lg bg-white/10 px-4 py-2 text-sm font-black text-white ring-1 ring-white/15 transition hover:bg-white/15"><Eye aria-hidden="true" className="h-4 w-4" />{t("provider_profile_ui.view_as_client")}</a>
             <a href="/dashboard/finance" className="inline-flex items-center gap-2 rounded-lg bg-white/10 px-4 py-2 text-sm font-black text-white ring-1 ring-white/15 transition hover:bg-white/15"><BarChart3 aria-hidden="true" className="h-4 w-4" />{t("provider_profile_ui.demand_and_clients")}</a>
@@ -864,6 +879,13 @@ const ProviderProfile = () => {
         </section>
       )}
 
+      {isEditing && <div hidden={activeSection !== 'profile'}><ProviderProfileWizard
+        value={{name:newName,email:newEmail,emailLocked:!!profile.email,phone:newPhone,address:newAddress,social:newSocial,location:regions.map(row=>row.value),languages:wizardLanguages}}
+        onChange={(key,value)=>({name:setNewName,email:setNewEmail,phone:setNewPhone,address:setNewAddress,social:setNewSocial}[key]?.(value))}
+        geography={<ServiceGeographyPicker value={regions} onChange={setRegions}/>}
+        languages={<ProviderLanguages ref={langRef} token={token} editing onChange={setWizardLanguages}/>}
+        photo={<label>{fieldLabels.photoLabel} · {t('supplier_ux.optional')}<input type="file" accept="image/*" onChange={handlePhotoChange}/>{newPhoto&&<span>{t('file_chosen')}</span>}</label>}
+        onSave={handleSaveProfile} saving={savingProfile}/></div>}
       <div className={`grid grid-cols-1 gap-3 ${activeSection === "overview" ? "xl:grid-cols-[1.1fr_0.9fr]" : activeSection === "profile" ? "xl:grid-cols-[minmax(0,2fr)_minmax(280px,0.7fr)]" : ""}`}>
         <main className="space-y-3">
           <div className={activeSection === "overview" ? "" : "hidden"}>
@@ -882,7 +904,7 @@ const ProviderProfile = () => {
           </ProfileCard>
           </div>
 
-          <div className={activeSection === "profile" ? "grid gap-3 lg:grid-cols-2" : "hidden"}>
+          <div className={activeSection === "profile" && !isEditing ? "grid gap-3 lg:grid-cols-2" : "hidden"}>
           <ProfileCard title={fieldLabels.contactsTitle} subtitle={fieldLabels.contactsSubtitle}>
             {isEditing && (
               <div className="mb-5 rounded-2xl border border-orange-100 bg-orange-50 p-4">
@@ -989,10 +1011,10 @@ const ProviderProfile = () => {
             </div>
           </ProfileCard>
 
-          <ProviderCompleteness profile={profile} stats={stats} trust={trust} onFix={scrollToProfilePart} />
+          <ProviderCompleteness profile={profile} stats={stats} trust={trust} onFix={key=>{setIsEditing(true);scrollToProfilePart(key);}} />
           </div>
 
-          {activeSection === "profile" && ['guide', 'transport', 'agent', 'tour_agent', 'hotel', 'restaurant'].includes(profile.type) && <ProfileCard title={t("service_profile_gate.fields.languages")} subtitle={t("service_profile_gate.hint")}><div id="anchor-languages" /><ProviderLanguages ref={langRef} token={token} editing={isEditing} /></ProfileCard>}
+          {!isEditing && activeSection === "profile" && ['guide', 'transport', 'agent', 'tour_agent', 'hotel', 'restaurant'].includes(profile.type) && <ProfileCard title={t("service_profile_gate.fields.languages")} subtitle={t("service_profile_gate.hint")}><div id="anchor-languages" /><ProviderLanguages ref={langRef} token={token} editing={isEditing} /></ProfileCard>}
 
           {activeSection === "documents" && <ProfileCard title={t("certificate", { defaultValue: "Сертификаты и доверие" })} subtitle="Документы повышают доверие к профилю и услугам." action={<span className={certObjectUrl ? "rounded-full bg-emerald-50 px-3 py-1 text-xs font-black text-emerald-700 ring-1 ring-emerald-100" : "rounded-full bg-amber-50 px-3 py-1 text-xs font-black text-amber-700 ring-1 ring-amber-100"}>{certObjectUrl ? "Загружен" : "Нужен"}</span>}>
             <div id="anchor-certificate" />

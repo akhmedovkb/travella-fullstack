@@ -70,6 +70,7 @@
   "/dashboard/passport-parser",
   "/dashboard/profile",
   "/dashboard/requests",
+  "/dashboard/services",
   "/dashboard/services/marketplace",
   "/dashboard/services/my",
   "/dashboard/services/tourbuilder",

@@ -32,7 +32,7 @@ const allLanguageOptions = (uiLang = "en") => {
   return opts.sort((a, b) => a.label.localeCompare(b.label, uiLang || "en"));
 };
 
-const ProviderLanguages = forwardRef(function ProviderLanguages({ token, onDirty, editing = false }, ref) {
+const ProviderLanguages = forwardRef(function ProviderLanguages({ token, onDirty, onChange, editing = false }, ref) {
   const { t, i18n } = useTranslation();
   const [loading, setLoading] = useState(true);
   const [dataLoaded, setDataLoaded] = useState(false);
@@ -56,6 +56,7 @@ const ProviderLanguages = forwardRef(function ProviderLanguages({ token, onDirty
         if (cancel) return;
         const codes = Array.isArray(data?.languages) ? data.languages : [];
         setSelected(codes);
+        onChange?.(codes);
         setDataLoaded(true);
       } catch (e) {
         console.error("load languages error", e);
@@ -88,6 +89,7 @@ const ProviderLanguages = forwardRef(function ProviderLanguages({ token, onDirty
   const handleChange = (vals) => {
     const next = (vals || []).map((v) => v.value);
     setSelected(next);
+    onChange?.(next);
     onDirty?.(true);
   }
 

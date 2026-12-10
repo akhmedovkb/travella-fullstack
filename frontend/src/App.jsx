@@ -387,6 +387,7 @@ export default function App() {
               }
             />
 
+            <Route path="/dashboard/services" element={<Navigate to="/dashboard/services/tourbuilder?view=catalog" replace />} />
             {/* 🔹 НОВОЕ: УСЛУГИ ДЛЯ TOUR BUILDER */}
             <Route
               path="/dashboard/services/tourbuilder"

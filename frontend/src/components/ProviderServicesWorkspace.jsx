@@ -1,5 +1,7 @@
 import AdminHotelsTable from '../pages/admin/AdminHotelsTable';
-import {useNavigate} from 'react-router-dom';
+import {useNavigate,useSearchParams} from 'react-router-dom';
+import SupplierTariffPreview from './SupplierTariffPreview';
+import {tariffStatus} from '../utils/supplierExperience';
 import SupplierCatalogPanel,{SupplierWorkspaceHeader} from './SupplierCatalogPanel';
 import '../styles/supplierServicesWorkspace.css';
 import SupplierTariffFields from './SupplierTariffFields';
@@ -181,6 +183,8 @@ function calculatedPreview(form, w) {
 
 export default function ProviderServicesWorkspace({ providerId, providerType }) {
   const navigate=useNavigate();
+  const [searchParams,setSearchParams]=useSearchParams();
+  const [previewRow,setPreviewRow]=useState(null);
   const { t,i18n } = useTranslation();
   const isGuideProvider=String(providerType||'').trim().toLowerCase()==='guide';
   const catalogCategory=(category,row)=>isGuideProvider && (guideCategory(category)||AUTHOR_SUPPLIER_GROUPS.some(g=>g.services.some(s=>s.id===category&&s.kind==='guide')))
@@ -192,9 +196,10 @@ export default function ProviderServicesWorkspace({ providerId, providerType }) 
   const f = (key, options = {}) => t(`provider_services_filters.${key}`, options);
   const pid = Number(providerId);
   const [rows, setRows] = useState([]);
-  const [view,setView]=useState("catalog");
+  const [view,setView]=useState(()=>["catalog","rates","create"].includes(searchParams.get("view"))?searchParams.get("view"):"catalog");
+  useEffect(()=>{const next=searchParams.get("view");setView(["catalog","rates","create"].includes(next)?next:"catalog");},[searchParams]);
   const creationDrafts=useRef(new Map());
-  const goView=next=>{setView(next);window.requestAnimationFrame(()=>document.getElementById("supplier-workspace-nav")?.scrollIntoView({behavior:"smooth",block:"start"}));};
+  const goView=next=>{setView(next);setSearchParams(current=>{const updated=new URLSearchParams(current);updated.set("view",next);return updated;},{replace:true});window.requestAnimationFrame(()=>document.getElementById("supplier-workspace-nav")?.scrollIntoView({behavior:"smooth",block:"start"}));};
   const [profile, setProfile] = useState({});
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -437,7 +442,7 @@ export default function ProviderServicesWorkspace({ providerId, providerType }) 
     const surcharges = details.surcharges && typeof details.surcharges === "object" ? details.surcharges : {};
     const rateVariants = firstStored(details.rate_variants, details.rateVariants, details.pricing_conditions, details.pricingConditions);
     const group = catalogGroup(row.category, categoryGroups);
-    setView("rates");
+    goView("rates");
     setEditingId(row.id);
     setDraft({
       catalogGroup: group?.id || "",
@@ -554,12 +559,13 @@ export default function ProviderServicesWorkspace({ providerId, providerType }) 
     const matchesCategory = categoryFilter === "all"
       || catalogGroup(row.category, categoryGroups)?.id === categoryFilter;
     const matchesCity = cityFilter === "all" || rowCities.includes(cityFilter);
-    const matchesStatus = statusFilter === "all" || (statusFilter === "active" ? row.is_active : !row.is_active);
+    const matchesStatus = statusFilter === "all" || tariffStatus(row) === statusFilter;
     return matchesText && matchesCategory && matchesCity && matchesStatus;
   }), [rows, query, categoryFilter, cityFilter, statusFilter, categoryGroups]);
 
   return (
     <div className="supplier-workspace">
+      {previewRow&&<SupplierTariffPreview row={previewRow} profile={profile} title={storedServiceTitle(previewRow)} onClose={()=>setPreviewRow(null)} onEdit={()=>{beginEdit(previewRow);setPreviewRow(null);}}/>}
       <SupplierWorkspaceHeader language={i18n.language} profile={profile} rows={rows} cities={cities} view={view} onView={goView} onRefresh={load} loading={loading}/>
       <div className="sw-view" hidden={view!=="catalog"}><SupplierCatalogPanel accommodation={<AdminHotelsTable scope="provider" embedded/>} language={i18n.language} groups={categoryGroups} rows={rows} canonical={catalogCategory} label={serviceLabel} onCreate={chooseCatalogService} onRates={(service,group)=>{setCategoryFilter(group.id);setQuery(serviceLabel(service.id));setCityFilter('all');setStatusFilter('all');goView('rates');}}/></div>
       <section id="provider-new-tariff" hidden={view!=="create"} className="sw-view sw-create">
@@ -626,9 +632,9 @@ export default function ProviderServicesWorkspace({ providerId, providerType }) 
 
           <aside className="overflow-hidden rounded-lg bg-slate-950 text-white xl:sticky xl:top-20 xl:z-10 xl:self-start">
             <div className="border-b border-white/10 px-5 py-4"><div className="text-xs font-bold uppercase text-orange-400">{w("preview")}</div><div className="mt-1 text-xs text-slate-400">{w("preview_hint")}</div></div>
-            <div className="px-5 py-5"><div className="text-lg font-bold leading-snug">{serviceTitle(form)}</div><div className="mt-4 flex items-center gap-2 text-sm text-slate-300"><MapPin size={16} />{isIntercity ? `${cityLabel(form.originCity) || w("from")} → ${cityLabel(form.destinationCity) || w("to")}` : cityLabel(form.citySlug) || w("location_not_selected")}</div><div className="mt-6 border-t border-white/10 pt-4"><div className="text-xs uppercase text-slate-400">{w("example_calculation")}</div><div className="mt-1 text-sm text-slate-300">{preview.duration} · {preview.rule}</div>{number(form.vatPercent) > 0 && <div className="mt-3 space-y-1 text-xs text-slate-300"><div className="flex justify-between gap-3"><span>{w("price_without_vat")}</span><span>{money(preview.total)} {form.currency}</span></div><div className="flex justify-between gap-3"><span>{w("vat_short", { percent: number(form.vatPercent) })}</span><span>{money(previewVat)} {form.currency}</span></div></div>}<div className="mt-2 text-2xl font-bold">{(authorCategories.has(form.category)&&form.priceOnRequest)?w("price_on_request"):money(previewTotal)} <span className="text-base font-semibold text-slate-300">{(authorCategories.has(form.category)&&form.priceOnRequest)?"":form.currency}</span></div>{number(form.vatPercent) > 0 && <div className="mt-1 text-xs text-emerald-300">{w("price_with_vat")}</div>}</div></div>
+            <div className="px-5 py-5"><div className="text-lg font-bold leading-snug">{serviceTitle(form)}</div><div className="mt-2 text-xs text-slate-400">{profile.name} · {(profile.languages||[]).join(", ")}</div><div className="mt-4 flex items-center gap-2 text-sm text-slate-300"><MapPin size={16} />{isIntercity ? `${cityLabel(form.originCity) || w("from")} → ${cityLabel(form.destinationCity) || w("to")}` : cityLabel(form.citySlug) || w("location_not_selected")}</div><div className="mt-6 border-t border-white/10 pt-4"><div className="text-xs uppercase text-slate-400">{w("example_calculation")}</div><div className="mt-2 text-sm text-slate-300">{t(`supplier_ux.units.${form.priceUnit||"service"}`)}</div><div className="mt-2 text-xs text-slate-400">{form.quoteValidUntil?`${t("supplier_ux.valid_until")}: ${form.quoteValidUntil}`:t("supplier_ux.validity_check")}</div><div className="mt-1 text-sm text-slate-300">{preview.duration} · {preview.rule}</div>{number(form.vatPercent) > 0 && <div className="mt-3 space-y-1 text-xs text-slate-300"><div className="flex justify-between gap-3"><span>{w("price_without_vat")}</span><span>{money(preview.total)} {form.currency}</span></div><div className="flex justify-between gap-3"><span>{w("vat_short", { percent: number(form.vatPercent) })}</span><span>{money(previewVat)} {form.currency}</span></div></div>}<div className="mt-2 text-2xl font-bold">{(authorCategories.has(form.category)&&form.priceOnRequest)?w("price_on_request"):money(previewTotal)} <span className="text-base font-semibold text-slate-300">{(authorCategories.has(form.category)&&form.priceOnRequest)?"":form.currency}</span></div>{number(form.vatPercent) > 0 && <div className="mt-1 text-xs text-emerald-300">{w("price_with_vat")}</div>}</div></div>
             <div className="px-5 pb-5">{formError && <div role="alert" className="mb-3 border-l-2 border-amber-400 bg-white/5 px-3 py-2 text-sm font-semibold text-amber-200">{formError}</div>}<button type="button" onClick={addService} disabled={saving || !cities.length || !stepThreeComplete} className="flex h-12 w-full items-center justify-center gap-2 rounded-md bg-orange-600 px-5 font-bold text-white hover:bg-orange-500 disabled:cursor-not-allowed disabled:opacity-50"><Plus size={19} />{saving ? w("saving") : stepThreeComplete ? w("add_rate") : w("complete_steps")}</button><p className="mt-2 text-center text-xs text-slate-400">{stepThreeComplete ? w("ready_to_publish") : w("complete_steps_hint")}</p></div>
-          </aside>
+          <p className="px-5 pb-5 text-xs leading-5 text-slate-300 whitespace-pre-wrap">{form.rateTerms||t("supplier_ux.not_specified")}</p></aside>
         </div>
       </section>
 
@@ -655,8 +661,7 @@ export default function ProviderServicesWorkspace({ providerId, providerType }) 
             </FilterSelect>
             <FilterSelect label={f("filter_status")} value={statusFilter} onChange={setStatusFilter}>
               <option value="all">{f("all_statuses")}</option>
-              <option value="active">{w("enabled_plural")}</option>
-              <option value="inactive">{w("disabled_plural")}</option>
+              {["active","on_request","unpriced","expired","incomplete","paused"].map(key=><option key={key} value={key}>{t(`supplier_ux.status.${key}`)}</option>)}
             </FilterSelect>
             <button type="button" onClick={clearFilters} disabled={!hasFilters} className="flex h-11 items-center justify-center gap-2 rounded-md border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-600 hover:bg-slate-100 disabled:cursor-default disabled:opacity-40" title={f("reset_filters")}><X size={17} aria-hidden="true" />{f("reset")}</button>
           </div>
@@ -682,8 +687,8 @@ export default function ProviderServicesWorkspace({ providerId, providerType }) 
               <div className="grid items-center gap-4 md:grid-cols-[minmax(240px,1.5fr)_minmax(220px,1fr)_120px_auto]">
                 <div><div className="font-semibold text-slate-950">{storedServiceTitle(row)}</div><div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-sm text-slate-500"><span>{serviceLabel(row.category)}{rowVehicle ? ` · ${rowVehicle}` : ""}{rowSeats ? ` · ${w("seats_count", { count: rowSeats })}` : ""}</span>{guideCategory(row.category) && <span className={`rounded px-1.5 py-0.5 text-[11px] font-semibold ${includesTransport(row) ? "bg-blue-50 text-blue-700" : "bg-violet-50 text-violet-700"}`}>{includesTransport(row) ? f("transport_included") : f("guide_only")}</span>}</div></div>
                 <div><div className="font-semibold text-slate-900">{pricingLabel(row,w,i18n.language).replaceAll("UZS",row.currency||"UZS")}</div><div className="text-xs text-slate-500">{rateConditionsSummary(row, w) || w("tour_builder_rate")}</div></div>
-                <div className={`text-sm font-semibold ${row.is_active ? 'text-emerald-700' : 'text-slate-400'}`}>{row.is_active ? w("enabled") : w("disabled")}</div>
-                <div className="flex justify-end gap-2"><button type="button" onClick={() => expanded ? (setEditingId(null), setDraft(null)) : beginEdit(row)} className="h-9 rounded-md border border-slate-300 px-3 text-sm font-semibold text-slate-700 hover:bg-slate-50">{expanded ? w("close") : w("edit")}</button><button type="button" onClick={() => patchService(row.id, { is_active: !row.is_active })} className="h-9 rounded-md border border-slate-300 px-3 text-sm text-slate-600">{row.is_active ? w("disable") : w("enable")}</button><button type="button" onClick={() => setPendingDelete(row)} disabled={deletingId === row.id} title={w("delete")} aria-label={w("delete")} className="grid h-9 w-9 shrink-0 place-items-center rounded-md border border-rose-200 text-rose-600 hover:bg-rose-50 disabled:cursor-wait disabled:opacity-50"><Trash2 size={16} aria-hidden="true" /></button></div>
+                <div><span className="se-status" data-status={tariffStatus(row)}>{t('supplier_ux.status.'+tariffStatus(row))}</span>{!['active','paused'].includes(tariffStatus(row))&&<button type="button" className="se-status-action" onClick={()=>beginEdit(row)}>{t('supplier_ux.status_action.'+tariffStatus(row))}</button>}</div>
+                <div className="flex flex-wrap justify-end gap-2"><button type="button" onClick={()=>setPreviewRow(row)} className="h-9 rounded-md border border-slate-300 px-3 text-sm font-semibold text-slate-700">{t("supplier_ux.preview")}</button><button type="button" onClick={() => expanded ? (setEditingId(null), setDraft(null)) : beginEdit(row)} className="h-9 rounded-md border border-slate-300 px-3 text-sm font-semibold text-slate-700 hover:bg-slate-50">{expanded ? w("close") : w("edit")}</button><button type="button" onClick={() => patchService(row.id, { is_active: !row.is_active })} className="h-9 rounded-md border border-slate-300 px-3 text-sm text-slate-600">{row.is_active ? w("disable") : w("enable")}</button><button type="button" onClick={() => setPendingDelete(row)} disabled={deletingId === row.id} title={w("delete")} aria-label={w("delete")} className="grid h-9 w-9 shrink-0 place-items-center rounded-md border border-rose-200 text-rose-600 hover:bg-rose-50 disabled:cursor-wait disabled:opacity-50"><Trash2 size={16} aria-hidden="true" /></button></div>
               </div>
               {expanded && draft && (
                 <div className="mt-4 border-l-4 border-slate-400 bg-slate-50 p-4">

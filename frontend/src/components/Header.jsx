@@ -650,20 +650,7 @@ export default function Header() {
                           icon={<IconHotel />}
                         />
                       )}
-                      <DropdownItem
-                        to="/dashboard/services/marketplace"
-                        label={t("nav.services_marketplace")}
-                        description={t("nav.services_marketplace_desc")}
-                        icon={<IconChecklist />}
-                      />
-                      {TOUR_BUILDER_SERVICE_PROVIDER_TYPES.has(providerType) && (
-                        <DropdownItem
-                          to="/dashboard/services/tourbuilder"
-                          label={t("nav.services_tourbuilder")}
-                          description={t("nav.services_tourbuilder_desc", "Услуги для конструктора туров")}
-                          icon={<IconChecklist />}
-                        />
-                      )}
+                      <DropdownItem to="/dashboard/services" label={t("supplier_ux.my_services")} description={t("supplier_ux.channels_hint")} icon={<IconChecklist />} />
                     </DropdownPanel>
                   )}
                 </div>
@@ -913,10 +900,7 @@ export default function Header() {
 
                 <RowGroupDark title={t("nav.services_tab")}>
                   {providerType === "hotel" && <NavItemMobileDark to="/dashboard/hotels" label={t("nav.my_hotels", "Мои отели")} icon={<IconHotel />} />}
-                  <NavItemMobileDark to="/dashboard/services/marketplace" label={t("nav.services_marketplace")} icon={<IconChecklist />} />
-                  {TOUR_BUILDER_SERVICE_PROVIDER_TYPES.has(providerType) && (
-                    <NavItemMobileDark to="/dashboard/services/tourbuilder" label={t("nav.services_tourbuilder")} icon={<IconChecklist />} />
-                  )}
+                  <NavItemMobileDark to="/dashboard/services" label={t("supplier_ux.my_services")} icon={<IconChecklist />} />
                 </RowGroupDark>
 
                 <RowGroupDark title={t("provider_profile_ui.header.client_work")}>

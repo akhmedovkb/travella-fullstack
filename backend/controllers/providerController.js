@@ -839,6 +839,8 @@ const getProviderProfile = async (req, res) => {
     const r = await pool.query(
       `SELECT id, name, email, type, location, phone, social, photo, certificate, address,
               telegram_chat_id, languages, is_admin, city_slugs, car_fleet,
+              to_jsonb(providers)->'is_verified' AS is_verified,
+              to_jsonb(providers)->>'verification_status' AS verification_status,
               ${hotelSelect}
          FROM providers WHERE id = $1`,
       [id]
@@ -861,6 +863,8 @@ const getProviderProfile = async (req, res) => {
       telegram_chat_id: p.telegram_chat_id || null,
       tg_chat_id: p.telegram_chat_id || null,
       avatar_url: p.photo || null,
+      is_verified: p.is_verified === true,
+      verification_status: p.verification_status || null,
       languages: normalizeLanguagesISO(p.languages ?? []),
       role: "provider",
       is_admin: p.is_admin === true,

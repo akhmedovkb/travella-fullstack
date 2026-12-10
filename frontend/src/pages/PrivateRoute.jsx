@@ -1,5 +1,6 @@
 // src/pages/PrivateRoute.jsx
 import React from "react";
+import SupplierServiceShell from "../components/SupplierServiceShell";
 import ServiceProfileGate from "../components/ServiceProfileGate";
 import { useLocation, Navigate } from "react-router-dom";
 
@@ -21,5 +22,7 @@ export default function PrivateRoute({ children, role }) {
   }
 
   // Провайдер по умолчанию
-  return providerToken ? (requiresProfile ? <ServiceProfileGate>{children}</ServiceProfileGate> : children) : <Navigate to="/login" replace />;
+  const serviceView = requiresProfile || /\/dashboard\/requests$/.test(location.pathname) || (/\/dashboard\/author-tours$/.test(location.pathname) && new URLSearchParams(location.search).get("inbox") === "1");
+  const content = requiresProfile ? <ServiceProfileGate>{children}</ServiceProfileGate> : children;
+  return providerToken ? (serviceView ? <SupplierServiceShell>{content}</SupplierServiceShell> : content) : <Navigate to="/login" replace />;
 }
