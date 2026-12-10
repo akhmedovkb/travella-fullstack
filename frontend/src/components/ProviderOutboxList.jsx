@@ -1,3 +1,4 @@
+import RequestListTools,{useRequestFilters,RequestEmpty} from './RequestListTools';
 import RequestTelegramDelivery from './RequestTelegramDelivery';
 // src/components/ProviderOutboxList.jsx
 
@@ -34,6 +35,8 @@ export default function ProviderOutboxList({ showHeader = false }) {
   const { t } = useTranslation();
 
   const [items, setItems] = useState([]);
+  const filters=useRequestFilters(items);
+  const [loadError,setLoadError]=useState('');
   const [loading, setLoading] = useState(false);
   const [busyDel, setBusyDel] = useState({});
   const [editUI, setEditUI] = useState({ open: false }); // заглушка «Скоро будет»
@@ -45,11 +48,11 @@ export default function ProviderOutboxList({ showHeader = false }) {
 
   const load = async () => {
     try {
-      setLoading(true);
+      setLoading(true);setLoadError('');
       const res = await axios.get(`${API_BASE}/api/requests/provider/outgoing`, config);
       setItems(Array.isArray(res.data?.items) ? res.data.items : []);
     } catch (e) {
-      console.error("Ошибка загрузки исходящих:", e?.response?.data || e?.message);
+      setLoadError(t('supplier_workspace_ui.load_error'));
     } finally {
       setLoading(false);
     }
@@ -106,23 +109,25 @@ export default function ProviderOutboxList({ showHeader = false }) {
         </div>
         <button
           onClick={load}
-          className="px-3 py-1 rounded-lg text-white bg-blue-500 hover:bg-blue-600 text-sm disabled:opacity-60"
+          className="sp-refresh-button"
           disabled={loading}
         >
           {t("common.refresh", { defaultValue: "Обновить" })}
         </button>
       </div>
 
+      <RequestListTools items={items} filters={filters}/>{loadError&&<div role="alert" className="sp-load-error">{loadError}<button type="button" onClick={load}>{t('supplier_workspace_ui.retry')}</button></div>}
+      {!loading&&!loadError&&items.length>0&&filters.filtered.length===0&&<RequestEmpty reset={filters.reset}/>}
       {loading && <div className="text-sm text-gray-500">{t("common.loading", { defaultValue: "Загрузка…" })}</div>}
 
-      {!loading && items.length === 0 && (
+      {!loading && !loadError && items.length === 0 && (
         <div className="text-sm text-gray-500">
           {t("provider.outbox.empty", { defaultValue: "Нет исходящих запросов" })}
         </div>
       )}
 
-      <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-4">
-        {items.map((r) => {
+      <div className="sp-request-grid">
+        {filters.filtered.map((r) => {
           // адресат (куда отправлено)
           const dst =
             r?.recipient || r?.to || r?.provider || r?.agency || r?.company || r?.client || {};
@@ -156,8 +161,9 @@ export default function ProviderOutboxList({ showHeader = false }) {
               : dst?.type;
 
           return (
-            <div key={r.id} className="bg-white border rounded-xl p-4 overflow-hidden">
-              <div className="font-semibold leading-tight break-words line-clamp-2">{serviceTitle}</div>
+            <div key={r.id} className="sp-request-card">
+              <div className="sp-request-identity"><span>#{r.id}</span><span>{created}</span></div>
+              <div className="sp-request-title">{serviceTitle}</div>
               <RequestTelegramDelivery requestId={r.id} delivery={r.telegram_delivery} />
 
               {/* Кому */}
@@ -198,11 +204,7 @@ export default function ProviderOutboxList({ showHeader = false }) {
               <div className="text-sm text-gray-500 mt-1">
                 {t("common.status", { defaultValue: "Статус" })}: {statusLabel(r?.status)}
               </div>
-              {created && (
-                <div className="text-xs text-gray-400 mt-1">
-                  {t("common.created", { defaultValue: "Создан" })}: {created}
-                </div>
-              )}
+
 
               {!!r?.note && (
                 <div className="text-sm text-gray-600 mt-2 whitespace-pre-wrap break-words">
@@ -212,9 +214,7 @@ export default function ProviderOutboxList({ showHeader = false }) {
 
               {/* действия */}
               <div className="mt-3 flex gap-2">
-                <button onClick={askEdit} className="px-3 py-1.5 rounded border hover:bg-gray-50">
-                  {t("edit", { defaultValue: "Править" })}
-                </button>
+
                 <button
                   onClick={() => askDelete(r.id)}
                   disabled={!!busyDel[r.id]}

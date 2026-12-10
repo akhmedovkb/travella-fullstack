@@ -32,6 +32,7 @@ export default function ProviderRequests() {
     const active = tab === k;
     return (
       <button
+        aria-pressed={active}
         onClick={() => switchTab(k)}
         className={`px-4 py-2 rounded-lg border-b-2 font-medium ${
           active ? "border-gray-900 text-gray-900" : "border-transparent text-gray-500"
@@ -43,9 +44,9 @@ export default function ProviderRequests() {
   };
 
   return (
-    <div className="max-w-6xl mx-auto p-4 md:p-6"><Link to="/dashboard/author-tours?inbox=1" className="mb-4 inline-flex rounded-lg border border-orange-200 bg-orange-50 px-4 py-3 text-sm font-bold text-orange-800">{t('supplier_ux.quote_requests')} →</Link>
-      <div className="bg-white rounded-xl shadow p-6 border">
-        <div className="flex items-center gap-3 border-b pb-3 mb-4">
+    <div className="sp-requests-page"><Link to="/dashboard/author-tours?inbox=1" className="sp-quote-link">{t('supplier_ux.quote_requests')} →</Link>
+      <div className="sp-requests-panel">
+        <div className="sp-request-tabs">
           <TabBtn k="incoming" labelKey="requests.tabs.incoming" />
           <TabBtn k="outgoing" labelKey="requests.tabs.outgoing" />
         </div>

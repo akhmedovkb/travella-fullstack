@@ -1,3 +1,4 @@
+import RequestListTools,{useRequestFilters,RequestEmpty} from './RequestListTools';
 import RequestTelegramDelivery from './RequestTelegramDelivery';
 // frontend/src/components/ProviderInboxList.jsx
 
@@ -62,6 +63,8 @@ function makeTgHref(v) {
 const ProviderInboxList = ({ showHeader = false }) => {
   const { t } = useTranslation();
   const [items, setItems] = useState([]);
+  const filters=useRequestFilters(items);
+  const [loadError,setLoadError]=useState('');
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState({});
   const [busyDel, setBusyDel] = useState({});
@@ -73,12 +76,12 @@ const ProviderInboxList = ({ showHeader = false }) => {
 
   const load = async () => {
     try {
-      setLoading(true);
+      setLoading(true);setLoadError('');
       try { await axios.post(`${API_BASE}/api/requests/cleanup-expired`, {}, config); } catch {}
       const res = await axios.get(`${API_BASE}/api/requests/provider`, config);
       setItems(Array.isArray(res.data?.items) ? res.data.items : []);
     } catch (e) {
-      console.error("Ошибка загрузки входящих:", e);
+      setLoadError(t('supplier_workspace_ui.load_error'));
     } finally {
       setLoading(false);
     }
@@ -155,14 +158,14 @@ const ProviderInboxList = ({ showHeader = false }) => {
 
         <button
           onClick={load}
-          className="px-3 py-1 rounded-lg text-white bg-blue-500 hover:bg-blue-600 text-sm disabled:opacity-60"
+          className="sp-refresh-button"
           disabled={loading}
         >
           {t("common.refresh", { defaultValue: "Refresh" })}
         </button>
       </div>
 
-      <div className="mb-3 text-sm text-gray-700 flex items-center gap-5">
+      <div className="hidden">
         <div>
           <span className="text-gray-500">{t("provider.inbox.total", { defaultValue: "Всего" })}:</span>{" "}
           <span className="font-medium">{total}</span>
@@ -179,14 +182,16 @@ const ProviderInboxList = ({ showHeader = false }) => {
         </div>
       </div>
 
+      <RequestListTools items={items} filters={filters}/>{loadError&&<div role="alert" className="sp-load-error">{loadError}<button type="button" onClick={load}>{t('supplier_workspace_ui.retry')}</button></div>}
+      {!loading&&!loadError&&items.length>0&&filters.filtered.length===0&&<RequestEmpty reset={filters.reset}/>}
       {loading && <div className="text-sm text-gray-500">{t("common.loading", { defaultValue: "Loading…" })}</div>}
 
-      {!loading && items.length === 0 && (
+      {!loading && !loadError && items.length === 0 && (
         <div className="text-sm text-gray-500">{t("provider.inbox.empty", { defaultValue: "Нет запросов" })}</div>
       )}
 
-      <div className="space-y-4">
-        {items.map((r) => {
+      <div className="sp-request-grid">
+        {filters.filtered.map((r) => {
           const rawPhone = r?.client?.phone || null;
           const phoneHref = rawPhone ? `tel:${String(rawPhone).replace(/[^+\d]/g, "")}` : null;
 
@@ -200,14 +205,14 @@ const ProviderInboxList = ({ showHeader = false }) => {
           const isProcessed = String(r?.status || "").toLowerCase() === "processed";
 
           return (
-            <div key={r.id} className="border rounded-lg p-4 bg-white shadow-sm">
+            <div key={r.id} className="sp-request-card">
               {/* Верхняя строка: №, дата, статус */}
               <div className="flex flex-wrap items-center gap-2 text-sm text-gray-600">
                 <span className="font-medium">#{r.id}</span>
                 <span>•</span>
                 <span>{formatDate(r.created_at)}</span>
                 <StatusBadge status={r.status || "new"} />
-                <RequestTelegramDelivery requestId={r.id} delivery={r.telegram_delivery} />
+
               </div>
 
               {/* Заголовок услуги */}
@@ -216,6 +221,7 @@ const ProviderInboxList = ({ showHeader = false }) => {
                 <div className="text-lg font-semibold">{r.service?.title || "—"}</div>
               </div>
 
+              <RequestTelegramDelivery requestId={r.id} delivery={r.telegram_delivery} />
               {/* От кого */}
               <div className="mt-2 text-sm">
                 <div className="text-gray-600">{t("provider.inbox.from", { defaultValue: "От" })}:</div>
