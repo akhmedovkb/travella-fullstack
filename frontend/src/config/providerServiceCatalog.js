@@ -1,3 +1,4 @@
+import HOTEL_SERVICE_CATEGORIES from '../../../backend/config/hotelServiceCategories.json';
 import SERVICE_ALIASES from '../../../backend/config/providerServiceAliases.json';
 import AUTHOR_SUPPLIER_GROUPS from '../../../backend/config/authorTourSupplierCatalog.json';
 export const GUIDE_SERVICE_GROUPS = [
@@ -169,6 +170,10 @@ export const UNIFIED_PROVIDER_SERVICE_GROUPS=[
 ];
 
 export function unifiedProviderServiceGroups(type){
+ if(String(type||'').trim().toLowerCase()==='hotel'){
+  const allowed=new Set(HOTEL_SERVICE_CATEGORIES.map(canonicalServiceCategory));
+  return UNIFIED_PROVIDER_SERVICE_GROUPS.map(group=>({...group,services:group.services.filter(service=>allowed.has(service.id))})).filter(group=>group.services.length);
+ }
  if(String(type||'').trim().toLowerCase()==='restaurant')return UNIFIED_PROVIDER_SERVICE_GROUPS.filter(group=>group.id==='catalog_meals');
  if(String(type||'').trim().toLowerCase()==='transport')return UNIFIED_PROVIDER_SERVICE_GROUPS.filter(group=>group.id==='catalog_transport');
  if(String(type||'').trim().toLowerCase()==='guide')return [{id:'catalog_guides',label:'Услуги гида',labels:{ru:'Услуги гида',en:'Guide services',uz:'Gid xizmatlari'},services:[{id:'city_tour_guide',label:'Гид'},{id:'city_tour_guide_with_transport',label:'Гид с транспортом'}]}];

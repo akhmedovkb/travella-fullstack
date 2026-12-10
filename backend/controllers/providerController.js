@@ -2224,7 +2224,7 @@ const patchProviderService = async (req, res) => {
 
     const providerType = await getProviderType(providerId);
     if (!providerType) return res.status(404).json({ message: "Поставщик не найден" });
-    if (!isProviderServiceCategoryAllowed(providerType, effectiveCategory)) {
+    if (!require("../utils/providerServiceCatalog").canEditProviderServiceCategory(providerType, effectiveCategory, String(current.category || "").trim())) {
       return sendInvalidProviderServiceCategory(res, providerType, effectiveCategory);
     }
 

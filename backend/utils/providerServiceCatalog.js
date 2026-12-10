@@ -1,3 +1,4 @@
+const HOTEL_SERVICE_CATEGORIES = require('../config/hotelServiceCategories.json');
 const AUTHOR_SUPPLIER_GROUPS=require('../config/authorTourSupplierCatalog.json');
 const AUTHOR_SUPPLIER_SERVICES=AUTHOR_SUPPLIER_GROUPS.flatMap(g=>g.services);
 const AUTHOR_SUPPLIER_CATEGORIES=AUTHOR_SUPPLIER_SERVICES.map(s=>s.id);
@@ -60,7 +61,7 @@ function getAllowedProviderServiceCategories(providerType) {
   if (type === "agent" || type === "tour_agent") {
     return PROVIDER_SERVICE_CATEGORIES;
   }
-  if(type==="hotel")return ["hotel_room","hotel_transfer","hall_rent",...AUTHOR_SUPPLIER_CATEGORIES];
+  if(type==="hotel")return HOTEL_SERVICE_CATEGORIES;
   return [];
 }
 
@@ -71,7 +72,13 @@ function isProviderServiceCategoryAllowed(providerType, category) {
   return !!requested&&(allowed.includes(requested)||allowed.some(id=>aliases[id]===requested));
 }
 
+// Historical hotel tariffs remain editable only under their original category.
+function canEditProviderServiceCategory(providerType, category, currentCategory) {
+  return isProviderServiceCategoryAllowed(providerType, category)
+    || (providerType === 'hotel' && Boolean(currentCategory) && category === currentCategory);
+}
 module.exports = {
+  HOTEL_SERVICE_CATEGORIES, canEditProviderServiceCategory,
   AUTHOR_SUPPLIER_GROUPS,AUTHOR_SUPPLIER_SERVICES,AUTHOR_SUPPLIER_CATEGORIES,
   GUIDE_SERVICE_CATEGORIES,
   TRANSPORT_SERVICE_CATEGORIES,
