@@ -168,7 +168,7 @@ exports.getProviderOutgoingRequests = async (req, res) => {
     if (!userId) return res.status(401).json({ error: "unauthorized" });
 
     // у провайдера гарантированно получаем client_id (зеркальный клиент)
-    const clientId = await ensureClientIdForUser(userId);
+    const clientId = await ensureClientIdForUser(userId, req.user?.role);
     if (!clientId) return res.status(403).json({ error: "forbidden" });
 
     const q = await db.query(
@@ -210,60 +210,8 @@ exports.getProviderOutgoingRequests = async (req, res) => {
 // - Если это обычный клиент — вернём его id.
 // - Если это провайдер — найдём/создадим "зеркального клиента" в clients,
 //   УЧИТЫВАЯ NOT NULL на password_hash.
-async function ensureClientIdForUser(userId) {
-  // Уже клиент?
-  const c = await db.query(`SELECT id FROM clients WHERE id = $1`, [userId]);
-  if (c.rowCount > 0) return c.rows[0].id;
-
-  // Провайдер?
-  const p = await db.query(
-    `SELECT id, name, email, phone, social FROM providers WHERE id = $1`,
-    [userId]
-  );
-  if (p.rowCount === 0) return null; // неизвестный пользователь
-  const prov = p.rows[0];
-
-  const email = prov.email || null;
-  const phone = prov.phone || null;
-
-  // Попробовать сопоставить существующего клиента по email/phone
-  const q2 = await db.query(
-    `SELECT id FROM clients
-       WHERE ($1::text IS NOT NULL AND email IS NOT DISTINCT FROM $1::text)
-          OR ($2::text IS NOT NULL AND phone IS NOT DISTINCT FROM $2::text)
-       ORDER BY id LIMIT 1`,
-    [email, phone]
-  );
-  if (q2.rowCount > 0) return q2.rows[0].id;
-
-  // Создать "зеркального клиента".
-  // ВАЖНО: password_hash у вас NOT NULL → ставим фиктивное значение,
-  // которое НЕ используется для логина (такие записи не предназначены для входа).
-  // Если хотите ещё безопаснее — заведите default в БД, но этот вариант уже самодостаточен.
-  const DUMMY_HASH = '__no_login__'; // не null, не пустая строка
-
-  try {
-    const ins = await db.query(
-      `INSERT INTO clients (name, email, phone, telegram, password_hash)
-       VALUES ($1, $2, $3, $4, $5)
-       RETURNING id`,
-      [prov.name || `Provider #${prov.id}`, email, phone, prov.social || null, DUMMY_HASH]
-    );
-    return ins.rows[0].id;
-  } catch (e) {
-    if (e && e.code === '23505') {
-      // UNIQUE по email/phone: перечитать и вернуть того, кто уже есть
-      const q3 = await db.query(
-        `SELECT id FROM clients
-           WHERE ($1::text IS NOT NULL AND email IS NOT DISTINCT FROM $1::text)
-              OR ($2::text IS NOT NULL AND phone IS NOT DISTINCT FROM $2::text)
-           ORDER BY id LIMIT 1`,
-        [email, phone]
-      );
-      if (q3.rowCount > 0) return q3.rows[0].id;
-    }
-    throw e;
-  }
+async function ensureClientIdForUser(userId, role) {
+ return require('../utils/quickRequestIdentity').resolveRequestClientId(db,{id:userId,role});
 }
 // --- создать/вернуть плейсхолдер-услугу для заявок из Конструктора
 async function ensurePlaceholderService(providerId, kindHint = "") {
@@ -317,6 +265,11 @@ exports.createQuickRequest = async (req, res) => {
       note,                // совместимость со старым quick
     } = req.body || {};
 
+    if (typeof note !== 'undefined' && typeof note !== 'string') return res.status(400).json({error:'invalid_note'});
+    if (typeof message !== 'undefined' && typeof message !== 'string') return res.status(400).json({error:'invalid_message'});
+    note = String(note || '').trim();
+    message = String(message || '').trim();
+    if(note.length>2000||message.length>2000)return res.status(400).json({error:'message_too_long'});
     // Если пришёл только provider_id — создадим/возьмём плейсхолдер-услугу
     if (!service_id && provider_id) {
       // запрет самозаявки: провайдер не может слать запрос себе
@@ -355,7 +308,7 @@ exports.createQuickRequest = async (req, res) => {
     }
 
     // получить валидный client_id (для FK)
-    const clientId = await ensureClientIdForUser(userId);
+    const clientId = await ensureClientIdForUser(userId, req.user?.role);
     if (!clientId) return res.status(403).json({ error: "forbidden" });
 
     // Соберём человекочитаемую записку для провайдера
@@ -365,7 +318,7 @@ exports.createQuickRequest = async (req, res) => {
       Number(pax_child) ? `CHD ${Number(pax_child)}` : null,
     ].filter(Boolean).join(" / ");
     const parts = [
-      message || "[TourBuilder]",
+      message || (source === "tourbuilder" ? "[TourBuilder]" : "[Marketplace]"),
       datesStr ? `Dates: ${datesStr}` : null,
       city ? `City: ${city}` : null,
       language ? `Lang: ${language}` : null,
@@ -447,7 +400,7 @@ exports.createQuickRequest = async (req, res) => {
     return res.status(201).json(ins.rows[0]);
   } catch (err) {
     console.error("quick request (TB) error:", err);
-    return res.status(400).json({ error: "request_create_failed" });
+    return res.status(500).json({ error: "request_create_failed" });
   }
 };
 
@@ -481,9 +434,9 @@ exports.getProviderRequests = async (req, res) => {
       FROM requests r
       JOIN services s ON s.id = r.service_id
       LEFT JOIN clients   c ON c.id = r.client_id
-      LEFT JOIN providers p ON p.id = r.client_id
-      LEFT JOIN providers p2 ON (p2.email IS NOT DISTINCT FROM c.email
-                             OR  p2.phone IS NOT DISTINCT FROM c.phone) -- если «клиент» на самом деле провайдер
+      LEFT JOIN providers p ON p.id = r.client_id AND c.id IS NULL
+      LEFT JOIN providers p2 ON ((NULLIF(c.email,'') IS NOT NULL AND lower(p2.email)=lower(c.email))
+                             OR (NULLIF(c.phone,'') IS NOT NULL AND p2.phone=c.phone)) -- если «клиент» на самом деле провайдер
       WHERE s.provider_id = ANY ($1::int[])
       ORDER BY r.created_at DESC
       `,
@@ -513,7 +466,7 @@ exports.deleteRequest = async (req, res) => {
     if (!id) return res.status(400).json({ error: "id_required" });
 
     // 1) автор заявки — для провайдера это «зеркальный клиент»
-    const clientId = await ensureClientIdForUser(userId);
+    const clientId = await ensureClientIdForUser(userId, req.user?.role);
     const clientIdStr = String(clientId);
 
     // 2) набор возможных provider-id (id, provider_id, company_id, …)
@@ -718,8 +671,8 @@ exports.getProviderRequestById = async (req, res) => {
       FROM requests r
       JOIN services s ON s.id = r.service_id
       JOIN clients  c ON c.id = r.client_id
-      LEFT JOIN providers p2 ON (p2.email IS NOT DISTINCT FROM c.email
-                             OR  p2.phone IS NOT DISTINCT FROM c.phone)
+      LEFT JOIN providers p2 ON ((NULLIF(c.email,'') IS NOT NULL AND lower(p2.email)=lower(c.email))
+                             OR (NULLIF(c.phone,'') IS NOT NULL AND p2.phone=c.phone))
      WHERE r.id::text = $1 AND s.provider_id = ANY ($2::int[])
       `,
       [id, providerIds]

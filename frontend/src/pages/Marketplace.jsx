@@ -635,76 +635,21 @@ export default function Marketplace() {
 }
 
   const submitQuickRequest = async (note) => {
-  // мгновенный клиентский блок: свой же provider_id
-  const myProviderId = getMyProviderId();
-  if (qrProviderId && myProviderId && Number(qrProviderId) === myProviderId) {
-    tInfo(t("errors.self_request_forbidden") || "Вы не можете отправить запрос самому себе!", {
-      autoClose: 2200,
-      toastId: "self-req",
-    });
-    setQrOpen(false);
-    setQrServiceId(null);
-    setQrProviderId(null);
-    setQrServiceTitle("");
-    return;
-  }
-
-  try {
-    await apiPost("/api/requests", {
-      service_id: qrServiceId,
-      provider_id: qrProviderId || undefined,
-      service_title: qrServiceTitle || undefined,
-      note: note || undefined,
-    }, "client");
-    tSuccess(t("messages.request_sent") || "Запрос отправлен", { autoClose: 1800 });
-    window.dispatchEvent(new CustomEvent("request:created", {
-      detail: { service_id: qrServiceId, title: qrServiceTitle },
-    }));
-  } catch (err) {
-    const status =
-      err?.status || err?.response?.status || err?.data?.status;
-    const code =
-      err?.response?.data?.error || err?.data?.error || err?.error || err?.code || err?.message || "";
-    const msgStr = String(code).toLowerCase();
-        // Повторный быстрый запрос на ту же услугу
-    if (status === 409 || msgStr.includes("request_already_sent") || msgStr.includes("already")) {
-      tInfo(t("errors.request_already_sent") || "Вы уже отправляли запрос", {
-        autoClose: 2000,
-        toastId: "req-already",
-      });
-      return;
+    const currentRole=getRole();
+    if(!['client','provider'].includes(currentRole)){tInfo(t('auth.login_required',{defaultValue:'Войдите, чтобы отправить запрос'}));return;}
+    try {
+      await apiPost('/api/requests',{service_id:qrServiceId,note:note||undefined,source:'marketplace'},currentRole);
+      tSuccess(t('messages.request_sent',{defaultValue:'Запрос отправлен'}));
+      window.dispatchEvent(new CustomEvent('request:created',{detail:{service_id:qrServiceId,title:qrServiceTitle}}));
+      setQrOpen(false);setQrServiceId(null);setQrProviderId(null);setQrServiceTitle('');
+    }catch(error){
+      const code=error?.data?.error||error?.code;
+      if(code==='request_already_sent'){tInfo(t('errors.request_already_sent',{defaultValue:'Вы уже отправляли этот запрос'}));return;}
+      if(code==='self_request_forbidden'){tInfo(t('errors.self_request_forbidden',{defaultValue:'Нельзя отправить запрос самому себе'}));return;}
+      if(error?.status===401||error?.status===403){tInfo(t('auth.login_required',{defaultValue:'Войдите, чтобы отправить запрос'}));return;}
+      tError(t('errors.request_send',{defaultValue:'Не удалось отправить запрос. Попробуйте ещё раз'}));
     }
-
-    const isSelfByStatus =
-      status === 400 && qrProviderId && myProviderId && Number(qrProviderId) === myProviderId;
-
-    if (msgStr.includes("self_request_forbidden") || isSelfByStatus) {
-      tInfo(t("errors.self_request_forbidden") || "Вы не можете отправить запрос самому себе!", {
-        autoClose: 2200,
-        toastId: "self-req",
-      });
-      return;
-    }
-
-    if (status === 401 || status === 403 || msgStr.includes("unauthorized")) {
-      tInfo(t("auth.login_required") || "Войдите, чтобы отправить запрос", {
-        autoClose: 2000,
-        toastId: "login-required",
-      });
-      return;
-    }
-
-    // request_create_failed и прочее
-    tError(t("errors.request_send") || "Не удалось отправить запрос", { autoClose: 1800 });
-  } finally {
-    setQrOpen(false);
-    setQrServiceId(null);
-    setQrProviderId(null);
-    setQrServiceTitle("");
-  }
-};
-
-
+  };
 
   const [nowMin, setNowMin] = useState(() => Math.floor(Date.now() / 60000));
   useEffect(() => {
@@ -1623,7 +1568,7 @@ const search = async (opts = {}) => {
         </>
       )}
      {/* Модалка быстрого запроса */}
-      <QuickRequestModal open={qrOpen} onClose={() => setQrOpen(false)} onSubmit={submitQuickRequest} />
+      <QuickRequestModal serviceTitle={qrServiceTitle} open={qrOpen} onClose={() => setQrOpen(false)} onSubmit={submitQuickRequest} />
       <MarketplaceBookingModal
         open={Boolean(bookingService)}
         service={bookingService}

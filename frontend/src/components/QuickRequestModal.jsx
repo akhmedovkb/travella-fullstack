@@ -1,12 +1,15 @@
 // frontend/src/components/QuickRequestModal.jsx
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 
-export default function QuickRequestModal({ open, onClose, onSubmit, busy = false }) {
+export default function QuickRequestModal({ open, onClose, onSubmit, serviceTitle, busy:externalBusy = false }) {
   const { t } = useTranslation();
   const noteRef = useRef(null);
   const boxRef = useRef(null);
+  const submitting=useRef(false);
+  const [sending,setSending]=useState(false);
+  const busy=externalBusy||sending;
 
   const tt = (k, def) => {
     const v = t(k);
@@ -31,15 +34,15 @@ export default function QuickRequestModal({ open, onClose, onSubmit, busy = fals
     if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
       e.preventDefault();
       if (busy) return;
-      const note = noteRef.current?.value?.trim() || undefined;
-      onSubmit?.(note);
+      handleSubmit();
     }
   };
 
-  const handleSubmit = () => {
-    if (busy) return;
-    const note = noteRef.current?.value?.trim() || undefined;
-    onSubmit?.(note);
+  const handleSubmit = async () => {
+    if (busy||submitting.current) return;
+    submitting.current=true;setSending(true);
+    try { await onSubmit?.(noteRef.current?.value?.trim()||undefined); }
+    finally { submitting.current=false;setSending(false); }
   };
 
   const handleBackdropClick = () => {
@@ -63,13 +66,14 @@ export default function QuickRequestModal({ open, onClose, onSubmit, busy = fals
       {/* modal */}
       <div
         ref={boxRef}
-        className="relative w-full max-w-md rounded-2xl bg-white shadow-2xl border p-5"
+        className="relative mx-3 w-full max-w-md rounded-2xl bg-white shadow-2xl border p-5"
         onClick={(e) => e.stopPropagation()}
       >
         <div id="qr-title" className="text-lg font-semibold mb-3">
           {tt("actions.quick_request", "Quick request")}
         </div>
 
+        {serviceTitle&&<p className="mb-3 text-sm text-gray-500">{serviceTitle}</p>}
         <label className="block text-sm text-gray-600 mb-1" htmlFor="quick-note">
           {tt("common.note_optional", "Request note (optional):")}
         </label>
@@ -78,6 +82,7 @@ export default function QuickRequestModal({ open, onClose, onSubmit, busy = fals
           id="quick-note"
           ref={noteRef}
           rows={4}
+          maxLength={2000}
           className="w-full resize-none rounded-xl border px-3 py-2 outline-none focus:ring-2 focus:ring-orange-500 disabled:opacity-60"
           placeholder={tt("common.comment", "Comment")}
           disabled={busy}

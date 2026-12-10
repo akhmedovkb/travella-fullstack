@@ -590,14 +590,14 @@ async function getRequestActors(requestId) {
       COALESCE(p2.telegram_web_chat_id, p2.telegram_chat_id) AS agent_chat,
 
       p.id AS provider_id,
-      COALESCE(p.telegram_web_chat_id, p.telegram_chat_id) AS provider_chat
+      COALESCE(p.telegram_web_chat_id, p.telegram_chat_id, p.telegram_refused_chat_id) AS provider_chat
     FROM requests r
     LEFT JOIN services  s ON s.id = r.service_id
     LEFT JOIN clients   c ON c.id = r.client_id
     LEFT JOIN providers p ON p.id  = s.provider_id
     LEFT JOIN providers p2 ON (
-      p2.email IS NOT DISTINCT FROM c.email
-      OR p2.phone IS NOT DISTINCT FROM c.phone
+      (NULLIF(c.email,'') IS NOT NULL AND lower(p2.email)=lower(c.email))
+      OR (NULLIF(c.phone,'') IS NOT NULL AND p2.phone=c.phone)
     )
     WHERE r.id = $1
     LIMIT 1

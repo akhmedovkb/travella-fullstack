@@ -33,59 +33,16 @@ export default function ProviderFavorites() {
 
   const submitQuickRequest = async (note) => {
     try {
-      await apiPost("/api/requests", {
-        service_id: qrServiceId,
-        provider_id: qrProviderId || undefined,
-        service_title: qrServiceTitle || undefined,
-        note: note || undefined,
-      });
-
-      tSuccess(t("messages.request_sent", { defaultValue: "Запрос отправлен" }), { autoClose: 1800 });
-
-      window.dispatchEvent(
-        new CustomEvent("request:created", {
-          detail: { service_id: qrServiceId, title: qrServiceTitle },
-        })
-      );
-    } catch (err) {
-      const status =
-        err?.status ||
-        err?.response?.status ||
-        err?.data?.status ||
-        (typeof err?.message === "string" && /(^|\s)4\d\d(\s|$)/.test(err.message) ? 400 : undefined);
-
-      const code =
-        err?.data?.error ||
-        err?.response?.data?.error ||
-        err?.error ||
-        err?.code ||
-        (typeof err?.message === "string" ? err.message : "") ||
-        (typeof err === "string" ? err : "");
-
-      const msgStr = String(code).toLowerCase();
-
-      if (status === 400 || msgStr.includes("self_request_forbidden") || msgStr.includes("bad request")) {
-        tInfo(t("errors.self_request_forbidden", { defaultValue: "Вы не можете отправить себе быстрый запрос!" }), {
-          autoClose: 2200,
-          toastId: "self-req",
-        });
-        return;
-      }
-
-      if (status === 401 || status === 403 || msgStr.includes("unauthorized")) {
-        tInfo(t("auth.login_required", { defaultValue: "Войдите, чтобы продолжить" }), {
-          autoClose: 2000,
-          toastId: "login-required",
-        });
-        return;
-      }
-
-      tError(t("errors.request_send", { defaultValue: "Не удалось отправить запрос" }), { autoClose: 1800 });
-    } finally {
-      setQrOpen(false);
-      setQrServiceId(null);
-      setQrProviderId(null);
-      setQrServiceTitle("");
+      await apiPost('/api/requests',{service_id:qrServiceId,note:note||undefined,source:'provider_favorites'},'provider');
+      tSuccess(t('messages.request_sent',{defaultValue:'Запрос отправлен'}));
+      window.dispatchEvent(new CustomEvent('request:created',{detail:{service_id:qrServiceId,title:qrServiceTitle}}));
+      setQrOpen(false);setQrServiceId(null);setQrProviderId(null);setQrServiceTitle('');
+    }catch(error){
+      const code=error?.data?.error||error?.code;
+      if(code==='request_already_sent'){tInfo(t('errors.request_already_sent',{defaultValue:'Вы уже отправляли этот запрос'}));return;}
+      if(code==='self_request_forbidden'){tInfo(t('errors.self_request_forbidden',{defaultValue:'Нельзя отправить запрос самому себе'}));return;}
+      if(error?.status===401||error?.status===403){tInfo(t('auth.login_required',{defaultValue:'Войдите, чтобы отправить запрос'}));return;}
+      tError(t('errors.request_send',{defaultValue:'Не удалось отправить запрос. Попробуйте ещё раз'}));
     }
   };
 
@@ -197,7 +154,7 @@ export default function ProviderFavorites() {
         )}
       </div>
 
-      <QuickRequestModal open={qrOpen} onClose={() => setQrOpen(false)} onSubmit={submitQuickRequest} />
+      <QuickRequestModal serviceTitle={qrServiceTitle} open={qrOpen} onClose={() => setQrOpen(false)} onSubmit={submitQuickRequest} />
     </div>
   );
 }
