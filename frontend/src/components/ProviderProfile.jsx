@@ -8,6 +8,7 @@ import React, {
   useState,
 } from "react";
 import axios from "axios";
+import { Link, useLocation } from "react-router-dom";
 import useProviderTelegramLink from "../hooks/useProviderTelegramLink";
 import { useTranslation } from "react-i18next";
 import AsyncCreatableSelect from "react-select/async-creatable";
@@ -373,7 +374,8 @@ const ProviderProfile = () => {
     return instance;
   }, [API_BASE]);
 
-  const [activeSection, setActiveSection] = useState("overview");
+  const routeLocation = useLocation();
+  const [activeSection, setActiveSection] = useState(routeLocation.state?.completeServiceProfile ? "profile" : "overview");
 
   // якоря для ProviderCompleteness
   const idMap = useRef({
@@ -423,7 +425,7 @@ const ProviderProfile = () => {
 
   // ---------- СТЕЙТ ПРОФИЛЯ ----------
   const [profile, setProfile] = useState({});
-  const [isEditing, setIsEditing] = useState(false);
+  const [isEditing, setIsEditing] = useState(Boolean(routeLocation.state?.completeServiceProfile));
 
   const [newPhoto, setNewPhoto] = useState(null);
   const [newCertificate, setNewCertificate] = useState(null);
@@ -656,7 +658,7 @@ const ProviderProfile = () => {
       const sameLangs =
         nextLangs.length === prevLangs.length &&
         nextLangs.every((x, i) => x === prevLangs[i]);
-      if (!sameLangs) {
+      if (langRef.current?.isReady() && !sameLangs) {
         updated.languages = nextLangs;
       }
     } catch {
@@ -731,7 +733,7 @@ const ProviderProfile = () => {
   const isTgReady = Boolean(profile?.telegram_chat_id || profile?.tg_chat_id || telegramDisplay);
   const certStatus = Boolean(certObjectUrl);
   const trust = getProviderTrust(profile, stats);
-  const requiresLanguages = ["guide", "transport", "agent", "tour_agent"].includes(
+  const requiresLanguages = ["guide", "transport", "agent", "tour_agent", "hotel", "restaurant"].includes(
     String(profile?.type || "").toLowerCase()
   );
   const hasLanguages = Array.isArray(profile?.languages) && profile.languages.some(Boolean);
@@ -827,6 +829,11 @@ const ProviderProfile = () => {
         )}
       </div>
 
+      {routeLocation.state?.completeServiceProfile && <section className="rounded-xl border border-orange-200 bg-orange-50 p-4">
+        <h2 className="font-black">{t('service_profile_gate.title')}</h2>
+        <p className="mt-2 text-sm">{t('service_profile_gate.hint')}</p>
+        {!isEditing && <Link className="mt-3 inline-flex font-bold text-orange-700" to={/^\/dashboard\/(services|hotels)(\/|$)/.test(routeLocation.state?.returnTo||'') ? routeLocation.state.returnTo : '/dashboard/services/tourbuilder'}>{t('service_profile_gate.continue')}</Link>}
+      </section>}
       {requiresLanguages && !hasLanguages && (
         <section className="flex flex-col gap-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-amber-950 shadow-sm sm:flex-row sm:items-center sm:justify-between">
           <div className="flex min-w-0 items-start gap-3">
@@ -977,7 +984,7 @@ const ProviderProfile = () => {
           <ProviderCompleteness profile={profile} stats={stats} trust={trust} onFix={scrollToProfilePart} />
           </div>
 
-          {activeSection === "profile" && ['guide', 'transport', 'agent'].includes(profile.type) && <ProfileCard title="Владение языками" subtitle="Языки помогают клиенту быстрее выбрать подходящего поставщика."><div id="anchor-languages" /><ProviderLanguages ref={langRef} token={token} editing={isEditing} /></ProfileCard>}
+          {activeSection === "profile" && ['guide', 'transport', 'agent', 'tour_agent', 'hotel', 'restaurant'].includes(profile.type) && <ProfileCard title={t("service_profile_gate.fields.languages")} subtitle={t("service_profile_gate.hint")}><div id="anchor-languages" /><ProviderLanguages ref={langRef} token={token} editing={isEditing} /></ProfileCard>}
 
           {activeSection === "documents" && <ProfileCard title={t("certificate", { defaultValue: "Сертификаты и доверие" })} subtitle="Документы повышают доверие к профилю и услугам." action={<span className={certObjectUrl ? "rounded-full bg-emerald-50 px-3 py-1 text-xs font-black text-emerald-700 ring-1 ring-emerald-100" : "rounded-full bg-amber-50 px-3 py-1 text-xs font-black text-amber-700 ring-1 ring-amber-100"}>{certObjectUrl ? "Загружен" : "Нужен"}</span>}>
             <div id="anchor-certificate" />

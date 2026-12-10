@@ -136,6 +136,7 @@ async function addOfferEvent(client, req, offerId, action, fromStatus, toStatus,
 }
 
 router.use(canUseOffers);
+router.use(require('../utils/providerProfileReadiness').createRequireServiceProfile(db));
 
 router.get('/inventory/allocations', async (req, res, next) => {
   try {

@@ -81,6 +81,17 @@ router.post("/login", loginProvider);
 router.post("/telegram-login", loginProviderWithTelegram);
 
 router.use(require("./providerServiceEditorRoutes").createProviderServiceEditorRouter({pool,authenticate:authenticateToken,requireProvider}));
+router.get('/service-profile-readiness', authenticateToken, requireProvider, async (req,res,next) => {
+ try { const result=await pool.query('SELECT name,email,phone,address,location,languages,is_admin FROM providers WHERE id=$1',[req.user.id]);
+ if(!result.rows[0])return res.status(404).json({code:'provider_not_found'});
+ const readiness=require('../utils/providerProfileReadiness').providerProfileReadiness(result.rows[0]);
+ res.set('Cache-Control','private, no-store').json(result.rows[0].is_admin===true?{ready:true,missing:[]}:readiness);
+ }catch(error){next(error);}
+});
+router.use((req,res,next)=>{
+ if(!/^(?:\/services(?:\/|$)|\/\d+\/services(?:\/|$))/.test(req.path)||!['POST','PUT','PATCH'].includes(req.method))return next();
+ authenticateToken(req,res,()=>requireProvider(req,res,()=>require('../utils/providerProfileReadiness').createRequireServiceProfile(pool)(req,res,next)));
+});
 router.get("/profile", authenticateToken, requireProvider, getProviderProfile);
 router.put("/profile", authenticateToken, requireProvider, updateProviderProfile);
 router.put("/password", authenticateToken, requireProvider, changeProviderPassword);

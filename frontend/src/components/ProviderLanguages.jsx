@@ -35,6 +35,7 @@ const allLanguageOptions = (uiLang = "en") => {
 const ProviderLanguages = forwardRef(function ProviderLanguages({ token, onDirty, editing = false }, ref) {
   const { t, i18n } = useTranslation();
   const [loading, setLoading] = useState(true);
+  const [dataLoaded, setDataLoaded] = useState(false);
   const [selected, setSelected] = useState([]);
   
   const cfg = useMemo(() => {
@@ -55,6 +56,7 @@ const ProviderLanguages = forwardRef(function ProviderLanguages({ token, onDirty
         if (cancel) return;
         const codes = Array.isArray(data?.languages) ? data.languages : [];
         setSelected(codes);
+        setDataLoaded(true);
       } catch (e) {
         console.error("load languages error", e);
       } finally {
@@ -62,7 +64,7 @@ const ProviderLanguages = forwardRef(function ProviderLanguages({ token, onDirty
       }
     })();
     return () => void (cancel = true);
-  }, [cfg, t]);
+  }, [cfg]);
 
   const selectedOptions = useMemo(
     () => toOptions(selected, i18n.language || "en"),
@@ -72,6 +74,7 @@ const ProviderLanguages = forwardRef(function ProviderLanguages({ token, onDirty
       // Экспортируем наружу getValue/save через ref
   useImperativeHandle(ref, () => ({
     getValue: () => selected,
+    isReady: () => dataLoaded,
     async save() {
       await axios.patch(
         `${import.meta.env.VITE_API_BASE_URL}/api/providers/profile`,
@@ -80,7 +83,7 @@ const ProviderLanguages = forwardRef(function ProviderLanguages({ token, onDirty
       );
       return true;
     },
-  }), [selected, cfg]);
+  }), [selected, cfg, dataLoaded]);
 
   const handleChange = (vals) => {
     const next = (vals || []).map((v) => v.value);

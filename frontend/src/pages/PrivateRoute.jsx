@@ -1,6 +1,7 @@
 // src/pages/PrivateRoute.jsx
 import React from "react";
-import { Navigate } from "react-router-dom";
+import ServiceProfileGate from "../components/ServiceProfileGate";
+import { useLocation, Navigate } from "react-router-dom";
 
 /**
  * Универсальный PrivateRoute.
@@ -9,6 +10,8 @@ import { Navigate } from "react-router-dom";
  * Никакого прямого рендера Marketplace внутри! Только Navigate.
  */
 export default function PrivateRoute({ children, role }) {
+  const location = useLocation();
+  const requiresProfile = /^\/(?:ru\/|en\/|uz\/)?dashboard\/(?:services(?:\/|$)|hotels(?:\/|$))/.test(location.pathname);
   const providerToken =
     localStorage.getItem("token") || localStorage.getItem("providerToken");
   const clientToken = localStorage.getItem("clientToken");
@@ -18,5 +21,5 @@ export default function PrivateRoute({ children, role }) {
   }
 
   // Провайдер по умолчанию
-  return providerToken ? children : <Navigate to="/login" replace />;
+  return providerToken ? (requiresProfile ? <ServiceProfileGate>{children}</ServiceProfileGate> : children) : <Navigate to="/login" replace />;
 }
