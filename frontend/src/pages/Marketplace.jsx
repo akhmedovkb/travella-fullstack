@@ -569,6 +569,7 @@ export default function Marketplace() {
   const [qrServiceTitle, setQrServiceTitle] = useState("");
   const [bookingService, setBookingService] = useState(null);
   const [bookingBusy, setBookingBusy] = useState(false);
+  const bookingSubmitting=useRef(false);
 
   const openQuickRequest = (serviceId, providerId, serviceTitle) => {
     setQrServiceId(serviceId);
@@ -586,7 +587,8 @@ export default function Marketplace() {
   };
 
   const submitBooking = async ({ dates, start, end, adults, children, message, isHotel, departure, tourInput }) => {
-    if (!bookingService?.serviceId || !bookingService?.providerId) return;
+    if (!bookingService?.serviceId || !bookingService?.providerId || bookingSubmitting.current) return;
+    bookingSubmitting.current=true;
     setBookingBusy(true);
     try {
       if (departure) {
@@ -612,7 +614,7 @@ export default function Marketplace() {
     } catch (error) {
       tError(error?.response?.data?.message || error?.data?.message || error?.message || t("marketplace.booking.error", { defaultValue: "Не удалось создать бронирование" }));
     } finally {
-      setBookingBusy(false);
+      bookingSubmitting.current=false;setBookingBusy(false);
     }
   };
 

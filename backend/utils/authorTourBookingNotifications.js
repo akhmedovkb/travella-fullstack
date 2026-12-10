@@ -1,0 +1,30 @@
+const axios=require('axios');
+const {botCandidates,safeError}=require('./requestTelegramDelivery');
+const escape=value=>String(value??'').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+async function notifyAuthorTourBooking({pool,booking,env=process.env,http=axios}){
+ const claim=await pool.query("INSERT INTO author_tour_sales_events(booking_id,event,details) VALUES($1,'telegram_claimed','{}') ON CONFLICT DO NOTHING RETURNING id",[booking.id]);
+ if(!claim.rowCount)return {status:'already_recorded'};
+ const finish=async(status,details={})=>{await pool.query("UPDATE author_tour_sales_events SET event=$2,details=$3::jsonb WHERE id=$1",[claim.rows[0].id,'telegram_claimed',JSON.stringify({status,...details})]);return {status,...details};};
+ try{
+  const provider=(await pool.query("SELECT to_jsonb(p) AS profile FROM providers p WHERE id=$1",[booking.owner_provider_id])).rows[0]?.profile||{};
+  const candidates=botCandidates(provider,'author_tour',env);
+  if(!candidates.length)return finish('skipped',{error_code:'no_linked_bot'});
+  const text=[`<b>Новая бронь авторского тура</b>`,`№ ${escape(booking.id)}`,escape(booking.snapshot?.title||''),`Гостей: <b>${booking.pax}</b>`,booking.buyer_client_id?'Заказчик: клиент':'Заказчик: турагент',`Открыть: ${String(env.SITE_PUBLIC_URL||'https://travella.uz').replace(/\/+$/,'')}/dashboard/author-tours`].join('\n');
+  let last;
+  for(const c of candidates){
+   let sending=false;
+   try{
+    const base='https://api.telegram.org/bot'+c.token;
+    const check=await http.post(base+'/getChat',{chat_id:c.chat},{timeout:3500});
+    if(!check.data?.ok||String(check.data.result?.id)!==c.chat)throw {telegram:{ok:false,error_code:400,description:'Linked Telegram chat is unavailable'}};
+    sending=true;
+    const response=await http.post(base+'/sendMessage',{chat_id:c.chat,text,parse_mode:'HTML',disable_web_page_preview:true},{timeout:6000});
+    if(response.data?.ok!==true)throw {telegram:response.data};
+    const message_id=response.data.result?.message_id;
+    return finish(Number.isSafeInteger(message_id)&&message_id>0?'sent':'unconfirmed',{bot_key:c.key,bot_id:c.botId,message_id:message_id||null});
+   }catch(error){last=safeError(error,candidates.map(c=>c.token));if(sending&&!last.definitive)return finish('unconfirmed',{error_code:last.code,error:last.description});}
+  }
+  return finish('failed',{error_code:last?.code,error:last?.description});
+ }catch(error){return finish('unconfirmed',{error_code:error.code||'notification_error'});}
+}
+module.exports={notifyAuthorTourBooking};

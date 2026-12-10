@@ -3,7 +3,7 @@
 /* eslint-disable no-useless-escape */
 const pool = require("../db");
 const axios = require("axios");
-const {createRequestTelegramDelivery,publicDelivery}=require("./requestTelegramDelivery");
+const {createRequestTelegramDelivery,publicDelivery,botCandidates}=require("./requestTelegramDelivery");
 const requestDelivery=createRequestTelegramDelivery({db:pool,http:axios});
 const { isNotificationEnabled } = require("../services/telegramOperationsService");
 
@@ -449,7 +449,8 @@ async function getBookingActors(input) {
       p.id   AS provider__id,
       p.name AS provider__name,
       p.phone AS provider__phone,
-      COALESCE(p.telegram_web_chat_id, p.telegram_chat_id) AS provider__chat,
+      COALESCE(p.telegram_web_chat_id, p.telegram_chat_id, p.telegram_refused_chat_id) AS provider__chat,
+      p.telegram_web_chat_id, p.telegram_chat_id, p.telegram_refused_chat_id,
 
       c.id   AS client__id,
       c.name AS client__name,
@@ -502,6 +503,7 @@ async function getBookingActors(input) {
       name: row.provider__name,
       phone: row.provider__phone,
       chatId: row.provider__chat,
+      telegramBindings:{telegram_web_chat_id:row.telegram_web_chat_id,telegram_chat_id:row.telegram_chat_id,telegram_refused_chat_id:row.telegram_refused_chat_id},
       username: unameProv,
     },
     client: {
@@ -658,8 +660,13 @@ async function notifyNewRequest({ booking }) {
     lines.push("");
     lines.push(`🔗 Открыть: ${urlProvider("bookings")}`);
 
-    // провайдеру — всегда через старого бота
-    await tgSend(a.provider.chatId, lines.join("\n"));
+    const candidates=botCandidates(a.provider.telegramBindings||{},a.serviceCategory,process.env);
+    for(const candidate of candidates){
+      try{const check=await axios.post('https://api.telegram.org/bot'+candidate.token+'/getChat',{chat_id:candidate.chat},{timeout:3500});if(check.data?.ok!==true||String(check.data?.result?.id)!==candidate.chat)continue;}catch{continue;}
+      // Do not switch bots after a potentially accepted send: this could duplicate a notification.
+      return await tgSend(candidate.chat,lines.join('\n'),{},candidate.token);
+    }
+    return false;
   } catch (e) {
     console.error("[tg] notifyNewRequest failed:", e?.response?.data || e?.message || e);
   }

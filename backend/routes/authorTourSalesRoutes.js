@@ -1,10 +1,11 @@
+const {notifyAuthorTourBooking}=require('../utils/authorTourBookingNotifications');
 const express=require('express'),{randomUUID}=require('crypto'),fs=require('fs'),path=require('path');
 const {line,fail,isoDate}=require('../utils/authorTourProject');
 const {activeSql,departureInput,travelersInput,paymentConfig,payUrl}=require('../utils/authorTourSales');
 const uuid=/^[\da-f]{8}-[\da-f]{4}-[1-5][\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/i;
 function createAuthorTourSalesRouter({pool,authenticate,env=process.env}){
  const router=express.Router();let schema;
- const ensure=async()=>{if(!schema)schema=(async()=>{for(const f of ['20261130_author_tour_projects.sql','20261130_author_tour_sales.sql','20261203_author_tour_b2c.sql'])await pool.query(fs.readFileSync(path.join(__dirname,'../migrations',f),'utf8'));})().catch(e=>{schema=null;throw e;});await schema;};
+ const ensure=async()=>{if(!schema)schema=(async()=>{for(const f of ['20261130_author_tour_projects.sql','20261130_author_tour_sales.sql','20261203_author_tour_b2c.sql','20261210_author_sales_telegram.sql'])await pool.query(fs.readFileSync(path.join(__dirname,'../migrations',f),'utf8'));})().catch(e=>{schema=null;throw e;});await schema;};
  // Public discovery returns a whitelist: never sourcing costs, bank details or traveler data.
  router.get('/public/departures',async(req,res,next)=>{try{await ensure();const r=await pool.query(`SELECT d.id,d.project_id,pr.marketplace_service_id AS service_id,p.name AS organizer,d.start_date,d.capacity,d.currency,d.unit_price,d.unit_uzs,d.uzs_rate,d.terms,d.snapshot,
  d.capacity-COALESCE((SELECT SUM(b.pax) FROM author_tour_sales_bookings b WHERE b.departure_id=d.id AND ${activeSql}),0)::int AS remaining
@@ -71,7 +72,9 @@ function createAuthorTourSalesRouter({pool,authenticate,env=process.env}){
    const r=await db.query(`INSERT INTO author_tour_sales_bookings(id,departure_id,${buyerColumn(req)},owner_provider_id,request_key,pax,travelers,contact,note,snapshot,total_uzs,hold_until)
     VALUES($1,$2,$3,$4,$5,$6,$7::jsonb,$8,$9,$10::jsonb,$11,NOW()+INTERVAL '24 hours') RETURNING *`,[id,d.id,req.user.id,d.owner_provider_id,req.body.request_key,input.pax,JSON.stringify(input.travelers),input.contact,input.note,JSON.stringify({...d.snapshot,unit_uzs:d.unit_uzs,uzs_rate:d.uzs_rate,bank_details:d.bank_details}),total]);
    await event(db,id,req.user.id,'requested',{pax:input.pax,total_uzs:total});return r.rows[0];
-  });res.status(201).json(result);
+  });
+  try{await notifyAuthorTourBooking({pool,booking:result,env});}catch(error){console.error('Author tour notification journal unavailable',{booking_id:result.id,code:error.code||'internal_error'});}
+  res.status(201).json(result);
  }));
  router.get('/bookings',run(async(req,res)=>{
   await expire(pool);const r=await pool.query(`SELECT b.*,COALESCE(p.name,c.name) AS agent_name,o.name AS organizer_name FROM author_tour_sales_bookings b LEFT JOIN providers p ON p.id=b.agent_id LEFT JOIN clients c ON c.id=b.buyer_client_id JOIN providers o ON o.id=b.owner_provider_id WHERE ${isClient(req)?'b.buyer_client_id=$1':'(b.agent_id=$1 OR b.owner_provider_id=$1)'} ORDER BY b.created_at DESC`,[req.user.id]);

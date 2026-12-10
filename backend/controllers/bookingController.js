@@ -1,3 +1,5 @@
+const {validDate}=require('../utils/marketplaceSearchFilters');
+const {validateMarketplaceBooking}=require('../utils/marketplaceBookingValidation');
 // backend/controllers/bookingController.js
 
 const pool = require("../db");
@@ -333,6 +335,7 @@ const createBooking = async (req, res) => {
     const userId = req.user?.id;
     const userRole = req.user?.role; // 'client' | 'provider'
     if (!userId) return res.status(401).json({ message: "Требуется авторизация" });
+    if(!['client','provider'].includes(userRole))return res.status(403).json({error:'booking_role_forbidden'});
 
     const {
       service_id,
@@ -355,6 +358,7 @@ const createBooking = async (req, res) => {
     }
     if (!providerId) return res.status(400).json({ message: "Не указан provider_id / service_id" });
 
+    if(userRole==='provider'&&Number(providerId)===Number(userId))return res.status(400).json({error:'self_booking_forbidden',message:'Нельзя бронировать собственную услугу'});
     const pType = await getProviderType(providerId);
     // допускаем: гид, транспорт, отель, агент
     const hotelOfferProvider = isTourBuilder && tourBuilderKind === "hotel"
@@ -363,7 +367,9 @@ const createBooking = async (req, res) => {
       return res.status(400).json({ message: "Бронирование доступно только для гида, транспорта, отеля или агента" });
     }
 
-    const days = toArray(dates).map(toISO).filter(Boolean);
+    const rawDays=toArray(dates).map(toISO);
+    if(rawDays.some(day=>!validDate(day)))return res.status(400).json({error:'invalid_booking_dates',message:'Проверьте даты бронирования'});
+    const days=[...new Set(rawDays)];
     if (!days.length) return res.status(400).json({ message: "Не указаны корректные даты" });
 
     const primaryDate = [...days].sort()[0];
@@ -459,6 +465,8 @@ const createBooking = async (req, res) => {
       if (!service) {
         return res.status(409).json({ message: "Услуга больше недоступна для бронирования.", error: "marketplace_service_unavailable" });
       }
+      const bookingInputError=validateMarketplaceBooking(service,bag,days);
+      if(bookingInputError)return res.status(400).json({error:bookingInputError,message:'Проверьте даты и число гостей: они должны соответствовать предложению'});
       const detailPrice = Number(service.details?.netPrice ?? service.details?.price ?? 0);
       const amount = Number(service.price) > 0 ? Number(service.price) : detailPrice;
       if (!Number.isFinite(amount) || amount <= 0) {
@@ -470,7 +478,7 @@ const createBooking = async (req, res) => {
           : amount,
         unitAmount: amount,
         units: new Set(days).size,
-        currency: String(service.currency || "UZS").toUpperCase(),
+        currency: String(service.details?.currency || service.currency || "UZS").toUpperCase(),
         title: service.title || null,
       };
       bag.fixed_marketplace_rate = true;
