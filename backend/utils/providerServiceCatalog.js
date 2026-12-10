@@ -54,6 +54,7 @@ const PROVIDER_SERVICE_CATEGORY_SET = new Set(PROVIDER_SERVICE_CATEGORIES);
 
 function getAllowedProviderServiceCategories(providerType) {
   const type = String(providerType || "").trim().toLowerCase();
+  if (type === "restaurant") return AUTHOR_SUPPLIER_SERVICES.filter(service => service.kind === "meals").map(service => service.id);
   if (type === "guide") return ["city_tour_guide", "city_tour_guide_with_transport"];
   if (type === "transport") return [...TRANSPORT_SERVICE_CATEGORIES,...AUTHOR_SUPPLIER_SERVICES.filter(service=>service.kind==='transport').map(service=>service.id)];
   if (type === "agent" || type === "tour_agent") {

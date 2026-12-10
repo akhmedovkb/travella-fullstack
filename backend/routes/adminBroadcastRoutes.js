@@ -49,7 +49,7 @@ function normalizeKind(value) {
 
 function normalizeProviderType(value) {
   const type = String(value || "").trim().toLowerCase();
-  return ["agent", "guide", "transport", "hotel"].includes(type) ? type : "";
+  return ["agent", "guide", "transport", "hotel", "restaurant"].includes(type) ? type : "";
 }
 
 async function ensureClientBotEnabled() {

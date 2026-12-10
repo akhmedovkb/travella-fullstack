@@ -43,3 +43,10 @@ test("unknown provider types and categories are rejected", () => {
 });
 
 test("other supported suppliers retain their author-tour services",()=>{for(const type of ["agent","tour_agent","hotel"])for(const service of require("../utils/providerServiceCatalog").AUTHOR_SUPPLIER_SERVICES)assert.equal(isProviderServiceCategoryAllowed(type,service.id),true,`${type}: ${service.id}`);});
+
+test("restaurants may offer meals only", () => {
+ const services = require("../utils/providerServiceCatalog").AUTHOR_SUPPLIER_SERVICES;
+ assert.ok(getAllowedProviderServiceCategories("restaurant").length > 0);
+ for (const service of services) assert.equal(isProviderServiceCategoryAllowed("restaurant", service.id), service.kind === "meals", service.label);
+ for (const category of ["hotel_room", "hall_rent", "city_tour_guide", "group_bus"]) assert.equal(isProviderServiceCategoryAllowed("restaurant", category), false);
+});

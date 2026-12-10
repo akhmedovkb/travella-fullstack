@@ -199,7 +199,7 @@ function detectProviderType(profile) {
   return normalized;
 }
 
-const TOUR_BUILDER_SERVICE_PROVIDER_TYPES = new Set(["guide", "transport", "agent"]);
+const TOUR_BUILDER_SERVICE_PROVIDER_TYPES = new Set(["guide", "transport", "agent", "restaurant"]);
 const CALENDAR_PROVIDER_TYPES = new Set(["guide", "transport"]);
 
 function formatHeaderBalance(value, lang = "ru") {

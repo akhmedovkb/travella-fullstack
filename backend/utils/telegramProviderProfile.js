@@ -1,4 +1,4 @@
-const TYPES = { agent: "Турагент", tour_agent: "Турагент", guide: "Гид", transport: "Транспорт", hotel: "Отель", operator: "Туроператор", tour_operator: "Туроператор" };
+const TYPES = { restaurant: "Заведение питания", agent: "Турагент", tour_agent: "Турагент", guide: "Гид", transport: "Транспорт", hotel: "Отель", operator: "Туроператор", tour_operator: "Туроператор" };
 const field = value => String(value ?? "").trim().slice(0, 300) || "Не указано";
 function providerProfileText(provider) {
   return [

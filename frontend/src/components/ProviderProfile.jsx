@@ -285,7 +285,7 @@ function providerTypeLabel(type, t = (k, o) => o?.defaultValue || k) {
     guide: t("provider_type.guide", { defaultValue: "Гид" }),
     transport: t("provider_type.transport", { defaultValue: "Транспорт" }),
     hotel: t("provider_type.hotel", { defaultValue: "Отель" }),
-    restaurant: t("provider_type.restaurant", { defaultValue: "Ресторан" }),
+    restaurant: t("restaurant"),
     event: t("provider_type.event", { defaultValue: "Мероприятия" }),
   };
   return map[key] || (key ? key : t("not_specified", { defaultValue: "Не указан" }));
