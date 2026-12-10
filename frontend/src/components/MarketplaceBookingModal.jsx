@@ -1,3 +1,4 @@
+import TravelerSelector from './TravelerSelector';
 import { useEffect, useMemo, useState } from "react";
 import { MarketplaceTourBooking } from "../pages/AuthorTourSales";
 import { createPortal } from "react-dom";
@@ -24,12 +25,13 @@ export default function MarketplaceBookingModal({ open, service, busy, onClose, 
   const [dateMode, setDateMode] = useState("single");
   const [adults, setAdults] = useState(1);
   const [children, setChildren] = useState(0);
+  const [infants,setInfants]=useState(0);
   const [message, setMessage] = useState("");
   const isHotel = String(service?.providerType || service?.category || "").toLowerCase().includes("hotel");
   const isMultiDay = isHotel || dateMode === "range";
   const dates = useMemo(() => isoDates(start, end, isHotel, isMultiDay), [start, end, isHotel, isMultiDay]);
   const maxGuests = Number(service?.maxGuests || 0);
-  const guestCount = Number(adults || 0) + Number(children || 0);
+  const guestCount = Number(adults || 0) + Number(children || 0)+Number(infants||0);
   const unitPrice = Number(service?.price || 0);
   const billableDays = dates.length;
   const totalPrice = unitPrice > 0 ? unitPrice * (isHotel ? 1 : billableDays) : 0;
@@ -41,8 +43,9 @@ export default function MarketplaceBookingModal({ open, service, busy, onClose, 
     setStart(service?.searchStart||"");
     setEnd(service?.searchEnd||"");
     setDateMode(service?.searchEnd&&service.searchEnd!==service.searchStart?"range":"single");
-    setAdults(service?.searchGuests||1);
-    setChildren(0);
+    setAdults(service?.searchTravelers?.adults||1);
+    setChildren(service?.searchTravelers?.children||0);
+    setInfants(service?.searchTravelers?.infants||0);
     setMessage("");
   }, [open, service?.serviceId]);
 
@@ -84,17 +87,10 @@ export default function MarketplaceBookingModal({ open, service, busy, onClose, 
             {isHotel ? label("marketplace.booking.check_out", "Выезд") : label("marketplace.booking.end_date", "Дата окончания")}
             <input type="date" min={start || today} value={end} onChange={(e) => setEnd(e.target.value)} className="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2.5" />
           </label> : null}
-          <label className="text-sm font-bold text-slate-700">
-            {label("marketplace.booking.adults", "Взрослые")}
-            <input type="number" min="1" max="99" value={adults} onChange={(e) => setAdults(e.target.value)} className="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2.5" />
-          </label>
-          <label className="text-sm font-bold text-slate-700">
-            {label("marketplace.booking.children", "Дети")}
-            <input type="number" min="0" max="99" value={children} onChange={(e) => setChildren(e.target.value)} className="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2.5" />
-          </label>
+          <TravelerSelector inline disabled={busy} value={{adults:Number(adults),children:Number(children),infants:Number(infants)}} onChange={v=>{setAdults(v.adults);setChildren(v.children);setInfants(v.infants);}}/>
         </div>
         {maxGuests > 0 && guestCount > maxGuests && <p className="mt-2 text-sm font-semibold text-red-600">
-          {label("marketplace.booking.max_guests_error", "Максимум гостей: {{count}}").replace("{{count}}", maxGuests)}
+          {t('marketplace_travelers.max',{count:maxGuests})}
         </p>}
         {dates.length > 0 && <div className="mt-4 flex items-end justify-between gap-4 rounded-lg border border-slate-200 bg-slate-50 px-4 py-3">
           <div>
@@ -113,7 +109,7 @@ export default function MarketplaceBookingModal({ open, service, busy, onClose, 
 
         <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
           <button type="button" className="rounded-lg border px-4 py-2.5 font-bold text-slate-700" onClick={onClose} disabled={busy}>{label("actions.cancel", "Отмена")}</button>
-          <button type="button" className="rounded-lg bg-orange-600 px-5 py-2.5 font-black text-white disabled:opacity-50" disabled={!valid || busy} onClick={() => onSubmit({ dates, start, end: isMultiDay ? end : null, adults: Number(adults), children: Number(children), message: message.trim(), isHotel })}>
+          <button type="button" className="rounded-lg bg-orange-600 px-5 py-2.5 font-black text-white disabled:opacity-50" disabled={!valid || busy} onClick={() => onSubmit({ dates, start, end: isMultiDay ? end : null, adults: Number(adults), children: Number(children), infants:Number(infants), message: message.trim(), isHotel })}>
             {busy ? label("common.sending", "Отправка...") : label("marketplace.booking.send", "Запросить бронирование")}
           </button>
         </div>

@@ -537,7 +537,8 @@ function bookingSummaryLines(a) {
   const title = a.serviceTitle || kindLabels[kind] || "Услуга";
   const adults = Number(details.pax_adult || 0);
   const children = Number(details.pax_child || 0);
-  const guests = adults + children || Number(details.guests || 0);
+  const infants=Number(details.pax_infant||0);
+  const guests = adults + children + infants || Number(details.guests || 0);
   const from = String(details.from_city || "").trim();
   const to = String(details.to_city || "").trim();
   const residency = String(details.resident_type || "").toLowerCase();
@@ -547,8 +548,8 @@ function bookingSummaryLines(a) {
   ];
   if (from || to) lines.push(`📍 Маршрут: <b>${esc([from, to].filter(Boolean).join(" → "))}</b>`);
   if (guests > 0) {
-    const breakdown = [adults ? `взрослых ${adults}` : "", children ? `детей ${children}` : ""].filter(Boolean).join(", ");
-    lines.push(`👥 Гости: <b>${guests}</b>${breakdown ? ` (${breakdown})` : ""}`);
+    const breakdown = [adults ? `взрослых ${adults}` : "", children ? `детей ${children}` : "", infants ? `младенцев ${infants}` : ""].filter(Boolean).join(", ");
+    lines.push(`👥 Туристы: <b>${guests}</b>${breakdown ? ` (${breakdown})` : ""}`);
   }
   if (residency) {
     const label = residency === "nrs" ? "нерезиденты" : residency === "res" ? "резиденты" : residency;

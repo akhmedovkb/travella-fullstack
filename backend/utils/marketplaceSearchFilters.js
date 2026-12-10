@@ -7,6 +7,10 @@ function validateSearchInput(src) {
  for(const key of ['start_date','end_date'])if(src[key]&&!validDate(src[key]))return 'invalid_dates';
  if(src.start_date&&src.end_date&&src.end_date<src.start_date)return 'invalid_date_range';
  if(src.guests!==undefined&&(!Number.isInteger(Number(src.guests))||Number(src.guests)<1||Number(src.guests)>100))return 'invalid_guests';
+ if(['adults','children','infants'].some(key=>src[key]!==undefined)){
+  const adults=Number(src.adults??1),children=Number(src.children??0),infants=Number(src.infants??0),total=adults+children+infants;
+  if(![adults,children,infants].every(Number.isInteger)||adults<1||children<0||infants<0||infants>adults||total>100||src.guests!==undefined&&Number(src.guests)!==total)return 'invalid_traveler_composition';
+ }
  return null;
 }
 function searchConstraints(src,params) {

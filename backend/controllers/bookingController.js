@@ -466,7 +466,7 @@ const createBooking = async (req, res) => {
         return res.status(409).json({ message: "Услуга больше недоступна для бронирования.", error: "marketplace_service_unavailable" });
       }
       const bookingInputError=validateMarketplaceBooking(service,bag,days);
-      if(bookingInputError)return res.status(400).json({error:bookingInputError,message:'Проверьте даты и число гостей: они должны соответствовать предложению'});
+      if(bookingInputError)return res.status(400).json({error:bookingInputError,message:'Проверьте даты и состав туристов: они должны соответствовать предложению'});
       const detailPrice = Number(service.details?.netPrice ?? service.details?.price ?? 0);
       const amount = Number(service.price) > 0 ? Number(service.price) : detailPrice;
       if (!Number.isFinite(amount) || amount <= 0) {
