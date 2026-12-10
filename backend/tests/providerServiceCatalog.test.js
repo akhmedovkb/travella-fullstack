@@ -13,10 +13,16 @@ test("provider service catalog contains unique categories", () => {
   assert.equal(new Set(PROVIDER_SERVICE_CATEGORIES).size, PROVIDER_SERVICE_CATEGORIES.length);
 });
 
-test("transport providers retain transport services and can declare author-tour capabilities", () => {
+test("transport providers can offer only transport and transfer services", () => {
   assert.ok(TRANSPORT_SERVICE_CATEGORIES.every(c=>getAllowedProviderServiceCategories("transport").includes(c)));
   assert.equal(isProviderServiceCategoryAllowed("transport", "city_tour_guide"), false);
   assert.equal(isProviderServiceCategoryAllowed("transport", "city_tour_guide_with_transport"), false);
+  for (const service of require("../utils/providerServiceCatalog").AUTHOR_SUPPLIER_SERVICES) {
+    assert.equal(isProviderServiceCategoryAllowed("transport",service.id),service.kind==='transport',service.label);
+  }
+  for (const category of ['hotel_room','hall_rent','group_escort','translation','event_coordinator']) {
+    assert.equal(isProviderServiceCategoryAllowed('transport',category),false,category);
+  }
 });
 
 test("guides can offer only a guide or a guide with transport; agents retain the full catalogue", () => {
@@ -36,4 +42,4 @@ test("unknown provider types and categories are rejected", () => {
   assert.equal(isProviderServiceCategoryAllowed("guide", "unknown_service"), false);
 });
 
-test("other supported suppliers retain their author-tour services",()=>{for(const type of ["agent","tour_agent","hotel","transport"])for(const service of require("../utils/providerServiceCatalog").AUTHOR_SUPPLIER_SERVICES)assert.equal(isProviderServiceCategoryAllowed(type,service.id),true,`${type}: ${service.id}`);});
+test("other supported suppliers retain their author-tour services",()=>{for(const type of ["agent","tour_agent","hotel"])for(const service of require("../utils/providerServiceCatalog").AUTHOR_SUPPLIER_SERVICES)assert.equal(isProviderServiceCategoryAllowed(type,service.id),true,`${type}: ${service.id}`);});

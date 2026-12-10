@@ -169,6 +169,7 @@ export const UNIFIED_PROVIDER_SERVICE_GROUPS=[
 ];
 
 export function unifiedProviderServiceGroups(type){
+ if(String(type||'').trim().toLowerCase()==='transport')return UNIFIED_PROVIDER_SERVICE_GROUPS.filter(group=>group.id==='catalog_transport');
  if(String(type||'').trim().toLowerCase()==='guide')return [{id:'catalog_guides',label:'Услуги гида',labels:{ru:'Услуги гида',en:'Guide services',uz:'Gid xizmatlari'},services:[{id:'city_tour_guide',label:'Гид'},{id:'city_tour_guide_with_transport',label:'Гид с транспортом'}]}];
  const originals=type==='hotel'?['hotel_room','hotel_transfer','hall_rent']:type==='transport'?TRANSPORT_CATEGORY_IDS:[...GUIDE_CATEGORY_IDS,...TRANSPORT_CATEGORY_IDS];
  const allowed=new Set([...originals,...authorServices.map(s=>s.id)].map(canonicalServiceCategory));
