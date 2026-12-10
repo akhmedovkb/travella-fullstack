@@ -879,7 +879,7 @@ const updateProviderProfile = async (req, res) => {
 
     // читаем текущее состояние
     const oldQ = await pool.query(
-      `SELECT name, location, phone, social, photo, certificate, address, languages, telegram_chat_id, city_slugs, car_fleet
+      `SELECT name, email, location, phone, social, photo, certificate, address, languages, telegram_chat_id, city_slugs, car_fleet
          FROM providers
         WHERE id = $1`,
       [id]
@@ -888,6 +888,14 @@ const updateProviderProfile = async (req, res) => {
       return res.status(404).json({ message: "Провайдер не найден" });
     }
     const old = oldQ.rows[0];
+    const missingEmail = !String(old.email || '').trim();
+    const suppliedEmail = Object.prototype.hasOwnProperty.call(req.body || {}, 'email');
+    const newEmail = suppliedEmail ? normalizeProviderEmail(req.body.email) : null;
+    if (suppliedEmail && missingEmail) {
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(newEmail || '')) return res.status(400).json({message:'Укажите корректный email'});
+      const duplicate = await pool.query('SELECT id FROM providers WHERE lower(email)=$1 AND id<>$2 LIMIT 1',[newEmail,id]);
+      if (duplicate.rowCount) return res.status(409).json({code:'email_taken',message:'Этот email уже используется'});
+    }
 
     // location как массив (text[])
     const toTextArray = (v, fallback) => {
@@ -960,6 +968,7 @@ const updateProviderProfile = async (req, res) => {
       tgChanged, // $12 — для CASE WHEN $12::bool
     ];
 
+    if (suppliedEmail && missingEmail) { values.push(newEmail); fields.push('email = $13'); }
     const upd = await pool.query(
       `UPDATE providers
           SET ${fields.join(", ")}

@@ -433,6 +433,8 @@ const ProviderProfile = () => {
   const [regions, setRegions] = useState([]); // [{value,label}, ...] EN
   const [newSocial, setNewSocial] = useState("");
   const [newPhone, setNewPhone] = useState("");
+  const [newName, setNewName] = useState("");
+  const [newEmail, setNewEmail] = useState("");
   const [stats, setStats] = useState(null);
 
   const langRef = useRef(null);
@@ -535,6 +537,8 @@ const ProviderProfile = () => {
         setRegions(loc.map((c) => ({ value: c, label: c })));
         setNewSocial(p.social || "");
         setNewPhone(p.phone || "");
+        setNewName(p.name || "");
+        setNewEmail(p.email || "");
         setNewAddress(p.address || "");
         setCarFleet(Array.isArray(p.car_fleet) ? p.car_fleet : []);
       })
@@ -609,6 +613,8 @@ const ProviderProfile = () => {
 
   const handleSaveProfile = () => {
     const updated = {};
+    if (newName !== profile.name) updated.name = newName.trim();
+    if (!profile.email && newEmail.trim()) updated.email = newEmail.trim();
 
     // location как массив строк
     const nextLocations = [
@@ -715,6 +721,8 @@ const ProviderProfile = () => {
     setNewCertificate(null);
     setNewSocial(profile.social || "");
     setNewPhone(profile.phone || "");
+    setNewName(profile.name || "");
+    setNewEmail(profile.email || "");
     setNewAddress(profile.address || "");
     setRegions(normalizeLocationList(profile.location).map((city) => ({ value: city, label: city })));
     setCarFleet(Array.isArray(profile.car_fleet) ? profile.car_fleet : []);
@@ -891,7 +899,7 @@ const ProviderProfile = () => {
               <ProfileInfoBox label={t("phone", { defaultValue: "Телефон" })} icon={Phone}>
                 {isEditing ? <input type="tel" placeholder={t("phone")} value={newPhone} onChange={(e) => setNewPhone(e.target.value)} className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-orange-400 focus:ring-4 focus:ring-orange-100" /> : <span>{profile.phone || t("not_specified", { defaultValue: "Не указан" })}</span>}
               </ProfileInfoBox>
-              <ProfileInfoBox label={t("email", { defaultValue: "Email" })} icon={Mail}><span className="block min-w-0 break-all [overflow-wrap:anywhere]">{profile.email || t("not_specified", { defaultValue: "Не указан" })}</span></ProfileInfoBox>
+              <ProfileInfoBox label={t("email", { defaultValue: "Email" })} icon={Mail}>{isEditing && !profile.email ? <input type="email" value={newEmail} onChange={event => setNewEmail(event.target.value)} className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" /> : <span className="block min-w-0 break-all [overflow-wrap:anywhere]">{profile.email || t("not_specified", { defaultValue: "Не указан" })}</span>}</ProfileInfoBox>
             </div>
 
             <div className="mt-4">
@@ -905,7 +913,7 @@ const ProviderProfile = () => {
 
           <ProfileCard title={fieldLabels.detailsTitle} subtitle={fieldLabels.detailsSubtitle}>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <ProfileInfoBox label={fieldLabels.nameLabel} icon={Building2}><span>{profile.name || t("not_specified", { defaultValue: "Не указан" })}</span></ProfileInfoBox>
+              <ProfileInfoBox label={fieldLabels.nameLabel} icon={Building2}>{isEditing ? <input type="text" value={newName} onChange={event => setNewName(event.target.value)} className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" /> : <span>{profile.name || t("not_specified", { defaultValue: "Не указан" })}</span>}</ProfileInfoBox>
               <ProfileInfoBox label={t("type", { defaultValue: "Тип поставщика" })} icon={Compass}><span>{typeLabel}</span></ProfileInfoBox>
             </div>
 
