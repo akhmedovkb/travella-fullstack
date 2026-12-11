@@ -21,6 +21,8 @@ test('Marketplace B2B and B2C: search, card, booking, supplier inbox, sender lis
  const server=app.listen(0,'127.0.0.1');await new Promise(r=>server.once('listening',r));const call=async(actor,route,body)=>{const r=await fetch(`http://127.0.0.1:${server.address().port}${route}`,{method:body?'POST':'GET',headers:{'Content-Type':'application/json','x-actor':actor},body:body?JSON.stringify(body):undefined});return {status:r.status,data:await r.json()};};
  try{
  const search=await call('guest','/search',{q:'Isolated Marketplace booking',start_date:'2090-02-11',end_date:'2090-02-15',guests:14});assert.equal(search.status,200);assert.equal(search.data.items.length,1);
+ const unrelated=await call('guest','/search',{q:'Isolated Marketplace missing-destination'});assert.equal(unrelated.status,200);assert.equal(unrelated.data.items.length,0,'a common word must not return unrelated services');
+ const outside=await call('guest','/search',{q:'Isolated Marketplace booking',start_date:'2090-03-01',end_date:'2090-03-15'});assert.equal(outside.data.items.length,0,'dates must filter matching titles');
  const card=await call('guest','/card/100');assert.equal(card.status,200);
  const body={service_id:100,provider_id:42,source:'marketplace',dates:['2090-02-11'],message:'Isolated B2B/B2C test',details:{pax_adult:12,pax_child:1,pax_infant:1}};
  for(const invalid of [{...body,dates:['2090-02-31']},{...body,dates:['2090-03-11']},{...body,details:{pax_adult:15}},{...body,details:{pax_adult:-1}}])assert.equal((await call('guest','/book',invalid)).status,400);

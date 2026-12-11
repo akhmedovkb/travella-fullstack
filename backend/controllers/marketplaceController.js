@@ -422,7 +422,7 @@ module.exports.search = async (req, res, next) => {
       tr.log("parsed", parsed);
 
       const nothingToFilter = !parsed.type_q && parsed.loc_patterns.length === 0 && parsed.lang_syn.length === 0;
-      if (!nothingToFilter) {
+      if (!nothingToFilter && (parsed.type_q || parsed.lang_syn.length > 0)) {
         // ПРОСТОЙ И НАДЁЖНЫЙ SQL: тип ∧ (локация) ∧ (язык)
         const provSql = `
           WITH params AS (
@@ -485,8 +485,11 @@ module.exports.search = async (req, res, next) => {
 
     // Фоллбек по тексту, если провайдеров не нашли/фильтр пуст
     if (q && (!providerIds || providerIds.length === 0) && textPatterns.length > 0) {
-      params.push(textPatterns);
-      const ph = `$${p++}`;
+      // Every meaningful word must match; transliterations are alternatives within one word.
+      const words=q.split(/[,\s]+/).filter(word=>word.length>=2 && !["на","в","из","и","по","the","to","in","and"].includes(word.toLowerCase()));
+      for (const word of words) {
+      params.push(makeLikePatterns(word));
+      const ph = `$${p++}::text[]`;
       where.push(`(
         s.title ILIKE ANY(${ph})
         OR s.description ILIKE ANY(${ph})
@@ -501,6 +504,7 @@ module.exports.search = async (req, res, next) => {
            )
        )
       )`);
+      }
       tr.log("fallback text filter enabled", { patterns: textPatterns.length });
     }
 
