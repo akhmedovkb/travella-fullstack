@@ -17,10 +17,12 @@ function searchConstraints(src,params) {
  const clauses=[];
  const bind=value=>{params.push(value);return '$'+params.length;};
  const field=key=>`NULLIF(s.details->>'${key}','')`;
- const from=`COALESCE(${['startDate','start_date','dateFrom','startFlightDate','date_from','hotel_check_in','checkIn','date'].map(field).join(',')})`;
- const to=`COALESCE(${['endDate','end_date','dateTo','returnDate','date_to','hotel_check_out','checkOut'].map(field).join(',')},${from})`;
+ const dateField=key=>`substring(${field(key)} from '^([0-9]{4}-[0-9]{2}-[0-9]{2})(?:$|T| )')`;
+ const from=`COALESCE(${['startDate','start_date','dateFrom','startFlightDate','date_from','hotel_check_in','checkIn','date'].map(dateField).join(',')})`;
+ const to=`COALESCE(${['endDate','end_date','dateTo','returnDate','date_to','hotel_check_out','checkOut'].map(dateField).join(',')},${from})`;
  // Canonical dates can be compared without casting legacy or malformed data.
- if(src.start_date)clauses.push(`(${to} IS NULL OR ${to} !~ '^\\d{4}-\\d{2}-\\d{2}$' OR ${to} >= ${bind(src.start_date)})`);
+ const lowerBound=`CASE WHEN s.category IN ('refused_tour','refused_ticket','refused_event_ticket') THEN ${from} ELSE ${to} END`;
+ if(src.start_date)clauses.push(`(${lowerBound} IS NULL OR ${lowerBound} !~ '^\\d{4}-\\d{2}-\\d{2}$' OR ${lowerBound} >= ${bind(src.start_date)})`);
  if(src.end_date||src.start_date)clauses.push(`(${from} IS NULL OR ${from} !~ '^\\d{4}-\\d{2}-\\d{2}$' OR ${from} <= ${bind(src.end_date||src.start_date)})`);
  if(Number(src.guests)>1) {
   const adults=`COALESCE(${['adt','adults','accommodationADT'].map(field).join(',')})`;
