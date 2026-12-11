@@ -584,7 +584,7 @@ export default function Marketplace() {
       tInfo(t("auth.login_required", { defaultValue: "Войдите, чтобы забронировать услугу" }));
       return;
     }
-    setBookingService({ serviceId, providerId, title: serviceTitle, ...meta,searchStart:appliedFilters?.start_date||startDate,searchEnd:appliedFilters?.return_to||returnTo,searchTravelers:{adults:Number(appliedFilters?.adults??travelers.adults),children:Number(appliedFilters?.children??travelers.children),infants:Number(appliedFilters?.infants??travelers.infants)} });
+    setBookingService({ serviceId, providerId, title: serviceTitle, ...meta,searchStart:appliedFilters?.stay_from||appliedFilters?.service_from||appliedFilters?.visit_from||appliedFilters?.period_from||appliedFilters?.start_date||startDate,searchEnd:appliedFilters?.stay_to||appliedFilters?.service_to||appliedFilters?.visit_to||appliedFilters?.period_to||appliedFilters?.return_to||returnTo,searchTravelers:{adults:Number(appliedFilters?.adults??travelers.adults),children:Number(appliedFilters?.children??travelers.children),infants:Number(appliedFilters?.infants??travelers.infants)} });
   };
 
   const submitBooking = async ({ dates, start, end, adults, children, infants=0, message, isHotel, departure, tourInput }) => {
@@ -674,8 +674,10 @@ export default function Marketplace() {
   const [appliedFilters,setAppliedFilters]=useState(null),[validation,setValidation]=useState('');
   const [activeSuggestion,setActiveSuggestion]=useState(-1);
   const [category, setCategory] = useState(() => new URLSearchParams(window.location.search).get("category") || "");
-  const [startDate, setStartDate] = useState(()=>initialSearch.current.get('start_date')||'');
-  const [endDate, setEndDate] = useState(()=>initialSearch.current.get('end_date')||'');
+  const dateModeFor=cat=>['refused_tour','refused_flight','author_tour'].includes(cat)?'travel':cat==='refused_hotel'?'hotel':cat==='refused_event_ticket'?'event':cat?'service':'all';
+  const dateMode=dateModeFor(category);
+  const [startDate, setStartDate] = useState(()=>initialSearch.current.get('start_date')||initialSearch.current.get('stay_from')||initialSearch.current.get('service_from')||initialSearch.current.get('visit_from')||initialSearch.current.get('period_from')||'');
+  const [endDate, setEndDate] = useState(()=>initialSearch.current.get('end_date')||initialSearch.current.get('stay_to')||initialSearch.current.get('service_to')||initialSearch.current.get('visit_to')||initialSearch.current.get('period_to')||'');
   const [returnFrom,setReturnFrom]=useState(()=>initialSearch.current.get('return_from')||'');
   const [returnTo,setReturnTo]=useState(()=>initialSearch.current.get('return_to')||'');
   const [travelers,setTravelers]=useState(()=>({adults:Math.min(100,Math.max(1,Number(initialSearch.current.get('adults')||initialSearch.current.get('guests'))||1)),children:Math.max(0,Number(initialSearch.current.get('children'))||0),infants:Math.max(0,Number(initialSearch.current.get('infants'))||0)}));
@@ -687,7 +689,7 @@ export default function Marketplace() {
   const suggestTimer = useRef(null);
 
       // ===== Режимы и состояние лент секций (Top/New/Upcoming) =====
-  const [searchMode, setSearchMode] = useState(()=>['q','category','start_date','end_date','return_from','return_to','guests','adults','children','infants','companion_only'].some(k=>initialSearch.current.has(k)));
+  const [searchMode, setSearchMode] = useState(()=>['q','category','start_date','end_date','return_from','return_to','stay_from','stay_to','service_from','service_to','visit_from','visit_to','period_from','period_to','guests','adults','children','infants','companion_only'].some(k=>initialSearch.current.has(k)));
   const [sec, setSec] = useState({
     top:      { items: [], loading: false, error: null, page: 1, total: 0 },
     new:      { items: [], loading: false, error: null, page: 1, total: 0 },
@@ -701,14 +703,12 @@ export default function Marketplace() {
       q: q?.trim() || undefined,
       sort,
       category: category || undefined,
-      start_date: startDate || undefined,
-      end_date: endDate || undefined,
-      return_from:returnFrom||undefined,return_to:returnTo||undefined,
+      ...(dateMode==='travel'?{start_date:startDate||undefined,end_date:endDate||undefined,return_from:returnFrom||undefined,return_to:returnTo||undefined}:dateMode==='hotel'?{stay_from:startDate||undefined,stay_to:endDate||undefined}:{[dateMode==='event'?'visit_from':dateMode==='all'?'period_from':'service_from']:startDate||undefined,[dateMode==='event'?'visit_to':dateMode==='all'?'period_to':'service_to']:endDate||undefined}),
       guests: Number(guests) > 0 ? Number(guests) : undefined,
       adults:travelers.adults,children:travelers.children,infants:travelers.infants,
       companion_only: companionOnly || undefined,
     }),
-    [q, category, startDate, endDate, returnFrom,returnTo,guests, travelers, companionOnly,sort]
+    [q, category,dateMode,startDate, endDate, returnFrom,returnTo,guests, travelers, companionOnly,sort]
   );
 
   const openedParams = useMemo(() => new URLSearchParams(window.location.search), []);
@@ -1021,11 +1021,11 @@ function scoreItem(query, it) {
   /* ===================== search ===================== */
 const search = async (opts = {}) => {
  const chosen=opts.more?appliedFilters:{...filters,...opts.overrides};
- if((chosen.start_date&&chosen.end_date&&chosen.end_date<chosen.start_date)||(chosen.return_from&&chosen.return_to&&chosen.return_to<chosen.return_from)){setValidation(t('marketplace_product.invalid_dates'));return;}
+ if((chosen.stay_from&&chosen.stay_to&&chosen.stay_to<=chosen.stay_from)||(chosen.service_from&&chosen.service_to&&chosen.service_to<chosen.service_from)||(chosen.visit_from&&chosen.visit_to&&chosen.visit_to<chosen.visit_from)||(chosen.period_from&&chosen.period_to&&chosen.period_to<chosen.period_from)||(chosen.start_date&&chosen.end_date&&chosen.end_date<chosen.start_date)||(chosen.return_from&&chosen.return_to&&chosen.return_to<chosen.return_from)){setValidation(t('marketplace_product.invalid_dates'));return;}
  suggestVersion.current++;clearTimeout(suggestTimer.current);setValidation('');setSearchMode(true);setLoading(true);setError(null);setShowSuggest(false);
  const version=++searchVersion.current;
  const payload=Object.fromEntries(Object.entries({...chosen,limit:24,offset:opts.more?nextOffset:0}).filter(([,v])=>v!==undefined&&v!==null&&v!==''));
- if(!opts.more){setAppliedFilters(chosen);const params=new URLSearchParams(urlParams);['q','category','start_date','end_date','return_from','return_to','guests','adults','children','infants','companion_only','sort'].forEach(k=>{params.delete(k);if(payload[k]!==undefined)params.set(k,String(payload[k]));});setUrlParams(params,{replace:true});}
+ if(!opts.more){setAppliedFilters(chosen);const params=new URLSearchParams(urlParams);['q','category','start_date','end_date','return_from','return_to','stay_from','stay_to','service_from','service_to','visit_from','visit_to','period_from','period_to','guests','adults','children','infants','companion_only','sort'].forEach(k=>{params.delete(k);if(payload[k]!==undefined)params.set(k,String(payload[k]));});setUrlParams(params,{replace:true});}
  try{
   const res=await apiPost('/api/marketplace/search',payload);
   if(version!==searchVersion.current)return;
@@ -1035,8 +1035,8 @@ const search = async (opts = {}) => {
  }catch{if(version===searchVersion.current){if(!opts.more)setItems([]);setError(t('marketplace_product.load_error'));}}
  finally{if(version===searchVersion.current)setLoading(false);}
 };
-const resetSearch=()=>{searchVersion.current++;suggestVersion.current++;setQ('');setCategory('');setStartDate('');setEndDate('');setReturnFrom('');setReturnTo('');setTravelers({adults:1,children:0,infants:0});setCompanionOnly(false);setSort('newest');setItems([]);setError(null);setValidation('');setShowSuggest(false);setSuggestions([]);setAppliedFilters(null);setHasMore(false);setLoading(false);setSearchMode(false);const params=new URLSearchParams(urlParams);['q','category','start_date','end_date','return_from','return_to','guests','adults','children','infants','companion_only','sort'].forEach(k=>params.delete(k));setUrlParams(params,{replace:true});};
-useEffect(()=>{if(['q','category','start_date','end_date','return_from','return_to','guests','adults','children','infants','companion_only'].some(k=>initialSearch.current.has(k)))search();return()=>{searchVersion.current++;suggestVersion.current++;clearTimeout(suggestTimer.current);};},[]);
+const resetSearch=()=>{searchVersion.current++;suggestVersion.current++;setQ('');setCategory('');setStartDate('');setEndDate('');setReturnFrom('');setReturnTo('');setTravelers({adults:1,children:0,infants:0});setCompanionOnly(false);setSort('newest');setItems([]);setError(null);setValidation('');setShowSuggest(false);setSuggestions([]);setAppliedFilters(null);setHasMore(false);setLoading(false);setSearchMode(false);const params=new URLSearchParams(urlParams);['q','category','start_date','end_date','return_from','return_to','stay_from','stay_to','service_from','service_to','visit_from','visit_to','period_from','period_to','guests','adults','children','infants','companion_only','sort'].forEach(k=>params.delete(k));setUrlParams(params,{replace:true});};
+useEffect(()=>{if(['q','category','start_date','end_date','return_from','return_to','stay_from','stay_to','service_from','service_to','visit_from','visit_to','period_from','period_to','guests','adults','children','infants','companion_only'].some(k=>initialSearch.current.has(k)))search();return()=>{searchVersion.current++;suggestVersion.current++;clearTimeout(suggestTimer.current);};},[]);
 
       // универсальная загрузка секции
   const loadSection = async (key, nextPage = 1) => {
@@ -1375,7 +1375,7 @@ useEffect(()=>{if(['q','category','start_date','end_date','return_from','return_
               key={option.value || "all"}
               type="button"
               aria-pressed={category === option.value}
-              onClick={() => {setCategory(option.value);search({overrides:{category:option.value}});}}
+              onClick={() => {setCategory(option.value);setStartDate('');setEndDate('');setReturnFrom('');setReturnTo('');search({overrides:{category:option.value,start_date:undefined,end_date:undefined,return_from:undefined,return_to:undefined,stay_from:undefined,stay_to:undefined,service_from:undefined,service_to:undefined,visit_from:undefined,visit_to:undefined,period_from:undefined,period_to:undefined}});}}
               className={`min-h-10 shrink-0 rounded-lg border px-4 text-sm font-bold transition ${category === option.value ? "border-slate-950 bg-slate-950 text-white" : "border-slate-200 bg-white text-slate-700 hover:border-slate-400"}`}
             >
               {option.label}
@@ -1473,16 +1473,17 @@ useEffect(()=>{if(['q','category','start_date','end_date','return_from','return_
           )}
           </div>
 
-          <div className="mp-date-ranges">{[
-            ['departure',startDate,setStartDate,endDate,setEndDate],
-            ['return',returnFrom,setReturnFrom,returnTo,setReturnTo]
+          <div className={'mp-date-ranges '+(dateMode!=='travel'?'mp-date-ranges-simple':'')}>{dateMode==='travel'?[
+            ['departure',startDate,setStartDate,endDate,setEndDate],['return',returnFrom,setReturnFrom,returnTo,setReturnTo]
           ].map(([kind,from,setFrom,to,setTo])=><fieldset className="mp-date-range" key={kind}>
             <legend>{t('marketplace_ranges.'+kind)}</legend>
             <div>{[['from',from,setFrom],['to',to,setTo]].map(([bound,value,setValue])=><label key={bound}>
               <span className="mp-field-label">{t('marketplace_ranges.'+bound)}</span>
-              <input type="date" value={value} onInput={e=>setValue(e.currentTarget.value)} onChange={e=>setValue(e.target.value)} aria-label={t('marketplace_ranges.'+kind)+' — '+t('marketplace_ranges.'+bound)} className="h-12 w-full rounded-lg border border-slate-300 px-3 text-sm font-semibold text-slate-700 outline-none focus:border-orange-500"/>
+              <input type="date" value={value} onInput={e=>setValue(e.currentTarget.value)} onChange={e=>setValue(e.target.value)} aria-label={t('marketplace_ranges.'+kind)+' — '+t('marketplace_ranges.'+bound)} className="mp-date-input"/>
             </label>)}</div>
-          </fieldset>)}</div>
+          </fieldset>):<fieldset className="mp-date-range"><legend>{t('marketplace_ranges.'+(dateMode==='hotel'?'stay':dateMode==='event'?'visit':dateMode==='all'?'period':'service'))}</legend><div>{[
+            [dateMode==='hotel'?'checkin':'from',startDate,setStartDate],[dateMode==='hotel'?'checkout':'to',endDate,setEndDate]
+          ].map(([bound,value,setValue])=><label key={bound}><span className="mp-field-label">{t('marketplace_ranges.'+bound)}</span><input type="date" value={value} onInput={e=>setValue(e.currentTarget.value)} onChange={e=>setValue(e.target.value)} aria-label={t('marketplace_ranges.'+(dateMode==='hotel'?'stay':dateMode==='event'?'visit':dateMode==='all'?'period':'service'))+' — '+t('marketplace_ranges.'+bound)} className="mp-date-input"/></label>)}</div></fieldset>}</div>
           <TravelerSelector value={travelers} onChange={setTravelers}/>
 
         <button
@@ -1493,6 +1494,7 @@ useEffect(()=>{if(['q','category','start_date','end_date','return_from','return_
           {t("common.find") || "Найти"}
         </button>
         </div>
+        {dateMode==='service'&&<p className="mt-3 text-xs text-slate-500">{t('marketplace_ranges.service_hint')}</p>}
         <label className="mt-3 flex w-fit max-w-full items-center gap-2 text-sm font-semibold text-slate-700"><input type="checkbox" checked={companionOnly} onChange={event => {setCompanionOnly(event.target.checked);search({overrides:{companion_only:event.target.checked}});}} className="h-4 w-4 accent-orange-600" />{t("marketplace.companion_only", { defaultValue: "👥 Ищут попутчика" })}</label>
         <div className="mt-3 flex items-center justify-between gap-3 border-t border-slate-100 pt-3">
           <p className="text-xs font-medium text-slate-500">{t("marketplace.search_hint", { defaultValue: "Укажите направление или выберите категорию — подходящие варианты появятся ниже." })}</p>
@@ -1500,7 +1502,7 @@ useEffect(()=>{if(['q','category','start_date','end_date','return_from','return_
         </div>
       </div>
 
-      {searchMode&&appliedFilters&&<div className="mp-applied" aria-label={t('marketplace_product.applied')}><SlidersHorizontal size={16}/>{[appliedFilters.q,quickCategories.find(c=>c.value===appliedFilters.category)?.label,(appliedFilters.start_date||appliedFilters.end_date)&&t('marketplace_ranges.departure')+': '+(appliedFilters.start_date||'…')+' — '+(appliedFilters.end_date||'…'),(appliedFilters.return_from||appliedFilters.return_to)&&t('marketplace_ranges.return')+': '+(appliedFilters.return_from||'…')+' — '+(appliedFilters.return_to||'…'),travelerSummary(t,{adults:appliedFilters.adults||1,children:appliedFilters.children||0,infants:appliedFilters.infants||0})].filter(Boolean).map((value,index)=><span key={index}>{value}</span>)}<p>{t('marketplace_product.availability')}</p></div>}
+      {searchMode&&appliedFilters&&<div className="mp-applied" aria-label={t('marketplace_product.applied')}><SlidersHorizontal size={16}/>{[appliedFilters.q,quickCategories.find(c=>c.value===appliedFilters.category)?.label,(appliedFilters.stay_from||appliedFilters.stay_to)&&t('marketplace_ranges.stay')+': '+(appliedFilters.stay_from||'…')+' — '+(appliedFilters.stay_to||'…'),(appliedFilters.service_from||appliedFilters.service_to||appliedFilters.visit_from||appliedFilters.visit_to||appliedFilters.period_from||appliedFilters.period_to)&&t('marketplace_ranges.'+(appliedFilters.visit_from||appliedFilters.visit_to?'visit':appliedFilters.period_from||appliedFilters.period_to?'period':'service'))+': '+(appliedFilters.service_from||appliedFilters.visit_from||appliedFilters.period_from||'…')+' — '+(appliedFilters.service_to||appliedFilters.visit_to||appliedFilters.period_to||'…'),(appliedFilters.start_date||appliedFilters.end_date)&&t('marketplace_ranges.departure')+': '+(appliedFilters.start_date||'…')+' — '+(appliedFilters.end_date||'…'),(appliedFilters.return_from||appliedFilters.return_to)&&t('marketplace_ranges.return')+': '+(appliedFilters.return_from||'…')+' — '+(appliedFilters.return_to||'…'),travelerSummary(t,{adults:appliedFilters.adults||1,children:appliedFilters.children||0,infants:appliedFilters.infants||0})].filter(Boolean).map((value,index)=><span key={index}>{value}</span>)}<p>{t('marketplace_product.availability')}</p></div>}
       {searchMode&&appliedFilters&&Object.keys(filters).some(key=>String(filters[key]||'')!==String(appliedFilters[key]||''))&&<p className="mb-4 rounded-lg border border-orange-100 bg-orange-50 px-4 py-3 text-sm text-orange-800" role="status">{t('marketplace_product.filters_changed')}</p>}
       {validation&&<p className="mp-validation" role="alert">{validation}</p>}
       {renderOpenedServiceBlock()}

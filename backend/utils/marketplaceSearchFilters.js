@@ -4,9 +4,10 @@ function validDate(value) {
  return !Number.isNaN(+date)&&date.toISOString().slice(0,10)===value;
 }
 function validateSearchInput(src) {
- for(const key of ['start_date','end_date','return_from','return_to'])if(src[key]&&!validDate(src[key]))return 'invalid_dates';
+ for(const key of ['start_date','end_date','return_from','return_to','stay_from','stay_to','service_from','service_to','visit_from','visit_to','period_from','period_to'])if(src[key]&&!validDate(src[key]))return 'invalid_dates';
  if(src.start_date&&src.end_date&&src.end_date<src.start_date)return 'invalid_date_range';
  if(src.return_from&&src.return_to&&src.return_to<src.return_from)return 'invalid_date_range';
+ for(const [a,b] of [['stay_from','stay_to'],['service_from','service_to'],['visit_from','visit_to'],['period_from','period_to']])if(src[a]&&src[b]&&(src[b]<src[a]||(a==='stay_from'&&src[a]===src[b])))return 'invalid_date_range';
  if(src.guests!==undefined&&(!Number.isInteger(Number(src.guests))||Number(src.guests)<1||Number(src.guests)>100))return 'invalid_guests';
  if(['adults','children','infants'].some(key=>src[key]!==undefined)){
   const adults=Number(src.adults??1),children=Number(src.children??0),infants=Number(src.infants??0),total=adults+children+infants;
@@ -25,6 +26,18 @@ function searchConstraints(src,params) {
  for(const [key,date,op] of [['start_date',from,'>='],['end_date',from,'<='],['return_from',to,'>='],['return_to',to,'<=']]){
   if(src[key])clauses.push(`(${date} IS NOT NULL AND ${date} ${op} ${bind(src[key])})`);
  }
+ // Hotel offers must cover the requested stay, not merely overlap it.
+ if(src.stay_from)clauses.push(`(${from} IS NOT NULL AND ${from} <= ${bind(src.stay_from)})`);
+ if(src.stay_to)clauses.push(`(${to} IS NOT NULL AND ${to} >= ${bind(src.stay_to)})`);
+ // A dated event must take place inside the requested visit window.
+ if(src.visit_from)clauses.push(`(${from} IS NOT NULL AND ${from} >= ${bind(src.visit_from)})`);
+ if(src.visit_to)clauses.push(`(${from} IS NOT NULL AND ${from} <= ${bind(src.visit_to)})`);
+ // Flexible services without a published calendar remain available on request.
+ if(src.service_from)clauses.push(`(${from} IS NULL OR ${from} <= ${bind(src.service_from)})`);
+ if(src.service_to)clauses.push(`(${to} IS NULL OR ${to} >= ${bind(src.service_to)})`);
+ // The All category uses neutral trip dates and interval overlap.
+ if(src.period_from)clauses.push(`(${to} IS NULL OR ${to} >= ${bind(src.period_from)})`);
+ if(src.period_to)clauses.push(`(${from} IS NULL OR ${from} <= ${bind(src.period_to)})`);
  if(Number(src.guests)>1) {
   const adults=`COALESCE(${['adt','adults','accommodationADT'].map(field).join(',')})`;
   const children=`COALESCE(${['chd','children'].map(field).join(',')})`;
