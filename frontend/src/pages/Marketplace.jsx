@@ -584,7 +584,7 @@ export default function Marketplace() {
       tInfo(t("auth.login_required", { defaultValue: "Войдите, чтобы забронировать услугу" }));
       return;
     }
-    setBookingService({ serviceId, providerId, title: serviceTitle, ...meta,searchStart:appliedFilters?.start_date||startDate,searchEnd:appliedFilters?.end_date||endDate,searchTravelers:{adults:Number(appliedFilters?.adults??travelers.adults),children:Number(appliedFilters?.children??travelers.children),infants:Number(appliedFilters?.infants??travelers.infants)} });
+    setBookingService({ serviceId, providerId, title: serviceTitle, ...meta,searchStart:appliedFilters?.start_date||startDate,searchEnd:appliedFilters?.return_to||returnTo,searchTravelers:{adults:Number(appliedFilters?.adults??travelers.adults),children:Number(appliedFilters?.children??travelers.children),infants:Number(appliedFilters?.infants??travelers.infants)} });
   };
 
   const submitBooking = async ({ dates, start, end, adults, children, infants=0, message, isHotel, departure, tourInput }) => {
@@ -676,6 +676,8 @@ export default function Marketplace() {
   const [category, setCategory] = useState(() => new URLSearchParams(window.location.search).get("category") || "");
   const [startDate, setStartDate] = useState(()=>initialSearch.current.get('start_date')||'');
   const [endDate, setEndDate] = useState(()=>initialSearch.current.get('end_date')||'');
+  const [returnFrom,setReturnFrom]=useState(()=>initialSearch.current.get('return_from')||'');
+  const [returnTo,setReturnTo]=useState(()=>initialSearch.current.get('return_to')||'');
   const [travelers,setTravelers]=useState(()=>({adults:Math.min(100,Math.max(1,Number(initialSearch.current.get('adults')||initialSearch.current.get('guests'))||1)),children:Math.max(0,Number(initialSearch.current.get('children'))||0),infants:Math.max(0,Number(initialSearch.current.get('infants'))||0)}));
   const guests=travelers.adults+travelers.children+travelers.infants;
   const [companionOnly, setCompanionOnly] = useState(()=>initialSearch.current.get('companion_only')==='true');
@@ -685,7 +687,7 @@ export default function Marketplace() {
   const suggestTimer = useRef(null);
 
       // ===== Режимы и состояние лент секций (Top/New/Upcoming) =====
-  const [searchMode, setSearchMode] = useState(()=>['q','category','start_date','end_date','guests','adults','children','infants','companion_only'].some(k=>initialSearch.current.has(k)));
+  const [searchMode, setSearchMode] = useState(()=>['q','category','start_date','end_date','return_from','return_to','guests','adults','children','infants','companion_only'].some(k=>initialSearch.current.has(k)));
   const [sec, setSec] = useState({
     top:      { items: [], loading: false, error: null, page: 1, total: 0 },
     new:      { items: [], loading: false, error: null, page: 1, total: 0 },
@@ -700,12 +702,13 @@ export default function Marketplace() {
       sort,
       category: category || undefined,
       start_date: startDate || undefined,
-      end_date: endDate || startDate || undefined,
+      end_date: endDate || undefined,
+      return_from:returnFrom||undefined,return_to:returnTo||undefined,
       guests: Number(guests) > 0 ? Number(guests) : undefined,
       adults:travelers.adults,children:travelers.children,infants:travelers.infants,
       companion_only: companionOnly || undefined,
     }),
-    [q, category, startDate, endDate, guests, travelers, companionOnly,sort]
+    [q, category, startDate, endDate, returnFrom,returnTo,guests, travelers, companionOnly,sort]
   );
 
   const openedParams = useMemo(() => new URLSearchParams(window.location.search), []);
@@ -1018,11 +1021,11 @@ function scoreItem(query, it) {
   /* ===================== search ===================== */
 const search = async (opts = {}) => {
  const chosen=opts.more?appliedFilters:{...filters,...opts.overrides};
- if(chosen.start_date&&chosen.end_date&&chosen.end_date<chosen.start_date){setValidation(t('marketplace_product.invalid_dates'));return;}
+ if((chosen.start_date&&chosen.end_date&&chosen.end_date<chosen.start_date)||(chosen.return_from&&chosen.return_to&&chosen.return_to<chosen.return_from)){setValidation(t('marketplace_product.invalid_dates'));return;}
  suggestVersion.current++;clearTimeout(suggestTimer.current);setValidation('');setSearchMode(true);setLoading(true);setError(null);setShowSuggest(false);
  const version=++searchVersion.current;
  const payload=Object.fromEntries(Object.entries({...chosen,limit:24,offset:opts.more?nextOffset:0}).filter(([,v])=>v!==undefined&&v!==null&&v!==''));
- if(!opts.more){setAppliedFilters(chosen);const params=new URLSearchParams(urlParams);['q','category','start_date','end_date','guests','adults','children','infants','companion_only','sort'].forEach(k=>{params.delete(k);if(payload[k]!==undefined)params.set(k,String(payload[k]));});setUrlParams(params,{replace:true});}
+ if(!opts.more){setAppliedFilters(chosen);const params=new URLSearchParams(urlParams);['q','category','start_date','end_date','return_from','return_to','guests','adults','children','infants','companion_only','sort'].forEach(k=>{params.delete(k);if(payload[k]!==undefined)params.set(k,String(payload[k]));});setUrlParams(params,{replace:true});}
  try{
   const res=await apiPost('/api/marketplace/search',payload);
   if(version!==searchVersion.current)return;
@@ -1032,8 +1035,8 @@ const search = async (opts = {}) => {
  }catch{if(version===searchVersion.current){if(!opts.more)setItems([]);setError(t('marketplace_product.load_error'));}}
  finally{if(version===searchVersion.current)setLoading(false);}
 };
-const resetSearch=()=>{searchVersion.current++;suggestVersion.current++;setQ('');setCategory('');setStartDate('');setEndDate('');setTravelers({adults:1,children:0,infants:0});setCompanionOnly(false);setSort('newest');setItems([]);setError(null);setValidation('');setShowSuggest(false);setSuggestions([]);setAppliedFilters(null);setHasMore(false);setLoading(false);setSearchMode(false);const params=new URLSearchParams(urlParams);['q','category','start_date','end_date','guests','adults','children','infants','companion_only','sort'].forEach(k=>params.delete(k));setUrlParams(params,{replace:true});};
-useEffect(()=>{if(['q','category','start_date','end_date','guests','adults','children','infants','companion_only'].some(k=>initialSearch.current.has(k)))search();return()=>{searchVersion.current++;suggestVersion.current++;clearTimeout(suggestTimer.current);};},[]);
+const resetSearch=()=>{searchVersion.current++;suggestVersion.current++;setQ('');setCategory('');setStartDate('');setEndDate('');setReturnFrom('');setReturnTo('');setTravelers({adults:1,children:0,infants:0});setCompanionOnly(false);setSort('newest');setItems([]);setError(null);setValidation('');setShowSuggest(false);setSuggestions([]);setAppliedFilters(null);setHasMore(false);setLoading(false);setSearchMode(false);const params=new URLSearchParams(urlParams);['q','category','start_date','end_date','return_from','return_to','guests','adults','children','infants','companion_only','sort'].forEach(k=>params.delete(k));setUrlParams(params,{replace:true});};
+useEffect(()=>{if(['q','category','start_date','end_date','return_from','return_to','guests','adults','children','infants','companion_only'].some(k=>initialSearch.current.has(k)))search();return()=>{searchVersion.current++;suggestVersion.current++;clearTimeout(suggestTimer.current);};},[]);
 
       // универсальная загрузка секции
   const loadSection = async (key, nextPage = 1) => {
@@ -1382,7 +1385,7 @@ useEffect(()=>{if(['q','category','start_date','end_date','guests','adults','chi
       </section>
 
       <div className="mp-search-panel"><div className="mp-search-heading"><Search size={18}/><h2>{t("marketplace_product.search_title")}</h2><span>{t("marketplace_travelers.hint")}</span></div>
-        <div className="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(260px,1fr)_160px_160px_120px_auto]">
+        <div className="mp-search-grid grid grid-cols-1 gap-3">
           <div className="relative">
           <span className="mp-field-label">{t("marketplace_product.destination")}</span><input
             role="combobox" aria-autocomplete="list" aria-expanded={showSuggest&&suggestions.length>0} aria-controls="marketplace-suggestions" aria-activedescendant={showSuggest&&activeSuggestion>=0?'mp-suggestion-'+activeSuggestion:undefined} aria-label={t('marketplace.search_placeholder')}
@@ -1470,14 +1473,16 @@ useEffect(()=>{if(['q','category','start_date','end_date','guests','adults','chi
           )}
           </div>
 
-          <label className="relative">
-            <span className="mp-field-label">{t("marketplace.date_from", { defaultValue: "Дата начала" })}</span>
-            <input type="date" onInput={e=>{setStartDate(e.currentTarget.value);if(endDate&&e.currentTarget.value>endDate)setEndDate(e.currentTarget.value);}} value={startDate} min={new Date().toISOString().slice(0, 10)} onChange={(e) => { setStartDate(e.target.value); if (endDate && e.target.value > endDate) setEndDate(e.target.value); }} className="h-12 w-full rounded-lg border border-slate-300 px-3 text-sm font-semibold text-slate-700 outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-100" title={t("marketplace.date_from", { defaultValue: "Дата начала" })} />
-          </label>
-          <label className="relative">
-            <span className="mp-field-label">{t("marketplace.date_to", { defaultValue: "Дата окончания" })}</span>
-            <input type="date" onInput={e=>setEndDate(e.currentTarget.value)} value={endDate} min={startDate || new Date().toISOString().slice(0, 10)} onChange={(e) => setEndDate(e.target.value)} className="h-12 w-full rounded-lg border border-slate-300 px-3 text-sm font-semibold text-slate-700 outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-100" title={t("marketplace.date_to", { defaultValue: "Дата окончания" })} />
-          </label>
+          <div className="mp-date-ranges">{[
+            ['departure',startDate,setStartDate,endDate,setEndDate],
+            ['return',returnFrom,setReturnFrom,returnTo,setReturnTo]
+          ].map(([kind,from,setFrom,to,setTo])=><fieldset className="mp-date-range" key={kind}>
+            <legend>{t('marketplace_ranges.'+kind)}</legend>
+            <div>{[['from',from,setFrom],['to',to,setTo]].map(([bound,value,setValue])=><label key={bound}>
+              <span className="mp-field-label">{t('marketplace_ranges.'+bound)}</span>
+              <input type="date" value={value} onChange={e=>setValue(e.target.value)} aria-label={t('marketplace_ranges.'+kind)+' — '+t('marketplace_ranges.'+bound)} className="h-12 w-full rounded-lg border border-slate-300 px-3 text-sm font-semibold text-slate-700 outline-none focus:border-orange-500"/>
+            </label>)}</div>
+          </fieldset>)}</div>
           <TravelerSelector value={travelers} onChange={setTravelers}/>
 
         <button
@@ -1495,7 +1500,7 @@ useEffect(()=>{if(['q','category','start_date','end_date','guests','adults','chi
         </div>
       </div>
 
-      {searchMode&&appliedFilters&&<div className="mp-applied" aria-label={t('marketplace_product.applied')}><SlidersHorizontal size={16}/>{[appliedFilters.q,quickCategories.find(c=>c.value===appliedFilters.category)?.label,appliedFilters.start_date,appliedFilters.end_date&&appliedFilters.end_date!==appliedFilters.start_date?appliedFilters.end_date:null,travelerSummary(t,{adults:appliedFilters.adults||1,children:appliedFilters.children||0,infants:appliedFilters.infants||0})].filter(Boolean).map((value,index)=><span key={index}>{value}</span>)}<p>{t('marketplace_product.availability')}</p></div>}
+      {searchMode&&appliedFilters&&<div className="mp-applied" aria-label={t('marketplace_product.applied')}><SlidersHorizontal size={16}/>{[appliedFilters.q,quickCategories.find(c=>c.value===appliedFilters.category)?.label,(appliedFilters.start_date||appliedFilters.end_date)&&t('marketplace_ranges.departure')+': '+(appliedFilters.start_date||'…')+' — '+(appliedFilters.end_date||'…'),(appliedFilters.return_from||appliedFilters.return_to)&&t('marketplace_ranges.return')+': '+(appliedFilters.return_from||'…')+' — '+(appliedFilters.return_to||'…'),travelerSummary(t,{adults:appliedFilters.adults||1,children:appliedFilters.children||0,infants:appliedFilters.infants||0})].filter(Boolean).map((value,index)=><span key={index}>{value}</span>)}<p>{t('marketplace_product.availability')}</p></div>}
       {searchMode&&appliedFilters&&Object.keys(filters).some(key=>String(filters[key]||'')!==String(appliedFilters[key]||''))&&<p className="mb-4 rounded-lg border border-orange-100 bg-orange-50 px-4 py-3 text-sm text-orange-800" role="status">{t('marketplace_product.filters_changed')}</p>}
       {validation&&<p className="mp-validation" role="alert">{validation}</p>}
       {renderOpenedServiceBlock()}

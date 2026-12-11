@@ -25,6 +25,9 @@ test('Marketplace B2B and B2C: search, card, booking, supplier inbox, sender lis
  const outside=await call('guest','/search',{q:'Isolated Marketplace booking',start_date:'2090-03-01',end_date:'2090-03-15'});assert.equal(outside.data.items.length,0,'dates must filter matching titles');
  await db.exec(`INSERT INTO services(id,provider_id,title,category,details,status,moderation_status) VALUES(101,42,'ОТКАЗНОЙ ТУР НА ФУКУОК','refused_tour','{"startDate":"2026-12-19T00:00","endDate":"2026-12-26T00:00"}','published','approved'),(102,42,'ОТКАЗНОЙ ТУР НА ФУКУОК','refused_tour','{"startDate":"2027-01-07T00:00","endDate":"2027-01-13T00:00"}','published','approved'),(103,42,'ОТКАЗНОЙ ТУР НА ФУКУОК','refused_tour','{"startDate":"2026-12-12","endDate":"2026-12-22"}','published','approved');`);
  const december=await call('guest','/search',{q:'ОТКАЗНОЙ ТУР НА ФУКУОК',start_date:'2026-12-13',end_date:'2026-12-31'});assert.equal(december.status,200);assert.deepEqual(december.data.items.map(x=>x.id),[101]);
+ const returned=await call('guest','/search',{q:'ОТКАЗНОЙ ТУР НА ФУКУОК',start_date:'2026-12-13',end_date:'2026-12-31',return_to:'2026-12-25'});assert.deepEqual(returned.data.items.map(x=>x.id),[]);
+ const returnOnly=await call('guest','/search',{q:'ОТКАЗНОЙ ТУР НА ФУКУОК',return_from:'2027-01-01',return_to:'2027-01-15'});assert.deepEqual(returnOnly.data.items.map(x=>x.id),[102]);
+ assert.equal((await call('guest','/search',{return_from:'2027-01-15',return_to:'2027-01-01'})).status,400);
  const card=await call('guest','/card/100');assert.equal(card.status,200);
  const body={service_id:100,provider_id:42,source:'marketplace',dates:['2090-02-11'],message:'Isolated B2B/B2C test',details:{pax_adult:12,pax_child:1,pax_infant:1}};
  for(const invalid of [{...body,dates:['2090-02-31']},{...body,dates:['2090-03-11']},{...body,details:{pax_adult:15}},{...body,details:{pax_adult:-1}}])assert.equal((await call('guest','/book',invalid)).status,400);

@@ -4,8 +4,9 @@ function validDate(value) {
  return !Number.isNaN(+date)&&date.toISOString().slice(0,10)===value;
 }
 function validateSearchInput(src) {
- for(const key of ['start_date','end_date'])if(src[key]&&!validDate(src[key]))return 'invalid_dates';
+ for(const key of ['start_date','end_date','return_from','return_to'])if(src[key]&&!validDate(src[key]))return 'invalid_dates';
  if(src.start_date&&src.end_date&&src.end_date<src.start_date)return 'invalid_date_range';
+ if(src.return_from&&src.return_to&&src.return_to<src.return_from)return 'invalid_date_range';
  if(src.guests!==undefined&&(!Number.isInteger(Number(src.guests))||Number(src.guests)<1||Number(src.guests)>100))return 'invalid_guests';
  if(['adults','children','infants'].some(key=>src[key]!==undefined)){
   const adults=Number(src.adults??1),children=Number(src.children??0),infants=Number(src.infants??0),total=adults+children+infants;
@@ -20,10 +21,10 @@ function searchConstraints(src,params) {
  const dateField=key=>`substring(${field(key)} from '^([0-9]{4}-[0-9]{2}-[0-9]{2})(?:$|T| )')`;
  const from=`COALESCE(${['startDate','start_date','dateFrom','startFlightDate','date_from','hotel_check_in','checkIn','date'].map(dateField).join(',')})`;
  const to=`COALESCE(${['endDate','end_date','dateTo','returnDate','date_to','hotel_check_out','checkOut'].map(dateField).join(',')},${from})`;
- // Canonical dates can be compared without casting legacy or malformed data.
- const lowerBound=`CASE WHEN s.category IN ('refused_tour','refused_ticket','refused_event_ticket') THEN ${from} ELSE ${to} END`;
- if(src.start_date)clauses.push(`(${lowerBound} IS NULL OR ${lowerBound} !~ '^\\d{4}-\\d{2}-\\d{2}$' OR ${lowerBound} >= ${bind(src.start_date)})`);
- if(src.end_date||src.start_date)clauses.push(`(${from} IS NULL OR ${from} !~ '^\\d{4}-\\d{2}-\\d{2}$' OR ${from} <= ${bind(src.end_date||src.start_date)})`);
+ // Independent optional bounds: departure and return must each satisfy their range.
+ for(const [key,date,op] of [['start_date',from,'>='],['end_date',from,'<='],['return_from',to,'>='],['return_to',to,'<=']]){
+  if(src[key])clauses.push(`(${date} IS NOT NULL AND ${date} ${op} ${bind(src[key])})`);
+ }
  if(Number(src.guests)>1) {
   const adults=`COALESCE(${['adt','adults','accommodationADT'].map(field).join(',')})`;
   const children=`COALESCE(${['chd','children'].map(field).join(',')})`;
