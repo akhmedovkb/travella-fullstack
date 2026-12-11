@@ -482,7 +482,9 @@ const profileHref = useMemo(() => {
               : t("bookings.service_date", { defaultValue: "Дата услуги" })}
           </div>
           <div className="text-sm text-gray-700">
-            {dates.length
+            {isHotelBooking && (booking.details||booking.attachments)?.check_in && (booking.details||booking.attachments)?.check_out
+              ? t('marketplace.booking.check_in',{defaultValue:'Заезд'})+': '+(booking.details||booking.attachments).check_in+' · '+t('marketplace.booking.check_out',{defaultValue:'Выезд'})+': '+(booking.details||booking.attachments).check_out
+              : dates.length
               ? dates.map((d) => new Date(d).toLocaleDateString(i18n.resolvedLanguage || i18n.language || "ru", {
                   day: "2-digit",
                   month: "short",

@@ -1,3 +1,4 @@
+import {searchContext} from '../utils/marketplaceBookingDates.mjs';
 import PreliminaryTourPrice from './PreliminaryTourPrice';
 import {localizedTourDetails,translatedTourText} from '../utils/authorTourContent';
 import { localized, servicePath } from "../../../shared/seo";
@@ -1960,7 +1961,7 @@ return (
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0 flex-1">
                 <h2 className="text-[15px] sm:text-[16px] font-black leading-snug text-gray-950 line-clamp-2 tracking-[-0.01em]">
-                  <a href={localized(servicePath({id, title: svc.title || title}), String(i18n.resolvedLanguage || 'ru').split('-')[0])} onClick={event => event.stopPropagation()} className="hover:text-orange-600 focus-visible:underline">{title}</a>
+                  <a href={localized(servicePath({id, title: svc.title || title}), String(i18n.resolvedLanguage || 'ru').split('-')[0])+'?'+searchContext(window.location.search).toString()} onClick={event => event.stopPropagation()} className="hover:text-orange-600 focus-visible:underline">{title}</a>
                 </h2>
 
                 {(placeText || dates) && (

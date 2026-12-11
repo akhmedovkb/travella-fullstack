@@ -1,3 +1,4 @@
+import {searchContext} from '../utils/marketplaceBookingDates.mjs';
 import PreliminaryTourPrice from '../components/PreliminaryTourPrice';
 import React, { useEffect, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
@@ -85,7 +86,7 @@ export default function ServiceDetails() {
       {item.total!=null&&<p className="mt-4 border-t border-orange-200 pt-4"><span className="block text-sm">{u.total}</span><b className="block mt-1 text-xl">{priceText({...item,price:item.total,pricePeriod:'full'},lang)}</b></p>}
       {item.category.startsWith('refused_')&&<><h3 className="font-bold mt-5">{u.fees}</h3>{fees.length?<dl className="mt-2 space-y-3 text-sm">{fees.map(([name,value],index)=><div key={index}><dt className="font-semibold">{name}</dt><dd className="mt-1">{value}</dd></div>)}</dl>:<p className="mt-2 text-sm">{item.surchargesStatus==='none'?u.noFees:u.unknownFees}</p>}</>}
       {item.total==null&&<p className="mt-3 text-sm leading-6">{item.category.startsWith('refused_')?u.priceHint:c.contactHint}</p>}
-      <Link data-track="seo_offer_open" to={'/?opened='+item.id+'&view=details'} className="mt-5 flex justify-center rounded-xl bg-[#FF5722] text-slate-950 font-bold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#FF5722] px-5 py-3">{u.availability}</Link></section>
+      <Link data-track="seo_offer_open" to={'/?opened='+item.id+'&view=details&'+searchContext(window.location.search).toString()} className="mt-5 flex justify-center rounded-xl bg-[#FF5722] text-slate-950 font-bold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#FF5722] px-5 py-3">{u.availability}</Link></section>
       {item.providerId&&<section className="mt-4 rounded-xl border p-5"><h2 className="text-sm text-slate-600">{u.supplier}</h2><Link data-track="seo_supplier_open" to={'/profile/provider/'+item.providerId} className="mt-2 block font-bold underline underline-offset-4">{item.providerName||u.supplierProfile}</Link></section>}
       </aside></div></div>
     </article><PublicOfferLinks items={related} title={u.related} lang={lang}/>

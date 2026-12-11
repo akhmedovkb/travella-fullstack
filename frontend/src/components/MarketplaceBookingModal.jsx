@@ -1,21 +1,9 @@
+import {bookingDates} from '../utils/marketplaceBookingDates.mjs';
 import TravelerSelector from './TravelerSelector';
 import { useEffect, useMemo, useState } from "react";
 import { MarketplaceTourBooking } from "../pages/AuthorTourSales";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
-
-const isoDates = (start, end, hotel, multiDay) => {
-  if (!start) return [];
-  if ((!hotel && !multiDay) || !end) return [start];
-  const from = new Date(`${start}T00:00:00`);
-  const to = new Date(`${end}T00:00:00`);
-  if (Number.isNaN(from.getTime()) || Number.isNaN(to.getTime()) || (hotel ? to <= from : to < from)) return [];
-  const dates = [];
-  for (const day = new Date(from); hotel ? day < to : day <= to; day.setUTCDate(day.getUTCDate() + 1)) {
-    dates.push(day.toISOString().slice(0, 10));
-  }
-  return dates;
-};
 
 export default function MarketplaceBookingModal({ open, service, busy, onClose, onSubmit }) {
   const { t, i18n } = useTranslation();
@@ -27,9 +15,9 @@ export default function MarketplaceBookingModal({ open, service, busy, onClose, 
   const [children, setChildren] = useState(0);
   const [infants,setInfants]=useState(0);
   const [message, setMessage] = useState("");
-  const isHotel = String(service?.providerType || service?.category || "").toLowerCase().includes("hotel");
+  const isHotel = [service?.category,service?.providerType].some(value=>String(value||"").toLowerCase().includes("hotel"));
   const isMultiDay = isHotel || dateMode === "range";
-  const dates = useMemo(() => isoDates(start, end, isHotel, isMultiDay), [start, end, isHotel, isMultiDay]);
+  const dates = useMemo(() => bookingDates(start, end, isHotel, isMultiDay), [start, end, isHotel, isMultiDay]);
   const maxGuests = Number(service?.maxGuests || 0);
   const guestCount = Number(adults || 0) + Number(children || 0)+Number(infants||0);
   const unitPrice = Number(service?.price || 0);
@@ -81,11 +69,11 @@ export default function MarketplaceBookingModal({ open, service, busy, onClose, 
         <div className={`${isHotel ? "mt-5" : "mt-4"} grid grid-cols-1 gap-4 sm:grid-cols-2`}>
           <label className="text-sm font-bold text-slate-700">
             {isHotel ? label("marketplace.booking.check_in", "Заезд") : isMultiDay ? label("marketplace.booking.start_date", "Дата начала") : label("marketplace.booking.service_date", "Дата услуги")}
-            <input type="date" min={today} value={start} onChange={(e) => setStart(e.target.value)} className="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2.5" />
+            <input type="date" min={today} value={start} onInput={e=>setStart(e.currentTarget.value)} onChange={(e) => setStart(e.target.value)} className="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2.5" />
           </label>
           {isMultiDay ? <label className="text-sm font-bold text-slate-700">
             {isHotel ? label("marketplace.booking.check_out", "Выезд") : label("marketplace.booking.end_date", "Дата окончания")}
-            <input type="date" min={start || today} value={end} onChange={(e) => setEnd(e.target.value)} className="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2.5" />
+            <input type="date" min={start || today} value={end} onInput={e=>setEnd(e.currentTarget.value)} onChange={(e) => setEnd(e.target.value)} className="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2.5" />
           </label> : null}
           <TravelerSelector inline disabled={busy} value={{adults:Number(adults),children:Number(children),infants:Number(infants)}} onChange={v=>{setAdults(v.adults);setChildren(v.children);setInfants(v.infants);}}/>
         </div>

@@ -16,7 +16,7 @@ test('Marketplace B2B and B2C: search, card, booking, supplier inbox, sender lis
  const oldMain=process.env.TELEGRAM_BOT_TOKEN,oldClient=process.env.TELEGRAM_CLIENT_BOT_TOKEN;process.env.TELEGRAM_BOT_TOKEN='100:test-main';process.env.TELEGRAM_CLIENT_BOT_TOKEN='200:test-client';
  const tgPath=require.resolve('../utils/telegram');saved.set(tgPath,require.cache[tgPath]);delete require.cache[tgPath];const tg=require('../utils/telegram');const notifications=[];const notify=tg.notifyNewRequest;tg.notifyNewRequest=args=>{const promise=notify(args);notifications.push(promise);return promise;};
  const booking=require('../controllers/bookingController'),market=require('../controllers/marketplaceController');
- const app=express();app.use(express.json());app.use((req,res,next)=>{const actor=req.headers['x-actor'];req.user=actor==='supplier'?{id:42,role:'provider'}:actor==='other'?{id:99,role:'provider'}:actor==='guest'?{id:7,role:'client'}:{id:7,role:'provider'};next();});
+ const app=express();app.use(express.json());app.use((req,res,next)=>{const actor=req.headers['x-actor'];req.user=/^supplier-/.test(actor)?{id:Number(actor.slice(9)),role:'provider'}:actor==='supplier'?{id:42,role:'provider'}:actor==='other'?{id:99,role:'provider'}:actor==='guest'?{id:7,role:'client'}:{id:7,role:'provider'};next();});
  app.post('/search',market.search);app.get('/card/:id',market.getById);app.post('/book',booking.createBooking);app.get('/inbox',booking.getProviderBookings);app.get('/outbox',booking.getProviderOutgoingBookings);app.get('/my',booking.getMyBookings);
  const server=app.listen(0,'127.0.0.1');await new Promise(r=>server.once('listening',r));const call=async(actor,route,body)=>{const r=await fetch(`http://127.0.0.1:${server.address().port}${route}`,{method:body?'POST':'GET',headers:{'Content-Type':'application/json','x-actor':actor},body:body?JSON.stringify(body):undefined});return {status:r.status,data:await r.json()};};
  try{
@@ -35,5 +35,30 @@ test('Marketplace B2B and B2C: search, card, booking, supplier inbox, sender lis
  const b2b=await call('agent','/book',body),b2c=await call('guest','/book',body);assert.equal(b2b.status,201,JSON.stringify(b2b.data));assert.equal(b2c.status,201,JSON.stringify(b2c.data));assert.equal(Number(b2b.data.price),500);assert.equal(b2c.data.currency,'USD');
  for(let i=0;i<2;i++){const inbox=await call('supplier','/inbox');assert.equal(inbox.status,200);assert.equal(inbox.data.length,2);assert.equal(inbox.data[0].details.pax_infant,1);assert.equal(inbox.data[0].details.pax_child,1);assert.equal(inbox.data[0].details.pax_adult,12);assert.equal(new Set(inbox.data.map(r=>r.id)).size,2);assert.equal(inbox.data.find(r=>r.id===b2b.data.id).requester_provider_id,7);assert.equal(inbox.data.find(r=>r.id===b2c.data.id).client_id,7);assert.equal((await call('agent','/outbox')).data.length,1);assert.equal((await call('guest','/my')).data.length,1);assert.equal((await call('other','/inbox')).data.length,0);}
  await Promise.all(notifications);assert.equal(sent.length,2,'each booking must notify supplier');assert.ok(sent.every(r=>String(r.payload.chat_id)==='42'));assert.ok(sent.every(r=>r.url.includes('200:test-client')),'must use linked client bot');assert.ok(sent.every(r=>r.payload.text.includes('Isolated Marketplace booking')));assert.ok(sent.every(r=>r.payload.text.includes('младенцев 1')));assert.ok(sent.some(r=>r.payload.text.includes('Test buying agency')));assert.ok(sent.some(r=>r.payload.text.includes('Test traveller')));
+
+ const {bookingDates}=await import('../../frontend/src/utils/marketplaceBookingDates.mjs');
+ await db.exec(`CREATE TABLE provider_blocked_dates(provider_id int,date date);
+ INSERT INTO providers(id,name,type,email,telegram_refused_chat_id) VALUES(43,'Test guide','guide','guide@example.invalid','43'),(44,'Test transport','transport','transport@example.invalid','44'),(45,'Test hotel','hotel','hotel@example.invalid','45');
+ INSERT INTO services(id,provider_id,title,category,price,currency,details,status,moderation_status) VALUES
+ (201,45,'Date flow hotel','refused_hotel',300,'USD','{"hotel_check_in":"2090-02-10T00:00","hotel_check_out":"2090-02-16T00:00"}','published','approved'),
+ (202,43,'Date flow guide','city_tour_guide',70,'USD','{"startDate":"2090-02-10T00:00","endDate":"2090-02-16T00:00"}','published','approved'),
+ (203,44,'Date flow transport','city_tour_transport',90,'USD','{"startDate":"2090-02-10T00:00","endDate":"2090-02-16T00:00"}','published','approved');`);
+ for(const [id,provider,category,hotel]of [[201,45,'refused_hotel',true],[202,43,'guide',false],[203,44,'transport',false]]){
+  const start='2090-02-11',end='2090-02-14',days=bookingDates(start,end,hotel,true);
+  assert.deepEqual(days,hotel?['2090-02-11','2090-02-12','2090-02-13']:['2090-02-11','2090-02-12','2090-02-13','2090-02-14']);
+  const found=await call('guest','/search',{category,...(hotel?{stay_from:start,stay_to:end}:{service_from:start,service_to:end})});assert.equal(found.status,200);assert.ok(found.data.items.some(x=>x.id===id));
+  assert.equal((await call('guest','/card/'+id)).status,200);
+  const details={pax_adult:2,type:hotel?'hotel':category,...(hotel?{check_in:start,check_out:end}:{service_start:start,service_end:end})};
+  for(const actor of ['agent','guest']){
+   const result=await call(actor,'/book',{service_id:id,provider_id:provider,source:'marketplace',dates:days,details});assert.equal(result.status,201,JSON.stringify(result.data));assert.deepEqual(result.data.dates,days);
+   for(let reload=0;reload<2;reload++){
+    const inbox=await call('supplier-'+provider,'/inbox'),row=inbox.data.find(x=>x.id===result.data.id);assert.ok(row,'supplier sees request');assert.deepEqual(row.dates.map(x=>String(x).slice(0,10)),days);assert.equal(row.details[hotel?'check_out':'service_end'],end);assert.equal(row.details[hotel?'check_in':'service_start'],start);
+    const mine=await call(actor,actor==='guest'?'/my':'/outbox');assert.ok(mine.data.some(x=>x.id===result.data.id));
+   }
+  }
+  const invalidDays=bookingDates('2090-03-11','2090-03-14',hotel,true);assert.equal((await call('guest','/book',{service_id:id,provider_id:provider,source:'marketplace',dates:invalidDays,details:{...details,check_in:'2090-03-11',check_out:'2090-03-14'}})).status,400,'timestamp offer bounds cannot be bypassed');
+ }
+ const invalidStay=await call('guest','/book',{service_id:201,provider_id:45,source:'marketplace',dates:['2090-02-11'],details:{pax_adult:2,type:'hotel',check_in:'2090-02-11',check_out:'2090-02-17'}});assert.equal(invalidStay.status,400);
+ await Promise.all(notifications);assert.equal(sent.length,8);assert.equal(sent.filter(x=>x.payload.text.includes('Выезд:')).length,2);
  }finally{await new Promise(r=>server.close(r));await db.close();for(const [p,v]of saved){if(v)require.cache[p]=v;else delete require.cache[p];}if(oldMain===undefined)delete process.env.TELEGRAM_BOT_TOKEN;else process.env.TELEGRAM_BOT_TOKEN=oldMain;if(oldClient===undefined)delete process.env.TELEGRAM_CLIENT_BOT_TOKEN;else process.env.TELEGRAM_CLIENT_BOT_TOKEN=oldClient;}
 });

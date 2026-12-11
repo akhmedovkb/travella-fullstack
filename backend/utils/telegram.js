@@ -546,6 +546,7 @@ function bookingSummaryLines(a) {
     `🏷️ Услуга: <b>${esc(title)}</b>`,
     `📅 Даты: <b>${fmtDates(a.dates)}</b>`,
   ];
+  if(kind==='hotel'&&details.check_in&&details.check_out)lines.push(`🏨 Заезд: <b>${esc(details.check_in)}</b> · Выезд: <b>${esc(details.check_out)}</b>`);
   if (from || to) lines.push(`📍 Маршрут: <b>${esc([from, to].filter(Boolean).join(" → "))}</b>`);
   if (guests > 0) {
     const breakdown = [adults ? `взрослых ${adults}` : "", children ? `детей ${children}` : "", infants ? `младенцев ${infants}` : ""].filter(Boolean).join(", ");

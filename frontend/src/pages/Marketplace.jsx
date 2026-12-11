@@ -607,8 +607,8 @@ export default function Marketplace() {
           pax_adult: adults,
           pax_child: children,
           pax_infant: infants,
-          check_in: start,
-          check_out: end,
+          type: isHotel ? "hotel" : String(bookingService.providerType || bookingService.category || "service"),
+          ...(isHotel?{check_in:start,check_out:end}:{service_start:start,service_end:end||start}),
         },
       }, role);
       tSuccess(t("marketplace.booking.created", { defaultValue: "Запрос на бронирование отправлен поставщику" }));
