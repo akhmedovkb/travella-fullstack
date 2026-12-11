@@ -1480,7 +1480,7 @@ useEffect(()=>{if(['q','category','start_date','end_date','return_from','return_
             <legend>{t('marketplace_ranges.'+kind)}</legend>
             <div>{[['from',from,setFrom],['to',to,setTo]].map(([bound,value,setValue])=><label key={bound}>
               <span className="mp-field-label">{t('marketplace_ranges.'+bound)}</span>
-              <input type="date" value={value} onChange={e=>setValue(e.target.value)} aria-label={t('marketplace_ranges.'+kind)+' — '+t('marketplace_ranges.'+bound)} className="h-12 w-full rounded-lg border border-slate-300 px-3 text-sm font-semibold text-slate-700 outline-none focus:border-orange-500"/>
+              <input type="date" value={value} onInput={e=>setValue(e.currentTarget.value)} onChange={e=>setValue(e.target.value)} aria-label={t('marketplace_ranges.'+kind)+' — '+t('marketplace_ranges.'+bound)} className="h-12 w-full rounded-lg border border-slate-300 px-3 text-sm font-semibold text-slate-700 outline-none focus:border-orange-500"/>
             </label>)}</div>
           </fieldset>)}</div>
           <TravelerSelector value={travelers} onChange={setTravelers}/>
