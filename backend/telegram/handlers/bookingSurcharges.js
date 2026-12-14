@@ -10,7 +10,7 @@ templates.seat = { name: 'Выбор места', label: '💺 Выбор мес
 templates.reissue = { name: 'Переоформление', label: '📝 Переоформление', categories: ['refused_flight'] };
 templates.service = { name: 'Сервисный сбор', label: '🧾 Сервисный сбор', categories: ['refused_flight'] };
 const fields = { name: '✍️ Название', amount: '💰 Сумма', currency: '💱 Валюта', required: '📌 Обязательность', basis: '👥 За кого', period: '⏱ Как часто' };
-function createBookingSurcharges({ render, keyboard, onDone }) {
+function createBookingSurcharges({ render, keyboard, onDone, onError }) {
   const editing = s => Number.isInteger(s.feeEditIndex);
   function clear(s) { for (const key of ['feeDraft', 'feeStep', 'feeEditIndex', 'feeEditVersion']) delete s[key]; }
   function invalidate(s) { for (const key of ['previewConfirmed', 'previewShown', 'duplicateAck', 'checksAck']) delete s[key]; }
@@ -90,7 +90,7 @@ function createBookingSurcharges({ render, keyboard, onDone }) {
       if (text) {
         if (s.feeStep === 'name') { const name = text.trim(); if (!name || name.length > 80) throw Error('✍️ Назовите доплату: от 1 до 80 символов.'); f.name = name; next(s, 'amount'); }
         else if (s.feeStep === 'amount') { f.amount = amount(text); next(s, 'currency'); }
-        else return ctx.reply('👇 Выберите условие доплаты кнопкой.\n💾 Введённые данные сохранены.');
+        else return onError?onError(ctx,s,'👇 Выберите условие доплаты кнопкой.\n📝 Текущая доплата не изменена.'):ctx.reply('👇 Выберите условие доплаты кнопкой.');
       } else if (s.feeStep === 'currency' && /^fee_currency_(USD|EUR|UZS)$/.test(action)) { f.currency = action.slice(13); next(s, 'required'); }
       else if (s.feeStep === 'required' && /^fee_required_(yes|no)$/.test(action)) { f.required = action.endsWith('_yes'); next(s, 'basis'); }
       else if (s.feeStep === 'basis' && /^fee_basis_(total|person|room)$/.test(action)) {
@@ -105,7 +105,7 @@ function createBookingSurcharges({ render, keyboard, onDone }) {
         s.draft.surchargesStatus = 'known'; changed(s, before, editing(s) ? '✏️ Доплата изменена.' : '➕ Доплата добавлена.'); return show(ctx, s);
       }
       return step(ctx, s);
-    } catch (e) { return ctx.reply(e.message); }
+    } catch (e) { return onError?onError(ctx,s,'⚠️ '+e.message.replace(/^[^\p{L}\p{N}]+/u,'')+'\n✍️ Исправьте ответ или вернитесь к текущему шагу.'):ctx.reply(e.message); }
   }
   return { show, handle, step };
 }

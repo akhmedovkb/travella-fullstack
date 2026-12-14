@@ -227,3 +227,21 @@ test('callback selections edit one message and old buttons cannot alter a later 
   assert.ok(clears.length);
   assert.deepEqual(clears.at(-1)[3], { inline_keyboard: [] });
 });
+
+test('ambiguous provider identity explains the block and preserves the draft on No', async () => {
+  let continued = false;
+  const flow = createCompanionFlow({ pool: {}, resolve: async () => {
+    throw Object.assign(new Error('Telegram actor ID is linked to multiple providers'), { code: 'PROVIDER_TELEGRAM_ID_AMBIGUOUS' });
+  }, onDraftComplete: async () => { continued = true; } });
+  const session = { serviceDraft: { category: 'refused_tour', title: 'TEST conflict', grossPrice: 1200 } };
+  await flow.startDraft(context(session));
+  const result = await sender(flow, session)('disabled');
+  assert.equal(continued, false);
+  assert.equal(session.serviceDraft.title, 'TEST conflict');
+  assert.equal(session.serviceDraft.grossPrice, 1200);
+  assert.equal(session.serviceDraft.companion, undefined);
+  assert.match(result.replies[0].text, /двум профилям поставщика/);
+  assert.match(result.replies[0].text, /Повторное нажатие не устранит конфликт/);
+  assert.doesNotMatch(result.replies[0].text, /Попробуйте ещё раз/);
+  assert.equal(session.companionFlow.step, 'enabled');
+});

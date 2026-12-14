@@ -168,7 +168,9 @@ function createCompanionFlow({ pool, resolve = resolveProviderByTelegramActorId,
     const work = previous.catch(() => {}).then(async () => {
       try { await handle(ctx, data); }
       catch (error) {
-        const message = error.code ? 'Не удалось сохранить условия. Попробуйте ещё раз.' : error.message;
+        const message = error.code === 'PROVIDER_TELEGRAM_ID_AMBIGUOUS'
+          ? 'Аккаунт Telegram привязан к двум профилям поставщика. Обратитесь в поддержку, чтобы выбрать основной профиль. Повторное нажатие не устранит конфликт.\n💾 Введённые данные остаются в текущем шаге.'
+          : error.code ? 'Не удалось сохранить условия. Попробуйте ещё раз.' : error.message;
         const state = ctx.session.companionFlow;
         if (state) await show(ctx, state, message);
         else await reply(ctx, `⚠️ ${message}`, [[{ text: 'Мои услуги', callback_data: 'prov_services:list' }]]);
