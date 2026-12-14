@@ -33,3 +33,15 @@ test('hotel nightly and flight full-trip prices use only explicit public units',
  const flight=publicService({...row,category:'refused_flight',details:{...base,priceBasis:'person',pricePeriod:'full'}});assert.equal(flight.total,100);
  assert.equal(publicService({...row,category:'refused_flight',details:base}).total,null);
 });
+
+test('legacy explicit price units are public but guest counts never invent a unit or period',()=>{
+ const base={...row.details,priceFor:'за пакет',pricePeriod:'full',surchargesStatus:'none',adt:2};
+ const item=publicService({...row,details:base});assert.equal(item.priceBasis,'total');assert.equal(item.total,4180);
+ assert.equal(publicService({...row,details:{...base,priceBasis:'person'}}).priceBasis,'person');
+ for(const priceFor of [undefined,'два туриста','уточнить']){
+  const unknown=publicService({...row,details:{...base,priceFor,pricePeriod:undefined}});
+  assert.equal(unknown.priceBasis,null);assert.equal(unknown.pricePeriod,null);assert.equal(unknown.total,null);
+ }
+ assert.equal(publicService({...row,details:{...base,priceFor:'per person'}}).priceBasis,'person');
+ assert.doesNotMatch(JSON.stringify(item),/4010|secret|proof/);
+});

@@ -1,5 +1,6 @@
 import {offerCopy,displayValue,stayNights,destinationPages,destinationContent,supplementLines,money,expiryText,destinationKey,travellersText} from './offerPresentation.js';
 import {REFUSED_TOURS_PATH, refusedToursContent} from './refusedTours.js';
+import {resaleCopy,resalePrice} from './refusedToursPresentation.js';
 import { FLIGHTS_PATH, flightsContent } from './flights.js';
 import pageContent from './publicPageContent.json' with {type:'json'};
 export const SITE='https://travella.uz';
@@ -56,7 +57,11 @@ export function renderBody(meta,lang,path,item=null,items=[]){
   if(items.length)body+=offerLinks(items,lang,u.related);
  }else if(path===REFUSED_TOURS_PATH){
   const content=refusedToursContent(lang);
-  body=`<p>${esc(content.intro)}</p><h2>${esc(content.offers)}</h2>`+(items.length?'<ul>'+items.map(s=>`<li style="margin:24px 0"><h3><a href="${esc(localized(servicePath(s),lang))}">${esc(s.title)}</a></h3><dl>${serviceFacts(s,lang).map(([k,v])=>`<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl><p>${esc(priceText(s,lang))}</p>${s.saleEnds?`<p>${esc(u.validUntil)}: ${esc(expiryText(s.saleEnds,lang))}</p>`:''}</li>`).join('')+'</ul>':`<p>${esc(content.empty)}</p>`)+`<h2>${esc(content.faqTitle)}</h2><dl>`+content.faq.map(([q,a])=>`<dt><h3>${esc(q)}</h3></dt><dd>${esc(a)}</dd>`).join('')+'</dl>';
+  const r=resaleCopy(lang);
+  body=`<p>${esc(r.summary)}</p><p>${esc(content.intro)}</p><p>${esc(r.nearest)}</p><h2>${esc(content.offers)}</h2>`+(items.length?'<ul>'+items.map(s=>{
+   const p=resalePrice(s,lang);
+   return `<li style="margin:24px 0"><h3><a href="${esc(localized(servicePath(s),lang))}">${esc(s.hotel||s.title)}</a></h3><dl>${serviceFacts(s,lang).map(([k,v])=>`<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl><p>${esc(p.complete?r.priceClear:r.priceCheck)}</p><p>${esc(p.label)}: <strong>${esc(p.amount)}</strong></p><p>${esc(p.terms)}</p>${p.base?`<p>${esc(r.baseLine)}: ${esc(p.base)}</p>`:''}<p>${esc(p.feeLabel)}</p>${p.optional?`<p>${esc(r.optional)}</p>`:''}${p.supplements.length?'<dl>'+p.supplements.map(([k,v])=>`<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')+'</dl>':''}<p>${esc(s.saleEnds?r.sale+': '+expiryText(s.saleEnds,lang):r.noDeadline)}</p><a href="${esc(localized(servicePath(s),lang))}">${esc(r.confirm)}</a></li>`;
+  }).join('')+'</ul>':`<p>${esc(content.empty)}</p>`)+`<section id="resale-trust"><h2>${esc(r.trustTitle)}</h2><p>${esc(r.trustIntro)}</p><ol>`+r.trust.map(([title,text])=>`<li><h3>${esc(title)}</h3><p>${esc(text)}</p></li>`).join('')+`</ol><p>${esc(r.bookingHint)}</p><a href="${localized('/page/oferta',lang)}">${esc(r.terms)}</a> · <a href="${localized('/page/contacts',lang)}">${esc(r.contacts)}</a></section><h2>${esc(content.faqTitle)}</h2><dl>`+content.faq.map(([q,a])=>`<dt><h3>${esc(q)}</h3></dt><dd>${esc(a)}</dd>`).join('')+'</dl>';
  }else if(destination){
   body=`<p>${esc(destination.intro)}</p>`+(items.length?offerLinks(items,lang,u.browse):`<p>${esc(u.noOffers)}</p>`)+`<h2>${esc(u.faq)}</h2><dl>`+destination.faq.map(([q,a])=>`<dt><h3>${esc(q)}</h3></dt><dd>${esc(a)}</dd>`).join('')+'</dl>';
  }else if(content){

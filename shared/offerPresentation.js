@@ -13,7 +13,15 @@ export function displayValue(value,lang='ru',kind=''){
 }
 export function stayNights(item){const a=Date.parse(item.start),b=Date.parse(item.end),n=(b-a)/86400000;return item.category!=='refused_flight'&&Number.isInteger(n)&&n>0?n:null;}
 export function money(value,currency,lang='ru'){return new Intl.NumberFormat({ru:'ru-RU',uz:'uz-UZ',en:'en-GB'}[lang],{maximumFractionDigits:2}).format(value)+' '+currency;}
-export function expiryText(value,lang='ru'){if(!value||!Number.isFinite(Date.parse(value)))return '';return new Intl.DateTimeFormat({ru:'ru-RU',uz:'uz-UZ',en:'en-GB'}[lang],{timeZone:'Asia/Tashkent',day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}).format(new Date(value))+' · '+offerCopy(lang).tashkent;}
+export function expiryText(value,lang='ru'){
+ if(!value||!Number.isFinite(Date.parse(value)))return '';
+ if(lang==='uz'){
+  const parts=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Tashkent',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date(value));
+  const part=type=>parts.find(p=>p.type===type)?.value;
+  return `${part('day')}.${part('month')}.${part('year')}, ${part('hour')}:${part('minute')} · ${offerCopy(lang).tashkent}`;
+ }
+ return new Intl.DateTimeFormat(lang==='en'?'en-GB':'ru-RU',{timeZone:'Asia/Tashkent',day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}).format(new Date(value))+' · '+offerCopy(lang).tashkent;
+}
 export const destinationPages={
  'phu-quoc':{tokens:['phu quoc','фукуок','pqc'],names:{ru:'Фукуок',uz:'Fukuok',en:'Phu Quoc'}},
  'phuket':{tokens:['phuket','пхукет','hkt'],names:{ru:'Пхукет',uz:'Pxuket',en:'Phuket'}},

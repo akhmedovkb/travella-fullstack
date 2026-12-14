@@ -1,3 +1,4 @@
+import {hasCompletePrice} from './refusedToursPresentation.js';
 export const REFUSED_TOURS_PATH = '/otkaznye-tury-iz-tashkenta';
 
 const content = {
@@ -45,7 +46,7 @@ export function isTashkentRefusedTour(item, now = Date.now()) {
 }
 
 export function selectRefusedTours(items, now = Date.now()) {
-  return items.filter(item => isTashkentRefusedTour(item, now)).sort((a, b) => String(a.start || '9999').localeCompare(String(b.start || '9999')) || b.id - a.id);
+  return items.filter(item => isTashkentRefusedTour(item, now)).sort((a, b) => String(a.start || '9999').localeCompare(String(b.start || '9999')) || Number(hasCompletePrice(b))-Number(hasCompletePrice(a)) || b.id - a.id);
 }
 
 // The public API paginates by ID before applying availability rules. Follow its
