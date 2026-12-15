@@ -18,3 +18,14 @@ test('all public matches beyond thirty survive, unavailable rows are excluded, n
  const offers=await searchGroupOffers({query:async(sql)=>{query=sql;return {rows};}},{anyDestination:true,category:'refused_tour'});assert.equal(offers.length,45);assert.doesNotMatch(query,/LIMIT 30/);assert.equal(offers[0].start,'2099-12-01');
  for(const language of ['ru','uz','en']){const view=groupCatalogueView(offers,{page:8,language,token:'a'.repeat(16),url:'https://t.me/test',formatOffers});assert.equal(view.page,8);assert.equal(view.extra.reply_markup.inline_keyboard.flat().filter(b=>b.url?.includes('marketplace')).length,5);assert.ok(view.text.length<4096);}
 });
+
+test('SQL runs on a services table without optional date columns and returns every future date in order',{skip:!process.env.GROUP_SQL_PGLITE_MODULE},async()=>{
+ const {PGlite}=require(process.env.GROUP_SQL_PGLITE_MODULE);const db=new PGlite();
+ try{
+ await db.exec('CREATE TABLE services(id int,title text,category text,status text,moderation_status text,deleted_at timestamptz,expiration_at timestamptz,currency text,details jsonb)');
+ for(let i=0;i<42;i++)await db.query('INSERT INTO services VALUES($1,$2,$3,$4,$5,NULL,NULL,$6,$7)',[i+1,'TEST '+i,'refused_tour','published','approved','USD',JSON.stringify({startFlightDate:'2099-12-'+String(1+i%28).padStart(2,'0'),endFlightDate:'2100-01-03',grossPrice:500})]);
+ await db.query("INSERT INTO services VALUES(100,'OLD','refused_tour','published','approved',NULL,NULL,'USD',$1)",[JSON.stringify({startDate:'2000-01-01'})]);
+ const offers=await searchGroupOffers({query:(sql,args)=>db.query(sql,args)},{anyDestination:true,category:'refused_tour'});
+ assert.equal(offers.length,42);assert.equal(offers[0].start,'2099-12-01');assert.equal(offers.at(-1).start,'2099-12-28');assert.deepEqual(offers.map(o=>o.start),offers.map(o=>o.start).sort());
+ }finally{await db.close();}
+});

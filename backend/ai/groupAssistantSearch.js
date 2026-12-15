@@ -5,7 +5,7 @@ const clean = (value, length = 120) => String(value || '').replace(/[<>\u0000-\u
 const GROSS = "COALESCE(NULLIF(s.details->>'grossPrice',''),NULLIF(s.details->>'gross_price',''),NULLIF(s.details->>'clientPrice',''))";
 const MONEY = `CASE WHEN REPLACE(${GROSS},',','.') ~ '^\\d+(\\.\\d{1,2})?$' THEN REPLACE(${GROSS},',','.')::numeric ELSE NULL END`;
 const CURRENCY = "UPPER(COALESCE(NULLIF(s.details->>'currency',''),NULLIF(s.currency,''),'USD'))";
-const dateField=(keys,column)=>`SUBSTRING(COALESCE(${keys.map(k=>`NULLIF(s.details->>'${k}','')`).join(',')},s.${column}::text) FROM 1 FOR 10)`;
+const dateField=(keys,column)=>`SUBSTRING(COALESCE(${keys.map(k=>`NULLIF(s.details->>'${k}','')`).join(',')},to_jsonb(s)->>'${column}') FROM 1 FOR 10)`;
 const START=`CASE WHEN s.category='refused_hotel' THEN ${dateField(['checkInDate','checkinDate','checkIn','check_in','startDate','start_date'],'start_date')} ELSE ${dateField(['startFlightDate','start_flight_date','departureFlightDate','departureDate','startDate','start_date'],'start_date')} END`;
 const END=`CASE WHEN s.category='refused_hotel' THEN ${dateField(['checkOutDate','checkOut','check_out','endDate','end_date'],'end_date')} ELSE ${dateField(['endFlightDate','returnFlightDate','returnDate','endDate','end_date'],'end_date')} END`;
 const countValue = keys => keys.map(key => `CASE WHEN s.details->>'${key}' ~ '^[0-9]{1,2}$' THEN NULLIF((s.details->>'${key}')::int,0) END`);
