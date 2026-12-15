@@ -254,8 +254,9 @@ app.use("/api/meta", metaRoutes);
 // Модерация админом
 const adminRoutes = require("./routes/adminRoutes");
 app.use("/api/admin", adminRoutes);
+const seoPanel = require("./services/seoPanel").createSeoPanel(pool);
 app.use("/api/admin/seo", require("./routes/seoPanelRoutes").createRouter(
-  require("./services/seoPanel").createSeoPanel(pool), { authenticateToken: require("./middleware/authenticateToken"), requireAdmin: require("./middleware/requireAdmin") }));
+  seoPanel, { authenticateToken: require("./middleware/authenticateToken"), requireAdmin: require("./middleware/requireAdmin") }));
 
 // ✅ NEW: Admin reset tools (reset client/provider telegram binding, etc.)
 const adminResetRoutes = require("./routes/adminResetRoutes");
@@ -1047,6 +1048,7 @@ async function startWithOptionalSso() {
     optionalSsoRouter = createTravellaSso(pool);
   }
   app.listen(PORT, () => {
+    seoPanel.startScheduler();
     console.log("[CORS] allowed:", Array.from(WHITELIST));
     console.log(`🚀 Сервер запущен на порту ${PORT}`);
   });

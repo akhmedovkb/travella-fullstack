@@ -2,7 +2,7 @@
 
 Admin navigation: Operations → Analytics → SEO (`?tab=seo`).
 
-The panel is admin-authenticated. Search engine reports are explicitly dated manual snapshots, not live API connections. Opening an engine console does not submit a request. Google and Yandex URL states are stored separately.
+The panel is admin-authenticated. API observations, dated manual report snapshots and the submission ledger are shown separately. Opening an engine console does not submit a request. Google and Yandex URL states are stored separately. API credentials must be configured and successfully tested before a connection is marked connected.
 
 The initial 29 Google URLs are imported once from the verified 2026-12-15 journal: 11 accepted requests, 2 already indexed, 1 excluded HTTP 404 and 15 awaiting work. Initial global Google counts (200 indexed / 95 not indexed) are the separately observed Search Console overview snapshot, not counts of this queue. Yandex global counts start unknown.
 
@@ -18,6 +18,20 @@ Verification: `NODE_PATH=<backend dependencies> GROUP_SQL_PGLITE_MODULE=<PGlite 
 
 
 ## Review improvements
+
+## Automatic API reads
+
+`POST /api/admin/seo/sync` with `{engine:"google"|"yandex"}` reserves a persistent background job. GET dashboard returns connection health, progress, last successful snapshot, next scheduled update and separate `api_status`/`api_reason`/`api_checked_at` on tracked queue rows. The submission journal is never changed by API observations. All routes require the existing admin/moderator authorization.
+
+The backend starts a scheduler after listening: initial check after 10 seconds, due checks every 15 minutes, successful sync every six hours. Set `SEO_AUTO_SYNC_ENABLED=0` to disable scheduled reads. Manual sync is throttled to 15 minutes; API quota failures defer all retries for 24 hours. At most 100 least-recently checked tracked URLs per run, capped locally at 1000 Google inspections per day. Restarted jobs expire after ten minutes. No indexing request or recrawl submission endpoints are called.
+
+Google authorization: enable Search Console API, grant a dedicated service account **restricted access** to `https://travella.uz/`, and store its complete JSON key in Railway backend `GOOGLE_SEARCH_CONSOLE_SERVICE_ACCOUNT_JSON`. Alternative: provide all three `GOOGLE_SEARCH_CONSOLE_CLIENT_ID`, `GOOGLE_SEARCH_CONSOLE_CLIENT_SECRET`, `GOOGLE_SEARCH_CONSOLE_REFRESH_TOKEN` for a previously approved `webmasters.readonly` consent. Optional `GOOGLE_SEARCH_CONSOLE_SITE_URL` accepts only `https://travella.uz/` or `sc-domain:travella.uz`. Tokens remain server-side. Never commit credentials or paste them into chat. No domain-wide delegation or owner access is needed.
+
+Google data: Search Analytics final property totals for the last 28 calendar days ending yesterday (clicks, impressions, CTR, average position), sitemap errors/warnings/download time, URL Inspection existing indexed-version status for tracked URLs. The API has no equivalent of the console's global Page Indexing totals. Historical manually recorded totals remain clearly labeled; API sample counts never replace those totals. An empty performance response is shown as unavailable, not zero. Deprecated sitemap `contents.indexed` is ignored.
+
+Yandex authorization: a token for the verified Travella owner in backend `YANDEX_WEBMASTER_TOKEN`. **Live verification showed that `webmaster:hostinfo` alone is insufficient**: it allows host listing but returns `ACCESS_FORBIDDEN` for the indexing summary. The provider bundles indexing reads with site addition in `webmaster:verify`. Obtain explicit permission before granting that broader scope. The connector itself enforces GET-only Yandex requests. It discovers the exact HTTPS host through `ascii_host_url`/`unicode_host_url`. Summary provides searchable/excluded counts and SQI; query history adds clicks, impressions, CTR and an impression-weighted position over returned dates (which may be shorter than the requested 28 days). URL observations use bounded in-search and event samples (up to 1000 each); missing URLs stay **unknown**, never automatically excluded. Token expiry or revoked permissions produces a connection error while preserving the previous snapshot. OAuth consent and credential creation require the owner's authorization.
+
+Verification: run both `seoPanel.test.js` and `seoAutoSync.test.js` with the PGlite variable above. Tests cover read-only JWT scope/signature, token reuse, refresh credentials, sanitized auth/quota errors, Google report limitations, Yandex sample uncertainty, background job deduplication, persistent reopening, retry schedule and unchanged submission ledger. A configured variable alone is **not** evidence of a successful connection; production is connected only after a successful real API sync.
 
 Audits now reserve a persistent job and return immediately; the UI polls progress and resumes it after page refresh. The last completed report stays visible if a new job fails. Interrupted jobs are marked failed after five minutes and can be rerun. POST /audit starts a job; GET / includes runningAudit, auditFailed and full queue totals.
 

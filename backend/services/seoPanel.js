@@ -11,7 +11,7 @@ function normalizeEntry(row, engine = 'google') {
   return { engine, url, status, reason: String(row.reason || '').slice(0, 1200), evidence: String(row.confirmation || row.evidence || '').slice(0, 1500),
     recordedAt: row.acceptedAt || row.recorded_at || row.checkedAt || null };
 }
-function createSeoPanel(pool, { audit = auditSite } = {}) {
+function createSeoPanel(pool, { audit = auditSite, sync = require('./seoAutoSync').createSeoAutoSync(pool) } = {}) {
   let initialized;
   async function ensure() {
     if (initialized) return initialized;
@@ -50,20 +50,22 @@ function createSeoPanel(pool, { audit = auditSite } = {}) {
   }
   async function dashboard() {
     await ensure();
+    const connections = await sync.describe();
     await pool.query("UPDATE seo_panel_audits SET state='failed',finished_at=NOW() WHERE state='running' AND created_at<NOW()-INTERVAL '5 minutes'");
-    const [queue, history, lastAudit, settings, latestAudit, totals] = await Promise.all([
-      pool.query('SELECT * FROM seo_panel_queue ORDER BY CASE WHEN status IN (\'pending\',\'daily_quota_exceeded\',\'submission_error\') THEN 0 ELSE 1 END, updated_at DESC,id DESC LIMIT 1000'),
+    const [queue, history, lastAudit, settings, latestAudit, totals, observations] = await Promise.all([
+      pool.query("SELECT q.*,o.status api_status,o.reason api_reason,o.checked_at api_checked_at FROM seo_panel_queue q LEFT JOIN seo_panel_url_observations o ON o.engine=q.engine AND o.url=q.url ORDER BY CASE WHEN q.status IN ('pending','daily_quota_exceeded','submission_error') THEN 0 ELSE 1 END,q.updated_at DESC,q.id DESC LIMIT 1000"),
       pool.query('SELECT * FROM seo_panel_events ORDER BY id DESC LIMIT 100'),
       pool.query("SELECT * FROM seo_panel_audits WHERE state='completed' ORDER BY id DESC LIMIT 1"),
       pool.query("SELECT key,value FROM seo_panel_settings WHERE key IN ('seed_v1','google_report','yandex_report')"),
       pool.query('SELECT * FROM seo_panel_audits ORDER BY id DESC LIMIT 1'),
-      pool.query('SELECT engine,status,COUNT(*)::int count FROM seo_panel_queue GROUP BY engine,status')]);
+      pool.query('SELECT engine,status,COUNT(*)::int count FROM seo_panel_queue GROUP BY engine,status'),
+      pool.query('SELECT engine,url,status,reason,checked_at FROM seo_panel_url_observations WHERE url IN (SELECT url FROM seo_panel_queue) ORDER BY checked_at DESC LIMIT 2000')]);
     const values = Object.fromEntries(settings.rows.map(r=>[r.key,r.value]));
-    return { queue: queue.rows, history: history.rows, audit: lastAudit.rows[0] || null,
-      imported: { ...values.seed_v1, google: values.google_report || values.seed_v1?.google, yandex: values.yandex_report || null }, connections: { google: 'manual', yandex: 'manual' },
+    return { queue: queue.rows, observations:observations.rows, history: history.rows, audit: lastAudit.rows[0] || null,
+      imported: { ...values.seed_v1, google: values.google_report || values.seed_v1?.google, yandex: values.yandex_report || null }, connections,
       runningAudit: latestAudit.rows[0]?.state==='running'?latestAudit.rows[0]:null,
       auditFailed: latestAudit.rows[0]?.state==='failed', totals:totals.rows,
-      limit: 1000, note: 'Статусы из журнала, не прямая синхронизация поисковиков. Техническая проверка не подтверждает индексацию.' };
+      limit: 1000, note: 'Журнал отправки и статусы API показаны отдельно. Техническая проверка не подтверждает индексацию.' };
   }
   async function update(row, actorId) {
     const entry = normalizeEntry(row, row.engine);
@@ -175,6 +177,8 @@ function createSeoPanel(pool, { audit = auditSite } = {}) {
       await db.query('COMMIT'); return {ok:true};
     }catch(e){await db.query('ROLLBACK');throw e;}finally{db.release();}
   }
-  return { dashboard, update, previewJournal, importJournal, runAudit, startAudit, recordReport };
+  async function startSync(engine,actorId){await ensure();return sync.start(engine,actorId);}
+  return { dashboard, update, previewJournal, importJournal, runAudit, startAudit, recordReport, startSync,
+    startScheduler:()=>sync.schedule(ensure),stopScheduler:()=>sync.stop() };
 }
 module.exports = { createSeoPanel, normalizeEntry, STATUSES };
