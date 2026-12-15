@@ -6,7 +6,7 @@ const {searchGroupOffers}=require('../ai/groupAssistantSearch');
 const {formatOffers}=require('../telegram/handlers/groupAssistantFlow');
 test('all refused tours clears previous limits and does not ask the model to invent a date range',async()=>{
  const model=createGroupAssistantModel({env:{OPENAI_API_KEY:'test-only'},fetchImpl:async()=>assert.fail('No model call for exact all-tours request')});
- for(const text of ['дай все отказные туры','Покажи мне все отказные туры','все отказные туры']){
+ for(const text of ['дай все отказные туры','Покажи мне все отказные туры','все отказные туры','дай все отказы','Дай мне все отказы!','покажи все отказные']){
  const intent=await model.interpret(text,{destination:['Дубай'],start:'2099-12-01',end:'2099-12-07',budget:100});assert.equal(intent.kind,'search');assert.equal(intent.filters.category,'refused_tour');assert.equal(intent.filters.anyDestination,true);assert.deepEqual(intent.filters.destination,[]);assert.equal(intent.filters.start,null);assert.equal(intent.filters.end,null);assert.equal(intent.filters.budget,null);
  }
 });

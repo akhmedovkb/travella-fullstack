@@ -58,7 +58,7 @@ function createGroupAssistantModel({ env = process.env, fetchImpl = fetch, now =
       if (!this.ready()) throw new Error('AI_NOT_CONFIGURED');
       // A complete catalogue request has no implicit destination/date/budget constraints.
       const allTours=String(text||'').trim().replace(/[.!?,]+$/g,'');
-      if (/^(?:(?:дай|покажи|показать|найди|найти)\s+)?(?:мне\s+)?все\s+отказные\s+туры$/iu.test(allTours)) {
+      if (/^(?:(?:дай|покажи|показать|найди|найти)\s+)?(?:мне\s+)?все\s+(?:отказы|отказные(?:\s+туры)?)$/iu.test(allTours)) {
         return normalizeIntent({kind:'search',language:'ru',filters:{anyDestination:true,category:'refused_tour'}});
       }
       // A short answer to our price-basis question is unambiguous; keep the already
