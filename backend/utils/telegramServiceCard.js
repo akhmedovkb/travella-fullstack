@@ -1355,7 +1355,7 @@ const priceKind =
       parts.push(`🤝 <b>${escapeHtml(providerNameRaw)}</b>`);
       if (telegramLine) parts.push(telegramLine);
     } else {
-      parts.push(`🤝 <b>Проверенный поставщик Travella</b>`);
+      parts.push(`🤝 <b>Проверенный поставщик платформы Travella.uz</b>`);
     }
   };
 
@@ -1773,7 +1773,7 @@ const priceKind =
             : escapeHtml(authorName);
           parts.push(`🏢 <b>Поставщик:</b> ${providerValue}`);
         } else {
-          parts.push(`🤝 <b>Проверенный поставщик Travella</b>`);
+          parts.push(`🤝 <b>Проверенный поставщик платформы Travella.uz</b>`);
           parts.push(`🔒 Название и контакты откроются после оплаты`);
         }
       }
@@ -2175,7 +2175,7 @@ const priceKind =
     parts.push(providerLine);
     if (telegramLine) parts.push(telegramLine);
   } else {
-    parts.push("🤝 <b>Проверенный поставщик Travella</b>");
+    parts.push("🤝 <b>Проверенный поставщик платформы Travella.uz</b>");
   }
 
   pushDivider(parts);

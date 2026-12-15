@@ -140,7 +140,7 @@ async function canViewerSeeProviderContacts({ viewer, providerId, serviceId }) {
   return false;
 }
 
-const PUBLIC_PROVIDER_LABEL = (process.env.PUBLIC_PROVIDER_LABEL || "Проверенный поставщик Travella").trim();
+const PUBLIC_PROVIDER_LABEL = (process.env.PUBLIC_PROVIDER_LABEL || "Проверенный поставщик платформы Travella.uz").trim();
 
 function redactProviderIdentity(provider) {
   if (!provider || typeof provider !== "object") return provider;
