@@ -3,10 +3,12 @@ const { createGroupAssistantStore } = require('../../ai/groupAssistantStore');
 const { createGroupAssistantHandoffs } = require('../../ai/groupAssistantHandoffs');
 const { searchGroupOffers } = require('../../ai/groupAssistantSearch');
 const {createGroupAssistantModel}=require('../../ai/groupAssistantModel');
+const {groupCatalogueView,chronologicalOffers}=require('../../ai/groupAssistantCatalogue');
 const { randomBytes } = require('node:crypto');
 
-function createPrivateGroupAssistant({ pool, env=process.env, store=createGroupAssistantStore(pool), handoffs=createGroupAssistantHandoffs(pool), search=filters=>searchGroupOffers(pool,filters), now=Date.now, groupPreview=true, ...options }={}) {
-  const origins=new Map(),previewBusy=new Set();
+function createPrivateGroupAssistant({ pool, env=process.env, store=createGroupAssistantStore(pool), handoffs=createGroupAssistantHandoffs(pool), search:searchSource=filters=>searchGroupOffers(pool,filters), now=Date.now, groupPreview=true, ...options }={}) {
+  const search=async filters=>chronologicalOffers(await searchSource(filters));
+  const origins=new Map(),previewBusy=new Set(),catalogues=new Map(),catalogueBusy=new Set();
   const previewModel=options.model||createGroupAssistantModel({env});
   const groupId=id=>Number(id)>0 ? origins.get(String(id))?.origin?.groupId : id;
   const scopedStore={
@@ -37,13 +39,31 @@ function createPrivateGroupAssistant({ pool, env=process.env, store=createGroupA
       if(!await store.enabled(ctx.chat.id))return;
       const token=await handoffs.create({ownerId:ctx.from.id,groupId:ctx.chat.id,topicId:topic(ctx),title:ctx.chat.title,question,intent});
       const url=`https://t.me/${username(ctx)}?start=pick_${token}`;
-      const count=offers.length,language=intent.language||'ru';
-      const heading={ru:`🔎 Найдено вариантов: ${count}${count>3?' · показываю 3':''}`,uz:`🔎 Topildi: ${count}${count>3?' · 3 ta variant':''}`,en:`🔎 Found: ${count}${count>3?' · showing 3':''}`}[language];
-      const text=count?heading+'\n\n'+formatOffers(offers.slice(0,3),language).split('\n\n').slice(1).join('\n\n')+'\n\n'+({ru:'👇 Продолжите подбор или измените условия в личном чате.',uz:'👇 Shaxsiy chatda davom eting yoki shartlarni o‘zgartiring.',en:'👇 Continue or change your search in private.'}[language]):({ru:'🔎 Подходящих вариантов сейчас нет.\n\nИзмените даты или направление в личном чате.',uz:'🔎 Mos variantlar topilmadi. Shaxsiy chatda shartlarni o‘zgartiring.',en:'🔎 No matching offers. Change your search in private.'}[language]);
-      const rows=offers.slice(0,3).map((offer,i)=>[{text:'🌐 '+(i+1)+'. '+({ru:'Открыть карточку',uz:'Taklifni ochish',en:'Open offer'}[language]),url:`https://travella.uz/marketplace?opened=${Number(offer.id)}`}]);
-      rows.push([{text:count?({ru:`📋 Все варианты (${count}) →`,uz:`📋 Barcha variantlar (${count}) →`,en:`📋 All offers (${count}) →`}[language]):'✏️ Изменить условия в личке',url}]);
-      return await ctx.reply(text,{disable_web_page_preview:true,reply_markup:{inline_keyboard:rows},...(topic(ctx)?{message_thread_id:topic(ctx)}:{})});
+      for(const [key,value] of catalogues)if(value.expires<=now())catalogues.delete(key);
+      const listToken=randomBytes(8).toString('hex');
+      const state={ownerId:ctx.from.id,groupId:ctx.chat.id,topicId:topic(ctx),filters:intent.filters,language:intent.language||'ru',url,expires:now()+15*60000,ids:chronologicalOffers(offers).map(o=>o.id)};
+      const view=groupCatalogueView(offers,{...state,token:listToken,formatOffers});
+      const message=await ctx.reply(view.text,{...view.extra,...(topic(ctx)?{message_thread_id:topic(ctx)}:{})});
+      if(message?.message_id){state.messageId=message.message_id;if(catalogues.size>=1000)catalogues.delete(catalogues.keys().next().value);catalogues.set(listToken,state);}
+      return message;
     }catch{return await entryLink(ctx,question,false,'⚠️ Не удалось выполнить поиск.\n\nПовторите запрос или продолжите в личном чате.');}finally{previewBusy.delete(key);}
+  }
+  async function cataloguePage(ctx,data){
+    const match=data.match(/^grp_list:(\d{1,6}):([a-f0-9]{16})$/);
+    const state=match&&catalogues.get(match[2]);
+    if(!state||state.expires<=now())return ctx.answerCbQuery('⏳ Список устарел. Отправьте запрос боту ещё раз.').catch(()=>{});
+    if(state.ownerId!==ctx.from.id||state.groupId!==ctx.chat.id||state.messageId!==ctx.callbackQuery.message?.message_id||state.topicId!==topic(ctx))return ctx.answerCbQuery('Листать этот список может автор запроса. Для своего поиска обратитесь к боту.').catch(()=>{});
+    if(catalogueBusy.has(match[2]))return ctx.answerCbQuery('⏳ Обновляю список.').catch(()=>{});
+    if(!await store.enabled(ctx.chat.id))return ctx.answerCbQuery('Помощник выключен.').catch(()=>{});
+    catalogueBusy.add(match[2]);
+    try{
+      await ctx.answerCbQuery().catch(()=>{});
+      const fresh=(await search(state.filters)).filter(o=>state.ids.includes(o.id));
+      const view=groupCatalogueView(fresh,{...state,page:Number(match[1]),token:match[2],formatOffers});
+      await ctx.editMessageText(view.text,view.extra);
+      state.expires=now()+15*60000;
+    }catch(error){if(!String(error.message).includes('message is not modified'))await ctx.reply('⚠️ Не удалось обновить список. Нажмите стрелку ещё раз.',{...(topic(ctx)?{message_thread_id:topic(ctx)}:{})});}
+    finally{catalogueBusy.delete(match[2]);}
   }
   async function member(ctx,origin,publish=false) {
     const value=await ctx.telegram.getChatMember(origin.groupId,ctx.from.id);
@@ -77,6 +97,7 @@ function createPrivateGroupAssistant({ pool, env=process.env, store=createGroupA
       if(!ctx.from||ctx.from.is_bot||ctx.message?.sender_chat)return;
       const data=String(ctx.callbackQuery?.data||'');
       if(ctx.callbackQuery){
+        if(data.startsWith('grp_list:'))return cataloguePage(ctx,data);
         await ctx.answerCbQuery('Подбор теперь в личном чате с ботом.').catch(()=>{});
         if(data.startsWith('grp_ai:')&&await store.enabled(ctx.chat.id))return entryLink(ctx,'',true);
         return;

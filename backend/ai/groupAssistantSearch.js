@@ -5,7 +5,9 @@ const clean = (value, length = 120) => String(value || '').replace(/[<>\u0000-\u
 const GROSS = "COALESCE(NULLIF(s.details->>'grossPrice',''),NULLIF(s.details->>'gross_price',''),NULLIF(s.details->>'clientPrice',''))";
 const MONEY = `CASE WHEN REPLACE(${GROSS},',','.') ~ '^\\d+(\\.\\d{1,2})?$' THEN REPLACE(${GROSS},',','.')::numeric ELSE NULL END`;
 const CURRENCY = "UPPER(COALESCE(NULLIF(s.details->>'currency',''),NULLIF(s.currency,''),'USD'))";
-const START = "SUBSTRING(COALESCE(NULLIF(s.details->>'startDate',''),NULLIF(s.details->>'checkInDate',''),s.details->>'departureFlightDate') FROM 1 FOR 10)";
+const dateField=(keys,column)=>`SUBSTRING(COALESCE(${keys.map(k=>`NULLIF(s.details->>'${k}','')`).join(',')},s.${column}::text) FROM 1 FOR 10)`;
+const START=`CASE WHEN s.category='refused_hotel' THEN ${dateField(['checkInDate','checkinDate','checkIn','check_in','startDate','start_date'],'start_date')} ELSE ${dateField(['startFlightDate','start_flight_date','departureFlightDate','departureDate','startDate','start_date'],'start_date')} END`;
+const END=`CASE WHEN s.category='refused_hotel' THEN ${dateField(['checkOutDate','checkOut','check_out','endDate','end_date'],'end_date')} ELSE ${dateField(['endFlightDate','returnFlightDate','returnDate','endDate','end_date'],'end_date')} END`;
 const countValue = keys => keys.map(key => `CASE WHEN s.details->>'${key}' ~ '^[0-9]{1,2}$' THEN NULLIF((s.details->>'${key}')::int,0) END`);
 const accommodationCount = pattern => `NULLIF(SUBSTRING(LOWER(COALESCE(s.details->>'accommodation','')) FROM '${pattern}')::int,0)`;
 const ADULTS = `COALESCE(${countValue(['adt','adults','accommodationADT','passengersCount']).join(',')},${accommodationCount('([0-9]{1,2})[[:space:]]*(adl|adt|adult|взр)')},CASE WHEN LOWER(s.details->>'accommodation') ~ '(^|[^a-z])dbl([^a-z]|$)' THEN 2 END)`;
@@ -37,24 +39,24 @@ function buildSearch(filters) {
     if (!f.currency || !f.priceBasis) throw new Error('BUDGET_NEEDS_CLARIFICATION');
     where.push(`${MONEY}<=${param(f.budget)}`, `${CURRENCY}=${param(f.currency)}`, `${BASIS}=${param(f.priceBasis)}`);
   }
-  return { sql: `SELECT s.id,s.title,s.category,s.expiration_at,${MONEY} AS public_price,${CURRENCY} AS currency,${BASIS} AS price_basis,${ADULTS} AS adults,${CHILDREN} AS children,${INFANTS} AS infants,
-    jsonb_build_object('startDate',s.details->>'startDate','endDate',s.details->>'endDate','checkInDate',s.details->>'checkInDate','checkOutDate',s.details->>'checkOutDate',
-      'departureFlightDate',s.details->>'departureFlightDate','returnFlightDate',s.details->>'returnFlightDate','expiration',s.details->>'expiration','isActive',s.details->>'isActive') AS details,
+  return { sql: `SELECT s.id,s.title,s.category,s.expiration_at,${START} AS matched_start,${END} AS matched_end,${MONEY} AS public_price,${CURRENCY} AS currency,${BASIS} AS price_basis,${ADULTS} AS adults,${CHILDREN} AS children,${INFANTS} AS infants,
+    jsonb_build_object('startDate',${START},'endDate',${END},'checkInDate',s.details->>'checkInDate','checkOutDate',s.details->>'checkOutDate',
+      'departureFlightDate',s.details->>'departureFlightDate','returnFlightDate',s.details->>'returnFlightDate','expiration',s.details->>'expiration','isActive',s.details->>'isActive','actual',s.details->>'actual','active',s.details->>'active') AS details,
     s.details->>'directionFrom' AS origin,s.details->>'directionTo' AS destination,s.details->>'directionCountry' AS country,
     s.details->>'pricePeriod' AS price_period,s.details->>'priceBasis' AS declared_basis,s.details->>'surchargesStatus' AS surcharges_status,s.details->'surcharges' AS surcharges,s.details->>'hotel' AS hotel,s.details->>'food' AS food,s.details->>'accommodation' AS accommodation,COALESCE(s.details->>'roomCategory',s.details->>'accommodationCategory') AS room_category,s.details->'companion'->>'gender' AS companion_gender,s.details->'companion'->>'room' AS companion_room,
     s.details->'companion'->>'enabled' AS companion_enabled, s.details->'galaDinner'->>'status' AS gala_status,
     s.details->'galaDinner'->>'adultPrice' AS gala_adult_price,s.details->'galaDinner'->>'currency' AS gala_currency
-    FROM services s WHERE ${where.join(' AND ')} ORDER BY s.created_at DESC,s.id DESC LIMIT 30`, args };
+    FROM services s WHERE ${where.join(' AND ')} ORDER BY ${START} ASC NULLS LAST,s.id ASC`, args };
 }
 function publicPricing(row){if(!row.price_period&&!row.surcharges_status)return null;if(String(row.currency).toUpperCase()!=='USD')return null;try{const d={category:row.category,grossPrice:Number(row.public_price),priceBasis:row.declared_basis,startDate:row.details?.startDate,endDate:row.details?.endDate,...(row.price_period?{pricePeriod:row.price_period}:{}),...(row.surcharges_status?{surchargesStatus:row.surcharges_status,surcharges:row.surcharges}:{} )};const safe=require('./bookingPricing').normalizePricing(d);return {...safe,category:d.category,grossPrice:d.grossPrice,priceBasis:d.priceBasis,startDate:d.startDate,endDate:d.endDate,...(row.gala_status?{galaDinner:{status:clean(row.gala_status,20),adultPrice:clean(row.gala_adult_price,20),currency:clean(row.gala_currency,3)}}:{})};}catch{return null;}}
 async function searchGroupOffers(pool, filters) {
   const { sql, args } = buildSearch(filters);
   const result = await pool.query(sql, args);
-  return result.rows.filter(row => isServiceActual(row.details, row)).slice(0, 30).map(row => ({
+  return result.rows.filter(row => isServiceActual(row.details, row)).map(row => ({
     id: Number(row.id), title: clean(row.title), category: row.category,
     origin: clean(row.origin, 60), destination: clean(row.destination || row.country, 60), hotel: clean(row.hotel),food:clean(row.food,30),accommodation:clean(row.accommodation,60),roomCategory:clean(row.room_category,100),
-    start: clean(row.details?.startDate || row.details?.checkInDate || row.details?.departureFlightDate, 10),
-    end: clean(row.details?.endDate || row.details?.checkOutDate || row.details?.returnFlightDate, 10),
+    start: clean(row.matched_start || row.details?.startDate || row.details?.checkInDate || row.details?.departureFlightDate, 10),
+    end: clean(row.matched_end || row.details?.endDate || row.details?.checkOutDate || row.details?.returnFlightDate, 10),
     price: row.public_price === null || row.public_price === undefined ? null : Number(row.public_price), currency: clean(row.currency, 3), priceBasis: row.price_basis,declaredBasis:clean(row.declared_basis,10),pricePeriod:clean(row.price_period,10),pricing:publicPricing(row), guests: row.adults && !Number(row.children) && !Number(row.infants) ? Number(row.adults) : null,
     gala: ['mandatory','optional'].includes(row.gala_status) ? { status: row.gala_status, adultPrice: clean(row.gala_adult_price, 20), currency: clean(row.gala_currency, 3) } : null,
     companion: row.companion_enabled === 'true', gender: row.companion_gender, room: row.companion_room,

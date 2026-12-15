@@ -56,6 +56,11 @@ function createGroupAssistantModel({ env = process.env, fetchImpl = fetch, now =
     ready: () => Boolean(env.OPENAI_API_KEY?.trim()) && env.TELEGRAM_GROUP_AI_ENABLED !== 'false',
     async interpret(text, previous = null) {
       if (!this.ready()) throw new Error('AI_NOT_CONFIGURED');
+      // A complete catalogue request has no implicit destination/date/budget constraints.
+      const allTours=String(text||'').trim().replace(/[.!?,]+$/g,'');
+      if (/^(?:(?:дай|покажи|показать|найди|найти)\s+)?(?:мне\s+)?все\s+отказные\s+туры$/iu.test(allTours)) {
+        return normalizeIntent({kind:'search',language:'ru',filters:{anyDestination:true,category:'refused_tour'}});
+      }
       // A short answer to our price-basis question is unambiguous; keep the already
       // understood itinerary rather than asking the model to infer it a second time.
       const answer = String(text || '').trim().toLowerCase().replace(/[.!?]+$/, '').replace(/\s+/g, ' ');

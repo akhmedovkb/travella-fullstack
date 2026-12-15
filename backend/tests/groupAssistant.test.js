@@ -139,7 +139,8 @@ test('catalog query enforces publication, moderation, expiry, gross price and bo
   assert.match(sql, /moderation_status/);
   assert.match(sql, /expiration_at>NOW/);
   assert.match(sql, /companion.*enabled/);
-  assert.ok(sql.indexOf('public_price') < sql.indexOf('LIMIT 30'));
+  assert.match(sql,/ORDER BY .* ASC NULLS LAST,s\.id ASC/s);
+  assert.doesNotMatch(sql,/LIMIT 30/);
   assert.doesNotMatch(sql, /s\.\*|netPrice|proofImages|telegram_chat_id|provider_phone|p\.social/);
   assert.ok(args.includes(1000));
   const attack = buildSearch({ ...filters, destination: ["Dubai%' OR TRUE --"] });

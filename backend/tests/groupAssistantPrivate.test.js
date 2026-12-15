@@ -16,7 +16,7 @@ function fixture(extra={}){
  const telegram={getChat:async()=>({permissions:{can_send_messages:state.groupCanSend!==false}}),getChatMember:async()=>({status:state.member?(state.memberRole||'member'):'left',is_member:state.member,can_send_messages:state.canSend!==false}),editMessageText:async(chat,id,_inline,text,extra)=>record(chat,text,extra,id),editMessageReplyMarkup:async()=>{},sendMessage:async(chat,text,extra)=>{posts.push({chat,text,extra});return {message_id:++sequence};}};
  async function send({text,chat=-100,actor=7,data,messageId,topic}={}){
   const ctx={chat:{id:chat,type:chat>0?'private':'supergroup',title:chat<0?'Коллеги '+chat:undefined},from:{id:actor},botInfo:{id:99,username:'TravellaBot'},telegram,
-   message:data?undefined:{text,message_id:++sequence,...(topic?{is_topic_message:true,message_thread_id:topic}:{})},callbackQuery:data?{data,message:{message_id:messageId||panels.get(chat)?.id}}:undefined,
+   message:data?undefined:{text,message_id:++sequence,...(topic?{is_topic_message:true,message_thread_id:topic}:{})},callbackQuery:data?{data,message:{message_id:messageId||panels.get(chat)?.id,...(topic?{is_topic_message:true,message_thread_id:topic}:{})}}:undefined,
    reply:async(text,extra)=>{replies.push({chat,text,extra});return record(chat,text,extra);},answerCbQuery:async text=>{calls.push({kind:'ack',text});},editMessageText:async(text,extra)=>record(chat,text,extra,messageId||panels.get(chat)?.id),editMessageReplyMarkup:async()=>{},sendChatAction:async()=>{},
   };
   let passed=false;await flow(ctx,()=>{passed=true;});return {passed,ctx};
@@ -155,13 +155,31 @@ test('private contacts never enter group sharing and failed contact lookups do n
  const f=fixture({resolveOfferContacts:async(_ctx,id)=>{if(id===2)throw Error('unavailable');return {name:'PRIVATE_NAME',telegram:'private_supplier',phone:'+998900000000'};}});await startPaged(f);assert.match(f.panels.get(7).text,/PRIVATE_NAME/);assert.match(f.panels.get(7).text,/TEST OFFER 2/);await f.press('share');assert.equal(f.posts.length,1);assert.doesNotMatch(f.posts[0].text,/PRIVATE_NAME|private_supplier|998900000000/);assert.ok(!f.posts[0].extra.reply_markup.inline_keyboard.flat().some(b=>b.callback_data?.includes('contacts')));
 });
 
-test('direct group request shows at most three public offers and private continuation, without contacts or paging',async()=>{
- const f=fixture({groupPreview:true});f.state.offers=Array.from({length:8},(_,i)=>({...f.state.offers[0],id:i+1,title:'OFFER '+(i+1),contacts:{phone:'SECRET'}}));
- await f.send({text:'ОТКАЗБОТ найди Вьетнам',topic:12});
- const panel=f.panels.get(-100);assert.match(panel.text,/Найдено вариантов: 8/);assert.match(panel.text,/OFFER 3/);assert.doesNotMatch(panel.text,/OFFER 4|SECRET/);
- const buttons=panel.extra.reply_markup.inline_keyboard.flat();assert.equal(buttons.filter(b=>b.url?.includes('marketplace')).length,3);assert.ok(buttons.every(b=>!b.callback_data));assert.equal(panel.extra.message_thread_id,12);
- const link=buttons.at(-1).url;await f.send({chat:7,text:'/start '+new URL(link).searchParams.get('start')});assert.match(f.panels.get(7).text,/Страница 1\/2/);assert.equal(f.calls.filter(c=>c.kind==='model').length,1);
+test('group catalogue shows five per page, all dates ascending, and preserves private continuation',async()=>{
+ const f=fixture({groupPreview:true});f.state.offers=Array.from({length:37},(_,i)=>({...f.state.offers[0],id:i+1,title:'OFFER '+(i+1),start:'2099-12-'+String(31-i%31).padStart(2,'0'),contacts:{phone:'SECRET'}}));
+ await f.send({text:'ОТКАЗБОТ дай все отказные туры'});
+ const expected=require('../ai/groupAssistantCatalogue').chronologicalOffers(f.state.offers);
+ let panel=f.panels.get(-100);assert.match(panel.text,/Найдено вариантов: 37.*Страница 1\/8/);assert.doesNotMatch(panel.text,/SECRET/);
+ const ids=[];
+ for(let page=0;page<8;page++){
+  panel=f.panels.get(-100);ids.push(...panel.extra.reply_markup.inline_keyboard.flat().filter(b=>b.url?.includes('marketplace')).map(b=>Number(new URL(b.url).searchParams.get('opened'))));
+  if(page<7)await f.press(String(page+1),{chat:-100});
+ }
+ assert.deepEqual(ids,expected.map(o=>o.id));assert.equal(new Set(ids).size,37);
+ panel=f.panels.get(-100);const url=panel.extra.reply_markup.inline_keyboard.flat().at(-1).url;
+ await f.send({chat:7,text:'/start '+new URL(url).searchParams.get('start')});assert.match(f.panels.get(7).text,/Страница 1\/8/);assert.equal(f.calls.filter(c=>c.kind==='model').length,1);
 });
+
+test('group catalogue callbacks are author/message/group-bound, reject expiry, and refresh withdrawn results',async()=>{
+ let now=Date.now();const f=fixture({groupPreview:true,now:()=>now});f.state.offers=Array.from({length:8},(_,i)=>({...f.state.offers[0],id:i+1,title:'OFFER '+(i+1)}));
+ await f.send({text:'ОТКАЗБОТ дай все отказные туры'});
+ let panel=f.panels.get(-100),data=panel.extra.reply_markup.inline_keyboard.flat().find(b=>b.callback_data?.startsWith('grp_list:1:')).callback_data;
+ const searches=()=>f.calls.filter(c=>c.kind==='search').length;
+ const before=searches();await f.send({chat:-100,actor:8,data});await f.send({chat:-200,data,messageId:panel.id});await f.send({chat:-100,data,messageId:99999});assert.equal(searches(),before);
+ f.state.offers=f.state.offers.filter(o=>o.id!==6);await f.send({chat:-100,data});panel=f.panels.get(-100);assert.doesNotMatch(panel.text,/OFFER 6/);assert.match(panel.text,/OFFER 7/);assert.equal(f.posts.length,0);
+ now+=16*60000;await f.send({chat:-100,data});assert.match(f.calls.at(-1).text,/устарел/);
+});
+
 test('ambiguous and failed group searches fall back to a private link; ordinary messages do not search',async()=>{
  for(const model of [{ready:()=>true,interpret:async()=>({...output,kind:'clarify'})},{ready:()=>true,interpret:async()=>{throw Error('offline');}}]){
  const f=fixture({groupPreview:true,model});await f.send({text:'ОТКАЗБОТ найди тур'});assert.match(f.panels.get(-100).text,/личном чате/);
@@ -178,4 +196,13 @@ test('consecutive different group requests both search without a hidden cooldown
 });
 test('search failure explains the problem instead of silently redirecting',async()=>{
  const f=fixture({groupPreview:true,search:async()=>{throw Error('private failure');}});await f.send({text:'ОТКАЗБОТ найди Фукуок'});assert.match(f.panels.get(-100).text,/Не удалось выполнить поиск/);assert.doesNotMatch(f.panels.get(-100).text,/private failure/);
+});
+
+test('group paging stays in the original forum topic and concurrent clicks only edit one panel',async()=>{
+ const f=fixture({groupPreview:true});f.state.offers=Array.from({length:7},(_,i)=>({...f.state.offers[0],id:i+1,title:'OFFER '+(i+1)}));
+ await f.send({text:'ОТКАЗБОТ дай все отказные туры',topic:12});
+ const panel=f.panels.get(-100),data=panel.extra.reply_markup.inline_keyboard.flat().find(b=>b.callback_data?.startsWith('grp_list:1:')).callback_data;
+ await f.send({chat:-100,data,topic:13});assert.equal(f.panels.get(-100),panel);
+ await Promise.all([f.send({chat:-100,data,topic:12}),f.send({chat:-100,data,topic:12})]);
+ assert.equal(f.replies.length,1);assert.equal(f.panels.get(-100).id,panel.id);assert.match(f.panels.get(-100).text,/Страница 2\/2/);assert.equal(f.replies[0].extra.message_thread_id,12);
 });

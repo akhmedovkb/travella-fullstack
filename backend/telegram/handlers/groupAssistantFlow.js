@@ -330,7 +330,7 @@ function createGroupAssistantFlow({ pool, env = process.env, model = createGroup
           try{const fresh=await search(state.results.filters);if(!fresh.some(o=>o.id===id))return ctx.answerCbQuery('Предложение больше недоступно. Обновите поиск.').catch(()=>{});return await onContacts(ctx,id);}catch{return reply(ctx,'🔄 Не удалось открыть контакты. Попробуйте ещё раз.');}finally{busy.delete(sessionKey);}
         }
         if(action==='result_noop')return ctx.answerCbQuery('👇 Выберите вариант или страницу.').catch(()=>{});
-        if(action==='results'||/^page_\d{1,2}$/.test(action)||/^offer_\d+$/.test(action)){
+        if(action==='results'||/^page_\d{1,6}$/.test(action)||/^offer_\d+$/.test(action)){
           if(!state.results?.allIds)return ctx.answerCbQuery('🔄 Запустите поиск заново.').catch(()=>{});
           const detailId=action.startsWith('offer_')?Number(action.slice(6)):null;
           if(detailId&&!state.results.allIds.includes(detailId))return ctx.answerCbQuery('Этот вариант недоступен.').catch(()=>{});
@@ -391,8 +391,8 @@ function createGroupAssistantFlow({ pool, env = process.env, model = createGroup
           if(uiSearch||ctx.__travellaAssistantPrivate){
             if(!state.ui){state.ui=startSearchUi(ctx.message?.message_id);state.ui.filters={...state.intent.filters};}
             state.ui.step='results';state.shares={};
-            state.results={allIds:offers.slice(0,30).map(offer=>offer.id),ids:[],page:0,filters:structuredClone(state.intent.filters),language:state.intent.language};
-            return await showResults(ctx,state,offers.slice(0,30));
+            state.results={allIds:offers.map(offer=>offer.id),ids:[],page:0,filters:structuredClone(state.intent.filters),language:state.intent.language};
+            return await showResults(ctx,state,offers);
           }
           return reply(ctx, formatOffers(offers, state.intent.language), offerButtons(offers, state.intent.language));
         } finally { busy.delete(sessionKey); }
@@ -416,9 +416,9 @@ function createGroupAssistantFlow({ pool, env = process.env, model = createGroup
       const intent=require('../../ai/groupAssistantModel').normalizeIntent(savedIntent);
       const offers=await search(intent.filters);
       if(!ctx.__travellaAssistantPrivate.isCurrent())return;
-      const state={intent,origin:ctx.__travellaAssistantPrivate.origin,expires:now()+15*60000,pending:true,results:{allIds:offers.slice(0,30).map(o=>o.id),ids:[],page:0,filters:structuredClone(intent.filters),language:intent.language}};
+      const state={intent,origin:ctx.__travellaAssistantPrivate.origin,expires:now()+15*60000,pending:true,results:{allIds:offers.map(o=>o.id),ids:[],page:0,filters:structuredClone(intent.filters),language:intent.language}};
       sessions.set(key(ctx),state);
-      return showResults(ctx,state,offers.slice(0,30));
+      return showResults(ctx,state,offers);
     }
     return processQuestion(ctx,question,key(ctx));
   };
