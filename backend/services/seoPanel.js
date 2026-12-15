@@ -11,7 +11,8 @@ function normalizeEntry(row, engine = 'google') {
   return { engine, url, status, reason: String(row.reason || '').slice(0, 1200), evidence: String(row.confirmation || row.evidence || '').slice(0, 1500),
     recordedAt: row.acceptedAt || row.recorded_at || row.checkedAt || null };
 }
-function createSeoPanel(pool, { audit = auditSite, sync = require('./seoAutoSync').createSeoAutoSync(pool) } = {}) {
+function createSeoPanel(pool, { audit = auditSite, sync, oauth = require('./seoGoogleOAuth').createGoogleOAuth(pool) } = {}) {
+  sync=sync||require('./seoAutoSync').createSeoAutoSync(pool,{apis:require('./seoSearchApis').createSearchApis({oauth})});
   let initialized;
   async function ensure() {
     if (initialized) return initialized;
@@ -51,6 +52,7 @@ function createSeoPanel(pool, { audit = auditSite, sync = require('./seoAutoSync
   async function dashboard() {
     await ensure();
     const connections = await sync.describe();
+    connections.google.oauth=await oauth.metadata();
     await pool.query("UPDATE seo_panel_audits SET state='failed',finished_at=NOW() WHERE state='running' AND created_at<NOW()-INTERVAL '5 minutes'");
     const [queue, history, lastAudit, settings, latestAudit, totals, observations] = await Promise.all([
       pool.query("SELECT q.*,o.status api_status,o.reason api_reason,o.checked_at api_checked_at FROM seo_panel_queue q LEFT JOIN seo_panel_url_observations o ON o.engine=q.engine AND o.url=q.url ORDER BY CASE WHEN q.status IN ('pending','daily_quota_exceeded','submission_error') THEN 0 ELSE 1 END,q.updated_at DESC,q.id DESC LIMIT 1000"),
@@ -178,7 +180,9 @@ function createSeoPanel(pool, { audit = auditSite, sync = require('./seoAutoSync
     }catch(e){await db.query('ROLLBACK');throw e;}finally{db.release();}
   }
   async function startSync(engine,actorId){await ensure();return sync.start(engine,actorId);}
+  async function startGoogleOAuth(actorId,language){await ensure();return oauth.start(actorId,language);}
+  async function completeGoogleOAuth(query){await ensure();const result=await oauth.complete(query);sync.start('google',null).catch(()=>{});return result;}
   return { dashboard, update, previewJournal, importJournal, runAudit, startAudit, recordReport, startSync,
-    startScheduler:()=>sync.schedule(ensure),stopScheduler:()=>sync.stop() };
+    startGoogleOAuth,completeGoogleOAuth,startScheduler:()=>sync.schedule(ensure),stopScheduler:()=>sync.stop() };
 }
 module.exports = { createSeoPanel, normalizeEntry, STATUSES };

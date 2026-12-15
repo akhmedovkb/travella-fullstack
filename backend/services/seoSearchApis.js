@@ -18,9 +18,9 @@ function googleObservation(result){
  const status=r.verdict==='PASS'?'indexed':blocked?'blocked':['FAIL','NEUTRAL'].includes(r.verdict)?'not_indexed':'unknown';
  return {status,reason:r.coverageState||r.indexingState||r.verdict||'UNKNOWN',details:{verdict:r.verdict||null,indexingState:r.indexingState||null,pageFetchState:r.pageFetchState||null,lastCrawlTime:r.lastCrawlTime||null,googleCanonical:r.googleCanonical||null,userCanonical:r.userCanonical||null}};
 }
-function createSearchApis({env=process.env,request=fetch,clock=()=>Date.now()}={}){
+function createSearchApis({env=process.env,request=fetch,clock=()=>Date.now(),oauth}={}){
  let cachedGoogleToken=null;
- function configured(engine){return engine==='google'?!!(env.GOOGLE_SEARCH_CONSOLE_SERVICE_ACCOUNT_JSON||(env.GOOGLE_SEARCH_CONSOLE_CLIENT_ID&&env.GOOGLE_SEARCH_CONSOLE_CLIENT_SECRET&&env.GOOGLE_SEARCH_CONSOLE_REFRESH_TOKEN)):!!env.YANDEX_WEBMASTER_TOKEN;}
+ function configured(engine){return engine==='google'?!!(env.GOOGLE_SEARCH_CONSOLE_SERVICE_ACCOUNT_JSON||(env.GOOGLE_SEARCH_CONSOLE_CLIENT_ID&&env.GOOGLE_SEARCH_CONSOLE_CLIENT_SECRET&&(env.GOOGLE_SEARCH_CONSOLE_REFRESH_TOKEN||oauth?.configured()))):!!env.YANDEX_WEBMASTER_TOKEN;}
  async function json(url,options={}){
   const parsed=new URL(url);
   if(!['oauth2.googleapis.com','www.googleapis.com','searchconsole.googleapis.com','api.webmaster.yandex.net'].includes(parsed.hostname)||parsed.protocol!=='https:')throw new SearchApiError('invalid_configuration');
@@ -33,15 +33,16 @@ function createSearchApis({env=process.env,request=fetch,clock=()=>Date.now()}={
  async function googleToken(){
   if(cachedGoogleToken&&cachedGoogleToken.expires>clock()+60000)return cachedGoogleToken.token;
   const form=new URLSearchParams();
-  if(env.GOOGLE_SEARCH_CONSOLE_SERVICE_ACCOUNT_JSON){
+  const refreshToken=env.GOOGLE_SEARCH_CONSOLE_REFRESH_TOKEN||await oauth?.refreshToken();
+  if(env.GOOGLE_SEARCH_CONSOLE_SERVICE_ACCOUNT_JSON&&!refreshToken){
    let key;try{key=JSON.parse(env.GOOGLE_SEARCH_CONSOLE_SERVICE_ACCOUNT_JSON);if(key.type!=='service_account'||!key.client_email||!key.private_key)throw Error();}catch{throw new SearchApiError('invalid_configuration');}
    const now=Math.floor(clock()/1000),header=Buffer.from(JSON.stringify({alg:'RS256',typ:'JWT'})).toString('base64url');
    const payload=Buffer.from(JSON.stringify({iss:key.client_email,scope:'https://www.googleapis.com/auth/webmasters.readonly',aud:'https://oauth2.googleapis.com/token',iat:now,exp:now+3600})).toString('base64url');
    let signature;try{signature=crypto.sign('RSA-SHA256',Buffer.from(header+'.'+payload),key.private_key).toString('base64url');}catch{throw new SearchApiError('invalid_configuration');}
    form.set('grant_type','urn:ietf:params:oauth:grant-type:jwt-bearer');form.set('assertion',header+'.'+payload+'.'+signature);
   }else{
-   if(!configured('google'))throw new SearchApiError('missing_credentials',400);
-   form.set('grant_type','refresh_token');form.set('client_id',env.GOOGLE_SEARCH_CONSOLE_CLIENT_ID);form.set('client_secret',env.GOOGLE_SEARCH_CONSOLE_CLIENT_SECRET);form.set('refresh_token',env.GOOGLE_SEARCH_CONSOLE_REFRESH_TOKEN);
+   if(!env.GOOGLE_SEARCH_CONSOLE_CLIENT_ID||!env.GOOGLE_SEARCH_CONSOLE_CLIENT_SECRET||!refreshToken)throw new SearchApiError('authorization_required',400);
+   form.set('grant_type','refresh_token');form.set('client_id',env.GOOGLE_SEARCH_CONSOLE_CLIENT_ID);form.set('client_secret',env.GOOGLE_SEARCH_CONSOLE_CLIENT_SECRET);form.set('refresh_token',refreshToken);
   }
   const token=await json('https://oauth2.googleapis.com/token',{method:'POST',headers:{'content-type':'application/x-www-form-urlencoded'},body:form.toString()});
   if(!token.access_token)throw new SearchApiError('invalid_response');
