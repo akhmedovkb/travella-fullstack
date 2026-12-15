@@ -20,7 +20,10 @@ import AdminServiceAudit from "./AdminServiceAudit";
 import AdminHotelInspections from "./AdminHotelInspections";
 import AdminProviderFunnel from "./AdminProviderFunnel";
 
+import AdminSearchAnalytics from './AdminSearchAnalytics';
+
 const TABS = [
+  {id:'search_analytics',label:'Аналитика подбора',title:'Аналитика Telegram-подбора',group:'Продажи',icon:Activity,hint:'Запросы, переходы в карточки и запуски личного подбора.'},
   {
     id: "moderation",
     label: "Услуги",
@@ -150,6 +153,7 @@ export default function AdminOperations() {
         </header>
 
         <main className="min-w-0">
+          {activeTab === 'search_analytics' && <AdminSearchAnalytics />}
           {activeTab === "moderation" && <AdminModeration embedded />}
           {activeTab === "hotel_inspections" && <AdminHotelInspections embedded />}
           {activeTab === "provider_funnel" && <AdminProviderFunnel embedded />}

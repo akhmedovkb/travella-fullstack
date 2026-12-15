@@ -2192,6 +2192,7 @@ bot.use(async (ctx, next) => {
 
 // Group assistance is read-only and must run before private sessions and draft restoration.
 const groupAssistant = require("./handlers/groupAssistantPrivate").createPrivateGroupAssistant({ pool,
+  analytics:require('../services/telegramSearchAnalytics').createTelegramSearchAnalytics(pool),
   resolveOfferContacts:require('../ai/groupAssistantContacts').createAssistantContactResolver({
     resolveAudience:resolveContactButtonAudience,
     loadService:loadAssistantContactService,

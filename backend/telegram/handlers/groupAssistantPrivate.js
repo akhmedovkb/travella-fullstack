@@ -6,7 +6,7 @@ const {createGroupAssistantModel}=require('../../ai/groupAssistantModel');
 const {groupCatalogueView,chronologicalOffers}=require('../../ai/groupAssistantCatalogue');
 const { randomBytes } = require('node:crypto');
 
-function createPrivateGroupAssistant({ pool, env=process.env, store=createGroupAssistantStore(pool), handoffs=createGroupAssistantHandoffs(pool), search:searchSource=filters=>searchGroupOffers(pool,filters), now=Date.now, groupPreview=true, ...options }={}) {
+function createPrivateGroupAssistant({ pool, env=process.env, store=createGroupAssistantStore(pool), handoffs=createGroupAssistantHandoffs(pool), search:searchSource=filters=>searchGroupOffers(pool,filters), now=Date.now, groupPreview=true, analytics=null, ...options }={}) {
   const search=async filters=>chronologicalOffers(await searchSource(filters));
   const origins=new Map(),previewBusy=new Set(),catalogues=new Map(),catalogueBusy=new Set();
   const previewModel=options.model||createGroupAssistantModel({env});
@@ -41,8 +41,9 @@ function createPrivateGroupAssistant({ pool, env=process.env, store=createGroupA
       const url=`https://t.me/${username(ctx)}?start=pick_${token}`;
       for(const [key,value] of catalogues)if(value.expires<=now())catalogues.delete(key);
       const listToken=randomBytes(8).toString('hex');
-      const state={ownerId:ctx.from.id,groupId:ctx.chat.id,topicId:topic(ctx),filters:intent.filters,language:intent.language||'ru',url,expires:now()+15*60000,ids:chronologicalOffers(offers).map(o=>o.id)};
-      const view=groupCatalogueView(offers,{...state,token:listToken,formatOffers});
+      const state={ownerId:ctx.from.id,groupId:ctx.chat.id,groupTitle:ctx.chat.title,destination:intent.filters.destination[0]||'Все направления',topicId:topic(ctx),filters:intent.filters,language:intent.language||'ru',url,expires:now()+15*60000,page:0,ids:chronologicalOffers(offers).map(o=>o.id)};
+      let view=groupCatalogueView(offers,{...state,token:listToken,formatOffers});
+      if(analytics){await analytics.record({...state,kind:'search',key:'search:'+ctx.chat.id+':'+ctx.message?.message_id}).catch(()=>{});view=await analytics.decorate(view,state);}
       const message=await ctx.reply(view.text,{...view.extra,...(topic(ctx)?{message_thread_id:topic(ctx)}:{})});
       if(message?.message_id){state.messageId=message.message_id;if(catalogues.size>=1000)catalogues.delete(catalogues.keys().next().value);catalogues.set(listToken,state);}
       return message;
@@ -59,8 +60,12 @@ function createPrivateGroupAssistant({ pool, env=process.env, store=createGroupA
     try{
       await ctx.answerCbQuery().catch(()=>{});
       const fresh=(await search(state.filters)).filter(o=>state.ids.includes(o.id));
-      const view=groupCatalogueView(fresh,{...state,page:Number(match[1]),token:match[2],formatOffers});
+      let view=groupCatalogueView(fresh,{...state,page:Number(match[1]),token:match[2],formatOffers});
+      if(view.page===state.page)return;
+      if(analytics)view=await analytics.decorate(view,state);
       await ctx.editMessageText(view.text,view.extra);
+      state.page=view.page;
+      if(analytics)await analytics.record({...state,kind:'page',key:'page:'+ctx.callbackQuery.id}).catch(()=>{});
       state.expires=now()+15*60000;
     }catch(error){if(!String(error.message).includes('message is not modified'))await ctx.reply('⚠️ Не удалось обновить список. Нажмите стрелку ещё раз.',{...(topic(ctx)?{message_thread_id:topic(ctx)}:{})});}
     finally{catalogueBusy.delete(match[2]);}
@@ -121,6 +126,7 @@ function createPrivateGroupAssistant({ pool, env=process.env, store=createGroupA
         if(!origin||!await store.enabled(origin.groupId)||!await member(ctx,origin))return ctx.reply('Ссылка недоступна или предназначена автору запроса. Откройте новую кнопку подбора в группе.');
         if(origins.size>=1000&&!origins.has(id))return ctx.reply('Сейчас много запросов. Попробуйте позже.');
         const entry={origin,expires:now()+15*60000,revision:randomBytes(6).toString('hex')};origins.set(id,entry);
+        if(analytics)await analytics.privateStarted(pick[1],ctx.update?.update_id||randomBytes(16).toString('hex')).catch(()=>{});
         ctx.__travellaAssistantPrivate={origin,isCurrent:()=>origins.get(id)===entry,onClose:()=>{if(origins.get(id)===entry)origins.delete(id);}};
         return await core.openPrivate(ctx,origin.question||'',origin.intent);
       }catch{return ctx.reply('Не удалось открыть подбор. Попробуйте ещё раз кнопкой из группы.');}

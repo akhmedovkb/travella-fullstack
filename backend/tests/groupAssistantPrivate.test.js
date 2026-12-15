@@ -206,3 +206,13 @@ test('group paging stays in the original forum topic and concurrent clicks only 
  await Promise.all([f.send({chat:-100,data,topic:12}),f.send({chat:-100,data,topic:12})]);
  assert.equal(f.replies.length,1);assert.equal(f.panels.get(-100).id,panel.id);assert.match(f.panels.get(-100).text,/Страница 2\/2/);assert.equal(f.replies[0].extra.message_thread_id,12);
 });
+
+test('analytics counts successful group requests, real page changes and private starts only',async()=>{
+ const events=[],links=[],starts=[];const analytics={record:async e=>events.push(e),decorate:async(v,s)=>{links.push(s);return v;},privateStarted:async token=>starts.push(token)};
+ const f=fixture({groupPreview:true,analytics});f.state.offers=Array.from({length:7},(_,i)=>({...f.state.offers[0],id:i+1}));
+ await f.send({text:'ОТКАЗБОТ дай все отказы'});assert.equal(events.filter(e=>e.kind==='search').length,1);assert.equal(links[0].groupId,-100);assert.equal(links[0].destination,'Вьетнам');
+ await f.press('0',{chat:-100});assert.equal(events.filter(e=>e.kind==='page').length,0);
+ await f.press('1',{chat:-100});assert.equal(events.filter(e=>e.kind==='page').length,1);
+ const url=f.panels.get(-100).extra.reply_markup.inline_keyboard.flat().at(-1).url;
+ await f.send({chat:7,text:'/start '+new URL(url).searchParams.get('start')});assert.equal(starts.length,1);
+});

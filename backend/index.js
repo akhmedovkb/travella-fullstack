@@ -185,6 +185,10 @@ app.use("/api/hotel-inspections", hotelInspectionRoutes);
 const marketplaceRoutes = require("./routes/marketplaceRoutes");
 app.use("/api/marketplace", marketplaceRoutes);
 app.use("/api/seo", require("./routes/seoRoutes"));
+app.use('/api/telegram-search',require('./routes/telegramSearchAnalyticsRoutes').createRouter(
+ require('./services/telegramSearchAnalytics').createTelegramSearchAnalytics(require('./db')),
+ {authenticateToken:require('./middleware/authenticateToken'),requireAdmin:require('./middleware/requireAdmin')}
+));
 
 // Social network layer: provider posts, feed, follows, comments
 app.use("/api/social", socialRoutes);
