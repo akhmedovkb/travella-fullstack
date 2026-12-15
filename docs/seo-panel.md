@@ -15,3 +15,14 @@ Tables `seo_panel_queue`, `seo_panel_events`, `seo_panel_audits`, `seo_panel_set
 Routes under `/api/admin/seo`: GET `/`, POST `/queue`, `/import`, `/audit`, `/report`. All require authenticated admin/moderation access using the existing site authorization middleware. Reports and exports must not be exposed publicly.
 
 Verification: `NODE_PATH=<backend dependencies> GROUP_SQL_PGLITE_MODULE=<PGlite package> node --test backend/tests/seoPanel.test.js`. Covers URL restrictions, HTML checks, sample limits, redirects, real PostgreSQL-compatible persistence and state transitions, imports, report snapshots, audit history and HTTP authorization. Local preview uses an isolated in-memory database; it never modifies production or submits indexing requests.
+
+
+## Review improvements
+
+Audits now reserve a persistent job and return immediately; the UI polls progress and resumes it after page refresh. The last completed report stays visible if a new job fails. Interrupted jobs are marked failed after five minutes and can be rerun. POST /audit starts a job; GET / includes runningAudit, auditFailed and full queue totals.
+
+Import now has POST /import/preview: no queue rows change until the administrator confirms. It detects duplicate/conflicting rows, rejects future observation dates, skips identical rows, and preserves newer/confirmed results. Manual snapshots reject dates older than the currently saved report.
+
+The UI separates global search-console snapshots from the working URL queue, shows sources and timestamps, warns about snapshots older than 48 hours, and includes a filtered CSV export. Modal errors are visible beside their fields; unsaved edits require confirmation, and keyboard focus stays in the dialog. RU/UZ/EN and desktop/mobile layouts were reviewed.
+
+The technical parser distinguishes an intentional 404 from an unexpected issue, avoids reporting missing meta tags after a failed fetch, parses crawler-specific robots groups, and checks JSON-LD syntax. It still does not validate a full schema or prove indexing.
