@@ -1,0 +1,266 @@
+{
+  "checkedAt": "2026-12-15T13:21:17.263Z",
+  "google": {
+    "indexed": 200,
+    "notIndexed": 95,
+    "checkedAt": "2026-12-15T13:02:00Z",
+    "source": "Google Search Console — обзор, просмотрен вручную"
+  },
+  "rows": [
+    {
+      "url": "https://travella.uz/en/destinations/dubai",
+      "status": "accepted",
+      "acceptedAt": "2026-12-15T13:04:27.212Z",
+      "confirmation": "Indexing requested: URL was added to a priority crawl queue.",
+      "liveTest": "URL is available to Google; Page can be indexed",
+      "checkedAt": "2026-12-15T13:21:17.263Z"
+    },
+    {
+      "url": "https://travella.uz/en/destinations/phuket",
+      "status": "accepted",
+      "checkedAt": "2026-12-15T13:03:32.074Z",
+      "httpStatus": 200,
+      "noindex": false,
+      "acceptedAt": "2026-12-15T13:06:17.682Z",
+      "confirmation": "Indexing requested: URL was added to a priority crawl queue."
+    },
+    {
+      "url": "https://travella.uz/en/services/127-viza-v-gonkong",
+      "status": "accepted",
+      "checkedAt": "2026-12-15T13:07:49.176Z",
+      "httpStatus": 200,
+      "noindex": false,
+      "reason": "",
+      "acceptedAt": "2026-12-15T13:07:49.176Z",
+      "confirmation": "Indexing requested: URL was added to a priority crawl queue."
+    },
+    {
+      "url": "https://travella.uz/en/services/1293-otkaznoy-tur-na-fukuok",
+      "status": "excluded",
+      "checkedAt": "2026-12-15T13:03:31.664Z",
+      "httpStatus": 404,
+      "noindex": true,
+      "reason": "HTTP 404; service unavailable/withdrawn, not restored or submitted",
+      "confirmation": ""
+    },
+    {
+      "url": "https://travella.uz/en/services/1307-pkhuket-tailand",
+      "status": "already_indexed",
+      "checkedAt": "2026-12-15T13:09:56.055Z",
+      "httpStatus": 200,
+      "noindex": false,
+      "reason": "URL is on Google; Page is indexed",
+      "confirmation": ""
+    },
+    {
+      "url": "https://travella.uz/en/services/1317-shri-lanka-tangalle",
+      "status": "accepted",
+      "checkedAt": "2026-12-15T13:11:26.934Z",
+      "httpStatus": 200,
+      "noindex": false,
+      "reason": "",
+      "acceptedAt": "2026-12-15T13:11:26.934Z",
+      "confirmation": "Indexing requested: URL was added to a priority crawl queue."
+    },
+    {
+      "url": "https://travella.uz/en/services/1323-otkaznoy-tur-katar",
+      "status": "accepted",
+      "checkedAt": "2026-12-15T13:12:36.063Z",
+      "httpStatus": 200,
+      "noindex": false,
+      "reason": "",
+      "acceptedAt": "2026-12-15T13:12:36.063Z",
+      "confirmation": "Indexing requested: URL was added to a priority crawl queue."
+    },
+    {
+      "url": "https://travella.uz/en/services/1327-ostrov-pkhuket-na-15-dney-novyy-god-2027",
+      "status": "accepted",
+      "checkedAt": "2026-12-15T13:09:55.975Z",
+      "httpStatus": 200,
+      "noindex": false,
+      "reason": "",
+      "acceptedAt": "2026-12-15T13:09:55.975Z",
+      "confirmation": "Indexing requested: URL was added to a priority crawl queue."
+    },
+    {
+      "url": "https://travella.uz/en/services/1329-novyy-god-na-fukuoke-7-nochey-27-dekabrya-2026-3-yanvarya-2027-wyndham-garden-grandwo",
+      "status": "accepted",
+      "checkedAt": "2026-12-15T13:13:59.275Z",
+      "httpStatus": 200,
+      "noindex": false,
+      "reason": "",
+      "acceptedAt": "2026-12-15T13:13:59.275Z",
+      "confirmation": "Indexing requested: URL was added to a priority crawl queue."
+    },
+    {
+      "url": "https://travella.uz/en/services/1332-otkaznoy-tur-na-fukuok",
+      "status": "accepted",
+      "checkedAt": "2026-12-15T13:15:25.863Z",
+      "httpStatus": 200,
+      "noindex": false,
+      "reason": "",
+      "acceptedAt": "2026-12-15T13:15:25.863Z",
+      "confirmation": "Indexing requested: URL was added to a priority crawl queue."
+    },
+    {
+      "url": "https://travella.uz/ru/services/123-city-tour-in-tashkent",
+      "status": "accepted",
+      "checkedAt": "2026-12-15T13:17:06.417Z",
+      "httpStatus": 200,
+      "noindex": false,
+      "reason": "",
+      "acceptedAt": "2026-12-15T13:17:06.417Z",
+      "confirmation": "Indexing requested: URL was added to a priority crawl queue."
+    },
+    {
+      "url": "https://travella.uz/ru/services/1307-pkhuket-tailand",
+      "status": "accepted",
+      "checkedAt": "2026-12-15T13:18:16.216Z",
+      "httpStatus": 200,
+      "noindex": false,
+      "reason": "",
+      "acceptedAt": "2026-12-15T13:18:16.216Z",
+      "confirmation": "Indexing requested: URL was added to a priority crawl queue."
+    },
+    {
+      "url": "https://travella.uz/ru/services/1317-shri-lanka-tangalle",
+      "status": "accepted",
+      "checkedAt": "2026-12-15T13:19:24.400Z",
+      "httpStatus": 200,
+      "noindex": false,
+      "reason": "",
+      "acceptedAt": "2026-12-15T13:19:24.400Z",
+      "confirmation": "Indexing requested: URL was added to a priority crawl queue."
+    },
+    {
+      "url": "https://travella.uz/ru/services/1327-ostrov-pkhuket-na-15-dney-novyy-god-2027",
+      "status": "already_indexed",
+      "checkedAt": "2026-12-15T13:21:17.179Z",
+      "httpStatus": 200,
+      "noindex": false,
+      "reason": "URL is on Google; Page is indexed",
+      "confirmation": ""
+    },
+    {
+      "url": "https://travella.uz/ru/services/1329-novyy-god-na-fukuoke-7-nochey-27-dekabrya-2026-3-yanvarya-2027-wyndham-garden-grandwo",
+      "status": "daily_quota_exceeded",
+      "checkedAt": "2026-12-15T13:21:17.263Z",
+      "httpStatus": 200,
+      "noindex": false,
+      "reason": "Quota Exceeded: daily quota; please try submitting again tomorrow",
+      "confirmation": ""
+    },
+    {
+      "url": "https://travella.uz/ru/services/1332-otkaznoy-tur-na-fukuok",
+      "status": "pending",
+      "checkedAt": "2026-12-15T13:03:37.571Z",
+      "httpStatus": 200,
+      "noindex": false,
+      "confirmation": ""
+    },
+    {
+      "url": "https://travella.uz/uz/destinations/phuket",
+      "status": "pending",
+      "checkedAt": "2026-12-15T13:03:39.424Z",
+      "httpStatus": 200,
+      "noindex": false,
+      "confirmation": ""
+    },
+    {
+      "url": "https://travella.uz/uz/india/clinics",
+      "status": "pending",
+      "checkedAt": "2026-12-15T13:03:38.504Z",
+      "httpStatus": 200,
+      "noindex": false,
+      "confirmation": ""
+    },
+    {
+      "url": "https://travella.uz/uz/india/inside",
+      "status": "pending",
+      "checkedAt": "2026-12-15T13:03:38.524Z",
+      "httpStatus": 200,
+      "noindex": false,
+      "confirmation": ""
+    },
+    {
+      "url": "https://travella.uz/uz/services/1252-otkaznoy-tur-iz-samarkanda-v-dubay",
+      "status": "pending",
+      "checkedAt": "2026-12-15T13:03:39.339Z",
+      "httpStatus": 200,
+      "noindex": false,
+      "confirmation": ""
+    },
+    {
+      "url": "https://travella.uz/uz/services/1254-otkaznoy-tur-na-pkhuket-vylet-dekabr-na-14-nochey",
+      "status": "pending",
+      "checkedAt": "2026-12-15T13:03:41.028Z",
+      "httpStatus": 200,
+      "noindex": false,
+      "confirmation": ""
+    },
+    {
+      "url": "https://travella.uz/uz/services/1256-otkaznoy-tur-v-dubai-novogodniy-gala-uzhin-vkl",
+      "status": "pending",
+      "checkedAt": "2026-12-15T13:03:40.840Z",
+      "httpStatus": 200,
+      "noindex": false,
+      "confirmation": ""
+    },
+    {
+      "url": "https://travella.uz/uz/services/1285-tury-nizhe-sistemnoy-tseny",
+      "status": "pending",
+      "checkedAt": "2026-12-15T13:03:40.980Z",
+      "httpStatus": 200,
+      "noindex": false,
+      "confirmation": ""
+    },
+    {
+      "url": "https://travella.uz/uz/services/1295-otkaznoy-tur-na-shri-lanku",
+      "status": "pending",
+      "checkedAt": "2026-12-15T13:03:41.221Z",
+      "httpStatus": 200,
+      "noindex": false,
+      "confirmation": ""
+    },
+    {
+      "url": "https://travella.uz/uz/services/1307-pkhuket-tailand",
+      "status": "pending",
+      "checkedAt": "2026-12-15T13:03:42.730Z",
+      "httpStatus": 200,
+      "noindex": false,
+      "confirmation": ""
+    },
+    {
+      "url": "https://travella.uz/uz/services/1323-otkaznoy-tur-katar",
+      "status": "pending",
+      "checkedAt": "2026-12-15T13:03:42.757Z",
+      "httpStatus": 200,
+      "noindex": false,
+      "confirmation": ""
+    },
+    {
+      "url": "https://travella.uz/uz/services/1327-ostrov-pkhuket-na-15-dney-novyy-god-2027",
+      "status": "pending",
+      "checkedAt": "2026-12-15T13:03:42.808Z",
+      "httpStatus": 200,
+      "noindex": false,
+      "confirmation": ""
+    },
+    {
+      "url": "https://travella.uz/uz/services/1329-novyy-god-na-fukuoke-7-nochey-27-dekabrya-2026-3-yanvarya-2027-wyndham-garden-grandwo",
+      "status": "pending",
+      "checkedAt": "2026-12-15T13:03:43.275Z",
+      "httpStatus": 200,
+      "noindex": false,
+      "confirmation": ""
+    },
+    {
+      "url": "https://travella.uz/uz/services/1332-otkaznoy-tur-na-fukuok",
+      "status": "pending",
+      "checkedAt": "2026-12-15T13:03:44.393Z",
+      "httpStatus": 200,
+      "noindex": false,
+      "confirmation": ""
+    }
+  ]
+}

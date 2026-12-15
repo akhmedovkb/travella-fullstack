@@ -21,8 +21,10 @@ import AdminHotelInspections from "./AdminHotelInspections";
 import AdminProviderFunnel from "./AdminProviderFunnel";
 
 import AdminSearchAnalytics from './AdminSearchAnalytics';
+import AdminSeo from './AdminSeo';
 
 const TABS = [
+  {id:'seo',label:'SEO · Google / Яндекс',title:'SEO · Google и Яндекс',group:'Аналитика',icon:Activity,hint:'Индексация, отправка URL, техническая проверка и история.'},
   {id:'search_analytics',label:'Аналитика подбора',title:'Аналитика Telegram-подбора',group:'Аналитика',icon:Activity,hint:'Запросы, переходы в карточки и запуски личного подбора.'},
   {
     id: "moderation",
@@ -154,6 +156,7 @@ export default function AdminOperations() {
 
         <main className="min-w-0">
           {activeTab === 'search_analytics' && <AdminSearchAnalytics />}
+          {activeTab === 'seo' && <AdminSeo />}
           {activeTab === "moderation" && <AdminModeration embedded />}
           {activeTab === "hotel_inspections" && <AdminHotelInspections embedded />}
           {activeTab === "provider_funnel" && <AdminProviderFunnel embedded />}

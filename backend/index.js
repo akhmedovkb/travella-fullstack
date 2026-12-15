@@ -254,6 +254,8 @@ app.use("/api/meta", metaRoutes);
 // Модерация админом
 const adminRoutes = require("./routes/adminRoutes");
 app.use("/api/admin", adminRoutes);
+app.use("/api/admin/seo", require("./routes/seoPanelRoutes").createRouter(
+  require("./services/seoPanel").createSeoPanel(pool), { authenticateToken: require("./middleware/authenticateToken"), requireAdmin: require("./middleware/requireAdmin") }));
 
 // ✅ NEW: Admin reset tools (reset client/provider telegram binding, etc.)
 const adminResetRoutes = require("./routes/adminResetRoutes");
