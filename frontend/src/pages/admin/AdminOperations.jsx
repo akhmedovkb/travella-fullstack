@@ -23,7 +23,7 @@ import AdminProviderFunnel from "./AdminProviderFunnel";
 import AdminSearchAnalytics from './AdminSearchAnalytics';
 
 const TABS = [
-  {id:'search_analytics',label:'Аналитика подбора',title:'Аналитика Telegram-подбора',group:'Продажи',icon:Activity,hint:'Запросы, переходы в карточки и запуски личного подбора.'},
+  {id:'search_analytics',label:'Аналитика подбора',title:'Аналитика Telegram-подбора',group:'Аналитика',icon:Activity,hint:'Запросы, переходы в карточки и запуски личного подбора.'},
   {
     id: "moderation",
     label: "Услуги",
@@ -105,7 +105,7 @@ export default function AdminOperations() {
   }
 
   const activeMeta = TABS.find((x) => x.id === activeTab) || TABS[0];
-  const groups = ["Контент", "Поставщики", "Продажи"];
+  const groups = ["Контент", "Поставщики", "Аналитика", "Продажи"];
 
   return (
     <div className="min-h-[calc(100vh-72px)] bg-slate-50 px-4 py-5 md:px-6 lg:px-8">
@@ -119,7 +119,7 @@ export default function AdminOperations() {
             <p className="mt-1 text-sm text-slate-500">{activeMeta.hint}</p>
           </div>
 
-          <nav aria-label="Разделы операционного центра" className="grid grid-cols-1 gap-3 rounded-2xl border border-slate-200 bg-white p-3 sm:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,0.65fr)]">
+          <nav aria-label="Разделы операционного центра" className="grid grid-cols-1 gap-3 rounded-2xl border border-slate-200 bg-white p-3 sm:grid-cols-2 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1.2fr)_minmax(0,0.8fr)_minmax(0,0.65fr)]">
             {groups.map((group) => (
               <div key={group} className="min-w-0">
                 <div className="mb-1.5 px-1 text-[11px] font-bold uppercase tracking-wide text-slate-400">
