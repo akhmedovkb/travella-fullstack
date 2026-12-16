@@ -1,3 +1,8 @@
+import LinkedDatesNotice from "../components/LinkedDatesNotice";
+import RefusalPricingEditor, {pricingErrors} from "../components/RefusalPricingEditor";
+import useEditorRecovery from "../components/useEditorRecovery";
+import EditorRecoveryNotice from "../components/EditorRecoveryNotice";
+import {updateLinkedDates,validateModerationEditor,editorRecoveryKey} from "../utils/moderationEditor";
 import AuthorDayServices from '../components/AuthorDayServices';
 import PreliminaryTourPrice from '../components/PreliminaryTourPrice';
 import AuthorTourTranslationEditor from '../components/AuthorTourTranslationEditor';
@@ -1026,6 +1031,8 @@ function buildAutoDescription({ category, details, t }) {
 
 function MarketplacePreviewCard({ category, title, routeText, dateRangeText, priceText, images, details, includedPreview, t }) {
   const {i18n}=useTranslation();
+  const [audience,setAudience]=useState("tourist");
+  if(category.startsWith("refused_")&&audience==="colleague")priceText=details.netPrice?details.netPrice+" "+(details.currency||"USD"):"Цена для коллег не указана";
   title=category==="author_tour"?translatedTourText(details.authorTranslations,"title",title,i18n.language):title;
   if(category==="author_tour"){details=localizedTourDetails(details,i18n.language);includedPreview=details.included||includedPreview;}
   const proofCount = Array.isArray(details.proofImages) ? details.proofImages.filter(Boolean).length : 0;
@@ -1039,6 +1046,7 @@ function MarketplacePreviewCard({ category, title, routeText, dateRangeText, pri
         <div className="absolute bottom-3 left-3 rounded-full bg-white/95 px-3 py-1 text-[10px] font-black text-slate-800 shadow ring-1 ring-slate-100">{urgency.badge}</div>
       </div>
       <div className="space-y-3 p-4">
+        {category.startsWith("refused_")&&<div role="group" aria-label="Просмотр по роли" className="flex gap-2">{[["tourist","👤 Турист"],["colleague","🤝 Коллега"]].map(([key,label])=><button type="button" key={key} aria-pressed={audience===key} onClick={()=>setAudience(key)} className={`rounded-lg border px-3 py-2 text-sm ${audience===key?"bg-slate-900 text-white":"bg-white"}`}>{label}</button>)}</div>}
         <h3 className="line-clamp-2 text-lg font-black leading-snug text-slate-950">{title || t("service_form.preview_title_empty", { defaultValue: "Название услуги" })}</h3>
         <div className="rounded-2xl bg-slate-50 p-3 text-sm font-bold leading-6 text-slate-700 ring-1 ring-slate-100">
           <div>📍 {routeText || t("service_form.preview_route_empty", { defaultValue: "Маршрут будет показан здесь" })}</div>
@@ -1864,7 +1872,9 @@ export default function DashboardServices({ viewMode = "create" }) {
     navigate("/dashboard/services/marketplace");
   };
 
-  const patchDetails = (patch) => setDetails((prev) => ({ ...prev, ...patch }));
+  const patchDetails = (patch) => setDetails(prev => {
+ let next={...prev,...patch};if(category.startsWith('refused_')){if(Object.hasOwn(patch,'startDate'))next=updateLinkedDates(next,category,'start',patch.startDate);if(Object.hasOwn(patch,'endDate'))next=updateLinkedDates(next,category,'end',patch.endDate);}return next;
+ });
 
   const selectGuideLanguages = (options) => {
     const next = (options || []).map((option) => option.value);
@@ -2000,6 +2010,10 @@ export default function DashboardServices({ viewMode = "create" }) {
   );
 
   const providerCorrectionDirty=Boolean(selectedService && editBaselineRef.current !== stableFingerprint(buildServiceSavePayload({category,title,description,price,images,details,isExtended})));
+  const providerErrors=category.startsWith('refused_')?validateModerationEditor({category,expiration_at:details.expiration},details):{};
+  const providerRecovery=useEditorRecovery({enabled:!!selectedService&&category.startsWith('refused_'),storageKey:editorRecoveryKey('provider',profile?.id,selectedService?.id),baseline:editBaselineRef.current,snapshot:stableFingerprint(buildServiceSavePayload({category,title,description,price,images,details,isExtended})),onRestore:value=>{setTitle(value.title||'');setDetails(value.details||{});setImages(value.images||[]);}});
+  useEffect(()=>{if(!providerCorrectionDirty)return;const warn=e=>{e.preventDefault();e.returnValue='';};window.addEventListener('beforeunload',warn);return()=>window.removeEventListener('beforeunload',warn);},[providerCorrectionDirty]);
+  const goToProviderField=field=>{setStep(['netPrice','grossPrice','surcharges','galaDinner','expiration_at'].includes(field)?4:1);requestAnimationFrame(()=>requestAnimationFrame(()=>{const target=document.querySelector('[data-provider-field="'+field+'"], [data-editor-field="'+field+'"]');if(target){const input=target.matches('input,textarea,select')?target:target.querySelector('input,textarea,select');(input||target).focus();target.scrollIntoView({behavior:'smooth',block:'center'});}}));};
   const navigateCorrectionFields=(group)=>{
     if(isExtended) setStep(({dates:1,details:1,hotel:2,proof:3,photos:3,price:4})[group] || 1);
     requestAnimationFrame(()=>document.getElementById(group==="photos"?"provider-public-photos":group==="proof"?"provider-proof-images":"provider-service-fields")?.scrollIntoView({behavior:"smooth",block:"start"}));
@@ -2010,6 +2024,8 @@ export default function DashboardServices({ viewMode = "create" }) {
       if(hasFilled(title))return true;
       tWarn(t("validation.title_required",{defaultValue:"Укажите название услуги"}));return false;
     }
+    if(Object.keys(providerErrors).length){goToProviderField(Object.keys(providerErrors)[0]);tWarn(Object.values(providerErrors)[0]);return false;}
+    const feeErrors=category.startsWith("refused_")?pricingErrors(details,category):[];if(feeErrors.length){goToProviderField("surcharges");tWarn(feeErrors[0]);return false;}
     if (currentValidationIssues.length > 0) {
       tWarn(currentValidationIssues[0]);
       return false;
@@ -2059,6 +2075,7 @@ export default function DashboardServices({ viewMode = "create" }) {
     restore:v=>{setTitle(v.title||'');setDescription(v.description||'');setPrice(v.price??'');setImages(v.images||[]);setDetails({...DEFAULT_DETAILS,...v.details});setStep(v.step||1);setRecoveredPrivate(v.privateDraft||null);}
   });
   const saveService = async () => {
+    if(providerRecovery.offer)return tWarn("Сначала восстановите правки или оставьте данные с сервера.");
     const wasEditing = !!selectedService?.id;
     const createdCategory = category;
     const payload = buildServiceSavePayload({ category, title, description, price, images, details, isExtended });
@@ -2071,7 +2088,7 @@ export default function DashboardServices({ viewMode = "create" }) {
     const companionValidation = companionError(details.companion);
     if (companionValidation) return tError(companionValidation);
     const galaError = galaDinnerError(details.galaDinner, details);
-    if (galaError) return tError(galaError);
+    if (galaError) {goToProviderField("galaDinner");return tError(galaError);}
     if (!validate()) return;
     try {
       setSaving(true);
@@ -2079,6 +2096,7 @@ export default function DashboardServices({ viewMode = "create" }) {
         ? await api.put(`/api/providers/services/${selectedService.id}`, payload)
         : await api.post("/api/providers/services", payload);
       const saved = res.data;
+      providerRecovery.clear();
       if(createdCategory === "author_tour" && details.authorProjectId && saved?.id) await api.post(`/api/author-tour-projects/for-service/${saved.id}`,{project_id:details.authorProjectId});
       setServices((prev) => {
         if (selectedService?.id) return prev.map((s) => (s.id === selectedService.id ? saved : s));
@@ -2351,7 +2369,7 @@ export default function DashboardServices({ viewMode = "create" }) {
     t("service_form.preview_route_empty", { defaultValue: "Маршрут будет показан здесь" })
   );
   const dateRangeText = formatServiceDateRange(details);
-  const rawPreviewPrice = isExtended ? details.grossPrice || details.netPrice : price;
+  const rawPreviewPrice = isExtended ? details.grossPrice : price;
   const priceText = rawPreviewPrice ? `${rawPreviewPrice} ${firstText(details.currency, profile?.currency, "USD")}` : "";
   const includedPreview = category === "author_tour" ? normalizeAuthorTourDetailsForSave(details).included : [
     details.insuranceIncluded ? t("insurance_included", { defaultValue: "Страховка" }) : null,
@@ -2773,7 +2791,7 @@ export default function DashboardServices({ viewMode = "create" }) {
                       <span className="rounded-full bg-orange-50 px-2 py-1 text-[11px] font-black text-orange-700 ring-1 ring-orange-100">
                         #{selectedService.id}
                       </span>
-                
+
                       <span
                         className={cx(
                           "rounded-full px-2 py-1 text-[11px] font-black ring-1",
@@ -2782,11 +2800,11 @@ export default function DashboardServices({ viewMode = "create" }) {
                       >
                         {getServiceStatusLabel(selectedService.status || selectedService.moderation_status || "draft", t)}
                       </span>
-                
+
                       <span className="rounded-full bg-emerald-50 px-2 py-1 text-[11px] font-black text-emerald-700 ring-1 ring-emerald-100">
                         Proof {serviceHasProof({ details })}
                       </span>
-                
+
                       <span className="font-bold text-slate-500">
                         {priceText || "—"}
                       </span>
@@ -2797,6 +2815,8 @@ export default function DashboardServices({ viewMode = "create" }) {
             </div>}
 
             <div className={cx("mx-auto space-y-5", category === "author_tour" ? "w-full" : "max-w-[1180px]")}>
+            <EditorRecoveryNotice recovery={providerRecovery}/>
+            {Object.entries(providerErrors).length>0&&<div role="alert" className="mb-4 rounded-xl bg-rose-50 p-4 text-sm text-rose-800"><p className="font-bold">⚠️ Проверьте поля</p>{Object.entries(providerErrors).map(([field,error])=><button type="button" key={field} className="mt-2 block text-left underline" onClick={()=>goToProviderField(field)}>{error} →</button>)}</div>}
             {selectedService && <ProviderCorrectionPanel state={providerCorrection} dirty={providerCorrectionDirty} saving={saving} onSave={saveService} onNavigate={navigateCorrectionFields} onSubmit={correction=>submitForModeration(selectedService,null,correction)}/>}
             {selectedService && <CorrectionTimeline key={selectedService.id} api={api} url={`/api/providers/services/${selectedService.id}/correction-history`}/>}
 
@@ -2897,7 +2917,7 @@ export default function DashboardServices({ viewMode = "create" }) {
                   <div className="rounded-lg border border-slate-200 bg-white p-4">
                     <div className="text-[11px] font-black uppercase tracking-wide text-slate-400">{t("marketplace_form.service_type", { defaultValue: "Тип услуги" })}</div>
                     <div className="mt-2 text-sm font-black text-slate-950">{getCategoryMeta(category, t).label}</div>
-                    <button type="button" onClick={() => { setCategory(""); setStep(1); }} className="mt-3 text-xs font-black text-orange-600 hover:text-orange-700">{t("marketplace_form.change_type", { defaultValue: "Изменить тип" })}</button>
+                    {!selectedService && <button type="button" onClick={() => { setCategory(""); setStep(1); }} className="mt-3 text-xs font-black text-orange-600 hover:text-orange-700">{t("marketplace_form.change_type", { defaultValue: "Изменить тип" })}</button>}
                   </div>
 
                   {isExtended && (
@@ -2906,6 +2926,7 @@ export default function DashboardServices({ viewMode = "create" }) {
                         <button
                           key={item.id}
                           type="button"
+                          aria-current={step === item.id ? "step" : undefined}
                           onClick={() => setStep(item.id)}
                           className={cx("flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left transition", step === item.id ? "bg-slate-950 text-white" : "text-slate-600 hover:bg-slate-50")}
                         >
@@ -3087,10 +3108,10 @@ export default function DashboardServices({ viewMode = "create" }) {
                                   <TextInput value={tourTranslation.text("detail.directionTo",details.directionTo)} onChange={(e) => {tourTranslation.edit("detail.directionTo",e.target.value);patchDetails({ directionTo: e.target.value });}} placeholder={t("service_form.ph_city_hotel", { defaultValue: "Например: Шарм-эль-Шейх" })} />
                                 </Field>
                                 <Field correctionGroup="dates" label={t("check_in", { defaultValue: "Дата заезда" })}>
-                                  <TextInput type="date" value={details.startDate} onChange={(e) => patchDetails({ startDate: e.target.value })} />
+                                  <TextInput data-provider-field="startDate" type="date" value={details.startDate} onChange={(e) => patchDetails({ startDate: e.target.value })} />
                                 </Field>
                                 <Field correctionGroup="dates" label={t("check_out", { defaultValue: "Дата выезда" })}>
-                                  <TextInput type="date" value={details.endDate} onChange={(e) => patchDetails({ endDate: e.target.value })} />
+                                  <TextInput data-provider-field="endDate" type="date" value={details.endDate} onChange={(e) => patchDetails({ endDate: e.target.value })} />
                                 </Field>
                               </>
                             )}
@@ -3104,7 +3125,7 @@ export default function DashboardServices({ viewMode = "create" }) {
                                   <TextInput value={details.eventCategory} onChange={(e) => patchDetails({ eventCategory: e.target.value })} placeholder={t("service_form.ph_event_category", { defaultValue: "Концерт / спорт / театр" })} />
                                 </Field>
                                 <Field correctionGroup="dates" label={t("event_date", { defaultValue: "Дата события" })}>
-                                  <TextInput type="date" value={details.startDate} onChange={(e) => patchDetails({ startDate: e.target.value })} />
+                                  <TextInput data-provider-field="startDate" type="date" value={details.startDate} onChange={(e) => patchDetails({ startDate: e.target.value })} />
                                 </Field>
                                 <Field label={t("location", { defaultValue: "Локация" })} hint={t("service_form.hint_event_location", { defaultValue: "Город, площадка или зал." })}>
                                   <TextInput value={details.location} onChange={(e) => patchDetails({ location: e.target.value })} placeholder={t("service_form.ph_event_location", { defaultValue: "Например: Dubai Arena" })} />
@@ -3113,7 +3134,7 @@ export default function DashboardServices({ viewMode = "create" }) {
                             )}
 
                             <div className="sm:col-span-2"><CompanionEditor category={category} value={details.companion} onChange={companion => patchDetails({ companion })} /><div className="mt-3"><CompanionSummary category={category} value={details.companion} /></div></div>
-                            {['refused_tour', 'refused_hotel'].includes(category) && <div className="sm:col-span-2"><GalaDinnerEditor category={category} value={details.galaDinner} onChange={galaDinner => patchDetails({ galaDinner })} /><div className="mt-3"><GalaDinnerSummary category={category} value={details.galaDinner} /></div></div>}
+
 
                             {category === "refused_flight" && (
                               <>
@@ -3144,10 +3165,10 @@ export default function DashboardServices({ viewMode = "create" }) {
                                   <TextInput value={tourTranslation.text("detail.directionTo",details.directionTo)} onChange={(e) => {tourTranslation.edit("detail.directionTo",e.target.value);patchDetails({ directionTo: e.target.value });}} placeholder={t("service_form.ph_to", { defaultValue: "Например: Нячанг" })} />
                                 </Field>
                                 <Field correctionGroup="dates" label={t("start_date", { defaultValue: "Дата начала" })}>
-                                  <TextInput type="date" value={details.startDate} onChange={(e) => patchDetails({ startDate: e.target.value, startFlightDate: e.target.value })} />
+                                  <TextInput data-provider-field="startDate" type="date" value={details.startDate} onChange={(e) => patchDetails({ startDate: e.target.value, startFlightDate: e.target.value })} />
                                 </Field>
                                 <Field correctionGroup="dates" label={t("end_date", { defaultValue: "Дата окончания" })}>
-                                  <TextInput type="date" value={details.endDate} onChange={(e) => patchDetails({ endDate: e.target.value, endFlightDate: e.target.value })} />
+                                  <TextInput data-provider-field="endDate" type="date" value={details.endDate} onChange={(e) => patchDetails({ endDate: e.target.value, endFlightDate: e.target.value })} />
                                 </Field>
                               </>
                             )}
@@ -3164,10 +3185,10 @@ export default function DashboardServices({ viewMode = "create" }) {
                                   <TextInput value={tourTranslation.text("detail.directionTo",details.directionTo)} onChange={(e) => {tourTranslation.edit("detail.directionTo",e.target.value);patchDetails({ directionTo: e.target.value });}} placeholder={t("service_form.ph_author_to", { defaultValue: "Например: Бухара" })} />
                                 </Field>
                                 <Field correctionGroup="dates" label={t("start_date", { defaultValue: "Дата начала" })}>
-                                  <TextInput type="date" value={details.startDate} disabled={!!details.flexibleDates} onChange={(e) => patchAuthorDate("startDate", e.target.value)} />
+                                  <TextInput data-provider-field="startDate" type="date" value={details.startDate} disabled={!!details.flexibleDates} onChange={(e) => patchAuthorDate("startDate", e.target.value)} />
                                 </Field>
                                 <Field correctionGroup="dates" label={t("end_date", { defaultValue: "Дата окончания" })}>
-                                  <TextInput type="date" value={details.endDate} disabled={!!details.flexibleDates} onChange={(e) => patchAuthorDate("endDate", e.target.value)} />
+                                  <TextInput data-provider-field="endDate" type="date" value={details.endDate} disabled={!!details.flexibleDates} onChange={(e) => patchAuthorDate("endDate", e.target.value)} />
                                 </Field>
                                 <div className="flex items-end">
                                   <label className="inline-flex items-center gap-2 rounded-2xl border border-slate-200 bg-slate-50 px-3 py-3 text-sm font-bold text-slate-700">
@@ -3447,12 +3468,14 @@ export default function DashboardServices({ viewMode = "create" }) {
                             <div className="text-sm font-medium text-slate-500">{t("service_form.step_price_hint", { defaultValue: "Стоимость и актуальность" })}</div>
                           </div>
                           <div className="grid gap-4 sm:grid-cols-2">
-                            <Field correctionGroup="price" label={`${t("net_price", { defaultValue: "Цена нетто" })}${details.companion?.priceBasis === "per_person" ? " — за одного попутчика" : ""}`} hint={t("service_form.hint_net_price", { defaultValue: "Внутренняя цена поставщика. Клиент её не видит." })}><TextInput inputMode="decimal" value={details.netPrice} onChange={(e) => patchDetails({ netPrice: e.target.value })} placeholder={t("service_form.ph_net_price", { defaultValue: "Например: 2500" })} /></Field>
-                            <Field correctionGroup="price" label={`${t("gross_price", { defaultValue: "Цена для клиента" })}${details.companion?.priceBasis === "per_person" ? " — за одного попутчика" : ""}`} hint={t("service_form.hint_gross_price", { defaultValue: "Цена, которую клиент увидит в маркетплейсе." })}><TextInput inputMode="decimal" value={details.grossPrice} onChange={(e) => patchDetails({ grossPrice: e.target.value })} placeholder={t("service_form.ph_gross_price", { defaultValue: "Например: 2750" })} /></Field>
+                            <Field correctionGroup="price" label={`${t("refusal_editor.net")}${details.companion?.priceBasis === "per_person" ? " — за одного попутчика" : ""}`} hint={t("refusal_editor.net_hint")}><TextInput inputMode="decimal" data-provider-field="netPrice" value={details.netPrice} onChange={(e) => patchDetails({ netPrice: e.target.value })} placeholder={t("service_form.ph_net_price", { defaultValue: "Например: 2500" })} /></Field>
+                            <Field correctionGroup="price" label={`${t("refusal_editor.gross")}${details.companion?.priceBasis === "per_person" ? " — за одного попутчика" : ""}`} hint={t("refusal_editor.gross_hint")}><TextInput inputMode="decimal" data-provider-field="grossPrice" value={details.grossPrice} onChange={(e) => patchDetails({ grossPrice: e.target.value })} placeholder={t("service_form.ph_gross_price", { defaultValue: "Например: 2750" })} /></Field>
                             <Field label={t("expiration_timer", { defaultValue: "Таймер актуальности" })} hint={t("service_form.expiration_hint", { defaultValue: "После этого времени предложение станет менее актуальным." })}>
-                              <TextInput type="datetime-local" value={details.expiration} onChange={(e) => patchDetails({ expiration: e.target.value })} />
+                              <TextInput data-provider-field="expiration_at" type="datetime-local" value={details.expiration} onChange={(e) => patchDetails({ expiration: e.target.value })} />
                             </Field>
                             <Toggle checked={details.isActive} onChange={(v) => patchDetails({ isActive: v })} label={t("is_active", { defaultValue: "Актуально" })} />
+                            <div data-provider-field="surcharges" className="sm:col-span-2"><RefusalPricingEditor category={category} details={details} currency={details.currency||profile?.currency||"USD"} onChange={patchDetails}/></div>
+                            <div className="sm:col-span-2"><LinkedDatesNotice category={category} details={details} expiration={details.expiration} onChange={patchDetails} onExpiration={()=>goToProviderField("expiration_at")}/></div>
                           </div>
                         </div>
                       )}
@@ -3517,13 +3540,15 @@ export default function DashboardServices({ viewMode = "create" }) {
                     <div id="provider-public-photos"><ProviderCorrectionNote group="photos"/><ImageUploader title={t("service_images", { defaultValue: "Фото услуги" })} hint={t("images_hint", { defaultValue: "До 10 изображений, ≤ 3 МБ каждое" })} images={images} onChange={setImages} max={10} /></div>
                   )}
 
-                  <div className={cx("sticky bottom-0 z-20 -mx-4 flex gap-2 border-t border-slate-100 bg-white/90 px-4 py-4 backdrop-blur sm:-mx-6 sm:px-6",category === "author_tour" && step >= 6 && "hidden")}>
+                  {isExtended && category !== "author_tour" && <div role="status" aria-live="polite" className="rounded-xl border border-sky-100 bg-sky-50 p-4 text-sm text-sky-950"><p className="font-bold">{step}/5 · {steps.find(item => item.id === step)?.label}</p><p className="mt-1">{t("refusal_editor.step_" + step, { defaultValue: ({1:"📅 Проверьте маршрут и даты поездки.",2:"🧳 Уточните условия предложения.",3:"🖼️ Фото видят клиенты. Подтверждения доступны только для проверки.",4:"💰 Укажите обе цены и срок продажи.",5:"✅ Проверьте карточку и сохраните изменения."})[step] })}</p><p className="mt-2 text-xs">{saving ? t("saving",{defaultValue:"⏳ Сохраняем…"}) : providerCorrectionDirty ? t("refusal_editor.unsaved",{defaultValue:"● Есть несохранённые изменения. Нажмите «Сохранить», когда закончите."}) : t("refusal_editor.saved",{defaultValue:"✓ Изменений нет"})}</p></div>}
+                  <div className={cx("sticky bottom-0 z-20 -mx-4 flex flex-wrap gap-2 border-t border-slate-100 bg-white/90 px-4 py-4 backdrop-blur sm:-mx-6 sm:px-6",category === "author_tour" && step >= 6 && "hidden")}>
                     {isExtended && step > 1 && (
                       <button type="button" onClick={() => setStep((v) => Math.max(1, v - 1))} className="rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm font-black text-slate-600">
                         {t("service_form.prev_step", { defaultValue: "Назад" })}
                       </button>
                     )}
                     {category === "author_tour" && step < 5 && <button type="button" onClick={saveAuthorDraft} disabled={saving||!autoDraftStatus.canSave} className="shrink-0 rounded-lg border border-[#FF5722] bg-white px-4 py-3 text-sm font-bold text-[#FF5722] disabled:opacity-50">{t('author_draft.save')}</button>}
+                    {selectedService && isExtended && category !== "author_tour" && step < 5 && <button type="button" onClick={saveService} disabled={saving} className="shrink-0 rounded-lg bg-orange-500 px-4 py-3 text-sm font-bold text-white disabled:opacity-60">{saving ? t("saving",{defaultValue:"Сохраняем…"}) : t("common.save",{defaultValue:"💾 Сохранить"})}</button>}
                     {isExtended && step < 5 ? (
                       <button type="button" onClick={() => setStep((v) => Math.min(steps.length, v + 1))} className="w-full rounded-lg bg-slate-950 py-3 text-sm font-black text-white shadow-sm hover:bg-slate-800">
                         {t("service_form.next_step", { defaultValue: "Следующий шаг" })}

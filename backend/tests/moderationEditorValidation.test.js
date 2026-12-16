@@ -19,3 +19,10 @@ test("unchanged provider contacts are omitted so unrelated saves cannot overwrit
   assert.deepEqual(changedProviderContacts({ telegram_chat_id: "100", telegram_web_chat_id: "" }, { telegram_chat_id: "100", telegram_web_chat_id: null }), {});
   assert.deepEqual(changedProviderContacts({ telegram_chat_id: "" }, { telegram_chat_id: "100" }), { telegram_chat_id: "" });
 });
+
+ test("hotel editor validates check-in/out aliases without treating departure as check-in", async () => {
+ const { validateModerationEditor } = await helpers();
+ assert.ok(validateModerationEditor({category:"refused_hotel"},{checkIn:"2027-01-10",checkOut:"2027-01-09"}).endDate);
+ assert.ok(validateModerationEditor({category:"refused_hotel"},{checkIn:"2027-02-30"}).startDate);
+ assert.deepEqual(validateModerationEditor({category:"refused_hotel"},{checkIn:"2027-01-10",checkOut:"2027-01-12"}),{});
+ });

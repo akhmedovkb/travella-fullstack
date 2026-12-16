@@ -1,3 +1,7 @@
+import LinkedDatesNotice from "../components/LinkedDatesNotice";
+import RefusalPricingEditor, {pricingErrors} from "../components/RefusalPricingEditor";
+import useEditorRecovery from "../components/useEditorRecovery";
+import EditorRecoveryNotice from "../components/EditorRecoveryNotice";
 import ProofLightbox from "../components/ServiceImageViewer";
 import { ChangesList, SaveReview } from "../components/ModerationReview";
 import { moderationChanges, moderationWarnings, reviewFacts } from "../utils/moderationReview";
@@ -17,7 +21,7 @@ import { useTranslation } from "react-i18next";
 import { tSuccess, tError, tInfo } from "../shared/toast";
 import { getServiceUrgency } from "../utils/serviceUrgency";
 
-import { validateModerationEditor, changedProviderContacts, editorServiceDate, updateEditorServiceDate } from "../utils/moderationEditor";
+import { validateModerationEditor, changedProviderContacts, editorServiceDate, updateEditorServiceDate, updateLinkedDates, editorErrorTarget, editorRecoveryKey } from "../utils/moderationEditor";
 
 import { correctionWaitLabel, nextModerationService, readQueueLocation, writeQueueLocation, queueRequestKey, fetchModerationQueue, createQueueRunner } from "../utils/moderationQueue";
 
@@ -170,6 +174,7 @@ const QUICK_DETAIL_KEYS = new Set([
   "directionCountry", "country", "city", "location", "title", "directionFrom", "directionTo", "direction",
   "startDate", "departureDate", "departureFlightDate", "endDate", "returnFlightDate", "returnDate",
   "nights", "hotel", "eventName", "roomCategory", "accommodationCategory", "accommodation", "netPrice", "net_price",
+  "priceBasis", "pricePeriod", "surchargesStatus", "surcharges",
   "grossPrice", "gross_price", "price", "pricePerPerson", "priceFor", "food", "galaDinner", "companion",
   "flightDetails", "flight_details", "flight_info", "flightIncluded", "airTickets",
   "aviaTickets", "transferIncluded", "hasTransfer", "transfer", "insurance",
@@ -178,7 +183,7 @@ const QUICK_DETAIL_KEYS = new Set([
 
 const DETAIL_LABELS = {
   title: "Название", price: "Базовая цена",
-  netPrice: "Netto", net_price: "Netto", grossPrice: "Gross", gross_price: "Gross",
+  netPrice: "Цена для коллег", net_price: "Цена для коллег", grossPrice: "Цена для туристов", gross_price: "Цена для туристов",
   images: "Фото карточки", proofImages: "Proof", proofReviewStatus: "Результат проверки proof", proofReviewNote: "Комментарий проверки",
   telegram_chat_id: "Контакт Telegram", telegram_refused_chat_id: "Контакт отказных услуг", telegram_web_chat_id: "Контакт Web bot",
   availability: "Доступность", vehicle_model: "Модель транспорта",
@@ -814,9 +819,9 @@ function Card({
                 {t("moderation.prices", { defaultValue: "Цены" })}:{" "}
               </span>
               <span className="font-medium">
-                {netPrice != null ? `Netto ${fmt(netPrice)}` : ""}
+                {netPrice != null ? `Для коллег ${fmt(netPrice)}` : ""}
                 {netPrice != null && grossPrice != null ? " / " : ""}
-                {grossPrice != null ? `Gross ${fmt(grossPrice)}` : ""}
+                {grossPrice != null ? `Для туристов ${fmt(grossPrice)}` : ""}
                 {oldPrice != null ? ` / Old ${fmt(oldPrice)}` : ""}
               </span>
             </div>
@@ -1185,22 +1190,23 @@ function collectEditorImages(images, draft) {
   return result;
 }
 
-function EditSection({ title, children, id }) {
+function EditSection({ title, children, id, hidden }) {
   return (
-    <div id={id} className="min-w-0 scroll-mt-4 rounded-2xl border border-gray-200 bg-white p-4 shadow-sm">
+    <div id={id} hidden={hidden} style={{display: hidden ? "none" : undefined}} className="min-w-0 scroll-mt-4 rounded-2xl border border-gray-200 bg-white p-4 shadow-sm">
       <div className="mb-3 text-sm font-semibold text-gray-900">{title}</div>
       <div className="space-y-3">{children}</div>
     </div>
   );
 }
 
-function TextField({ label, value, onChange, placeholder = "", textarea = false, rows = 2, error }) {
+function TextField({ label, value, onChange, placeholder = "", textarea = false, rows = 2, error, type = "text", hint, hidden, field }) {
   const fieldId = useId();
   const commonProps = {
     id: fieldId,
+    "data-editor-field": field,
     "aria-label": label,
     "aria-invalid": Boolean(error),
-    "aria-describedby": error ? `${fieldId}-error` : undefined,
+    "aria-describedby": [error && `${fieldId}-error`, hint && `${fieldId}-hint`].filter(Boolean).join(" ") || undefined,
     value,
     onChange: (e) => onChange(e.target.value),
     placeholder,
@@ -1208,21 +1214,24 @@ function TextField({ label, value, onChange, placeholder = "", textarea = false,
   };
 
   return (
-    <label className="block min-w-0">
+    <label hidden={hidden} style={{display: hidden ? "none" : undefined}} className="block min-w-0">
       <span className="block text-xs font-semibold uppercase tracking-wide text-gray-500 mb-1">
         {label}
       </span>
-      {textarea ? <textarea {...commonProps} rows={rows} /> : <input {...commonProps} type="text" />}
+      {textarea ? <textarea {...commonProps} rows={rows} /> : <input {...commonProps} type={type} inputMode={/цен|человек/i.test(label) ? "decimal" : undefined} />}
+      {hint && <span id={`${fieldId}-hint`} className="mt-1 block text-xs text-slate-500">{hint}</span>}
       {error && <span id={`${fieldId}-error`} role="alert" className="mt-1 block text-xs font-medium text-rose-700">{error}</span>}
     </label>
   );
 }
 
-function ToggleChip({ active, label, onClick }) {
+function ToggleChip({ active, label, onClick, hidden }) {
   return (
     <button
       type="button"
       onClick={onClick}
+      hidden={hidden}
+      style={{display: hidden ? "none" : undefined}}
       className={`rounded-full border px-3 py-2 text-sm font-semibold transition ${
         active
           ? "border-emerald-300 bg-emerald-50 text-emerald-700"
@@ -1276,7 +1285,7 @@ function getModerationReadiness(form, details, images) {
     { key: "title", label: "Название", ok: hasText(title), required: true },
     { key: "direction", label: "Направление", ok: hasText(direction), required: true },
     { key: "date", label: "Дата начала", ok: hasText(dateFrom), required: true },
-    { key: "price", label: "Цена Gross", ok: hasText(price), required: true },
+    { key: "price", label: "Цена для туристов", ok: hasText(price), required: true },
     { key: "photo", label: "Фото", ok: hasText(cover), required: true },
     { key: "contact", label: "Контакт поставщика", ok: hasText(providerContact), required: true },
     { key: "accommodation", label: "Отель/размещение", ok: hasText(accommodation), required: false },
@@ -1309,8 +1318,8 @@ function getDangerIssues(form, details, images) {
   if (gross != null && net != null && gross < net) {
     issues.push({
       key: "gross-below-net",
-      title: "Gross ниже Netto",
-      text: `Gross ${fmt(gross)} меньше Netto ${fmt(net)}. Проверьте цену перед публикацией.`,
+      title: "Цена для туристов ниже цены для коллег",
+      text: `Цена для туристов ${fmt(gross)} ниже цены для коллег ${fmt(net)}. Проверьте цену перед публикацией.`,
       blocking: true,
     });
   }
@@ -1465,7 +1474,7 @@ function quickCorrectionOptions(analysis) {
       label: "Плохая цена",
       reasonCode: "BAD_PRICE",
       reason:
-        "Пожалуйста, проверьте цену. Укажите корректные Netto/Gross и обязательно уточните, цена указана за 1 человека/билет или за весь пакет. После исправления отправьте карточку на модерацию повторно.",
+        "Пожалуйста, проверьте цену. Укажите корректные цены для коллег и туристов и обязательно уточните, цена указана за 1 человека/билет или за весь пакет. После исправления отправьте карточку на модерацию повторно.",
     });
   }
 
@@ -1766,7 +1775,7 @@ function buildCorrectionReason(readinessItems, dangerIssues) {
 
   for (const issue of dangerIssues) {
     if (issue.key === "gross-below-net") {
-      lines.push("Проверьте цену: Gross не должен быть ниже Netto.");
+      lines.push("Проверьте цену: Цена для туристов не должна быть ниже цены для коллег.");
     } else if (issue.key === "past-date") {
       lines.push("Проверьте даты: дата начала уже прошла.");
     } else if (issue.key === "no-contact") {
@@ -1931,7 +1940,7 @@ function buildTelegramPreview(serviceId, form, details, images) {
     details.food ? `🍽 Питание: ${details.food}` : null,
     grossPrice ? `💵 ${fmt(grossPrice)} USD за номер / весь период` : null,
     perPerson ? `👤 за 1 человека: ${perPerson}` : null,
-    netPrice ? `Netto: ${fmt(netPrice)} USD` : null,
+    netPrice ? `Для коллег: ${fmt(netPrice)} USD` : null,
     included.length ? ["", "✅ Дополнительно:", ...included.map((item) => `• ${item}`)].join("\n") : null,
     "",
     `🔥 отказной отель · ${
@@ -1959,7 +1968,7 @@ function buildTelegramPreview(serviceId, form, details, images) {
       : null,
     grossPrice ? `💵 ${fmt(grossPrice)} USD${priceFor ? ` ${priceFor}` : ""}` : null,
     perPerson ? `👤 за 1 человека: ${perPerson}` : null,
-    netPrice ? `Netto: ${fmt(netPrice)} USD` : null,
+    netPrice ? `Для коллег: ${fmt(netPrice)} USD` : null,
     included.length ? ["", "✅ Включено:", ...included.map((item) => `• ${item}`)].join("\n") : null,
     flightDetails ? ["", "ℹ️ Детали рейса:", String(flightDetails)].join("\n") : null,
     "",
@@ -2037,7 +2046,7 @@ function TelegramPreviewModal({ serviceId, form, details, images, onClose, onPub
             disabled={publishDisabled || saving}
             className="col-span-2 px-4 py-2 rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 disabled:opacity-60"
           >
-            {saving ? "Сохранение..." : "Сохранить и опубликовать"}
+            {saving ? "Сохранение..." : "✅ Сохранить и опубликовать"}
           </button>
         </div>
       </div>
@@ -2047,6 +2056,8 @@ function TelegramPreviewModal({ serviceId, form, details, images, onClose, onPub
 }
 
 function ModerationPreview({ serviceId, form, details, images }) {
+  const [audience,setAudience]=useState("tourist");
+  const isFlight = form.category === "refused_flight";
   const isHotel = isRefusedHotelCategory(form.category);
   const title = pickFirst(
     form.title,
@@ -2084,14 +2095,14 @@ function ModerationPreview({ serviceId, form, details, images }) {
       );
   const nights = pickFirst(details.nights, details.nightsCount) || calcNights(dateFrom, dateTo);
   const room = pickFirst(details.roomCategory, details.accommodationCategory, details.room, details.roomType);
-  const grossPrice = pickFirst(details.grossPrice, details.gross_price, details.price, form.price);
+  const grossPrice = audience === "colleague" ? pickFirst(details.netPrice,details.net_price,form.net_price) : pickFirst(details.grossPrice, details.gross_price, form.gross_price, details.price, form.price);
   const netPrice = pickFirst(details.netPrice, details.net_price, details.priceNet, details.price_net);
   const proofImages = normalizeImages(details.proofImages);
   const cover = getPublicServiceImages(images, details)[0] || "";
   const included = [
     !isHotel && (details.flightIncluded || details.airTickets || details.aviaTickets) ? "авиабилеты" : null,
-    !isHotel && (details.accommodation || details.hotel) ? "проживание" : null,
-    details.food ? `питание ${details.food}` : null,
+    !isHotel && !isFlight && (details.accommodation || details.hotel) ? "проживание" : null,
+    !isHotel && !isFlight && details.food ? `питание ${details.food}` : null,
     details.transfer ? "трансфер" : null,
     details.insurance ? "страховка" : null,
     !isHotel && details.visaIncluded ? "виза" : null,
@@ -2117,17 +2128,17 @@ function ModerationPreview({ serviceId, form, details, images }) {
         <span className="rounded-full bg-white/10 px-2.5 py-1 text-xs">#{serviceId || "new"}</span>
       </div>
 
-      <div className="overflow-hidden rounded-2xl bg-[#e9ffd9] text-black">
+      <div role="group" aria-label="Кому видна карточка" className="mb-3 flex flex-wrap gap-2">{[["tourist","👤 Турист"],["colleague","🤝 Коллега"]].map(([key,label])=><button type="button" key={key} aria-pressed={audience===key} onClick={()=>setAudience(key)} className={`rounded-lg px-3 py-2 text-xs font-bold ${audience===key?"bg-white text-slate-950":"bg-slate-800 text-white"}`}>{label}</button>)}</div><p className="mb-3 text-xs text-slate-300">{audience==="tourist"?"Только цена для туристов. Цена для коллег скрыта.":"Цена для коллег. Аккаунт с обеими ролями получает эту цену."}</p><div className="overflow-hidden rounded-2xl bg-[#e9ffd9] text-black">
         {cover && <img src={cover} alt="" className="h-44 w-full object-cover bg-white" />}
         <div className="space-y-2 p-4 text-sm leading-snug">
           <div className="text-xs text-emerald-700">через @OTKAZNYX_TUROV_UZB_BOT</div>
           <div className="font-bold">
-            {isHotel ? "🏨 ОТКАЗНОЙ ОТЕЛЬ" : `📍 ${isRefused ? "ОТКАЗНОЙ ТУР" : "УСЛУГА"}`} #{serviceId}
+            {isFlight ? "✈️ ОТКАЗНОЙ АВИАБИЛЕТ" : isHotel ? "🏨 ОТКАЗНОЙ ОТЕЛЬ" : `📍 ${isRefused ? "ОТКАЗНОЙ ТУР" : "УСЛУГА"}`} #{serviceId}
           </div>
           <div className="font-semibold">📝 {title}</div>
           {direction && <div>🌎 {direction}</div>}
           {!isHotel && details.directionFrom && <div>🛫 Вылет из: <b>{details.directionFrom}</b></div>}
-          {hotel && <div>🏨 {hotel}</div>}
+          {!isFlight && hotel && <div>🏨 {hotel}</div>}
           {isHotel ? (
             <>
               {dateFrom && <div>🟢 Заезд: {dateFrom}</div>}
@@ -2148,14 +2159,14 @@ function ModerationPreview({ serviceId, form, details, images }) {
             <div>
               💵 <b>{fmt(grossPrice)} USD</b>
               {isHotel ? (
-                <span className="text-xs"> · за номер / весь период</span>
+                <span className="text-xs"> · {({total:"за всё предложение",person:"за человека",room:"за номер"})[details.priceBasis] || "единицу цены уточните"} · {details.pricePeriod === "night" ? "за ночь" : details.pricePeriod === "full" ? "за весь срок" : "период уточните"}</span>
               ) : priceAudience ? (
                 <span className="text-xs"> · {priceAudience}</span>
               ) : null}
-              {netPrice ? <span className="text-xs"> · Netto {fmt(netPrice)}</span> : null}
+
             </div>
           )}
-          {(details.pricePerPerson || hotelPerPerson) && (
+          {audience === "tourist" && (details.pricePerPerson || hotelPerPerson) && (
             <div>👤 за 1 человека: {pickFirst(details.pricePerPerson, hotelPerPerson)}</div>
           )}
           {included.length > 0 && (
@@ -2509,12 +2520,21 @@ export default function AdminModeration({ embedded = false }) {
   const navigateEditor = (section, pinnedProof = proofComparison) => {
     setEditorSection(section);
     if (section === "history") setHistoryExpanded(true);
+    requestAnimationFrame(() => {
     const target = document.getElementById(`moderation-editor-${section}`);
     if (target) {
       const proofHeight = document.getElementById("moderation-proof-pane")?.getBoundingClientRect().height || 230;
       target.style.scrollMarginTop = pinnedProof && window.innerWidth < 1024 ? `${proofHeight + 12}px` : "16px";
       target.scrollIntoView({ behavior: "smooth", block: "start" });
     }
+    });
+  };
+  const goToEditorField = (field) => {
+    navigateEditor(editorErrorTarget(field).section);
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      const target=document.querySelector('[data-editor-field="'+field+'"]');
+      if(target){const parent=target.closest('details');if(parent)parent.open=true;const input=target.matches('input,select,textarea')?target:target.querySelector('input,select,textarea');(input||target).focus();target.scrollIntoView({behavior:'smooth',block:'center'});}
+    }));
   };
   const toggleProofComparison = () => {
     const next = !proofComparison;
@@ -2538,7 +2558,9 @@ export default function AdminModeration({ embedded = false }) {
     return () => window.removeEventListener("beforeunload", warnBeforeUnload);
   }, [hasUnsavedChanges]);
 
+  const recovery = useEditorRecovery({enabled:editOpen&&!editLoading,storageKey:editorRecoveryKey('moderation',localStorage.getItem('token'),editItemId),baseline:editBaseline,snapshot:currentEditSnapshot,onRestore:value=>{setEditForm(value.form);setEditDetailsRows(value.rows);setEditImages(value.images);}});
   const discardEditor = () => {
+    recovery.clear();
     editRequestId.current += 1;
     pendingLocateRef.current = null;
     setEditLoading(false);
@@ -2553,7 +2575,7 @@ export default function AdminModeration({ embedded = false }) {
     else discardEditor();
   };
   const addPublicPhoto = () => {
-    publicPhotosRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    navigateEditor("photos");
     publicPhotoInputRef.current?.click();
   };
 
@@ -2965,7 +2987,7 @@ export default function AdminModeration({ embedded = false }) {
   };
 
   const setServiceDate = (edge, value) => {
-    setEditDetailsRows(prev => detailsToRows(updateEditorServiceDate(rowsToDetails(prev), editForm.category, edge, value)));
+    setEditDetailsRows(prev => detailsToRows(updateLinkedDates(rowsToDetails(prev), editForm.category, edge, value)));
   };
 
   const setProofImages = (imagesOrUpdater) => {
@@ -3025,21 +3047,24 @@ export default function AdminModeration({ embedded = false }) {
   const addDetailRow = () => {
     setEditDetailsRows((prev) => [...prev, { key: "", value: "" }]);
   };
-  
+
   const saveEdit = async ({ approveAfter = false, forceApprove = false, warnings = [], reviewed = false } = {}) => {
     if (editSaving || editLoading || imageUploadBusy || proofUploadBusy) return;
+    if(recovery.offer)return tInfo("Сначала восстановите правки или оставьте данные с сервера.");
     if (Object.keys(editErrors).length) {
       setDiscardConfirmOpen(false);
-      navigateEditor(editErrors.price || editErrors.expiration_at ? "main" : "details");
+      goToEditorField(Object.keys(editErrors)[0]);
       return tError("Исправьте поля, отмеченные ошибками, перед сохранением.");
     }
     if (editConflict) return tError("Сначала загрузите актуальную версию услуги. Ваш черновик остаётся в форме.");
     const details = rowsToDetails(editDetailsRows);
     if (details.proofReviewStatus === "rejected" && !String(details.proofReviewNote || "").trim()) { navigateEditor("proof"); return tError("Укажите причину отклонения подтверждения."); }
+    const feeErrors=pricingErrors(details,editForm.category);
+    if(feeErrors.length){goToEditorField("surcharges");return tError(feeErrors[0]);}
     const companionValidation = companionError(details.companion);
     if (companionValidation) return tError(companionValidation);
     const galaError = galaDinnerError(details.galaDinner, details);
-    if (galaError) return tError(galaError);
+    if (galaError) {goToEditorField("galaDinner");return tError(galaError);}
     let images;
     try {
       images = collectEditorImages(editImages, newImageUrl);
@@ -3122,6 +3147,7 @@ export default function AdminModeration({ embedded = false }) {
             : "Изменения сохранены",
         })
       );
+      recovery.clear();
       setSaveNotice({ id: editItemId, changes: changesForSave, published: approveAfter, wasPublished: editServiceStatus === "published" });
       setEditOpen(false);
       setEditBaseline("");
@@ -3483,16 +3509,18 @@ export default function AdminModeration({ embedded = false }) {
                 </button>
               </div>
 
-              {!editLoading && ["pending","returned"].includes(tab) && <p className="border-b bg-orange-50 px-4 py-2 text-xs font-semibold text-orange-900">📋 Осталось проверить в выбранной очереди: {queueMeta?.pagination?.total ?? items.length}. Фильтры и позиция сохраняются.</p>}
-              {!editLoading && ["pending","returned"].includes(tab) && <label className="flex shrink-0 items-center gap-2 border-b bg-white px-4 py-2 text-xs text-slate-600"><input type="checkbox" checked={autoNext} onChange={e=>setAutoNext(e.target.checked)}/>Открывать следующую после решения</label>}
-              {!editLoading && <nav aria-label="Разделы редактора" className="flex shrink-0 flex-wrap gap-1 border-b border-slate-200 bg-white px-4 py-2">
-                {[["main", "Данные"], ["proof", "Proof"], ["photos", "Фото"], ["details", "Параметры"], ["history", "История"]].map(([key, label]) => <button key={key} type="button" aria-current={editorSection === key ? "location" : undefined} onClick={() => navigateEditor(key)} className={`rounded-lg px-3 py-2 text-xs font-bold ${editorSection === key ? "bg-slate-900 text-white" : "text-slate-600 hover:bg-slate-100"}`}>{label}</button>)}
-                <button type="button" aria-pressed={proofComparison} onClick={toggleProofComparison} className={`rounded-lg px-3 py-2 text-xs font-bold ${proofComparison ? "bg-violet-700 text-white" : "bg-violet-50 text-violet-800 hover:bg-violet-100"}`}>Сверка proof</button>
+              {!editLoading && ["pending","returned"].includes(tab) && <p className="hidden border-b bg-orange-50 px-4 py-2 text-xs font-semibold text-orange-900 sm:block">📋 Осталось проверить в выбранной очереди: {queueMeta?.pagination?.total ?? items.length}. Фильтры и позиция сохраняются.</p>}
+              {!editLoading && ["pending","returned"].includes(tab) && <label className="hidden shrink-0 items-center gap-2 border-b bg-white px-4 py-2 text-xs text-slate-600 sm:flex"><input type="checkbox" checked={autoNext} onChange={e=>setAutoNext(e.target.checked)}/>Открывать следующую после решения</label>}
+              {!editLoading && <nav aria-label="Разделы редактора" className="flex shrink-0 gap-1 overflow-x-auto border-b border-slate-200 bg-white px-4 py-2 [&>button]:shrink-0 [&>button]:whitespace-nowrap">
+                {[["main", "📝 Основное"], ["details", "🧳 Поездка"], ["pricing", "💰 Цены и доплаты"], ["photos", "🖼️ Фото"], ["proof", "📎 Подтверждения"], ["history", "🕘 История"]].map(([key, label]) => <button key={key} type="button" aria-current={editorSection === key ? "location" : undefined} onClick={() => navigateEditor(key)} className={`rounded-lg px-3 py-2 text-xs font-bold ${editorSection === key ? "bg-slate-900 text-white" : "text-slate-600 hover:bg-slate-100"}`}>{label}</button>)}
+                <button type="button" aria-pressed={proofComparison} onClick={toggleProofComparison} className={`rounded-lg px-3 py-2 text-xs font-bold ${proofComparison ? "bg-violet-700 text-white" : "bg-violet-50 text-violet-800 hover:bg-violet-100"}`}>🔍 Сверить с бронью</button>
               </nav>}
+              {!editLoading && <div role="status" aria-live="polite" className="flex flex-wrap items-center justify-between gap-2 border-b bg-slate-50 px-4 py-3 text-sm"><span className="font-semibold">{({main:"📝 Название и срок продажи",details:"🧳 Маршрут и условия поездки",pricing:"💰 Цены, доплаты и итоговая сумма",photos:"🖼️ Фото для сайта и Telegram",proof:"📎 Проверка цены и доступности",history:"🕘 Сохранённые изменения"})[editorSection]}</span><span className={hasUnsavedChanges ? "text-amber-800" : "text-emerald-700"}>{editSaving ? "⏳ Сохраняем…" : hasUnsavedChanges ? "● Есть несохранённые изменения" : "✓ Изменений нет"}</span></div>}
               {editLoading && <div role="status" className="flex min-h-48 items-center justify-center gap-3 p-8 text-slate-600"><span className="h-5 w-5 animate-spin rounded-full border-2 border-slate-200 border-t-violet-600" aria-hidden="true" />Загружаем услугу #{editItemId}…</div>}
               <div aria-busy={editLoading} className={`min-h-0 flex-1 overflow-y-auto p-4 md:p-6 ${editLoading ? "hidden" : ""}`}>
               <div className={proofComparison ? "flex flex-col gap-5 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(320px,0.85fr)]" : "grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_340px]"}>
                 <div className="space-y-4 min-w-0">
+                  <EditorRecoveryNotice recovery={recovery}/>
                   <CorrectionTrackingPanel key={editItemId} api={axios} config={cfg} base={API_BASE} serviceId={editItemId} dirty={hasUnsavedChanges}/>
                   {correctionReview && <CorrectionReview key={`${editItemId}:${correctionReview.requestId}:${correctionReview.fingerprint}`} correction={correctionReview} options={REJECT_REASON_OPTIONS} disabled={hasUnsavedChanges || editSaving || editLoading || proofUploadBusy || imageUploadBusy || correctionReview.editVersion !== editVersion} onNavigate={navigateEditor} onSave={async (checkedCodes)=>{
                     try {
@@ -3502,7 +3530,7 @@ export default function AdminModeration({ embedded = false }) {
                       // Keep this mounted to preserve the explicit success notice.
                     } catch(error) { throw new Error(error.response?.data?.message || "Не удалось сохранить проверку"); }
                   }} />}
-                  <details id="moderation-editor-history" open={historyExpanded} onToggle={(event) => setHistoryExpanded(event.currentTarget.open)} className="scroll-mt-4 rounded-xl border border-slate-200 bg-white p-3">
+                  <details id="moderation-editor-history" hidden={editorSection !== "history"} style={{display: (editorSection !== "history") ? "none" : undefined}} open={historyExpanded} onToggle={(event) => setHistoryExpanded(event.currentTarget.open)} className="scroll-mt-4 rounded-xl border border-slate-200 bg-white p-3">
                     <summary className="cursor-pointer text-sm font-bold text-slate-800">История правок и модерации · {moderationEvents.length}</summary>
                     <div className="mt-3 space-y-3">
                       {moderationEvents.length > 0 && <p className="text-xs text-slate-500">Последние {moderationEvents.length} событий. История новых правок ведётся с этого обновления.</p>}
@@ -3515,18 +3543,17 @@ export default function AdminModeration({ embedded = false }) {
                     </div>
                   </details>
                   {saveError && <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">❌ {saveError}</p>}
-                  {editWarnings.length > 0 && <section aria-label="Проверка связанных данных" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900"><h2 className="font-bold">⚠️ Проверьте связанные данные</h2><ul className="mt-2 space-y-1">{editWarnings.map(w => <li key={w.field}>{w.message}</li>)}</ul></section>}
+                  {editWarnings.length > 0 && <section aria-label="Проверка связанных данных" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900"><h2 className="font-bold">⚠️ Проверьте связанные данные</h2><ul className="mt-2 space-y-1">{editWarnings.map(w => <li key={w.field}><button type="button" className="text-left underline" onClick={()=>goToEditorField(w.field)}>{w.message} →</button></li>)}</ul></section>}
                   <details className="rounded-xl border border-slate-200 bg-white p-3"><summary className="cursor-pointer text-sm font-bold">📝 Изменения перед сохранением · {editChanges.length}</summary><div className="mt-3"><ChangesList changes={editChanges}/></div></details>
                   {editServiceStatus === "published" && <p className="rounded-xl border border-sky-200 bg-sky-50 p-3 text-sm text-sky-900">🌐 Вы редактируете опубликованную услугу. Сохранение обновит сайт; Telegram-рассылка запускается отдельно.</p>}
                   {editConflict && <div id="moderation-editor-conflict" role="alert" className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950"><p className="font-semibold">{editConflict}</p><p className="mt-1 text-xs">Скопируйте нужные значения из черновика перед обновлением формы.</p><button type="button" onClick={() => setConfirmConflictReload(true)} className="mt-3 rounded-lg bg-slate-900 px-3 py-2 text-xs font-bold text-white">Загрузить актуальную версию</button></div>}
-                  {Object.keys(editErrors).length > 0 && <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">Ошибок в полях: {Object.keys(editErrors).length}. Проверьте даты и цены перед сохранением.</div>}
-                <ReadinessChecklist items={readinessItems} />
-                <DangerIssuesPanel issues={dangerIssues} onAddPublicPhoto={addPublicPhoto} />
+                  {Object.keys(editErrors).length > 0 && <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800"><p className="font-bold">⚠️ Исправьте поля перед сохранением</p><ul className="mt-2 space-y-2">{Object.entries(editErrors).map(([field,error])=><li key={field}><button type="button" className="text-left underline" onClick={()=>goToEditorField(field)}>{error} →</button></li>)}</ul></div>}
+                <details className="rounded-xl border border-slate-200 bg-white p-3"><summary className="cursor-pointer text-sm font-bold">📋 Проверка перед публикацией · {dangerIssues.filter(issue => issue.blocking).length ? "Есть замечания" : "Проверьте условия"}</summary><div className="mt-3 space-y-3"><ReadinessChecklist items={readinessItems} /><DangerIssuesPanel issues={dangerIssues} onAddPublicPhoto={addPublicPhoto} /></div></details>
 
-                <section id="moderation-editor-proof" className={`scroll-mt-4 rounded-2xl border p-4 ${editProofStatus === "approved" ? "border-emerald-200 bg-emerald-50" : editProofStatus === "rejected" ? "border-rose-200 bg-rose-50" : "border-amber-200 bg-amber-50"}`}>
+                <section id="moderation-editor-proof" hidden={editorSection !== "proof"} style={{display: (editorSection !== "proof") ? "none" : undefined}} className={`scroll-mt-4 rounded-2xl border p-4 ${editProofStatus === "approved" ? "border-emerald-200 bg-emerald-50" : editProofStatus === "rejected" ? "border-rose-200 bg-rose-50" : "border-amber-200 bg-amber-50"}`}>
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
-                      <div className="text-sm font-bold text-slate-950">Подтверждение подлинности</div>
+                      <div className="text-sm font-bold text-slate-950">📎 Подтверждение цены и доступности</div>
                       <div className="mt-1 text-xs text-slate-600">Фото, документ или скриншот, подтверждающий цену и доступность услуги.</div>
                     </div>
                     <span className={`rounded-full px-3 py-1 text-xs font-bold ${editProofStatus === "approved" ? "bg-emerald-600 text-white" : editProofStatus === "rejected" ? "bg-rose-600 text-white" : "bg-amber-200 text-amber-900"}`}>
@@ -3567,7 +3594,7 @@ export default function AdminModeration({ embedded = false }) {
                   </p>
                 </section>
 
-                <EditSection id="moderation-editor-main" title="Основные данные">
+                <EditSection id="moderation-editor-main" hidden={editorSection !== "main"} style={{display: (editorSection !== "main") ? "none" : undefined}} title="Основные данные">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
                     <label className="block text-sm font-medium mb-1">
@@ -3575,7 +3602,7 @@ export default function AdminModeration({ embedded = false }) {
                     </label>
                     <input
                       type="text"
-                      aria-label="Название услуги"
+                      data-editor-field="title" aria-label="Название услуги"
                       value={editForm.title}
                       onChange={(e) =>
                         setEditForm((prev) => ({ ...prev, title: e.target.value }))
@@ -3591,7 +3618,9 @@ export default function AdminModeration({ embedded = false }) {
                     <input
                       type="text"
                       aria-label="Категория"
-                      value={editForm.category}
+                      value={({refused_tour:"Отказной тур",refused_hotel:"Отказной отель",refused_flight:"Отказной авиабилет"})[editForm.category] || editForm.category}
+                      readOnly={/^refused_/.test(editForm.category)}
+                      title={/^refused_/.test(editForm.category) ? "Тип сохранённой услуги не меняется при редактировании" : undefined}
                       onChange={(e) =>
                         setEditForm((prev) => ({ ...prev, category: e.target.value }))
                       }
@@ -3599,13 +3628,13 @@ export default function AdminModeration({ embedded = false }) {
                     />
                   </div>
 
-                  <div>
+                  <div hidden={/^refused_/.test(editForm.category)} style={{display: (/^refused_/.test(editForm.category)) ? "none" : undefined}}>
                     <label className="block text-sm font-medium mb-1">
                       Базовая цена
                     </label>
                     <input
                       type="text"
-                      aria-label="Базовая цена"
+                      data-editor-field="price" aria-label="Базовая цена"
                       aria-invalid={Boolean(editErrors.price)}
                       aria-describedby={editErrors.price ? "moderation-price-error" : undefined}
                       value={editForm.price}
@@ -3634,10 +3663,10 @@ export default function AdminModeration({ embedded = false }) {
                   <TextField label="Локация / маршрут" value={editForm.location} onChange={(value) => setDetailValue("location", value)} />
                   <label className="block min-w-0">
                     <span className="block text-xs font-semibold uppercase tracking-wide text-gray-500 mb-1">Действует до</span>
-                    <input type="datetime-local" value={editForm.expiration_at} onChange={(e) => setEditForm((prev) => ({ ...prev, expiration_at: e.target.value }))} className="min-w-0 w-full border rounded-lg px-3 py-2 bg-white" />
+                    <input data-editor-field="expiration_at" aria-invalid={Boolean(editErrors.expiration_at)} type="datetime-local" value={editForm.expiration_at} onChange={(e) => setEditForm((prev) => ({ ...prev, expiration_at: e.target.value }))} className="min-w-0 w-full border rounded-lg px-3 py-2 bg-white" />
                   </label>
 
-                  <div>
+                  <div hidden={/^refused_/.test(editForm.category)} style={{display: (/^refused_/.test(editForm.category)) ? "none" : undefined}}>
                     <label className="block text-sm font-medium mb-1">
                       Модель транспорта
                     </label>
@@ -3732,15 +3761,17 @@ export default function AdminModeration({ embedded = false }) {
                 </div>
                 </EditSection>
 
-                <EditSection id="moderation-editor-details" title="Параметры карточки">
+                <EditSection id="moderation-editor-details" hidden={editorSection !== "details"} style={{display: (editorSection !== "details") ? "none" : undefined}} title="Параметры карточки"><LinkedDatesNotice category={editForm.category} details={editDetails} expiration={editForm.expiration_at} onChange={patch=>Object.entries(patch).forEach(([key,value])=>setDetailValue(key,value))} onFlight={()=>goToEditorField("flightDetails")} onExpiration={()=>goToEditorField("expiration_at")}/>
                   <div className="flex flex-wrap gap-2">
                     <ToggleChip
                       active={yesNoValue(editDetails.flightIncluded || editDetails.airTickets || editDetails.aviaTickets)}
+                      hidden={["refused_hotel", "refused_flight"].includes(editForm.category)}
                       label="Авиабилеты включены"
                       onClick={() => toggleDetailBool(detailKey(["flightIncluded", "airTickets", "aviaTickets"], "flightIncluded"))}
                     />
                     <ToggleChip
                       active={yesNoValue(editDetails.transferIncluded || editDetails.hasTransfer || editDetails.transfer)}
+                      hidden={editForm.category === "refused_flight"}
                       label="Трансфер включён"
                       onClick={() => toggleDetailBool(detailKey(["transferIncluded", "hasTransfer", "transfer"], "transferIncluded"))}
                     />
@@ -3764,6 +3795,7 @@ export default function AdminModeration({ embedded = false }) {
                       placeholder="Стамбул, Турция"
                     />
                     <TextField
+                      hidden={editForm.category === "refused_hotel"}
                       label="Вылет из"
                       value={formatDetailValue(editDetails.directionFrom)}
                       onChange={(value) => setDetailValue("directionFrom", value)}
@@ -3779,20 +3811,25 @@ export default function AdminModeration({ embedded = false }) {
 
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                     <TextField
-                      label="Дата начала"
+                      label={editForm.category === "refused_hotel" ? "📅 Заезд" : "📅 Дата вылета"}
+                      type="date"
+                      field="startDate"
                       error={editErrors.startDate}
-                      value={formatDetailValue(editorServiceDate(editDetails, editForm.category, "start"))}
+                      value={String(editorServiceDate(editDetails, editForm.category, "start") || "").slice(0,10)}
                       onChange={(value) => setServiceDate("start", value)}
                       placeholder="2026-09-23"
                     />
                     <TextField
-                      label="Дата окончания"
+                      label={editForm.category === "refused_hotel" ? "📅 Выезд" : "📅 Дата возвращения"}
+                      type="date"
+                      field="endDate"
                       error={editErrors.endDate}
-                      value={formatDetailValue(editorServiceDate(editDetails, editForm.category, "end"))}
+                      value={String(editorServiceDate(editDetails, editForm.category, "end") || "").slice(0,10)}
                       onChange={(value) => setServiceDate("end", value)}
                       placeholder="2026-09-30"
                     />
                     <TextField
+                      hidden={editForm.category === "refused_flight"}
                       label="Ночей"
                       error={editWarnings.find(w=>w.field==="nights")?.message}
                       value={formatDetailValue(editDetails.nights)}
@@ -3801,7 +3838,7 @@ export default function AdminModeration({ embedded = false }) {
                     />
                   </div>
 
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  <div hidden={editForm.category === "refused_flight"} style={{display: (editForm.category === "refused_flight") ? "none" : undefined}} className="grid grid-cols-1 md:grid-cols-2 gap-3">
                     <TextField
                       label="Отель / объект"
                       value={formatDetailValue(editDetails.hotel || editDetails.eventName)}
@@ -3824,28 +3861,55 @@ export default function AdminModeration({ embedded = false }) {
                     />
                   </div>
 
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    <TextField
+                      hidden={editForm.category === "refused_flight"} style={{display: (editForm.category === "refused_flight") ? "none" : undefined}}
+                      label="🍽️ Питание"
+                      value={formatDetailValue(editDetails.food)}
+                      onChange={(value) => setDetailValue("food", value)}
+                      placeholder="AI / BB"
+                    />
+                    <div className="sm:col-span-2"><CompanionEditor category={editForm.category} value={editDetails.companion} onChange={value => setDetailValue("companion", value)} /><CompanionSummary category={editForm.category} value={editDetails.companion} /></div>
+
+                    <TextField
+                      hidden={editForm.category === "refused_hotel"}
+                      field="flightDetails" label="✈️ Перелёт и багаж"
+                      value={formatDetailValue(editDetails.flightDetails || editDetails.flight_details || editDetails.flight_info)}
+                      onChange={(value) => setDetailValue(detailKey(["flightDetails", "flight_details", "flight_info"], "flightDetails"), value)}
+                      textarea
+                      rows={3}
+                    />
+                  </div>
+                </EditSection>
+
+                <EditSection id="moderation-editor-pricing" hidden={editorSection !== "pricing"} title="💰 Цены и доплаты">
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                     <TextField
-                      label="Netto"
+                      field="netPrice"
+                      label="💰 Цена для коллег"
+                      hint="Видна поставщикам и коллегам"
                       error={editErrors.netPrice}
                       value={formatDetailValue(pickFirst(editDetails.netPrice, editDetails.net_price, editForm.net_price))}
                       onChange={(value) => setDetailValue(detailKey(["netPrice", "net_price"], "netPrice"), value)}
                       placeholder="2850"
                     />
                     <TextField
-                      label="Gross"
+                      field="grossPrice"
+                      label="💵 Цена для туристов"
+                      hint="Эту цену увидят обычные клиенты"
                       error={editErrors.grossPrice}
                       value={formatDetailValue(pickFirst(editDetails.grossPrice, editDetails.gross_price, editDetails.price, editForm.gross_price, editForm.price))}
                       onChange={(value) => setDetailValue(detailKey(["grossPrice", "gross_price", "price"], "grossPrice"), value)}
                       placeholder="3150"
                     />
                     <TextField
+                      field="pricePerPerson"
                       label="За 1 человека"
                       error={editWarnings.find(w=>w.field==="pricePerPerson")?.message}
                       value={formatDetailValue(editDetails.pricePerPerson)}
                       onChange={(value) => {
                         setDetailValue("pricePerPerson", value);
-                        setDetailValue("priceFor", value ? "за 1 человека" : "");
+                        // A per-person reference does not change the unit of the package price.
                       }}
                       placeholder="1425 USD"
                     />
@@ -3857,7 +3921,7 @@ export default function AdminModeration({ embedded = false }) {
                         Автосчёт: {fmt(perPersonSuggestion.amount)} USD за 1 человека
                       </div>
                       <div className="mt-1 text-xs text-blue-700">
-                        Gross разделён на {perPersonSuggestion.people} туристов.
+                        Цена для туристов разделена на {perPersonSuggestion.people} туристов.
                       </div>
                       <button
                         type="button"
@@ -3869,26 +3933,8 @@ export default function AdminModeration({ embedded = false }) {
                     </div>
                   )}
 
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                    <TextField
-                      label="Питание"
-                      value={formatDetailValue(editDetails.food)}
-                      onChange={(value) => setDetailValue("food", value)}
-                      placeholder="AI / BB"
-                    />
-                    <div className="sm:col-span-2"><CompanionEditor category={editForm.category} value={editDetails.companion} onChange={value => setDetailValue("companion", value)} /><CompanionSummary category={editForm.category} value={editDetails.companion} /></div>
-                    <div className="sm:col-span-2"><GalaDinnerEditor category={editForm.category} value={editDetails.galaDinner} onChange={value => setDetailValue("galaDinner", value)} /><GalaDinnerSummary category={editForm.category} value={editDetails.galaDinner} /></div>
-                    <TextField
-                      label="Детали рейса"
-                      value={formatDetailValue(editDetails.flightDetails || editDetails.flight_details || editDetails.flight_info)}
-                      onChange={(value) => setDetailValue(detailKey(["flightDetails", "flight_details", "flight_info"], "flightDetails"), value)}
-                      textarea
-                      rows={3}
-                    />
-                  </div>
-                </EditSection>
-
-                <div>
+<RefusalPricingEditor category={editForm.category} details={editDetails} currency={editForm.currency} onChange={patch=>Object.entries(patch).forEach(([key,value])=>setDetailValue(key,value))}/></EditSection>
+                <div hidden={editorSection !== "details"} style={{display: (editorSection !== "details") ? "none" : undefined}}>
                   <div className="flex items-center justify-between gap-3 mb-2">
                     <div>
                       <div className="text-sm font-semibold">
@@ -3962,9 +4008,9 @@ export default function AdminModeration({ embedded = false }) {
                   )}
                 </div>
 
-                <section id="moderation-editor-photos" ref={publicPhotosRef} aria-label="Фото карточки" className="scroll-mt-4 rounded-2xl border border-sky-200 bg-sky-50/40 p-4">
-                  <h2 className="text-sm font-bold text-slate-900">Фото карточки</h2>
-                  <p className="mb-3 mt-1 text-xs text-slate-600">Эти фото видят клиенты на сайте и в Telegram. Proof используется для внутренней проверки — не загружайте сюда брони и документы с личными данными.</p>
+                <section id="moderation-editor-photos" hidden={editorSection !== "photos"} style={{display: (editorSection !== "photos") ? "none" : undefined}} ref={publicPhotosRef} aria-label="Фото карточки" className="scroll-mt-4 rounded-2xl border border-sky-200 bg-sky-50/40 p-4">
+                  <h2 className="text-sm font-bold text-slate-900">🖼️ Фото карточки</h2>
+                  <p className="mb-3 mt-1 text-xs text-slate-600">Эти фото видят клиенты на сайте и в Telegram. Подтверждения используются для внутренней проверки — не загружайте сюда брони и документы с личными данными.</p>
 
                   {editImages.length > 0 ? (
                     <div className="flex flex-wrap gap-3 mb-3">
@@ -4046,12 +4092,10 @@ export default function AdminModeration({ embedded = false }) {
                     )}
                   </div>
                 </section>
-                <div>
-                  <label className="block text-sm font-medium mb-1">
-                    availability JSON
-                  </label>
+                <details hidden={editorSection !== "details"} style={{display: (editorSection !== "details") ? "none" : undefined}} className="rounded-xl border bg-slate-50 p-3"><summary className="cursor-pointer text-sm font-semibold">⚙️ Расширенные настройки доступности</summary><p className="my-2 text-xs text-slate-500">Служебный формат. Меняйте только при необходимости.</p>
+                  <label className="block text-sm font-medium mb-1">Доступность (JSON)</label>
                   <textarea
-                    value={editForm.availabilityJson}
+                    aria-label="Доступность (JSON)" value={editForm.availabilityJson}
                     onChange={(e) =>
                       setEditForm((prev) => ({
                         ...prev,
@@ -4061,7 +4105,7 @@ export default function AdminModeration({ embedded = false }) {
                     rows={5}
                     className="min-w-0 w-full border rounded-lg px-3 py-2 font-mono text-xs"
                   />
-                </div>
+                </details>
                 </div>
                 {proofComparison ? <aside id="moderation-proof-pane" className="sticky top-0 z-20 order-first w-full self-start lg:order-last lg:w-auto lg:max-h-[calc(94dvh-230px)] lg:overflow-y-auto">
                   <ServiceProofComparison serviceId={editItemId} images={editProofImages} form={editForm} details={editDetails} onOpenImage={setProofViewer} onManageProof={() => { setProofComparison(false); requestAnimationFrame(() => navigateEditor("proof",false)); }} onClose={() => setProofComparison(false)} />
@@ -4070,7 +4114,7 @@ export default function AdminModeration({ embedded = false }) {
               </div>
               </div>
 
-              <div className="grid shrink-0 grid-cols-2 gap-2 border-t border-slate-200 bg-white px-4 py-3 sm:flex sm:flex-wrap sm:items-center sm:justify-end md:px-6 md:py-4">
+              <div className="grid shrink-0 grid-cols-2 gap-2 border-t border-slate-200 bg-white px-3 py-2 text-xs [&>button]:px-2 [&>button]:py-2 sm:flex sm:flex-wrap sm:items-center sm:justify-end sm:text-sm md:px-6 md:py-3">
                 <button
                   type="button"
                   onClick={requestCloseEditor}
@@ -4087,7 +4131,7 @@ export default function AdminModeration({ embedded = false }) {
                 >
                   {editSaving
                     ? t("common.saving", { defaultValue: "Сохранение..." })
-                    : "Сохранить изменения"}
+                    : "💾 Сохранить изменения"}
                 </button>
                 <button
                   type="button"
