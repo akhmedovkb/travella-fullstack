@@ -1,4 +1,5 @@
 // frontend/src/components/BookServiceModal.jsx
+import {trackActivity} from '../utils/activityTracker';
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { apiPost } from "../api";
@@ -95,6 +96,7 @@ export default function BookServiceModal({ open, onClose, service }) {
       };
 
       await apiPost("/api/bookings", payload, "client");
+      trackActivity('seo_booking_submit',{serviceId,providerId:svc?.provider_id||service?.provider_id});
       alert(t("booking.created") || "Бронирование создано");
       onClose?.();
       // если есть страница «мои брони» клиента — откроем её

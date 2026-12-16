@@ -12,6 +12,7 @@ function createRouter(service, { authenticateToken, requireAdmin }) {
     const expected = e.status || /Укажите|Выберите|статус|Подтвердите|подтверж|Журнал|журнал|строк|Результат|поисковика/.test(e.message);
     res.status(e.status || (expected ? 400 : 500)).json({ error: expected ? e.message : 'Не удалось загрузить SEO-данные. Повторите позже.', ...(e.code?{code:e.code}:{}) });
   } };
+  router.get('/leads',wrap(req=>service.searchLeads(req.query.days)));
   router.get('/',wrap(() => service.dashboard()));
   router.post('/queue',wrap(req => service.update(req.body,req.user.id)));
   router.post('/import/preview',wrap(req => service.previewJournal(req.body)));

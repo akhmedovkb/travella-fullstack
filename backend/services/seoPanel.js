@@ -182,7 +182,7 @@ function createSeoPanel(pool, { audit = auditSite, sync, oauth = require('./seoG
   async function startSync(engine,actorId){await ensure();return sync.start(engine,actorId);}
   async function startGoogleOAuth(actorId,language){await ensure();return oauth.start(actorId,language);}
   async function completeGoogleOAuth(query){await ensure();const result=await oauth.complete(query);sync.start('google',null).catch(()=>{});return result;}
-  return { dashboard, update, previewJournal, importJournal, runAudit, startAudit, recordReport, startSync,
+  return { searchLeads:days=>require("./searchLeads").searchLeads(pool,days), dashboard, update, previewJournal, importJournal, runAudit, startAudit, recordReport, startSync,
     startGoogleOAuth,completeGoogleOAuth,startScheduler:()=>sync.schedule(ensure),stopScheduler:()=>sync.stop() };
 }
 module.exports = { createSeoPanel, normalizeEntry, STATUSES };

@@ -1,4 +1,4 @@
-import {seoEventPayload,seoChannel} from './seoEvents';
+import {seoEventPayload,visitContext} from './seoEvents';
 // frontend/src/utils/activityTracker.js
 
 import { apiPost } from "../api";
@@ -110,7 +110,7 @@ function inferEventName(el) {
 function extractIds(el) {
   let cur = el;
   const out = {};
-  for (let i = 0; cur && i < 8; i += 1) {
+  for (let i = 0; cur && i < 16; i += 1) {
     const d = cur.dataset || {};
     if (!out.serviceId && (d.serviceId || d.trackServiceId)) out.serviceId = d.serviceId || d.trackServiceId;
     if (!out.providerId && (d.providerId || d.trackProviderId)) out.providerId = d.providerId || d.trackProviderId;
@@ -139,13 +139,39 @@ function send(payload) {
   }, 350);
 }
 
+let visit;
+const visitKey='travella:searchVisit:v1';
+function updateVisit(){
+ const first=!visit;
+ let previous=visit,external=false;
+ if(first){
+   try{previous=JSON.parse(sessionStorage.getItem(visitKey));}catch{}
+   try{external=!!document.referrer&&new URL(document.referrer).origin!==location.origin;}catch{}
+   if(/[?&](utm_source|gclid|yclid|gbraid|wbraid)=/i.test(location.search))external=true;
+   if(performance.getEntriesByType?.('navigation')?.[0]?.type==='reload')external=false;
+ }
+ visit=visitContext(previous,{now:Date.now(),path:location.pathname,query:location.search,referrer:document.referrer,external,first,
+    id:window.crypto?.randomUUID?.()||Date.now()+'_'+Math.random().toString(36).slice(2)});
+ try{sessionStorage.setItem(visitKey,JSON.stringify(visit))}catch{}
+ if(visit.id!==previous?.id&&/^(organic|paid)_/.test(visit.channel))trackActivity('seo_visit');
+}
+
 export function trackActivity(eventName, extra = {}) {
   if (/^\/(?:ru\/|uz\/|en\/)?tikka(?:\/|$)/.test(window.location.pathname)) return;
-  let channel='direct';
-  if(eventName.startsWith('seo_')){try{channel=sessionStorage.getItem('travella:seo_channel')||seoChannel(document.referrer);sessionStorage.setItem('travella:seo_channel',channel);}catch{channel=seoChannel(document.referrer);}}
+  const internal=/^\/(?:ru\/|uz\/|en\/)?admin(?:\/|$)/.test(location.pathname);
+  if(internal&&eventName.startsWith('seo_'))return;
+  if(!internal){
+    if(!visit||Date.now()-visit.at>=1800000)updateVisit();
+    else if(Date.now()-visit.at>1000){
+      visit.at=Date.now();
+      try{sessionStorage.setItem(visitKey,JSON.stringify(visit))}catch{}
+    }
+  }
+  const channel=visit?.channel||'direct';
   const seo=seoEventPayload(eventName,{...extra,meta:{language:document.documentElement.lang,channel,...extra.meta}},window.location.pathname);
   if(seo){
     seo.sessionId=getSessionId();
+    seo.meta={...seo.meta,channel,visit:visit.id,landing:visit.landing};
     // Only event name, public IDs, language and pathname; no contacts, query strings or form data.
     try{fetch('/api/activity/track',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(seo),keepalive:true}).catch(()=>{});}catch{}
     try{if(typeof window.gtag==='function')window.gtag('event',eventName,{service_id:seo.serviceId,provider_id:seo.providerId,language:seo.meta.language,channel:seo.meta.channel});}catch{}
@@ -169,6 +195,7 @@ export function installActivityTracker() {
   if (typeof window === "undefined" || window.__travellaActivityTrackerInstalled) return;
   window.__travellaActivityTrackerInstalled = true;
 
+  if(!/^\/(?:ru\/|uz\/|en\/)?(?:tikka|admin)(?:\/|$)/.test(location.pathname))updateVisit();
   const trackPage = () => {
     const path = window.location.pathname + window.location.search;
     const prev = sessionStorage.getItem(LAST_PAGE_KEY);

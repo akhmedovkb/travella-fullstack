@@ -8,6 +8,7 @@ import { useEffect, useMemo, useState, useRef } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { apiGet, apiPost } from "../api";
+import {trackActivity} from '../utils/activityTracker';
 import QuickRequestModal from "../components/QuickRequestModal";
 import MarketplaceBookingModal from "../components/MarketplaceBookingModal";
 import ServiceCard from "../components/ServiceCard";
@@ -611,6 +612,7 @@ export default function Marketplace() {
           ...(isHotel?{check_in:start,check_out:end}:{service_start:start,service_end:end||start}),
         },
       }, role);
+      trackActivity('seo_booking_submit',{serviceId:bookingService.serviceId,providerId:bookingService.providerId});
       tSuccess(t("marketplace.booking.created", { defaultValue: "Запрос на бронирование отправлен поставщику" }));
       setBookingService(null);
     } catch (error) {
@@ -646,6 +648,7 @@ export default function Marketplace() {
     if(!['client','provider'].includes(currentRole)){tInfo(t('auth.login_required',{defaultValue:'Войдите, чтобы отправить запрос'}));return;}
     try {
       await apiPost('/api/requests',{service_id:qrServiceId,note:note||undefined,source:'marketplace'},currentRole);
+      trackActivity('seo_lead_submit',{serviceId:qrServiceId,providerId:qrProviderId});
       tSuccess(t('messages.request_sent',{defaultValue:'Запрос отправлен'}));
       window.dispatchEvent(new CustomEvent('request:created',{detail:{service_id:qrServiceId,title:qrServiceTitle}}));
       setQrOpen(false);setQrServiceId(null);setQrProviderId(null);setQrServiceTitle('');
@@ -715,6 +718,9 @@ export default function Marketplace() {
   const openedServiceId = openedParams.get("opened");
   const openedUnlockSuccess = openedParams.get("unlock") === "success";
   const [openedService, setOpenedService] = useState(null);
+  useEffect(()=>{
+    if(openedService?.id)trackActivity('seo_service_view',{serviceId:openedService.id,providerId:openedService.provider_id||openedService.providerId});
+  },[openedService?.id]);
   const [openedServiceLoading, setOpenedServiceLoading] = useState(false);
   const [openedServiceError, setOpenedServiceError] = useState(null);
 

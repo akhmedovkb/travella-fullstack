@@ -1,3 +1,4 @@
+import {trackActivity} from '../utils/activityTracker';
 import {searchContext} from '../utils/marketplaceBookingDates.mjs';
 import PreliminaryTourPrice from './PreliminaryTourPrice';
 import {localizedTourDetails,translatedTourText} from '../utils/authorTourContent';
@@ -1280,6 +1281,9 @@ export default function ServiceCard({
 
 // popup деталей тура
 const [detailsOpen, setDetailsOpen] = useState(false);
+useEffect(()=>{
+  if(detailsOpen&&id)trackActivity('seo_service_view',{serviceId:id,providerId});
+},[detailsOpen,id,providerId]);
 const detailsBtnRef = useRef(null);
 
 // highlight after return from payment
@@ -2233,7 +2237,7 @@ return (
                     <div className="grid grid-cols-2 gap-1.5 pt-0.5">
                       {supplierPhone && (
                         <a
-                          href={normalizePhoneHref(supplierPhone)}
+                          data-service-id={id} data-provider-id={providerId} href={normalizePhoneHref(supplierPhone)}
                           onClick={(e) => {
                             e.stopPropagation();
                             postUnlockStep("unlock_phone_clicked", {
@@ -2252,7 +2256,7 @@ return (
 
                       {supplierTg?.href && (
                         <a
-                          href={supplierTg.href}
+                          data-service-id={id} data-provider-id={providerId} href={supplierTg.href}
                           target="_blank"
                           rel="noopener noreferrer"
                           onClick={(e) => {
@@ -3183,7 +3187,7 @@ return (
                           </button>
 
                           <a
-                            href={normalizePhoneHref(supplierPhone)}
+                            data-service-id={id} data-provider-id={providerId} href={normalizePhoneHref(supplierPhone)}
                             onClick={() =>
                               postUnlockStep("unlock_phone_clicked", {
                                 source: "success_modal",
@@ -3226,7 +3230,7 @@ return (
 
                           {supplierTg.href && (
                             <a
-                              href={supplierTg.href}
+                              data-service-id={id} data-provider-id={providerId} href={supplierTg.href}
                               onClick={() =>
                                 postUnlockStep("unlock_telegram_clicked", {
                                   source: "success_modal",
