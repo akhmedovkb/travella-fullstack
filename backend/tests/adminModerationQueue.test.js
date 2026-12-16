@@ -102,3 +102,34 @@ test("next decision follows surviving queue order and crosses a filled page",asy
  assert.equal(nextModerationService(rows([1,2]),2,rows([2])),null);
  assert.equal(nextModerationService(rows([1,2]),1,rows([7,8])),7);
 });
+
+test("queue automatically recovers from network and gateway failures with the same filters", async () => {
+  const {fetchModerationQueue}=await frontend();
+  const state={status:"published",filter:"all",page:1,pageSize:12,q:"test",focusId:1};
+  const calls=[];
+  const result=await fetchModerationQueue({get:async(url,config)=>{
+    calls.push({url,...config});
+    if(calls.length===1)throw {code:"ERR_NETWORK"};
+    if(calls.length===2)throw {response:{status:503}};
+    return {data:response()};
+  }},{state});
+  assert.equal(result.items[0].id,1);
+  assert.equal(calls.length,3);
+  assert.equal(calls[0].params.focus_id,1);
+  assert.deepEqual(calls[0],calls[2]);
+});
+test("queue bounds timeouts, respects access errors and cancels delayed retries",async()=>{
+  const {fetchModerationQueue}=await frontend();
+  for(const [error,expected] of [[{code:"ETIMEDOUT"},3],[{response:{status:403}},1],[{response:{status:429}},1],[{code:"ERR_CANCELED"},1]]){
+    let calls=0;
+    await assert.rejects(fetchModerationQueue({get:async()=>{calls++;throw error;}},{state:{}}));
+    assert.equal(calls,expected);
+  }
+  const controller=new AbortController();
+  let requests=0;
+  const pending=fetchModerationQueue({get:async()=>{requests++;throw {code:"ERR_NETWORK"};}},{state:{},signal:controller.signal});
+  await Promise.resolve();
+  controller.abort();
+  await assert.rejects(pending,{code:"ERR_CANCELED"});
+  assert.equal(requests,1);
+});
