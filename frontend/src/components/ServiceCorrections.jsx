@@ -4,7 +4,7 @@ export function CorrectionRequestDialog({ target, initial, options, busy, onClos
   const closeRef = useRef(null);
   useEffect(()=>{const previous=document.activeElement;const overflow=document.body.style.overflow;document.body.style.overflow="hidden";closeRef.current?.focus();return ()=>{document.body.style.overflow=overflow;if(previous?.isConnected)previous.focus({preventScroll:true});};},[]);
   const [codes, setCodes] = useState(initial.reasonCodes || [initial.reasonCode]);
-  const [texts, setTexts] = useState(Object.fromEntries(options.map(o=>[o.code,o.text])));
+  const [texts, setTexts] = useState(Object.fromEntries(options.map(o=>[o.code,initial.reasonTexts?.[o.code]||o.text])));
   const [comment, setComment] = useState("");
   const [error, setError] = useState("");
   const selected = options.filter(o=>codes.includes(o.code));

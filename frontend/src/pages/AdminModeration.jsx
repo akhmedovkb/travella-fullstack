@@ -1,6 +1,8 @@
 import {QueueImage,QueueViewer} from "../components/ModerationMedia";
 import {QueueTools,DuplicateNotice,useChecks,activity} from "../components/ModerationTools";
 import ModerationWorkspace from "../components/ModerationWorkspace";
+import BookingReview,{labels as bookingLabels} from "../components/BookingReview";
+import {risks,compareBooking} from "../utils/moderationIntelligence";
 import {previewPrice,extraChecks,previousFields} from "../utils/moderationWorkspace";
 import {mc} from "../components/moderationText";
 import LinkedDatesNotice from "../components/LinkedDatesNotice";
@@ -2456,6 +2458,8 @@ export default function AdminModeration({ embedded = false }) {
   const [confirmConflictReload, setConfirmConflictReload] = useState(false);
   const [editorSection, setEditorSection] = useState("main");
   const [historyExpanded, setHistoryExpanded] = useState(false);
+  const [booking,setBooking]=useState(null);
+  useEffect(()=>{if(!editOpen)setBooking(null)},[editOpen]);
   const [proofComparison, setProofComparison] = useState(false);
   const [discardConfirmOpen, setDiscardConfirmOpen] = useState(false);
   const editRequestId = useRef(0);
@@ -2694,6 +2698,7 @@ export default function AdminModeration({ embedded = false }) {
   };
 
   const publishWarningsForAnalysis = (analysis) => [
+    ...risks(analysis.form,analysis.details).map(i=>mc(i.label)),
     ...extraChecks(analysis.form,analysis.details).map(label=>mc(label)),
     ...analysis.blockingIssues.map((issue) => issue.title),
     ...analysis.warningIssues.map((issue) => issue.title),
@@ -2775,7 +2780,7 @@ export default function AdminModeration({ embedded = false }) {
     }
   };
 
-  const openReject = async (svc, reason = "", reasonCode = "", reasonCodes = null) => {
+  const openReject = async (svc, reason = "", reasonCode = "", reasonCodes = null, reasonTexts = {}) => {
     if (editOpen && hasUnsavedChanges) return tInfo("Сначала сохраните изменения услуги перед запросом исправлений.");
     setActionBusy(`correction:${svc.id}`);
     try {
@@ -2784,7 +2789,7 @@ export default function AdminModeration({ embedded = false }) {
       REJECT_REASON_OPTIONS.find((x) => x.code === reasonCode) ||
       REJECT_REASON_OPTIONS[0];
     setRejectTarget({...svc,canRequest:(latest.data.moderation_status || latest.data.status)==="pending",expectedVersion:editOpen && editItemId===svc.id ? editVersion : latest.data.edit_version});
-    setRejectForm({ reasonCode: first.code, reason: reason || first.text, reasonCodes: reasonCodes?.length ? reasonCodes : [first.code] });
+    setRejectForm({ reasonTexts, reasonCode: first.code, reason: reason || first.text, reasonCodes: reasonCodes?.length ? reasonCodes : [first.code] });
     } catch { tError("Не удалось открыть запрос исправлений"); } finally { setActionBusy(null); }
   };
 
@@ -3274,6 +3279,33 @@ export default function AdminModeration({ embedded = false }) {
     }) || fallback;
   const readinessItems = getModerationReadiness(editForm, editDetails, editImages);
   const dangerIssues = getDangerIssues(editForm, editDetails, editImages);
+  const bookingKey=JSON.stringify([editItemId,editForm.category,editProofImages]);
+  const matches=booking?.key===bookingKey&&booking.fields?compareBooking(editForm,editDetails,{
+    startDate:String(editorServiceDate(editDetails,editForm.category,"start")||"").slice(0,10),
+    endDate:String(editorServiceDate(editDetails,editForm.category,"end")||"").slice(0,10)
+  },booking.fields):[];
+  const differences=matches.filter(r=>r.next&&!r.match);
+  const reviewIssues=[
+    ...risks(editForm,editDetails),
+    ...extraChecks(editForm,editDetails).map(label=>{
+      const [field,code]=({
+        "Уточните тип номера":["roomCategory","HOTEL_DETAILS"],
+        "Уточните питание":["food","HOTEL_DETAILS"],
+        "Уточните дату окончания":["endDate","NO_DATES"],
+        "Проверьте цену для коллег":["netPrice","BAD_PRICE"],
+        "Проверьте цену для туристов":["grossPrice","BAD_PRICE"],
+        "Уточните доплаты":["surcharges","BAD_PRICE"],
+        "Подтверждение отклонено":["proofReviewNote","BAD_PROOF"]
+      })[label]||["title","OTHER"];
+      return {field,label,code};
+    })
+  ];
+  const correctionTexts={};
+  for(const issue of [...reviewIssues,...differences]){
+    const text=issue.label||("Сверьте с бронью — "+bookingLabels[issue.field]);
+    correctionTexts[issue.code]=[correctionTexts[issue.code],text].filter(Boolean).join(". ");
+  }
+  const autoCodes=[...new Set([...selectedCorrectionCodes(readinessItems,dangerIssues).filter(c=>c!=="OTHER"),...Object.keys(correctionTexts)])];
   const blockingIssues = dangerIssues.filter((issue) => issue.blocking);
   const perPersonSuggestion = canSuggestPerPerson(editDetails) ? calculatePerPersonPrice(editDetails, editForm.price) : null;
   const publishReady = readinessItems
@@ -3283,7 +3315,8 @@ export default function AdminModeration({ embedded = false }) {
     if (!editItemId) return;
     const warnings = [
       ...(checks.data?.[editItemId]?.duplicates.length?[mc("Возможные дубли")]:[]),
-      ...extraChecks(editForm,editDetails).map(label=>mc(label)),
+      ...reviewIssues.map(i=>mc(i.label)),
+      ...differences.map(i=>mc("Расхождение с бронью")+" · "+mc(bookingLabels[i.field])),
       ...blockingIssues.map((issue) => issue.title),
       ...dangerIssues.filter((issue) => !issue.blocking).map((issue) => issue.title),
       ...readinessItems
@@ -3326,7 +3359,7 @@ export default function AdminModeration({ embedded = false }) {
       },
       reason,
       reasonCode,
-      selectedCorrectionCodes(readinessItems,dangerIssues)
+      autoCodes.length?autoCodes:[reasonCode], correctionTexts
     );
   };
   const openCorrectionFromCard = (svc, analysis, template = null) => {
@@ -3593,9 +3626,18 @@ export default function AdminModeration({ embedded = false }) {
                         const form=serviceForm({...editForm,...old},details,images,old.availability||[]);
                         applyCopy({form,rows:detailsToRows(details),images:getPublicServiceImages(images,details)});
                       }}/>}
-                  {extraChecks(editForm,editDetails).length>0&&<div className="rounded-xl bg-amber-50 p-3 text-sm text-amber-950">
-                    <b>{mc("Перед публикацией")}</b>
-                    <ul>{extraChecks(editForm,editDetails).map(label=><li key={label}>• {mc(label)}</li>)}</ul>
+                  {!editLoading&&["refused_tour","refused_hotel","refused_flight"].includes(editForm.category)&&
+                    <BookingReview key={bookingKey} images={editProofImages} rows={matches} issues={reviewIssues}
+                      checks={readinessItems.filter(c=>c.required)} jump={goToEditorField}
+                      onResult={fields=>setBooking({key:bookingKey,fields})}
+                      apply={(field,value)=>{
+                        if(field==="startDate"||field==="endDate")return setServiceDate(field==="startDate"?"start":"end",value);
+                        if(field==="roomCategory")setDetailValue("accommodationCategory",value);
+                        setDetailValue(field==="hotel"?detailKey(["hotel","eventName"],"hotel"):field,value);
+                      }}/>}
+                  {matches.some(r=>r.field==="party")&&<div data-editor-field="party" className="grid grid-cols-2 gap-2">
+                    <TextField label={mc("Взрослых")} value={editDetails.adt??editDetails.adults??editDetails.accommodationADT??""} onChange={v=>{if(/^[1-9]?\d?$/.test(v))setDetailValue(detailKey(["adt","adults","accommodationADT"],"adt"),v)}}/>
+                    <TextField label={mc("Детей")} value={editDetails.chd??editDetails.children??editDetails.accommodationCHD??""} onChange={v=>{if(/^\d{0,2}$/.test(v))setDetailValue(detailKey(["chd","children","accommodationCHD"],"chd"),v)}}/>
                   </div>}
                   <CorrectionTrackingPanel key={editItemId} api={axios} config={cfg} base={API_BASE} serviceId={editItemId} dirty={hasUnsavedChanges}/>
                   {correctionReview && <CorrectionReview key={`${editItemId}:${correctionReview.requestId}:${correctionReview.fingerprint}`} correction={correctionReview} options={REJECT_REASON_OPTIONS} disabled={hasUnsavedChanges || editSaving || editLoading || proofUploadBusy || imageUploadBusy || correctionReview.editVersion !== editVersion} onNavigate={navigateEditor} onSave={async (checkedCodes)=>{
@@ -3917,13 +3959,13 @@ export default function AdminModeration({ embedded = false }) {
                   <div hidden={editForm.category === "refused_flight"} style={{display: (editForm.category === "refused_flight") ? "none" : undefined}} className="grid grid-cols-1 md:grid-cols-2 gap-3">
                     <TextField
                       label={mc("Отель / объект")}
-                      value={formatDetailValue(editDetails.hotel || editDetails.eventName)}
+                      field="hotel" value={formatDetailValue(editDetails.hotel || editDetails.eventName)}
                       onChange={(value) => setDetailValue(detailKey(["hotel", "eventName"], "hotel"), value)}
                       placeholder="Rixos Premium..."
                     />
                     <TextField
                       label={mc("Категория номера")}
-                      value={formatDetailValue(editDetails.roomCategory || editDetails.accommodationCategory)}
+                      field="roomCategory" value={formatDetailValue(editDetails.roomCategory || editDetails.accommodationCategory)}
                       onChange={(value) => {
                         setDetailValue("roomCategory", value);
                         setDetailValue("accommodationCategory", value);
@@ -3941,7 +3983,7 @@ export default function AdminModeration({ embedded = false }) {
                     <TextField
                       hidden={editForm.category === "refused_flight"} style={{display: (editForm.category === "refused_flight") ? "none" : undefined}}
                       label={mc("🍽️ Питание")}
-                      value={formatDetailValue(editDetails.food)}
+                      field="food" value={formatDetailValue(editDetails.food)}
                       onChange={(value) => setDetailValue("food", value)}
                       placeholder="AI / BB"
                     />

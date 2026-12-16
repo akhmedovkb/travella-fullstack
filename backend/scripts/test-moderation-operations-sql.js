@@ -3,7 +3,7 @@ const {scan,report,ensureOps}=require('../utils/moderationOperations');
 const assert=require('node:assert/strict');
 (async()=>{
  const pg=new PGlite();
- await pg.exec(`CREATE TABLE providers(id serial primary key,updated_at timestamptz DEFAULT now());
+ await pg.exec(`CREATE TABLE providers(id serial primary key,name text,updated_at timestamptz DEFAULT now());
  INSERT INTO providers DEFAULT VALUES;
  CREATE TABLE services(id serial primary key,provider_id int default 1,category text,updated_at timestamptz default now(),deleted_at timestamptz,details jsonb,status text default 'pending', moderation_status text,expiration_at timestamptz,approved_at timestamptz,approved_by int,published_at timestamptz,rejected_at timestamptz,rejected_by int,rejected_reason text);
  INSERT INTO services(category,details) VALUES ('refused_tour','{"proofReviewStatus":"approved","hotel":"Test","directionFrom":"TAS","directionTo":"MLE","startDate":"2027-03-10","endDate":"2027-03-17"}');
@@ -20,6 +20,17 @@ const assert=require('node:assert/strict');
  INSERT INTO service_moderation_events(actor_id,service_id,action) VALUES (4,1,'approved_clean');`);
  const data=await report(db,7);
  assert.equal(data.errors.length,1);assert.equal(+data.stats[0].seconds,90);assert.equal(+data.stats[0].approved,1);
+ assert.equal(+data.suppliers[0].quality,100);
+ await pg.exec(`WITH request AS (
+ INSERT INTO service_moderation_events(service_id,action,reason_code,created_at)
+ VALUES(2,'correction_requested','BAD_PRICE',now()-interval '3 hours') RETURNING id)
+ INSERT INTO service_moderation_events(service_id,action,meta)
+ SELECT 2,'correction_resubmitted',jsonb_build_object('requestId',id) FROM request;
+ INSERT INTO service_moderation_events(service_id,action) VALUES(2,'approved');`);
+ const [supplier]=(await report(db,7)).suppliers;
+ assert.equal(+supplier.quality,50);
+ assert.equal(+supplier.hours,3);
+ assert.equal(supplier.common_reason,'BAD_PRICE');
  const src=require('fs').readFileSync(require.resolve('../routes/adminRoutes'),'utf8');
  const start=src.indexOf('`UPDATE services',src.indexOf('const batch = body.batch'));
  const query=src.slice(start+1,src.indexOf('`',start+1));

@@ -79,7 +79,29 @@ async function report(pool,days){
     WHERE operation<>'open' AND created_at>=now()-$1::int*interval '1 day'
     UNION ALL SELECT actor_id,service_id,'broadcast','delivery',created_at FROM service_moderation_events
     WHERE action='telegram_failed' AND created_at>=now()-$1::int*interval '1 day' ORDER BY created_at DESC LIMIT 50`,[days]);
-  return {stats:stats.rows,errors:errors.rows};
+  const suppliers=await pool.query(`WITH decisions AS (
+    SELECT e.id,e.service_id,s.provider_id,e.reason_code,e.created_at,
+      e.action IN ('correction_requested','rejected') AS returned
+    FROM service_moderation_events e JOIN services s ON s.id=e.service_id
+    WHERE e.created_at>=now()-$1::int*interval '1 day'
+      AND e.action IN ('approved','approved_clean','approved_with_warnings','correction_requested','rejected')
+  ), replies AS (
+    SELECT service_id,meta->>'requestId' AS request_id,min(created_at) AS submitted
+    FROM service_moderation_events WHERE action='correction_resubmitted'
+      AND created_at>=now()-$1::int*interval '1 day'
+    GROUP BY service_id,meta->>'requestId'
+  )
+  SELECT d.provider_id,p.name,count(DISTINCT d.service_id) AS reviewed,
+    count(*) FILTER(WHERE returned) AS returns,
+    count(DISTINCT d.service_id) FILTER(WHERE returned) AS affected,
+    round(100.0*(count(DISTINCT d.service_id)-count(DISTINCT d.service_id) FILTER(WHERE returned))
+      /count(DISTINCT d.service_id),1) AS quality,
+    mode() WITHIN GROUP (ORDER BY reason_code) FILTER(WHERE returned) AS common_reason,
+    round(avg(extract(epoch FROM r.submitted-d.created_at)/3600) FILTER(WHERE returned AND r.submitted>=d.created_at),1) AS hours
+  FROM decisions d JOIN providers p ON p.id=d.provider_id
+  LEFT JOIN replies r ON d.service_id=r.service_id AND d.id::text=r.request_id
+  GROUP BY d.provider_id,p.name ORDER BY quality DESC,reviewed DESC,d.provider_id`,[days]);
+  return {stats:stats.rows,errors:errors.rows,suppliers:suppliers.rows};
 }
 function register(router,pool,auth,admin){
   const route=fn=>async(req,res)=>{

@@ -47,6 +47,19 @@ function Report({base,token}){
       <div className="overflow-auto"><table className="w-full whitespace-nowrap text-left text-sm"><thead><tr>{["Модератор","Открыто услуг","Опубликовано","Возвращено","До решения, мин"].map(k=><th className="p-2" key={k}>{mc(k)}</th>)}</tr></thead>
         <tbody>{data.stats?.map(r=><tr className="border-t" key={r.actor_id}>{["#"+r.actor_id,r.opened,r.approved,r.returned,r.seconds==null?"—":Math.round(r.seconds/6)/10].map((v,i)=><td key={i} className="p-2">{v}</td>)}</tr>)}</tbody></table></div>
       <p className="text-xs text-slate-500">{mc("Время от последнего открытия до решения в пределах двух часов. Прочерк означает, что замеров нет.")}</p>
+      <details className="rounded-xl border p-3">
+        <summary className="cursor-pointer font-bold">{mc("Качество поставщиков")} · {data.suppliers?.length||0}</summary>
+        <p className="my-2 text-xs">{mc("Рейтинг — доля карточек без возврата за период. Время до повторной отправки указано в среднем.")}</p>
+        <div className="overflow-x-auto"><table className="w-full text-left text-sm">
+          <thead><tr>{["Поставщик","Без возвратов","Проверено","С замечаниями","Возвраты","Частая причина","Исправление, ч"].map(h=><th className="px-2 py-2" key={h}>{mc(h)}</th>)}</tr></thead>
+          <tbody>{data.suppliers?.map(s=><tr key={s.provider_id} className="border-t">
+            <td className="p-2">{s.name} #{s.provider_id}</td><td className="p-2 font-bold">{s.quality}%</td>
+            <td className="p-2">{s.reviewed}</td><td className="p-2">{s.affected}</td><td className="p-2">{s.returns}</td>
+            <td className="p-2">{mc(({NO_PROOF:"Нет подтверждения",BAD_PROOF:"Подтверждение нечитаемо",NO_DATES:"Даты",BAD_PRICE:"Цена",HOTEL_DETAILS:"Отель и размещение",NO_PHOTO:"Фото",MISSING_DETAILS:"Данные",WRONG_CATEGORY:"Категория",DUPLICATE:"Дубликат",OTHER:"Другое"})[s.common_reason]||"—")}</td>
+            <td className="p-2">{s.hours??"—"}</td>
+          </tr>)}</tbody>
+        </table></div>
+      </details>
       <h3 className="font-bold">{mc("Последние ошибки")} · {data.errors?.length||0}</h3>
       <div className="max-h-64 overflow-auto">{data.errors?.map((e,i)=><div className="border-t py-2 text-sm" key={i}>
         {new Date(e.created_at).toLocaleString()} · {mc("Модератор")} #{e.actor_id} · {mc(labels[e.operation])} {e.service_id?"#"+e.service_id:""} · <b>{mc(reason[e.code]||"Ошибка")} {/^\d+$/.test(e.code)&&e.code}</b>
