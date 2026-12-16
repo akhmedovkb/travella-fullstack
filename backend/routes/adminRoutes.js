@@ -51,11 +51,15 @@ router.post("/services/:id(\\d+)/workspace", authenticateToken, requireAdmin, wo
 const moderationOps=require("../utils/moderationOperations");
 moderationOps.register(router,pool,authenticateToken,requireAdmin);
 
+const {compactQueue,queueMedia}=require("../utils/moderationMedia");
+router.get("/services/:id(\\d+)/queue-image/:hash([a-f0-9]{64})",authenticateToken,requireAdmin,queueMedia(pool));
+
 router.get("/services/queue", authenticateToken, requireAdmin, async (req, res) => {
   res.set("Cache-Control", "private, no-store");
   try {
     await ensureServiceModerationEvents(pool);
-    res.json(await readModerationQueue(pool, req.query));
+    const result=await readModerationQueue(pool,req.query);
+    res.json(req.query.media==="compact"?compactQueue(result):result);
   } catch (error) {
     console.error("[admin service queue]", error.message);
     res.status(500).json({ ok: false, message: "Не удалось загрузить очередь. Повторите запрос." });

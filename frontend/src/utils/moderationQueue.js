@@ -33,6 +33,7 @@ function waitForRetry(ms, signal) {
 
 export async function fetchModerationQueue(http, { apiBase = "", state, signal, config = {} }) {
   const params = {
+    media:"compact",
     status: state.status, q: state.q, filter: state.filter, sort: state.sort,
     page: state.page, limit: state.pageSize, ...(state.focusId ? { focus_id: state.focusId } : {}),
   };

@@ -1,3 +1,4 @@
+import {QueueImage,QueueViewer} from "../components/ModerationMedia";
 import {QueueTools,DuplicateNotice,useChecks,activity} from "../components/ModerationTools";
 import ModerationWorkspace from "../components/ModerationWorkspace";
 import {previewPrice,extraChecks,previousFields} from "../utils/moderationWorkspace";
@@ -625,7 +626,7 @@ function Card({
       <div className="flex min-w-0 gap-3">
         <div className="h-20 w-20 shrink-0 overflow-hidden rounded-xl bg-slate-100">
           {cover ? (
-            <img src={cover} alt="" className="w-full h-full object-cover" />
+            <QueueImage src={cover} alt="" className="w-full h-full object-cover" />
           ) : (
             <div className="flex h-full w-full items-center justify-center px-2 text-center text-[10px] font-medium text-gray-500">
               Нет публичного фото
@@ -697,7 +698,7 @@ function Card({
                   defaultValue: "Открыть подтверждение",
                 })}
               >
-                <img
+                <QueueImage
                   src={img}
                   alt=""
                   className="w-24 h-20 object-cover bg-white"
@@ -729,7 +730,7 @@ function Card({
               </div>
               <div className="flex gap-2 flex-wrap">
                 {images.slice(0, 6).map((img, idx) => (
-                  <img
+                  <QueueImage
                     key={`${s.id}-img-${idx}`}
                     src={img}
                     alt=""
@@ -4302,7 +4303,7 @@ export default function AdminModeration({ embedded = false }) {
 
       {saveReview && createPortal(<SaveReview changes={saveReview.changes} warnings={editWarnings} published={editServiceStatus === "published"} publish={saveReview.approveAfter} onCancel={() => setSaveReview(null)} onConfirm={() => saveEdit({...saveReview, reviewed:true})}/>, document.body)}
       <ProofLightbox image={photoViewer} title={mc("Просмотр фото карточки")} closeLabel={mc("Закрыть фото")} onClose={() => setPhotoViewer(null)} />
-      <ProofLightbox
+      <QueueViewer
         image={proofViewer}
         onClose={() => setProofViewer(null)}
       />
