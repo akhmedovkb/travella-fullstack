@@ -22,6 +22,10 @@ const {
 
 const has = (fn) => typeof fn === "function";
 
+const wishes=require('../services/offerWishes');
+router.get('/wishes',authenticateToken,wishes.handle);
+router.post('/wishes',authenticateToken,wishes.handle);
+
 router.get("/:id/telegram-delivery",authenticateToken,ctrl.getTelegramDelivery);
 
 /* ---------- Создать быстрый запрос ---------- */

@@ -7,6 +7,7 @@ import '../styles/marketplaceProduct.css';
 import { useEffect, useMemo, useState, useRef } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
+import OfferWishes from "../components/OfferWishes";
 import { apiGet, apiPost } from "../api";
 import {trackActivity} from '../utils/activityTracker';
 import QuickRequestModal from "../components/QuickRequestModal";
@@ -1375,6 +1376,7 @@ useEffect(()=>{if(['q','category','start_date','end_date','return_from','return_
           {t("marketplace.hero_subtitle", { defaultValue: "Гиды, транспорт, отели и туры от проверенных поставщиков в одном месте." })}
         </p>
 
+        {role&&<OfferWishes key={role} role={role} lang={i18n.language.slice(0,2)}/>}
         <div className="mp-categories" role="group" aria-label={t("marketplace.categories", { defaultValue: "Категории услуг" })}>
           {quickCategories.map((option) => (
             <button

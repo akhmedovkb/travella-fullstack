@@ -1048,6 +1048,7 @@ async function startWithOptionalSso() {
     optionalSsoRouter = createTravellaSso(pool);
   }
   app.listen(PORT, () => {
+    require('./services/offerWishes').start();
     seoPanel.startScheduler();
     console.log("[CORS] allowed:", Array.from(WHITELIST));
     console.log(`🚀 Сервер запущен на порту ${PORT}`);

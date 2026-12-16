@@ -39,7 +39,11 @@ function buildSearch(filters) {
     if (!f.currency || !f.priceBasis) throw new Error('BUDGET_NEEDS_CLARIFICATION');
     where.push(`${MONEY}<=${param(f.budget)}`, `${CURRENCY}=${param(f.currency)}`, `${BASIS}=${param(f.priceBasis)}`);
   }
-  return { sql: `SELECT s.id,s.title,s.category,s.expiration_at,${START} AS matched_start,${END} AS matched_end,${MONEY} AS public_price,${CURRENCY} AS currency,${BASIS} AS price_basis,${ADULTS} AS adults,${CHILDREN} AS children,${INFANTS} AS infants,
+  return { sql: `SELECT s.id,s.provider_id,
+    coalesce(nullif(s.details->>'directionTo',''),s.details->>'toCity') AS w_to,
+    coalesce(nullif(s.details->>'directionFrom',''),s.details->>'fromCity') AS w_from,
+    coalesce(nullif(s.details->>'directionCountry',''),s.details->>'country') AS w_country,
+    s.details->>'city' AS city,s.title,s.category,s.expiration_at,${START} AS matched_start,${END} AS matched_end,${MONEY} AS public_price,${CURRENCY} AS currency,${BASIS} AS price_basis,${ADULTS} AS adults,${CHILDREN} AS children,${INFANTS} AS infants,
     jsonb_build_object('startDate',${START},'endDate',${END},'checkInDate',s.details->>'checkInDate','checkOutDate',s.details->>'checkOutDate',
       'departureFlightDate',s.details->>'departureFlightDate','returnFlightDate',s.details->>'returnFlightDate','expiration',s.details->>'expiration','isActive',s.details->>'isActive','actual',s.details->>'actual','active',s.details->>'active') AS details,
     s.details->>'directionFrom' AS origin,s.details->>'directionTo' AS destination,s.details->>'directionCountry' AS country,
