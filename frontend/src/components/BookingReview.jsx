@@ -2,7 +2,7 @@ import React,{useEffect,useRef,useState} from 'react';
 import {extractBooking,mergeEvidence} from '../utils/moderationIntelligence';
 import {mc} from './moderationText';
 
-export const labels={startDate:'Дата начала',endDate:'Дата окончания',hotel:'Отель',roomCategory:'Тип номера',food:'Питание',party:'Взрослые + дети'};
+export const labels={flightBack:'Обратный рейс',flightRoute:'Рейс и маршрут',handBag:'Ручная кладь',baggage:'Багаж',transferInfo:'Трансфер',insuranceInfo:'Страховка',startDate:'Дата начала',endDate:'Дата окончания',hotel:'Отель',roomCategory:'Тип номера',food:'Питание',party:'Взрослые + дети'};
 export default function BookingReview({category,confidence={},images,rows,boxes=[],onResult,apply,jump,issues,checks}){
  const [index,setIndex]=useState(0),[busy,setBusy]=useState(false),[error,setError]=useState(false);
  const [allScanned,setAllScanned]=useState(false);
@@ -65,7 +65,7 @@ export default function BookingReview({category,confidence={},images,rows,boxes=
    {rows.map(r=><div className="flex flex-wrap items-center justify-between gap-2 border-t py-2" key={r.field}>
      <button className="text-left underline" type="button" onClick={()=>jump(r.field)}>{r.match?'✅':'⚠️'} {mc(labels[r.field])}</button>
      <span className="break-all">{confidence[r.field]>0&&<small className="mr-2 text-slate-600">{mc("Чёткость текста")} {confidence[r.field]}%</small>}{r.value||'—'}{!r.match&&(' → '+(r.next||mc(r.next===null?'Разные значения':'Проверьте вручную')))}</span>
-     {!r.match&&r.next&&r.field!=='party'&&<button className="rounded-lg bg-blue-50 p-2 text-blue-800" type="button" onClick={()=>apply(r.field,r.next)}>{mc('Взять из брони')}</button>}
+     {!r.match&&r.next&&['startDate','endDate','hotel','food','roomCategory'].includes(r.field)&&<button className="rounded-lg bg-blue-50 p-2 text-blue-800" type="button" onClick={()=>apply(r.field,r.next)}>{mc('Взять из брони')}</button>}
    </div>)}
  </section>;
 }

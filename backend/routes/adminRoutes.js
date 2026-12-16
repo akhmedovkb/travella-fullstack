@@ -21,7 +21,7 @@ const {
   notifyModerationUnpublished,
 } = require("../utils/telegram");
 
-const { broadcastApprovedService } = require("../utils/serviceApprovalBroadcast");
+const { broadcastApprovedService, getClientBotAudience } = require("../utils/serviceApprovalBroadcast");
 const {
   ensureServiceModerationEvents,
   logServiceModerationEvent,
@@ -50,6 +50,16 @@ router.post("/services/:id(\\d+)/workspace", authenticateToken, requireAdmin, wo
 
 const moderationOps=require("../utils/moderationOperations");
 moderationOps.register(router,pool,authenticateToken,requireAdmin);
+const broadcastLedger=require("../utils/moderationBroadcasts");
+router.get("/moderation/broadcasts",authenticateToken,requireAdmin,async(req,res)=>{
+  const id=Number(req.query.id||0);
+  if(!Number.isSafeInteger(id)||id<0)return res.sendStatus(400);
+  try{
+    await ensureServiceModerationEvents(pool);
+    res.set("Cache-Control","no-store");
+    res.json(await broadcastLedger.overview(pool,id,getClientBotAudience));
+  }catch{res.status(503).json({error:"BROADCAST_REPORT_UNAVAILABLE"})}
+});
 
 const {compactQueue,queueMedia}=require("../utils/moderationMedia");
 router.get("/services/:id(\\d+)/queue-image/:hash([a-f0-9]{64})",authenticateToken,requireAdmin,queueMedia(pool));
@@ -695,7 +705,7 @@ router.post("/services/:id(\\d+)/approve", authenticateToken, requireAdmin, asyn
     try{
       const id=String(req.params.id);
       const current=(await moderationOps.scan(pool,new Set([id])))[id];
-      if(!body.version||!current?.checked||current.version!==body.version||current.busy||current.duplicates.length){
+      if(!body.version||!current?.checked||current.version!==body.version||current.busy||current.broadcasted||current.duplicates.length){
         return res.status(409).json({code:"REVIEW_REQUIRED"});
       }
     }catch{return res.sendStatus(503);}
@@ -796,7 +806,7 @@ router.post("/services/:id(\\d+)/approve", authenticateToken, requireAdmin, asyn
   // - считает реальную доставку, а не fulfilled Promise с false.
   let broadcastResult = null;
   try {
-    broadcastResult = await broadcastApprovedService(rows[0].id, { db: pool });
+    broadcastResult = await broadcastApprovedService(rows[0].id, { db: pool,ledger:broadcastLedger });
     console.log("[admin approve] service approval broadcast result:", broadcastResult);
   } catch (e) {
     broadcastResult = { ok: false, reason: "BROADCAST_EXCEPTION", error: e?.message || String(e) };
@@ -831,11 +841,15 @@ router.post("/services/:id(\\d+)/rebroadcast", authenticateToken, requireAdmin, 
 
   let broadcastResult = null;
   try {
+    const retryId=String(req.body?.retryId||"");
+    if(!/^[1-9][0-9]*$/.test(retryId))return res.status(400).json({error:"RETRY_ID_REQUIRED"});
     broadcastResult = await broadcastApprovedService(serviceId, {
+      ledger:broadcastLedger,retryId,
       db: pool,
       logPrefix: "[admin rebroadcast]",
     });
   } catch (e) {
+    if(["BROADCAST_BUSY","STALE_BROADCAST","NO_FAILED_RECIPIENTS"].includes(e.message))return res.status(409).json({error:e.message});
     broadcastResult = { ok: false, reason: "BROADCAST_EXCEPTION", error: e?.message || String(e) };
     console.error("[admin rebroadcast] failed:", e?.message || e);
   }

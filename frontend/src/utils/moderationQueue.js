@@ -1,5 +1,5 @@
 const MAP = { status: "m_status", q: "m_q", filter: "m_filter", sort: "m_sort", page: "m_page", pageSize: "m_size", focus: "m_focus" };
-const FILTERS = { published: ["all", "telegramFailed", "noUnlocks", "noRequests", "hasRequests"], queue: ["all", "ready", "needFix", "afterCorrection", "no-proof", "no-photo", "no-contact", "gross-below-net", "past-date"] };
+const FILTERS = { published: ["all", "telegramFailed", "noUnlocks", "noRequests", "hasRequests"], queue: ["all", "urgent", "review", "expiring", "ready", "needFix", "afterCorrection", "no-proof", "no-photo", "no-contact", "gross-below-net", "past-date"] };
 export function readQueueLocation(params) {
   const status = ["pending", "published", "rejected", "waiting", "returned"].includes(params.get(MAP.status)) ? params.get(MAP.status) : "pending";
   const allowed = status === "published" ? FILTERS.published : FILTERS.queue;

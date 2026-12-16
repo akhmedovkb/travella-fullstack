@@ -72,6 +72,18 @@ export function extractBooking(text,category){
    }
    const meal=line.match(/^(?:питание|meal(?: plan)?|board)\s*:\s*(UAI|AI|BB|HB|FB|RO)(?:\s|$)/i)||line.match(/\)\s+(UAI|AI|BB|HB|FB|RO)$/i);
    add('food',meal?.[1].toUpperCase());
+   if(category!=='refused_hotel'){
+     const flight=line.match(/^(?:(?:рейс|flight|reys)\s*:?\s*)?([A-Z]{2})[ -]?(\d{2,4})\s+.*?\b([A-Z]{3})\b.{0,16}?(?:→|->|–|-)\s*.{0,32}?\b([A-Z]{3})\b/i);
+     if(flight){
+       const outbound=[...(candidates.flightRoute||[])][0]?.split(' ');
+       const back=outbound&&outbound[1]===flight[4].toUpperCase()&&outbound[2]===flight[3].toUpperCase();
+       add(back?'flightBack':'flightRoute',[flight[1]+flight[2],flight[3],flight[4]].join(' ').toUpperCase());
+     }
+     for(const m of line.matchAll(/(ручная кладь|hand luggage|багаж|baggage|bagaj)\s*:?\s*(\d{1,2})\s*(?:кг|kg)/gi))
+       add(/ручная|hand/i.test(m[1])?'handBag':'baggage',m[2]+' kg');
+   }
+   const option=line.match(/^(трансфер|transfer|страховка|страхование|insurance|sug['’ʻ]?urta)\s*:\s*(да|нет|включ[её]н[ао]?|yes|no|included|ha|yo['’ʻ]?q|group|private|групповой|индивидуальный)(?:[ .]|$)/i);
+   if(option&&!(category==='refused_flight'&&/трансфер|transfer/i.test(option[1])))add(/трансфер|transfer/i.test(option[1])?'transferInfo':'insuranceInfo',/^(нет|no|yo)/i.test(option[2])?'Нет':/group|групповой/i.test(option[2])?'group':/private|индивидуальный/i.test(option[2])?'private':'Да');
    const party=line.match(/\b([1-9])\s*(?:ADT?|взр\.?)\s*[+, ]+\s*(\d)\s*(?:CHD|реб)/i);
    if(party)add('party',party[1]+' + '+party[2]);
  }
@@ -114,9 +126,33 @@ export function partyWarnings(d,gross){
  return out;
 }
 
+export function publicationRisks(f,d){
+ const list=[];
+ const flag=(field,label,code)=>list.push({field,label,code});
+ const start=editorServiceDate(d,f.category,'start'),end=editorServiceDate(d,f.category,'end');
+ const stamp=v=>Date.parse(String(v||'').slice(0,10));
+ if(stamp(start)>stamp(end))flag('endDate','Возвращение раньше начала поездки','NO_DATES');
+ const nights=(stamp(d.checkOut||d.checkOutDate||end)-stamp(d.checkIn||d.checkInDate||start))/86400000;
+ if(f.category!=='refused_flight'&&nights>=0&&Number(d.nights)>0&&Number(d.nights)!==nights)
+   flag('endDate','Проверьте число ночей и даты проживания','NO_DATES');
+ if(d.departureFlightDate&&stamp(d.departureFlightDate)!==stamp(start)&&f.category!=='refused_hotel')
+   flag('startDate','Дата вылета отличается от начала поездки','NO_DATES');
+ if(d.returnFlightDate&&end&&stamp(d.returnFlightDate)!==stamp(end)&&f.category!=='refused_hotel')
+   flag('endDate','Проверьте дату обратного рейса','NO_DATES');
+ const destinations=[/фукуок|phu\s*quoc|\bpqc\b/i,/пхукет|phuket|\bhkt\b/i,/дубай|dubai|\bdxb\b/i,/шарм.*шейх|sharm.*shei[kh]|\bssh\b/i,/антали[яи]|antalya|\bayt\b/i,/ташкент|tashkent|\btas\b/i,/самарканд|samarkand|\bskd\b/i];
+ const city=text=>destinations.filter(r=>r.test(String(text||'')));
+ const hotel=city(d.hotel||d.hotelName),destination=city(d.directionTo||d.city);
+ if(f.category!=='refused_flight'&&hotel.length===1&&destination.length===1&&hotel[0]!==destination[0])
+   flag('hotel','Город в названии отеля отличается от направления','HOTEL_DETAILS');
+ const gross=Number(String(previewPrice(f,d,'tourist')).replace(/\s/g,'').replace(',','.'));
+ if((f.currency||'USD')==='USD'&&gross>0&&gross<({refused_tour:50,refused_hotel:10,refused_flight:20})[f.category])
+   flag('grossPrice','Необычно низкая цена в USD. Проверьте сумму и единицу','BAD_PRICE');
+ return list;
+}
+
 export function risks(f,d,now=Date.now()){
  if(!['refused_hotel','refused_tour','refused_flight'].includes(f.category))return [];
- const issues=[];
+ const issues=publicationRisks(f,d);
  const warn=(field,label,code='BAD_PRICE')=>issues.push({field,label,code});
  const price=role=>Number(String(previewPrice(f,d,role)).replace(/\s/g,'').replace(',','.'));
  const net=price('colleague'),gross=price('tourist');
@@ -142,9 +178,11 @@ export function risks(f,d,now=Date.now()){
 export function compareBooking(f,d,dates,found){
  const current={...dates,hotel:d.hotel||d.eventName,roomCategory:d.roomCategory||d.accommodationCategory||d.roomType,food:d.food||d.mealPlan||d.meals,
  party:d.adt||d.adults||d.accommodationADT?(d.adt||d.adults||d.accommodationADT)+' + '+(d.chd??d.children??d.accommodationCHD??0):''};
+ const extra={flightBack:d.flightDetails||d.flight_info||d.flight_details,flightRoute:d.flightDetails||d.flight_info||d.flight_details,baggage:d.baggage,handBag:d.handLuggage,transferInfo:d.transfer??d.transferIncluded,insuranceInfo:d.insuranceIncluded??d.insurance};
+ for(const [k,v] of Object.entries(extra))if(Object.hasOwn(found,k))current[k]=typeof v==='boolean'?(v?'Да':'Нет'):v;
  const norm=v=>String(v||'').trim().toLowerCase().replace(/\s+/g,' ');
  return Object.entries(current).filter(([k])=>f.category!=='refused_flight'||!['hotel','food','roomCategory'].includes(k)).map(([field,value])=>{
    const next=found[field];
-   return {field,value:String(value||''),next,match:!!next&&norm(value)===norm(next),code:field.endsWith('Date')?'NO_DATES':field==='party'?'MISSING_DETAILS':'HOTEL_DETAILS'};
+   return {field,value:String(value||''),next,match:!!next&&norm(value)===norm(next),code:field.endsWith('Date')?'NO_DATES':(field==='party'||Object.hasOwn(extra,field))?'MISSING_DETAILS':'HOTEL_DETAILS'};
  });
 }

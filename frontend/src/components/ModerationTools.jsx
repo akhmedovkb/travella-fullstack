@@ -1,4 +1,5 @@
 import React,{useState,useEffect,useRef} from "react";
+import {useDelivery,DeliverySummary} from "./BroadcastReview";
 import axios from "axios";
 import {mc} from "./moderationText";
 
@@ -37,6 +38,28 @@ export function DuplicateNotice({check}){
 }
 
 const reasonLabel=code=>mc(({NO_PROOF:"Нет подтверждения",BAD_PROOF:"Подтверждение нечитаемо",NO_DATES:"Даты",BAD_PRICE:"Цена",HOTEL_DETAILS:"Отель и размещение",NO_PHOTO:"Фото",MISSING_DETAILS:"Данные",WRONG_CATEGORY:"Категория",DUPLICATE:"Дубликат",OTHER:"Другое"})[code]||"—");
+export function useQueueRatings(base,token,items,enabled){
+ const [ratings,set]=useState({});
+ useEffect(()=>{
+   if(!enabled||!items.length)return;
+   const c=new AbortController();
+   axios.get(base+"/api/admin/moderation/report",{params:{days:30},headers:{Authorization:"Bearer "+token},signal:c.signal,timeout:15000})
+    .then(({data})=>{if(!c.signal.aborted)set(Object.fromEntries(data.suppliers.map(s=>[s.provider_id,s])))})
+    .catch(()=>{if(!c.signal.aborted)set({})});
+   return ()=>c.abort();
+ },[base,token,items,enabled]);
+ return ratings;
+}
+export function SupplierBadge({s}){
+ if(!s)return null;
+ const advice={BAD_PRICE:"Сверьте обе цены и единицу расчёта",NO_DATES:"Сверьте даты поездки с бронью",NO_PROOF:"Приложите подтверждение брони",BAD_PROOF:"Пришлите чёткий скриншот брони",HOTEL_DETAILS:"Уточните отель, номер и питание",NO_PHOTO:"Добавьте фото отеля",DUPLICATE:"Проверьте ранее опубликованные услуги"};
+ const top=s.recent?.find(r=>r.count>1)||s.recent?.[0];
+ return <details className="my-2 rounded-lg bg-slate-50 p-2 text-xs">
+  <summary className="cursor-pointer font-semibold">{mc("Без возвратов")} · {s.quality}% · {mc("Проверено")} {s.reviewed} · {mc("30 дней")}</summary>
+  {s.recent?.map((r,i)=><div key={i} className="mt-1">#{r.id} · {new Date(r.date).toLocaleDateString()} · {reasonLabel(r.reason)}</div>)}
+  {top&&<p className="mt-2 font-medium">{reasonLabel(top.reason)} × {top.count} · {mc(advice[top.reason]||"Проверьте данные вручную")}</p>}
+ </details>;
+}
 export function SupplierHistory({base,token,providerId}){
   const [open,toggle]=useState(false);
   const [history,set]=useState(null);
@@ -128,12 +151,16 @@ export function QueueTools({base,token,rows,checks,selected,setSelected,inspect,
   const list=eligible.filter(s=>selected.includes(s.id)).map(s=>{
     const check=checks.data?.[s.id],issues=inspect(s);
     if(!check?.checked||!s.edit_version||!s.provider_edit_version||check.version!==s.edit_version)issues.push(mc("Проверьте данные вручную"));
+    if(check?.broadcasted)issues.push(mc("Уже отправлено в Telegram"));
     if(check?.busy)issues.push(mc("Есть редактор или черновик"));
     if(check?.duplicates?.length)issues.push(mc("Возможные дубли"));
     return {s,issues};
   });
   const ready=list.filter(x=>!x.issues.length);
+  const delivery=useDelivery(review&&ready.length?0:null);
+  const canSend=delivery.data&&!delivery.data.error;
   async function submit(){
+    if(!canSend)return;
     if(!enabled||lock.current||!ready.length)return;
     lock.current=true;run(true);setResults([]);
     const config={headers:{Authorization:"Bearer "+token}};
@@ -164,8 +191,9 @@ export function QueueTools({base,token,rows,checks,selected,setSelected,inspect,
     {report&&<Report base={base} token={token}/>}
     {review&&enabled&&!!list.length&&<div className="space-y-2">
       {list.map(({s,issues})=><div className="border-t pt-2" key={s.id}>#{s.id} · {s.title} <span className={issues.length?"text-amber-800":"text-emerald-700"}>{issues.length?issues.join(" · "):"✓ "+mc("Готово")}</span></div>)}
+      {!!ready.length&&<DeliverySummary state={delivery}/>}
       {!!ready.length&&<p className="font-bold">{mc("Будут опубликованы на сайте и отправлены в Telegram")} · {ready.map(x=>"#"+x.s.id).join(", ")}</p>}
-      <button type="button" disabled={busy||!ready.length||!enabled} className="rounded-lg bg-emerald-700 px-4 py-2 font-bold text-white disabled:opacity-40" onClick={submit}>{mc("Опубликовать и разослать")} · {ready.length}</button>
+      <button type="button" disabled={busy||!ready.length||!enabled||!canSend} className="rounded-lg bg-emerald-700 px-4 py-2 font-bold text-white disabled:opacity-40" onClick={submit}>{mc("Опубликовать и разослать")} · {ready.length}</button>
       <button type="button" className={btn} disabled={busy} onClick={()=>show(false)}>{mc("Отмена")}</button>
     </div>}
     {busy&&<div role="status" className="fixed inset-0 z-[6000] grid place-items-center bg-slate-900/80 text-lg text-white">{mc("Публикуем…")} {results.length} / {ready.length}</div>}

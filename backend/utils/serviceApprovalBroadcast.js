@@ -215,7 +215,7 @@ async function broadcastApprovedService(serviceId, options = {}) {
   // A supplier account keeps its colleague price even when it also has a client profile.
   // Assign overlapping chats once, to the provider audience.
   const providerChatIds = new Set(audience.providerChatIds);
-  const jobs = [
+  let jobs = [
     ...audience.clientChatIds.filter((chatId) => !providerChatIds.has(chatId)).map((chatId) => ({
       chatId,
       kind: "client",
@@ -233,12 +233,16 @@ async function broadcastApprovedService(serviceId, options = {}) {
       })),
   ];
 
+  if(options.retryId!=null&&!options.ledger)throw Error('LEDGER_REQUIRED');
+  const run=options.ledger?await options.ledger.claim(db,svc.id,jobs,options.retryId):null;
+  if(run)jobs=run.jobs;
+  const failedIds=[];
   const batchSize = Number(options.batchSize || 20);
   let delivered = 0;
   let failed = 0;
   let photoDelivered = 0;
   let textDelivered = 0;
-  const failedSample = [];
+
 
   for (let i = 0; i < jobs.length; i += batchSize) {
     const batch = jobs.slice(i, i + batchSize);
@@ -261,7 +265,8 @@ async function broadcastApprovedService(serviceId, options = {}) {
         else textDelivered += 1;
       } else {
         failed += 1;
-        if (failedSample.length < 10) failedSample.push({ chatId: r.chatId, kind: r.kind, error: r.error || "unknown" });
+        failedIds.push(r.chatId);
+
       }
     }
 
@@ -272,7 +277,7 @@ async function broadcastApprovedService(serviceId, options = {}) {
         batchSize: results.length,
         delivered,
         failed,
-        failedSample,
+
       });
     } else {
       console.log(`${logPrefix} batch ok`, { serviceId: svc.id, batchFrom: i, batchSize: results.length });
@@ -280,6 +285,7 @@ async function broadcastApprovedService(serviceId, options = {}) {
   }
 
 
+  if(run)await options.ledger.finish(db,run.id,delivered,failedIds);
   if (needNewBadgeOnce && delivered > 0) {
     try {
       await db.query(
@@ -303,12 +309,13 @@ async function broadcastApprovedService(serviceId, options = {}) {
     ok: delivered > 0,
     serviceId: svc.id,
     category: cat,
-    recipients: audience.chatIds.length,
+    recipients: jobs.length,
+    runId:run?.id,
     delivered,
     failed,
     photoDelivered,
     textDelivered,
-    failedSample,
+
   };
 
   console.log(`${logPrefix} done`, report);

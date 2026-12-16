@@ -6,6 +6,15 @@ const path = require("node:path");
 const { normalizeQueueRequest, selectQueuePage, queueCandidateQuery, readModerationQueue } = require("../utils/adminModerationQueue");
 const { analyzeModerationService } = require("../utils/moderationQueueAnalysis");
 const frontend = () => import("../../frontend/src/utils/moderationQueue.js");
+test("urgent, review and expiry counters match filtered queues",()=>{
+ const now=Date.now();
+ const rows=[{id:1,category:"refused_tour",details:{startDate:new Date(now+86400000).toISOString().slice(0,10)},expiration_at:new Date(now+3600000).toISOString()},{id:2,category:"refused_tour",details:{}}];
+ for(const filter of ["urgent","expiring","review"]){
+   const page=selectQueuePage(rows,{status:"pending",filter});
+   assert.equal(page.metrics[filter],1);
+   assert.deepEqual(page.ids,[filter==="review"?2:1]);
+ }
+});
 const published = (id, extra = {}) => ({ id, published_at: "2026-01-01T00:00:00Z", views_count: id, contact_unlocks_count: 0, quick_requests_count: 0, ...extra });
 test("server pages cover more than 200 rows with stable tie order and no duplicates", () => {
   const rows = Array.from({ length:305 },(_,i)=>published(i+1));

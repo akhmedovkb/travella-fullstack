@@ -1,5 +1,6 @@
 import {QueueImage,QueueViewer} from "../components/ModerationMedia";
-import {SupplierHistory,QueueTools,DuplicateNotice,useChecks,activity} from "../components/ModerationTools";
+import {useDelivery,DeliverySummary,BroadcastDialog} from "../components/BroadcastReview";
+import {SupplierBadge,useQueueRatings,SupplierHistory,QueueTools,DuplicateNotice,useChecks,activity} from "../components/ModerationTools";
 import ModerationWorkspace from "../components/ModerationWorkspace";
 import BookingReview,{labels as bookingLabels} from "../components/BookingReview";
 import {risks,compareBooking} from "../utils/moderationIntelligence";
@@ -1038,7 +1039,7 @@ function Card({
         <div className="mt-3 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800">
           <div className="font-bold">Telegram отправка с ошибкой</div>
           <div className="mt-1 opacity-80">
-            Нажмите “Повторить Telegram”, чтобы отправить карточку ещё раз.
+            Проверьте результат в истории рассылок.
           </div>
         </div>
       )}
@@ -1156,7 +1157,7 @@ function Card({
               disabled={actionBusy === `rebroadcast:${s.id}`}
               className="px-3 py-1.5 rounded bg-blue-600 text-white text-sm hover:bg-blue-700 disabled:opacity-60"
             >
-              {actionBusy === `rebroadcast:${s.id}` ? "Отправляем..." : "Повторить Telegram"}
+              {actionBusy === `rebroadcast:${s.id}` ? "Отправляем..." : mc("История рассылок")}
             </button>
           </>
         )}
@@ -1237,9 +1238,9 @@ function TextField({ label, value, onChange, placeholder = "", textarea = false,
   );
 }
 
-function ToggleChip({ active, label, onClick, hidden }) {
+function ToggleChip({ active, label, onClick, hidden, field }) {
   return (
-    <button
+    <button data-editor-field={field}
       type="button"
       onClick={onClick}
       hidden={hidden}
@@ -1546,11 +1547,15 @@ function QueuePanel({ items, filter, onFilterChange, metricsOverride, query, onQ
   const metrics = metricsOverride || getQueueMetrics(items);
   const summaries = [
     { key: "all", label: "Всего в очереди", count: metrics.total },
+    { key: "urgent", label: "🔴 Срочные", count: metrics.urgent??0 },
+    { key: "review", label: "🟠 Требуют проверки", count: metrics.review??0 },
+    { key: "expiring", label: "⏳ Истекают за 24 ч", count: metrics.expiring??0 },
     { key: "ready", label: "Готовы к публикации", count: metrics.ready },
-    { key: "needFix", label: "Требуют исправлений", count: metrics.needFix },
+
     { key: "afterCorrection", label: "После исправлений", count: metrics.afterCorrection },
   ];
   const issues = [
+    { key: "needFix", label: "Требуют исправлений", count: metrics.needFix },
     { key: "no-proof", label: mc("Нет подтверждения"), count: metrics.noProof },
     { key: "no-photo", label: "Нет фото", count: metrics.noPhoto },
     { key: "no-contact", label: "Нет контакта", count: metrics.noContact },
@@ -1567,7 +1572,7 @@ function QueuePanel({ items, filter, onFilterChange, metricsOverride, query, onQ
         <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-600">{metrics.ready} готовы · {metrics.needFix} требуют правки</span>
       </div>
       <div className="space-y-4 p-4 sm:p-5">
-        <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-6">
           {summaries.map(item => (
             <button key={item.key} type="button" aria-pressed={filter === item.key} onClick={() => onFilterChange(item.key)}
               className={`min-w-0 rounded-xl border px-3 py-3 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 ${filter === item.key ? 'border-slate-900 bg-slate-900 text-white' : 'border-slate-200 bg-white text-slate-700 hover:border-slate-400 hover:bg-slate-50'}`}>
@@ -2233,12 +2238,14 @@ function PublishConfirmModal({
   onCancel,
   onConfirm,
 }) {
+  const sends=["refused_tour","refused_hotel","refused_flight","refused_ticket","refused_event_ticket","author_tour"].includes(target?.category);
+  const delivery=useDelivery(sends?target?.id:null);
   if (!target) return null;
   const hasWarnings = warnings.length > 0;
 
   return createPortal(
     <div className="fixed inset-0 z-[5600] bg-black/65 flex items-center justify-center p-4">
-      <div className="w-full max-w-xl rounded-2xl bg-white shadow-2xl">
+      <div className="max-h-[90dvh] overflow-auto w-full max-w-xl rounded-2xl bg-white shadow-2xl">
         <div className="border-b px-5 py-4">
           <div className="text-lg font-bold text-slate-950">
             {hasWarnings ? "Публикация с предупреждениями" : "Подтвердить публикацию"}
@@ -2249,6 +2256,7 @@ function PublishConfirmModal({
         </div>
 
         <div className="space-y-4 p-5">
+          {sends&&<DeliverySummary state={delivery}/>}
           <div
             className={`rounded-2xl border p-4 text-sm ${
               hasWarnings
@@ -2300,7 +2308,7 @@ function PublishConfirmModal({
           <button
             type="button"
             onClick={onConfirm}
-            disabled={saving}
+            disabled={saving||(sends&&(!delivery.data||delivery.data.error))}
             className={`rounded-lg px-4 py-2 text-sm font-bold text-white disabled:opacity-60 ${
               hasWarnings ? "bg-amber-600 hover:bg-amber-700" : "bg-emerald-600 hover:bg-emerald-700"
             }`}
@@ -2407,14 +2415,14 @@ function PublishResultModal({ result, saving = false, onClose, onNext, onRetry, 
               Следующая услуга
             </button>
           )}
-          {!ok && (
+          {failed>0&&broadcast.runId&&(
             <button
               type="button"
               onClick={onRetry}
               disabled={saving}
               className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-bold text-white hover:bg-black disabled:opacity-60"
             >
-              {saving ? "Отправляем..." : "Повторить Telegram"}
+              {saving ? "Отправляем..." : mc("Повторить только недоставленные")+" · "+failed}
             </button>
           )}
         </div>
@@ -2541,6 +2549,7 @@ export default function AdminModeration({ embedded = false }) {
   }, [editOpen,loading,loadedQueueKey,queueKey,queueLocation.focus]);
   const [publishConfirm, setPublishConfirm] = useState(null);
   const [publishResult, setPublishResult] = useState(null);
+  const [deliveryTarget,setDeliveryTarget]=useState(null);
   const [rebroadcastBusy, setRebroadcastBusy] = useState(false);
 
   const editErrors = validateModerationEditor(editForm, rowsToDetails(editDetailsRows));
@@ -2557,6 +2566,7 @@ export default function AdminModeration({ embedded = false }) {
     });
   };
   const goToEditorField = (field) => {
+    field=({flightBack:'flightDetails',flightRoute:'flightDetails',handBag:'flightDetails',baggage:'flightDetails',transferInfo:'transferIncluded',insuranceInfo:'insuranceIncluded'})[field]||field;
     setQuickMode(null);
     navigateEditor(editorErrorTarget(field).section);
     requestAnimationFrame(() => requestAnimationFrame(() => {
@@ -2663,6 +2673,7 @@ export default function AdminModeration({ embedded = false }) {
     }
   })();
 
+  const ratings=useQueueRatings(API_BASE,token,items,isAdmin&&loadedQueueKey===queueKey);
   const checks=useChecks(API_BASE,token,items,isAdmin&&loadedQueueKey===queueKey&&["pending","returned","published"].includes(tab));
   queueFetchRef.current = (state, signal) => fetchModerationQueue(axios, { apiBase: API_BASE, state, signal, config: cfg });
   if (!queueRunnerRef.current) queueRunnerRef.current = createQueueRunner({
@@ -2737,9 +2748,7 @@ export default function AdminModeration({ embedded = false }) {
     const currentAnalysis = analysis || analyzeModerationService(svc);
     const warnings = publishWarningsForAnalysis(currentAnalysis);
     if(checks.data?.[svc.id]?.duplicates.length)warnings.push(mc("Возможные дубли"));
-    if (!warnings.length) {
-      return approve(svc.id, { warnings: [] });
-    }
+
     setPublishConfirm({
       service: svc,
       warnings,
@@ -2750,9 +2759,10 @@ export default function AdminModeration({ embedded = false }) {
   const confirmPublish = () => {
     if (!publishConfirm?.service?.id) return;
     if (publishConfirm.source === "edit") {
+      setPublishConfirm(null);
       return saveEdit({
         approveAfter: true,
-        forceApprove: true,
+        forceApprove: !!publishConfirm.warnings?.length,
         warnings: publishConfirm.warnings || [],
       });
     }
@@ -2768,7 +2778,7 @@ export default function AdminModeration({ embedded = false }) {
     try {
       const res = await axios.post(
         `${API_BASE}/api/admin/services/${serviceId}/rebroadcast`,
-        {},
+        {retryId:publishResult.broadcast.runId},
         cfg
       );
       setPublishResult((prev) => ({
@@ -2784,15 +2794,16 @@ export default function AdminModeration({ embedded = false }) {
     }
   };
 
-  const rebroadcastFromCard = async (svc) => {
+  const rebroadcastFromCard = async (svc,retryId) => {
     if (!svc?.id) return;
     setActionBusy(`rebroadcast:${svc.id}`);
     try {
       const res = await axios.post(
         `${API_BASE}/api/admin/services/${svc.id}/rebroadcast`,
-        {},
+        {retryId},
         cfg
       );
+      setDeliveryTarget(null);
       setPublishResult({
         serviceId: svc.id,
         service: svc,
@@ -3383,9 +3394,7 @@ export default function AdminModeration({ embedded = false }) {
         .map((item) => `Нет: ${mc(item.label)}`),
     ];
 
-    if (!warnings.length) {
-      return saveEdit({ approveAfter: true, warnings: [] });
-    }
+
 
     setPublishConfirm({
       source: "edit",
@@ -3618,6 +3627,7 @@ export default function AdminModeration({ embedded = false }) {
                       <button type="button" key={field} disabled={editLoading||!!actionBusy} className="rounded-lg border bg-white px-2 py-1.5 font-semibold hover:bg-blue-50"
                         onClick={e=>{e.stopPropagation();openEdit(it.id,field==="grossPrice"?"pricing":"details",field)}}>✎ {mc(label)}</button>)}
                   </div>}
+                  <SupplierBadge s={ratings[it.provider_id??it.provider?.id??checks.data?.[it.id]?.providerId]}/>
                   <DuplicateNotice check={checks.data?.[it.id]}/>
                 </>}
                 onEdit={openEdit}
@@ -3629,7 +3639,7 @@ export default function AdminModeration({ embedded = false }) {
                 onRejectClick={openReject}
                 onCorrectionClick={openCorrectionFromCard}
                 onUnpublish={unpublish}
-                onRebroadcast={rebroadcastFromCard}
+                onRebroadcast={setDeliveryTarget}
                 actionBusy={actionBusy}
                 onOpenProof={setProofViewer}
                 t={t}
@@ -3982,13 +3992,13 @@ export default function AdminModeration({ embedded = false }) {
                       label={mc("Авиабилеты включены")}
                       onClick={() => toggleDetailBool(detailKey(["flightIncluded", "airTickets", "aviaTickets"], "flightIncluded"))}
                     />
-                    <ToggleChip
+                    <ToggleChip field="transferIncluded"
                       active={yesNoValue(editDetails.transferIncluded || editDetails.hasTransfer || editDetails.transfer)}
                       hidden={editForm.category === "refused_flight"}
                       label={mc("Трансфер включён")}
                       onClick={() => toggleDetailBool(detailKey(["transferIncluded", "hasTransfer", "transfer"], "transferIncluded"))}
                     />
-                    <ToggleChip
+                    <ToggleChip field="insuranceIncluded"
                       active={yesNoValue(editDetails.insurance || editDetails.insuranceIncluded)}
                       label={mc("Страховка включена")}
                       onClick={() => toggleDetailBool(detailKey(["insurance", "insuranceIncluded"], "insurance"))}
@@ -4421,6 +4431,7 @@ export default function AdminModeration({ embedded = false }) {
         />
       )}
 
+      {deliveryTarget&&createPortal(<BroadcastDialog service={deliveryTarget} busy={!!actionBusy} onClose={()=>setDeliveryTarget(null)} onSend={rebroadcastFromCard}/>,document.body)}
       <PublishConfirmModal
         target={publishConfirm?.service || null}
         warnings={publishConfirm?.warnings || []}

@@ -48,15 +48,16 @@ function matches(rows,ids){
   for(const row of rows){
     if(!ids.has(String(row.id)))continue;
     const key=fingerprint(row);
-    result[row.id]={providerId:row.provider_id,checked:!!key,version:row.version,busy:row.busy,duplicates:(byKey.get(key)||[])
+    result[row.id]={providerId:row.provider_id,broadcasted:!!row.broadcasted,checked:!!key,version:row.version,busy:row.busy,duplicates:(byKey.get(key)||[])
       .filter(x=>x.id!==row.id).map(x=>({id:x.id,sameProvider:x.provider_id===row.provider_id,...priceDifference(x,row)}))
       .sort((a,b)=>Number(b.sameProvider)-Number(a.sameProvider))};
   }
   return result;
 }
 async function scan(pool,ids){
+  await ensureServiceModerationEvents(pool);
   await ensureWorkspace(pool);
-  const {rows}=await pool.query(`SELECT s.id,s.provider_id,s.category,
+  const {rows}=await pool.query(`SELECT s.id,s.provider_id,s.category,EXISTS(SELECT 1 FROM service_moderation_events e WHERE e.service_id=s.id AND e.action='telegram_sent') AS broadcasted,
     s.net_price,s.gross_price,s.currency,
     to_char(s.updated_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') version,
     EXISTS(SELECT 1 FROM moderation_workspace w WHERE w.service_id=s.id AND
@@ -105,13 +106,18 @@ async function report(pool,days){
     FROM service_moderation_events e JOIN services s ON s.id=e.service_id
     WHERE e.created_at>=now()-$1::int*interval '1 day'
       AND e.action IN ('approved','approved_clean','approved_with_warnings','correction_requested','rejected')
+  ), recent AS (
+    SELECT *,row_number() OVER(PARTITION BY provider_id ORDER BY created_at DESC,id DESC) AS rn,
+      count(*) OVER(PARTITION BY provider_id,reason_code) AS repeats FROM decisions WHERE returned
   ), replies AS (
     SELECT service_id,meta->>'requestId' AS request_id,min(created_at) AS submitted
     FROM service_moderation_events WHERE action='correction_resubmitted'
       AND created_at>=now()-$1::int*interval '1 day'
     GROUP BY service_id,meta->>'requestId'
   )
-  SELECT d.provider_id,p.name,count(DISTINCT d.service_id) AS reviewed,
+  SELECT d.provider_id,p.name,
+    (SELECT json_agg(json_build_object('id',service_id,'reason',reason_code,'date',created_at,'count',repeats) ORDER BY rn) FROM recent WHERE provider_id=d.provider_id AND rn<=5) AS recent,
+    count(DISTINCT d.service_id) AS reviewed,
     count(*) FILTER(WHERE returned) AS returns,
     count(DISTINCT d.service_id) FILTER(WHERE returned) AS affected,
     round(100.0*(count(DISTINCT d.service_id)-count(DISTINCT d.service_id) FILTER(WHERE returned))

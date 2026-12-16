@@ -6,7 +6,7 @@ const STATUS_WHERE = {
   rejected: "COALESCE(s.moderation_status, s.status) = 'rejected'",
   published: "LOWER(COALESCE(s.status, '')) IN ('published','approved','active') AND COALESCE(LOWER(s.moderation_status), 'approved') IN ('approved','published','active')",
 };
-const QUEUE_FILTERS = ["all", "ready", "needFix", "afterCorrection", "no-proof", "no-photo", "no-contact", "gross-below-net", "past-date"];
+const QUEUE_FILTERS = ["all", "urgent", "review", "expiring", "ready", "needFix", "afterCorrection", "no-proof", "no-photo", "no-contact", "gross-below-net", "past-date"];
 const PUBLISHED_FILTERS = ["all", "telegramFailed", "noUnlocks", "noRequests", "hasRequests"];
 function normalizeQueueRequest(input = {}) {
   const status = Object.hasOwn(STATUS_WHERE, input.status) ? input.status : "pending";
@@ -33,10 +33,22 @@ function selectQueuePage(candidates, input) {
   const analyses = published ? null : new Map(candidates.map((item) => [item.id, analyzeModerationService(item)]));
   const now=Date.now(),ranks={urgent:0,returned:1,review:2,ready:3};
   const priorities=new Map(published?[]:candidates.map(s=>[s.id,queuePriority(s,analyses.get(s.id),now)]));
+  const expiring=item=>{
+    const d=analyses.get(item.id)?.details||{};
+    const time=Date.parse(item.expiration_at||d.expiration)||Number(d.expiration_ts)*1000;
+    return time>now&&time<=now+86400000;
+  };
+  if(!published){
+    metrics.urgent=candidates.filter(s=>priorities.get(s.id)==="urgent").length;
+    metrics.review=candidates.filter(s=>priorities.get(s.id)==="review").length;
+    metrics.expiring=candidates.filter(expiring).length;
+  }
   let filtered = candidates.filter((item) => {
     if (published) return matchesPublishedFilter(item, options.filter);
     const analysis = analyses.get(item.id);
     if (options.filter === "all") return true;
+    if (options.filter === "expiring") return expiring(item);
+    if (["urgent","review"].includes(options.filter))return priorities.get(item.id)===options.filter;
     if (options.filter === "ready") return analysis.ready;
     if (options.filter === "needFix") return !analysis.ready;
     if (options.filter === "afterCorrection") return analysis.hasCorrectionHistory;
@@ -80,7 +92,7 @@ function queueCandidateQuery(input) {
     params.push(`%${text}%`);
     search = `AND concat_ws(' ', s.id::text, s.title, s.description, s.category, p.name, s.details->>'title', s.details->>'direction', s.details->>'directionCountry', s.details->>'directionFrom', s.details->>'directionTo', s.details->>'hotel', s.details->>'eventName', s.details->>'location', s.details->>'accommodation', s.details->>'roomCategory') ILIKE $1`;
   }
-  const columns = published ? "s.id, s.published_at, s.approved_at, s.updated_at" : "s.id, s.title, s.category, s.price, s.details, s.images, s.created_at, s.submitted_at, s.updated_at, s.rejected_at, s.status, s.moderation_status";
+  const columns = published ? "s.id, s.published_at, s.approved_at, s.updated_at" : "s.id, s.title, s.category, s.expiration_at, s.price, s.details, s.images, s.created_at, s.submitted_at, s.updated_at, s.rejected_at, s.status, s.moderation_status";
   return { sql: `SELECT ${columns}, ${EVENT_FIELDS}, ${PROVIDER_FIELDS} ${published ? `, ${STAT_FIELDS}` : ""} FROM services s JOIN providers p ON p.id = s.provider_id ${LAST_EVENT} ${published ? STATS : ""} WHERE s.deleted_at IS NULL AND (${STATUS_WHERE[options.status]}) ${search}`, params };
 }
 async function readModerationQueue(pool, input) {

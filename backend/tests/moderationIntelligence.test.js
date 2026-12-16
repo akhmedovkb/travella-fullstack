@@ -46,6 +46,13 @@ test('48 hour priority follows Tashkent and handles rechecks',()=>{
  assert.equal(priority('11:00',{hasCorrectionHistory:true}),'returned');
  assert.equal(priority('11:00',{ready:false}),'review');
 });
+test('Extract only travel details and flag conflicting routes',async()=>{
+ const {extractBooking,publicationRisks}=await mod;
+ const result=extractBooking('HY 565 TAS → PQC\nБагаж: 30 КГ. Ручная кладь: 8 кг\nTransfer: group\nInsurance: yes','refused_tour');
+ assert.equal(extractBooking('HY565 TAS → PQC\nHY566 PQC → TAS','refused_tour').flightBack,'HY566 PQC TAS');
+ assert.deepEqual(result,{flightRoute:'HY565 TAS PQC',baggage:'30 kg',handBag:'8 kg',transferInfo:'group',insuranceInfo:'Да'});
+ assert.ok(publicationRisks({category:'refused_tour'},{hotel:'Hotel Phuket',directionTo:'Dubai'}).some(x=>x.field==='hotel'));
+});
 const mod=import('../../frontend/src/utils/moderationIntelligence.js');
 test('Booking labels, guest counts, date and meal conflicts',async()=>{
  const {extractBooking}=await mod;
