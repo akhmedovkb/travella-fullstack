@@ -1,3 +1,4 @@
+import {editorText,fillEditorText} from "../utils/refusalEditorCopy";
 import LinkedDatesNotice from "../components/LinkedDatesNotice";
 import RefusalPricingEditor, {pricingErrors} from "../components/RefusalPricingEditor";
 import useEditorRecovery from "../components/useEditorRecovery";
@@ -1042,11 +1043,11 @@ function MarketplacePreviewCard({ category, title, routeText, dateRangeText, pri
       <div className="relative h-48 bg-gradient-to-br from-orange-100 via-amber-50 to-sky-50">
         {images?.[0] ? <img src={images[0]} alt="" className="h-full w-full object-cover" /> : <div className="flex h-full flex-col items-center justify-center gap-2 text-slate-400"><div className="text-4xl">🏝️</div><div className="text-xs font-black">{t("service_form.preview_photo_hint", { defaultValue: "Фото появится здесь" })}</div></div>}
         <div className="absolute left-3 top-3 rounded-full bg-white/95 px-3 py-1 text-[10px] font-black uppercase tracking-wide text-orange-700 shadow ring-1 ring-orange-100">{categoryStickerText(category, t)}</div>
-        <div className="absolute right-3 top-3 rounded-full bg-slate-950/85 px-3 py-1 text-[10px] font-black text-white shadow">{proofCount ? `Proof ${proofCount}` : t("service_form.no_proof", { defaultValue: "No proof" })}</div>
+        <div className="absolute right-3 top-3 rounded-full bg-slate-950/85 px-3 py-1 text-[10px] font-black text-white shadow">{proofCount ? fillEditorText(editorText(i18n.language).confirmationCount,{count:proofCount}) : t("service_form.no_proof", { defaultValue: "No proof" })}</div>
         <div className="absolute bottom-3 left-3 rounded-full bg-white/95 px-3 py-1 text-[10px] font-black text-slate-800 shadow ring-1 ring-slate-100">{urgency.badge}</div>
       </div>
       <div className="space-y-3 p-4">
-        {category.startsWith("refused_")&&<div role="group" aria-label="Просмотр по роли" className="flex gap-2">{[["tourist","👤 Турист"],["colleague","🤝 Коллега"]].map(([key,label])=><button type="button" key={key} aria-pressed={audience===key} onClick={()=>setAudience(key)} className={`rounded-lg border px-3 py-2 text-sm ${audience===key?"bg-slate-900 text-white":"bg-white"}`}>{label}</button>)}</div>}
+        {category.startsWith("refused_")&&<div role="group" aria-label="Просмотр по роли" className="flex gap-2">{[["tourist",editorText(i18n.language).tourist],["colleague",editorText(i18n.language).colleague]].map(([key,label])=><button type="button" key={key} aria-pressed={audience===key} onClick={()=>setAudience(key)} className={`rounded-lg border px-3 py-2 text-sm ${audience===key?"bg-slate-900 text-white":"bg-white"}`}>{label}</button>)}</div>}
         <h3 className="line-clamp-2 text-lg font-black leading-snug text-slate-950">{title || t("service_form.preview_title_empty", { defaultValue: "Название услуги" })}</h3>
         <div className="rounded-2xl bg-slate-50 p-3 text-sm font-bold leading-6 text-slate-700 ring-1 ring-slate-100">
           <div>📍 {routeText || t("service_form.preview_route_empty", { defaultValue: "Маршрут будет показан здесь" })}</div>
@@ -2025,7 +2026,7 @@ export default function DashboardServices({ viewMode = "create" }) {
       tWarn(t("validation.title_required",{defaultValue:"Укажите название услуги"}));return false;
     }
     if(Object.keys(providerErrors).length){goToProviderField(Object.keys(providerErrors)[0]);tWarn(Object.values(providerErrors)[0]);return false;}
-    const feeErrors=category.startsWith("refused_")?pricingErrors(details,category):[];if(feeErrors.length){goToProviderField("surcharges");tWarn(feeErrors[0]);return false;}
+    const feeErrors=category.startsWith("refused_")?pricingErrors(details,category,i18n.language):[];if(feeErrors.length){goToProviderField("surcharges");tWarn(feeErrors[0]);return false;}
     if (currentValidationIssues.length > 0) {
       tWarn(currentValidationIssues[0]);
       return false;
@@ -2644,7 +2645,7 @@ export default function DashboardServices({ viewMode = "create" }) {
 
                                 <div className="mt-2 flex flex-wrap items-center gap-1.5">
                                   <span className={cx("rounded-full px-2 py-0.5 text-[10px] font-black ring-1", proofCount ? "bg-emerald-50 text-emerald-700 ring-emerald-100" : "bg-rose-50 text-rose-700 ring-rose-100")}>
-                                    {proofCount ? `Proof: ${proofCount}` : t("service_form.proof_missing_short", { defaultValue: "No proof" })}
+                                    {proofCount ? t("refusal_editor_product.confirmationCount",{count:proofCount}) : t("service_form.proof_missing_short", { defaultValue: "No proof" })}
                                   </span>
                                   {isDeletedService(service) ? (
                                     <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-black text-slate-600 ring-1 ring-slate-200">
@@ -2802,7 +2803,7 @@ export default function DashboardServices({ viewMode = "create" }) {
                       </span>
 
                       <span className="rounded-full bg-emerald-50 px-2 py-1 text-[11px] font-black text-emerald-700 ring-1 ring-emerald-100">
-                        Proof {serviceHasProof({ details })}
+                        {fillEditorText(editorText(i18n.language).confirmationCount,{count:serviceHasProof({details})})}
                       </span>
 
                       <span className="font-bold text-slate-500">
@@ -3453,7 +3454,7 @@ export default function DashboardServices({ viewMode = "create" }) {
                                     : t("service_form.proof_missing_hint", { defaultValue: "Загрузите скрин/ваучер/подтверждение брони. Это защищает маркетплейс от фейковых отказов." })}
                                 </div>
                                 <div className="mt-2 text-xs font-black">
-                                  {t("service_form.proof_count", { defaultValue: "Proof-файлов" })}: {(details.proofImages || []).filter(Boolean).length}/6
+                                  {t("refusal_editor_product.confirmation_label")}: {(details.proofImages || []).filter(Boolean).length}/6
                                 </div>
                               </div>
                             </div>

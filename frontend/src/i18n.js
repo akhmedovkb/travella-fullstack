@@ -1,3 +1,4 @@
+import {editorLocaleResources} from "./utils/refusalEditorCopy";
 // frontend/src/i18n.js
 import i18n from "i18next";
 import { initReactI18next } from "react-i18next";
@@ -12,9 +13,9 @@ i18n
   .use(initReactI18next) // 💥 обязательно
   .init({
     resources: {
-      en: { translation: en },
-      ru: { translation: ru },
-      uz: { translation: uz },
+      en: { translation: editorLocaleResources("en", en) },
+      ru: { translation: editorLocaleResources("ru", ru) },
+      uz: { translation: editorLocaleResources("uz", uz) },
     },
     fallbackLng: "ru",
     lng: window.location.pathname.match(/^\/(ru|uz|en)(?:\/|$)/)?.[1],

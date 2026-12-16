@@ -1,3 +1,4 @@
+import {mc} from "../components/moderationText";
 import LinkedDatesNotice from "../components/LinkedDatesNotice";
 import RefusalPricingEditor, {pricingErrors} from "../components/RefusalPricingEditor";
 import useEditorRecovery from "../components/useEditorRecovery";
@@ -30,11 +31,11 @@ const API_BASE = (import.meta.env.VITE_API_BASE_URL || "").replace(/\/+$/, "");
 
 const REJECT_REASON_OPTIONS = [
   { code: "NO_PROOF", label: "Нет подтверждения", text: "Загрузите фото или документ, подтверждающий отказную услугу." },
-  { code: "BAD_PROOF", label: "Proof нечитаемый", text: "Proof нечитаемый или не подтверждает данные услуги. Загрузите более понятное подтверждение." },
+  { code: "BAD_PROOF", label: "Подтверждение нечитаемо", text: "Подтверждение нечитаемо или не подтверждает данные услуги. Загрузите более понятное подтверждение." },
   { code: "NO_DATES", label: "Не хватает дат", text: "Укажите корректные даты услуги: вылет/заезд/дату мероприятия." },
   { code: "BAD_PRICE", label: "Нужно уточнить цену", text: "Проверьте цену и укажите, за одного человека/билет или за весь пакет." },
   { code: "HOTEL_DETAILS", label: "Отель и размещение", text: "Уточните название отеля, категорию номера и размещение гостей." },
-  { code: "NO_PHOTO", label: "Фото карточки", text: "Добавьте публичное фото для карточки услуги. Подтверждение брони и личные документы загружайте только в proof." },
+  { code: "NO_PHOTO", label: "Фото карточки", text: "Добавьте публичное фото для карточки услуги. Подтверждение брони и личные документы загружайте только в подтверждения." },
   { code: "MISSING_DETAILS", label: "Не хватает деталей", text: "Добавьте недостающие детали услуги, чтобы клиент мог принять решение." },
   { code: "WRONG_CATEGORY", label: "Неверная категория", text: "Услуга выбрана не в той категории. Исправьте категорию и отправьте повторно." },
   { code: "DUPLICATE", label: "Похоже на дубль", text: "Похожая услуга уже есть. Обновите существующую карточку или уточните отличие." },
@@ -184,7 +185,7 @@ const QUICK_DETAIL_KEYS = new Set([
 const DETAIL_LABELS = {
   title: "Название", price: "Базовая цена",
   netPrice: "Цена для коллег", net_price: "Цена для коллег", grossPrice: "Цена для туристов", gross_price: "Цена для туристов",
-  images: "Фото карточки", proofImages: "Proof", proofReviewStatus: "Результат проверки proof", proofReviewNote: "Комментарий проверки",
+  images: "Фото карточки", proofImages: "Подтверждения", proofReviewStatus: "Результат проверки подтверждений", proofReviewNote: "Комментарий проверки",
   telegram_chat_id: "Контакт Telegram", telegram_refused_chat_id: "Контакт отказных услуг", telegram_web_chat_id: "Контакт Web bot",
   availability: "Доступность", vehicle_model: "Модель транспорта",
   adt: "Взрослых", adults: "Взрослых", chd: "Детей", children: "Детей",
@@ -204,7 +205,7 @@ const DETAIL_LABELS = {
 };
 
 function detailLabel(key) {
-  if (DETAIL_LABELS[key]) return DETAIL_LABELS[key];
+  if (DETAIL_LABELS[key]) return mc(DETAIL_LABELS[key]);
   return String(key || "")
     .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
     .replace(/[_-]+/g, " ")
@@ -403,7 +404,7 @@ function Card({
     ...cardAnalysis.blockingIssues,
     ...cardAnalysis.missingRequired.map((item) => ({
       key: `missing-${item.key}`,
-      title: `Нет: ${item.label}`,
+      title: `Нет: ${mc(item.label)}`,
       text: "",
       blocking: true,
     })),
@@ -450,7 +451,7 @@ function Card({
     : "";
 
   const yesLabel = t("common.yes", { defaultValue: "Да" });
-  const noLabel = t("common.no", { defaultValue: "Нет" });
+  const noLabel = t("common.no", { defaultValue: mc("Нет") });
 
   const displayTitle = pickFirst(
     s.title,
@@ -608,7 +609,7 @@ function Card({
           </span>
         ) : (
           <span className="inline-flex items-center gap-1 rounded-full bg-gray-300 text-gray-800 text-[11px] font-semibold px-2.5 py-1">
-            {t("moderation.proof_missing", { defaultValue: "Нет подтверждения" })}
+            {t("moderation.proof_missing", { defaultValue: mc("Нет подтверждения") })}
           </span>
         )}
       </div>
@@ -640,7 +641,7 @@ function Card({
           )}
 
           <div className="text-xs text-gray-600 mt-1">
-            {t("moderation.supplier", { defaultValue: "Поставщик" })}:{" "}
+            {t("moderation.supplier", { defaultValue: mc("Поставщик") })}:{" "}
             {prov.id ? (
               <Link
                 to={`/profile/provider/${prov.id}`}
@@ -660,7 +661,7 @@ function Card({
         </div>
       </div>
 
-      <dl className="mt-3 grid grid-cols-1 gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs sm:grid-cols-2">{reviewFacts({title:s.title,category:s.category,currency:s.currency||"USD",net_price:netPrice,gross_price:grossPrice,expiration_at:s.expiration_at},d).filter(([label,value]) => !["Название","Категория","Описание","Проверка подтверждений","Причина отклонения"].includes(label) && value !== "" && value != null).map(([label,value]) => <div key={label} className="min-w-0"><dt className="font-semibold text-slate-500">{label}</dt><dd className="break-words font-semibold text-slate-900">{String(value)}</dd></div>)}</dl>
+      <dl className="mt-3 grid grid-cols-1 gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs sm:grid-cols-2">{reviewFacts({title:s.title,category:s.category,currency:s.currency||"USD",net_price:netPrice,gross_price:grossPrice,expiration_at:s.expiration_at},d).filter(([label,value]) => !["Название","Категория","Описание","Проверка подтверждений","Причина отклонения"].includes(label) && value !== "" && value != null).map(([label,value]) => <div key={label} className="min-w-0"><dt className="font-semibold text-slate-500">{mc(label)}</dt><dd className="break-words font-semibold text-slate-900">{String(value)}</dd></div>)}</dl>
       {s.description && <details className="mt-2 text-sm"><summary className="cursor-pointer font-semibold">Описание поставщика</summary><p className="mt-2 whitespace-pre-wrap break-words">{s.description}</p></details>}
 
       {proofImages.length > 0 && (
@@ -716,7 +717,7 @@ function Card({
           {images.length > 0 && (
             <div className="mb-2">
               <div className="text-gray-500 mb-1">
-                {t("moderation.photos", { defaultValue: "Фото" })}:
+                {t("moderation.photos", { defaultValue: mc("Фото") })}:
               </div>
               <div className="flex gap-2 flex-wrap">
                 {images.slice(0, 6).map((img, idx) => (
@@ -734,7 +735,7 @@ function Card({
           {d.directionCountry && (
             <div>
               <span className="text-gray-500">
-                {t("moderation.country", { defaultValue: "Страна" })}:{" "}
+                {t("moderation.country", { defaultValue: mc("Страна") })}:{" "}
               </span>
               <span className="font-medium">{d.directionCountry}</span>
             </div>
@@ -754,7 +755,7 @@ function Card({
           {(dateFrom || dateTo) && (
             <div>
               <span className="text-gray-500">
-                {t("moderation.dates", { defaultValue: "Даты" })}:{" "}
+                {t("moderation.dates", { defaultValue: mc("Даты") })}:{" "}
               </span>
               <span className="font-medium">
                 {dateFrom || "—"} {dateTo && "→"} {dateTo || ""}
@@ -775,7 +776,7 @@ function Card({
             <div>
               <span className="text-gray-500">
                 {t("moderation.room_category", {
-                  defaultValue: "Категория номера",
+                  defaultValue: mc("Категория номера"),
                 })}
                 :{" "}
               </span>
@@ -787,7 +788,7 @@ function Card({
             <div>
               <span className="text-gray-500">
                 {t("moderation.accommodation", {
-                  defaultValue: "Размещение",
+                  defaultValue: mc("Размещение"),
                 })}
                 :{" "}
               </span>
@@ -798,7 +799,7 @@ function Card({
           {d.food && (
             <div>
               <span className="text-gray-500">
-                {t("moderation.food", { defaultValue: "Питание" })}:{" "}
+                {t("moderation.food", { defaultValue: mc("Питание") })}:{" "}
               </span>
               <span className="font-medium">{d.food}</span>
             </div>
@@ -845,7 +846,7 @@ function Card({
             <div>
               <span className="text-gray-500">
                 {t("moderation.visa_included", {
-                  defaultValue: "Виза включена",
+                  defaultValue: mc("Виза включена"),
                 })}
                 :{" "}
               </span>
@@ -936,7 +937,7 @@ function Card({
             <div className="mt-2 border-t border-gray-200 pt-1">
               <div className="text-[11px] font-semibold text-gray-500 mb-1">
                 {t("moderation.other_fields", {
-                  defaultValue: "Дополнительные параметры",
+                  defaultValue: mc("Дополнительные параметры"),
                 })}
               </div>
               <div className="grid grid-cols-1 gap-1 text-[11px]">
@@ -1119,9 +1120,9 @@ function Card({
             }`}
           >
             {actionBusy === s.id
-              ? t("common.saving", { defaultValue: "Сохранение..." })
+              ? t("common.saving", { defaultValue: mc("Сохранение...") })
               : tab === "rejected"
-              ? t("moderation.confirm", { defaultValue: "Подтвердить" })
+              ? t("moderation.confirm", { defaultValue: mc("Подтвердить") })
               : cardAnalysis.ready
               ? "Опубликовать"
               : "Опубликовать после проверки"}
@@ -1162,7 +1163,7 @@ function Card({
             disabled={actionBusy === s.id}
             className="px-3 py-1.5 rounded bg-rose-600 text-white text-sm hover:bg-rose-700 disabled:opacity-60"
           >
-            Запросить исправление
+            {mc("Запросить исправление")}
           </button>
         )}
 
@@ -1218,9 +1219,9 @@ function TextField({ label, value, onChange, placeholder = "", textarea = false,
       <span className="block text-xs font-semibold uppercase tracking-wide text-gray-500 mb-1">
         {label}
       </span>
-      {textarea ? <textarea {...commonProps} rows={rows} /> : <input {...commonProps} type={type} inputMode={/цен|человек/i.test(label) ? "decimal" : undefined} />}
+      {textarea ? <textarea {...commonProps} rows={rows} /> : <input {...commonProps} type={type} inputMode={/^(netPrice|grossPrice|pricePerPerson)$/.test(field || "") || /цен|человек/i.test(label) ? "decimal" : undefined} />}
       {hint && <span id={`${fieldId}-hint`} className="mt-1 block text-xs text-slate-500">{hint}</span>}
-      {error && <span id={`${fieldId}-error`} role="alert" className="mt-1 block text-xs font-medium text-rose-700">{error}</span>}
+      {error && <span id={`${fieldId}-error`} role="alert" className="mt-1 block text-xs font-medium text-rose-700">{mc(error)}</span>}
     </label>
   );
 }
@@ -1427,7 +1428,7 @@ function moderationActionLabel(action) {
   if (normalized === "telegram_sent") return "Telegram отправлен";
   if (normalized === "telegram_failed") return "Telegram не отправлен";
   if (normalized === "approved") return "Одобрено";
-  if (["rejected","correction_requested"].includes(normalized)) return "Запрошено исправление";
+  if (["rejected","correction_requested"].includes(normalized)) return mc("Запрошено исправление");
   if (normalized === "unpublished") return "Снято";
   return action || "";
 }
@@ -1441,7 +1442,7 @@ function quickCorrectionOptions(analysis) {
   if (hasIssue("no-proof")) {
     options.push({
       key: "no-proof",
-      label: "Нет подтверждения",
+      label: mc("Нет подтверждения"),
       reasonCode: "NO_PROOF",
       reason:
         "Пожалуйста, загрузите proof/подтверждение подлинности предложения: фото брони, скрин отеля/авиа/поставщика или другой документ. После этого отправьте карточку на модерацию повторно.",
@@ -1538,7 +1539,7 @@ function QueuePanel({ items, filter, onFilterChange, metricsOverride, query, onQ
     { key: "afterCorrection", label: "После исправлений", count: metrics.afterCorrection },
   ];
   const issues = [
-    { key: "no-proof", label: "Нет подтверждения", count: metrics.noProof },
+    { key: "no-proof", label: mc("Нет подтверждения"), count: metrics.noProof },
     { key: "no-photo", label: "Нет фото", count: metrics.noPhoto },
     { key: "no-contact", label: "Нет контакта", count: metrics.noContact },
     { key: "gross-below-net", label: "Ошибка цены", count: metrics.badPrice },
@@ -1559,7 +1560,7 @@ function QueuePanel({ items, filter, onFilterChange, metricsOverride, query, onQ
             <button key={item.key} type="button" aria-pressed={filter === item.key} onClick={() => onFilterChange(item.key)}
               className={`min-w-0 rounded-xl border px-3 py-3 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 ${filter === item.key ? 'border-slate-900 bg-slate-900 text-white' : 'border-slate-200 bg-white text-slate-700 hover:border-slate-400 hover:bg-slate-50'}`}>
               <span className="block text-2xl font-bold tabular-nums leading-none">{item.count}</span>
-              <span className="mt-2 block text-xs font-medium leading-snug">{item.label}</span>
+              <span className="mt-2 block text-xs font-medium leading-snug">{mc(item.label)}</span>
             </button>
           ))}
         </div>
@@ -1569,7 +1570,7 @@ function QueuePanel({ items, filter, onFilterChange, metricsOverride, query, onQ
         </div>
         <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3">
           <span className="mr-1 text-xs font-semibold text-slate-500">Проверить:</span>
-          {issues.map(item=><button key={item.key} type="button" aria-pressed={filter===item.key} onClick={()=>onFilterChange(filter===item.key?'all':item.key)} className={`inline-flex min-h-8 items-center gap-2 rounded-lg border px-2.5 py-1.5 text-xs transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 ${filter===item.key?'border-slate-900 bg-slate-900 text-white':'border-slate-200 text-slate-600 hover:bg-slate-50'}`}><span>{item.label}</span><span className={`rounded px-1.5 tabular-nums ${filter===item.key?'bg-white/15':item.count?'bg-amber-50 text-amber-800':'bg-slate-100 text-slate-400'}`}>{item.count}</span></button>)}
+          {issues.map(item=><button key={item.key} type="button" aria-pressed={filter===item.key} onClick={()=>onFilterChange(filter===item.key?'all':item.key)} className={`inline-flex min-h-8 items-center gap-2 rounded-lg border px-2.5 py-1.5 text-xs transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 ${filter===item.key?'border-slate-900 bg-slate-900 text-white':'border-slate-200 text-slate-600 hover:bg-slate-50'}`}><span>{mc(item.label)}</span><span className={`rounded px-1.5 tabular-nums ${filter===item.key?'bg-white/15':item.count?'bg-amber-50 text-amber-800':'bg-slate-100 text-slate-400'}`}>{item.count}</span></button>)}
         </div>
       </div>
     </section>
@@ -1716,7 +1717,7 @@ function PublishedControls({
                 : "border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
             }`}
           >
-            {item.label} · {item.count}
+            {mc(item.label)} · {item.count}
           </button>
         ))}
       </div>
@@ -1827,9 +1828,9 @@ function ReadinessChecklist({ items }) {
     <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
       <div className="flex items-center justify-between gap-3">
         <div>
-          <div className="text-sm font-semibold text-slate-900">Готовность к публикации</div>
+          <div className="text-sm font-semibold text-slate-900">{mc("Готовность к публикации")}</div>
           <div className="text-xs text-slate-500">
-            {ready ? "Можно публиковать" : "Перед публикацией заполните красные пункты"}
+            {ready ? mc("Можно публиковать") : mc("Перед публикацией заполните красные пункты")}
           </div>
         </div>
         <span
@@ -1854,7 +1855,7 @@ function ReadinessChecklist({ items }) {
             }`}
           >
             <span className="font-bold">{item.ok ? "✓" : item.required ? "!" : "?"}</span>{" "}
-            {item.label}
+            {mc(item.label)}
           </div>
         ))}
       </div>
@@ -1915,19 +1916,19 @@ function buildTelegramPreview(serviceId, form, details, images) {
   const photos = getPublicServiceImages(images, details);
   const hasPhoto = photos.length > 0;
   const included = [
-    !isHotel && yesNoValue(details.flightIncluded || details.airTickets || details.aviaTickets) ? "авиабилеты" : null,
-    !isHotel && hotel ? "проживание" : null,
-    details.food ? `питание ${details.food}` : null,
-    yesNoValue(details.transferIncluded || details.hasTransfer || details.transfer) ? "трансфер" : null,
-    yesNoValue(details.insurance || details.insuranceIncluded) ? "страховка" : null,
-    !isHotel && yesNoValue(details.visa || details.visaIncluded) ? "виза" : null,
+    !isHotel && yesNoValue(details.flightIncluded || details.airTickets || details.aviaTickets) ? mc("авиабилеты") : null,
+    !isHotel && hotel ? mc("проживание") : null,
+    details.food ? mc("питание {0}",[details.food]) : null,
+    yesNoValue(details.transferIncluded || details.hasTransfer || details.transfer) ? mc("трансфер") : null,
+    yesNoValue(details.insurance || details.insuranceIncluded) ? mc("страховка") : null,
+    !isHotel && yesNoValue(details.visa || details.visaIncluded) ? mc("виза") : null,
   ].filter(Boolean);
   const flightDetails = isHotel ? "" : pickFirst(details.flightDetails, details.flight_details, details.flight_info);
   const providerName = pickFirst(form.provider_name, details.providerName, details.supplierName);
   const contactVisible = hasText(pickFirst(form.telegram_refused_chat_id, form.telegram_web_chat_id, form.telegram_chat_id));
 
   const hotelLines = isHotel ? [
-    "через @OTKAZNYX_TUROV_UZB_BOT",
+    mc("через @OTKAZNYX_TUROV_UZB_BOT"),
     `🏨 ОТКАЗНОЙ ОТЕЛЬ #${serviceId || ""}`.trim(),
     `📝 ${title}`,
     direction ? `📍 ${direction}` : null,
@@ -1941,7 +1942,7 @@ function buildTelegramPreview(serviceId, form, details, images) {
     grossPrice ? `💵 ${fmt(grossPrice)} USD за номер / весь период` : null,
     perPerson ? `👤 за 1 человека: ${perPerson}` : null,
     netPrice ? `Для коллег: ${fmt(netPrice)} USD` : null,
-    included.length ? ["", "✅ Дополнительно:", ...included.map((item) => `• ${item}`)].join("\n") : null,
+    included.length ? ["", mc("✅ Дополнительно:"), ...included.map((item) => `• ${item}`)].join("\n") : null,
     "",
     `🔥 отказной отель · ${
       pickFirst(details.expiration, details.expiration_at, details.expiration_ts) ? "⚡ срочно" : "⏳ срок не указан"
@@ -1957,8 +1958,8 @@ function buildTelegramPreview(serviceId, form, details, images) {
   ].filter((line) => line !== null && typeof line !== "undefined") : null;
 
   const lines = hotelLines || [
-    "через @OTKAZNYX_TUROV_UZB_BOT",
-    `📍 ${isRefused ? "ОТКАЗНОЙ ТУР" : "УСЛУГА"} #${serviceId || ""}`.trim(),
+    mc("через @OTKAZNYX_TUROV_UZB_BOT"),
+    `📍 ${isRefused ? mc("ОТКАЗНОЙ ТУР") : mc("УСЛУГА")} #${serviceId || ""}`.trim(),
     `📝 ${title}`,
     direction ? `🌎 ${direction}` : null,
     from ? `🛫 Вылет из: ${from}` : null,
@@ -1969,10 +1970,10 @@ function buildTelegramPreview(serviceId, form, details, images) {
     grossPrice ? `💵 ${fmt(grossPrice)} USD${priceFor ? ` ${priceFor}` : ""}` : null,
     perPerson ? `👤 за 1 человека: ${perPerson}` : null,
     netPrice ? `Для коллег: ${fmt(netPrice)} USD` : null,
-    included.length ? ["", "✅ Включено:", ...included.map((item) => `• ${item}`)].join("\n") : null,
+    included.length ? ["", mc("✅ Включено:"), ...included.map((item) => `• ${item}`)].join("\n") : null,
     flightDetails ? ["", "ℹ️ Детали рейса:", String(flightDetails)].join("\n") : null,
     "",
-    `${isRefused ? "🔥 отказное" : "🧾 обычная услуга"} · ${
+    `${isRefused ? mc("🔥 отказное") : mc("🧾 обычная услуга")} · ${
       pickFirst(details.expiration, details.expiration_at, details.expiration_ts) ? "⚡ срочно" : "⏳ срок не указан"
     }`,
     "",
@@ -2003,8 +2004,8 @@ function TelegramPreviewModal({ serviceId, form, details, images, onClose, onPub
       <div className="w-full max-w-3xl max-h-[92vh] overflow-y-auto rounded-2xl bg-white shadow-2xl">
         <div className="flex items-center justify-between px-5 py-4 border-b">
           <div>
-            <div className="text-lg font-semibold">Предпросмотр Telegram</div>
-            <div className="text-sm text-gray-500">Так будет выглядеть текст перед публикацией.</div>
+            <div className="text-lg font-semibold">{mc("Предпросмотр Telegram")}</div>
+            <div className="text-sm text-gray-500">{mc("Так будет выглядеть текст перед публикацией.")}</div>
           </div>
           <button type="button" onClick={onClose} className="text-2xl leading-none text-gray-500 hover:text-black">
             ×
@@ -2020,7 +2021,7 @@ function TelegramPreviewModal({ serviceId, form, details, images, onClose, onPub
 
           <div className="space-y-3">
             <div className="rounded-2xl bg-white p-4 shadow-sm">
-              <div className="text-xs font-bold uppercase tracking-wide text-gray-500">Кнопки под постом</div>
+              <div className="text-xs font-bold uppercase tracking-wide text-gray-500">{mc("Кнопки под постом")}</div>
               <div className="mt-3 space-y-2">
                 {preview.buttons.map((button) => (
                   <div key={button} className="rounded-xl bg-slate-200 px-3 py-2 text-center text-sm font-semibold text-slate-800">
@@ -2031,14 +2032,14 @@ function TelegramPreviewModal({ serviceId, form, details, images, onClose, onPub
             </div>
 
             <div className="rounded-2xl bg-white p-4 text-xs text-gray-600 shadow-sm">
-              Это фронтенд-предпросмотр из текущих полей. Он нужен, чтобы поймать явные ошибки до публикации.
+              {mc("Это фронтенд-предпросмотр из текущих полей. Он нужен, чтобы поймать явные ошибки до публикации.")}
             </div>
           </div>
         </div>
 
         <div className="flex flex-wrap items-center justify-end gap-2 px-5 py-4 border-t">
           <button type="button" onClick={onClose} className="px-4 py-2 rounded-lg bg-gray-100 text-gray-800 hover:bg-gray-200">
-            Вернуться к правке
+            {mc("Вернуться к правке")}
           </button>
           <button
             type="button"
@@ -2046,7 +2047,7 @@ function TelegramPreviewModal({ serviceId, form, details, images, onClose, onPub
             disabled={publishDisabled || saving}
             className="col-span-2 px-4 py-2 rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 disabled:opacity-60"
           >
-            {saving ? "Сохранение..." : "✅ Сохранить и опубликовать"}
+            {saving ? mc("Сохранение...") : mc("✅ Сохранить и опубликовать")}
           </button>
         </div>
       </div>
@@ -2100,12 +2101,12 @@ function ModerationPreview({ serviceId, form, details, images }) {
   const proofImages = normalizeImages(details.proofImages);
   const cover = getPublicServiceImages(images, details)[0] || "";
   const included = [
-    !isHotel && (details.flightIncluded || details.airTickets || details.aviaTickets) ? "авиабилеты" : null,
-    !isHotel && !isFlight && (details.accommodation || details.hotel) ? "проживание" : null,
-    !isHotel && !isFlight && details.food ? `питание ${details.food}` : null,
-    details.transfer ? "трансфер" : null,
-    details.insurance ? "страховка" : null,
-    !isHotel && details.visaIncluded ? "виза" : null,
+    !isHotel && (details.flightIncluded || details.airTickets || details.aviaTickets) ? mc("авиабилеты") : null,
+    !isHotel && !isFlight && (details.accommodation || details.hotel) ? mc("проживание") : null,
+    !isHotel && !isFlight && details.food ? mc("питание {0}",[details.food]) : null,
+    details.transfer ? mc("трансфер") : null,
+    details.insurance ? mc("страховка") : null,
+    !isHotel && details.visaIncluded ? mc("виза") : null,
   ].filter(Boolean);
   const isRefused = form.category?.includes("refused") || yesNoValue(details.isRefused);
   const priceAudience = pickFirst(details.priceFor, details.pricePer, details.priceType);
@@ -2122,31 +2123,31 @@ function ModerationPreview({ serviceId, form, details, images }) {
     <div className="sticky top-4 rounded-2xl border border-slate-200 bg-slate-950 p-4 text-white shadow-xl">
       <div className="mb-3 flex items-center justify-between gap-2">
         <div>
-          <div className="text-xs uppercase tracking-wide text-slate-400">Live preview</div>
-          <div className="text-sm font-semibold">Как карточка будет читаться</div>
+          <div className="text-xs uppercase tracking-wide text-slate-400">{mc("Live preview")}</div>
+          <div className="text-sm font-semibold">{mc("Как карточка будет читаться")}</div>
         </div>
         <span className="rounded-full bg-white/10 px-2.5 py-1 text-xs">#{serviceId || "new"}</span>
       </div>
 
-      <div role="group" aria-label="Кому видна карточка" className="mb-3 flex flex-wrap gap-2">{[["tourist","👤 Турист"],["colleague","🤝 Коллега"]].map(([key,label])=><button type="button" key={key} aria-pressed={audience===key} onClick={()=>setAudience(key)} className={`rounded-lg px-3 py-2 text-xs font-bold ${audience===key?"bg-white text-slate-950":"bg-slate-800 text-white"}`}>{label}</button>)}</div><p className="mb-3 text-xs text-slate-300">{audience==="tourist"?"Только цена для туристов. Цена для коллег скрыта.":"Цена для коллег. Аккаунт с обеими ролями получает эту цену."}</p><div className="overflow-hidden rounded-2xl bg-[#e9ffd9] text-black">
+      <div role="group" aria-label={mc("Кому видна карточка")} className="mb-3 flex flex-wrap gap-2">{[["tourist",mc("👤 Турист")],["colleague",mc("🤝 Коллега")]].map(([key,label])=><button type="button" key={key} aria-pressed={audience===key} onClick={()=>setAudience(key)} className={`rounded-lg px-3 py-2 text-xs font-bold ${audience===key?"bg-white text-slate-950":"bg-slate-800 text-white"}`}>{label}</button>)}</div><p className="mb-3 text-xs text-slate-300">{audience==="tourist"?mc("Только цена для туристов. Цена для коллег скрыта."):mc("Цена для коллег. Аккаунт с обеими ролями получает эту цену.")}</p><div className="overflow-hidden rounded-2xl bg-[#e9ffd9] text-black">
         {cover && <img src={cover} alt="" className="h-44 w-full object-cover bg-white" />}
         <div className="space-y-2 p-4 text-sm leading-snug">
-          <div className="text-xs text-emerald-700">через @OTKAZNYX_TUROV_UZB_BOT</div>
+          <div className="text-xs text-emerald-700">{mc("через @OTKAZNYX_TUROV_UZB_BOT")}</div>
           <div className="font-bold">
-            {isFlight ? "✈️ ОТКАЗНОЙ АВИАБИЛЕТ" : isHotel ? "🏨 ОТКАЗНОЙ ОТЕЛЬ" : `📍 ${isRefused ? "ОТКАЗНОЙ ТУР" : "УСЛУГА"}`} #{serviceId}
+            {isFlight ? mc("✈️ ОТКАЗНОЙ АВИАБИЛЕТ") : isHotel ? mc("🏨 ОТКАЗНОЙ ОТЕЛЬ") : `📍 ${isRefused ? mc("ОТКАЗНОЙ ТУР") : mc("УСЛУГА")}`} #{serviceId}
           </div>
           <div className="font-semibold">📝 {title}</div>
           {direction && <div>🌎 {direction}</div>}
-          {!isHotel && details.directionFrom && <div>🛫 Вылет из: <b>{details.directionFrom}</b></div>}
+          {!isHotel && details.directionFrom && <div>{mc("🛫 Вылет из:")} <b>{details.directionFrom}</b></div>}
           {!isFlight && hotel && <div>🏨 {hotel}</div>}
           {isHotel ? (
             <>
-              {dateFrom && <div>🟢 Заезд: {dateFrom}</div>}
-              {dateTo && <div>🔴 Выезд: {dateTo}</div>}
-              {nights && <div>🌙 Ночей: {nights}</div>}
-              {room && <div>🛏 Номер: {room}</div>}
-              {details.accommodation && <div>👥 Размещение: {details.accommodation}</div>}
-              {details.food && <div>🍽 Питание: {details.food}</div>}
+              {dateFrom && <div>{mc("🟢 Заезд:")} {dateFrom}</div>}
+              {dateTo && <div>{mc("🔴 Выезд:")} {dateTo}</div>}
+              {nights && <div>{mc("🌙 Ночей:")} {nights}</div>}
+              {room && <div>{mc("🛏 Номер:")} {room}</div>}
+              {details.accommodation && <div>{mc("👥 Размещение:")} {details.accommodation}</div>}
+              {details.food && <div>{mc("🍽 Питание:")} {details.food}</div>}
             </>
           ) : (
             (dateFrom || dateTo) && (
@@ -2159,42 +2160,42 @@ function ModerationPreview({ serviceId, form, details, images }) {
             <div>
               💵 <b>{fmt(grossPrice)} USD</b>
               {isHotel ? (
-                <span className="text-xs"> · {({total:"за всё предложение",person:"за человека",room:"за номер"})[details.priceBasis] || "единицу цены уточните"} · {details.pricePeriod === "night" ? "за ночь" : details.pricePeriod === "full" ? "за весь срок" : "период уточните"}</span>
+                <span className="text-xs"> · {({total:mc("за всё предложение"),person:mc("за человека"),room:mc("за номер")})[details.priceBasis] || mc("единицу цены уточните")} · {details.pricePeriod === "night" ? mc("за ночь") : details.pricePeriod === "full" ? mc("за весь срок") : mc("период уточните")}</span>
               ) : priceAudience ? (
-                <span className="text-xs"> · {priceAudience}</span>
+                <span className="text-xs"> · {mc(priceAudience)}</span>
               ) : null}
 
             </div>
           )}
           {audience === "tourist" && details.pricePeriod !== "night" && (details.pricePerPerson || hotelPerPerson) && (
-            <div>👤 за 1 человека: {pickFirst(details.pricePerPerson, hotelPerPerson)}</div>
+            <div>{mc("👤 за 1 человека:")} {pickFirst(details.pricePerPerson, hotelPerPerson)}</div>
           )}
           {included.length > 0 && (
             <div className="pt-2">
-              <div className="font-semibold">{isHotel ? "✅ Дополнительно:" : "✅ Включено:"}</div>
+              <div className="font-semibold">{isHotel ? mc("✅ Дополнительно:") : mc("✅ Включено:")}</div>
               {included.map((x) => (
                 <div key={x}>• {x}</div>
               ))}
             </div>
           )}
           <div className="pt-2">
-            {isRefused ? "🔥 отказное" : "🧾 обычная услуга"} · {urgencyBadge}
+            {isRefused ? mc("🔥 отказное") : mc("🧾 обычная услуга")} · {mc(urgencyBadge)}
           </div>
         </div>
       </div>
 
       <div className="mt-3 grid grid-cols-2 gap-2 text-xs">
         <div className={`rounded-xl px-3 py-2 ${title === "Без названия" ? "bg-rose-500/20 text-rose-100" : "bg-emerald-500/20 text-emerald-100"}`}>
-          Название
+          {mc("Название")}
         </div>
         <div className={`rounded-xl px-3 py-2 ${grossPrice ? "bg-emerald-500/20 text-emerald-100" : "bg-rose-500/20 text-rose-100"}`}>
-          Цена
+          {mc("Цена")}
         </div>
         <div className={`rounded-xl px-3 py-2 ${dateFrom ? "bg-emerald-500/20 text-emerald-100" : "bg-amber-500/20 text-amber-100"}`}>
-          Даты
+          {mc("Даты")}
         </div>
         <div className={`rounded-xl px-3 py-2 ${cover ? "bg-emerald-500/20 text-emerald-100" : "bg-amber-500/20 text-amber-100"}`}>
-          Фото
+          {mc("Фото")}
         </div>
       </div>
     </div>
@@ -2271,7 +2272,7 @@ function PublishConfirmModal({
             disabled={saving}
             className="rounded-lg bg-gray-100 px-4 py-2 text-sm font-semibold text-gray-800 hover:bg-gray-200 disabled:opacity-60"
           >
-            Отмена
+            {mc("Отмена")}
           </button>
           <button
             type="button"
@@ -2645,7 +2646,7 @@ export default function AdminModeration({ embedded = false }) {
         },
         cfg
       );
-      tSuccess(t("moderation.approved", { defaultValue: "Опубликовано" }));
+      tSuccess(t("moderation.approved", { defaultValue: mc("Опубликовано") }));
       setPublishConfirm(null);
       setPublishResult({
         serviceId: id,
@@ -2667,7 +2668,7 @@ export default function AdminModeration({ embedded = false }) {
   const publishWarningsForAnalysis = (analysis) => [
     ...analysis.blockingIssues.map((issue) => issue.title),
     ...analysis.warningIssues.map((issue) => issue.title),
-    ...analysis.missingRequired.map((item) => `Нет: ${item.label}`),
+    ...analysis.missingRequired.map((item) => `Нет: ${mc(item.label)}`),
   ];
 
   const requestPublish = (svc, analysis = null) => {
@@ -2804,7 +2805,7 @@ export default function AdminModeration({ embedded = false }) {
       );
       tSuccess(
         t("moderation.unpublished", {
-          defaultValue: "Снято с публикации",
+          defaultValue: mc("Снято с публикации"),
         })
       );
       await load();
@@ -3092,7 +3093,7 @@ export default function AdminModeration({ embedded = false }) {
     }
 
     if (approveAfter && !publishReady && !forceApprove) {
-      return tInfo("Сначала заполните обязательные пункты чеклиста готовности.");
+      return tInfo(mc("Сначала заполните обязательные пункты чеклиста готовности."));
     }
 
     const changesForSave = moderationChanges({form: baselineSnapshot.form || {}, details: rowsToDetails(baselineSnapshot.rows || []), images: baselineSnapshot.images || []}, {form:editForm, details, images});
@@ -3143,8 +3144,8 @@ export default function AdminModeration({ embedded = false }) {
       tSuccess(
         t("moderation.saved", {
           defaultValue: approveAfter
-            ? "Изменения сохранены и услуга опубликована"
-            : "Изменения сохранены",
+            ? mc("Изменения сохранены и услуга опубликована")
+            : mc("Изменения сохранены"),
         })
       );
       recovery.clear();
@@ -3174,14 +3175,14 @@ export default function AdminModeration({ embedded = false }) {
       await refreshCounts();
     } catch (error) {
       if (savedOnServer) {
-        setEditConflict("Изменения сохранены, но публикация не завершилась. Загрузите сохранённую версию и проверьте статус перед повторной публикацией.");
-        setSaveError(error?.response?.data?.message || "Не удалось завершить публикацию. Сохранённые данные не потеряны.");
+        setEditConflict(mc("Изменения сохранены, но публикация не завершилась. Загрузите сохранённую версию и проверьте статус перед повторной публикацией."));
+        setSaveError(error?.response?.data?.message || mc("Не удалось завершить публикацию. Сохранённые данные не потеряны."));
         return;
       }
-      setSaveError(error?.response?.data?.message || "Не удалось сохранить. Введённые данные остаются в форме — повторите попытку.");
+      setSaveError(error?.response?.data?.message || mc("Не удалось сохранить. Введённые данные остаются в форме — повторите попытку."));
       if (error?.response?.status === 409) {
         setDiscardConfirmOpen(false);
-        setEditConflict(error.response.data?.message || "Услуга изменена другим администратором. Ваш черновик остался в форме.");
+        setEditConflict(error.response.data?.message || mc("Услуга изменена другим администратором. Ваш черновик остался в форме."));
         document.getElementById("moderation-editor-conflict")?.scrollIntoView({ block: "start" });
         return;
       }
@@ -3251,7 +3252,7 @@ export default function AdminModeration({ embedded = false }) {
       ...dangerIssues.filter((issue) => !issue.blocking).map((issue) => issue.title),
       ...readinessItems
         .filter((item) => item.required && !item.ok)
-        .map((item) => `Нет: ${item.label}`),
+        .map((item) => `Нет: ${mc(item.label)}`),
     ];
 
     if (!warnings.length) {
@@ -3426,7 +3427,7 @@ export default function AdminModeration({ embedded = false }) {
           </div>
         )}
 
-        {saveNotice && <section role="status" className="mb-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4"><div className="flex justify-between gap-3"><h2 className="font-bold text-emerald-900">✅ Услуга #{saveNotice.id}: изменения сохранены</h2><button type="button" aria-label="Закрыть результат сохранения" onClick={() => setSaveNotice(null)}>×</button></div><p className="mt-1 text-sm">{saveNotice.published ? "Результат публикации и Telegram-рассылки показан отдельно." : saveNotice.wasPublished ? "Сайт обновлён. Старые Telegram-сообщения не изменились. Повторная рассылка — отдельное действие в карточке." : "Данные сохранены. Публикация и уведомление поставщику не запускались."}</p><details className="mt-2"><summary className="cursor-pointer text-sm font-semibold">Что изменилось · {saveNotice.changes.length}</summary><ChangesList changes={saveNotice.changes}/></details></section>}
+        {saveNotice && <section role="status" className="mb-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4"><div className="flex justify-between gap-3"><h2 className="font-bold text-emerald-900">{mc("✅ Услуга #{0}: изменения сохранены",[saveNotice.id])}</h2><button type="button" aria-label={mc("Закрыть результат сохранения")} onClick={() => setSaveNotice(null)}>×</button></div><p className="mt-1 text-sm">{saveNotice.published ? mc("Результат публикации и Telegram-рассылки показан отдельно.") : saveNotice.wasPublished ? mc("Сайт обновлён. Старые Telegram-сообщения не изменились. Повторная рассылка — отдельное действие в карточке.") : mc("Данные сохранены. Публикация и уведомление поставщику не запускались.")}</p><details className="mt-2"><summary className="cursor-pointer text-sm font-semibold">{mc("Что изменилось ·")} {saveNotice.changes.length}</summary><ChangesList changes={saveNotice.changes}/></details></section>}
         {returnNotice && <div role="status" className="mb-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">{returnNotice}</div>}
         <nav aria-label="Страницы услуг" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-3">
           <div className="text-sm text-slate-600" role="status">{loading ? "Обновляем очередь…" : pagination && loadedQueueKey === queueKey ? `Найдено: ${pagination.total}. Страница ${pagination.page} из ${pagination.pages}` : "Очередь не загружена"}</div>
@@ -3488,20 +3489,21 @@ export default function AdminModeration({ embedded = false }) {
 
       {editOpen &&
         createPortal(
-          <div role="dialog" aria-modal="true" aria-label="Редактирование услуги" onKeyDown={(event) => { if (event.key === "Escape") { event.stopPropagation(); requestCloseEditor(); } }} className="fixed inset-0 z-[5000] bg-slate-950/70 flex items-center justify-center p-3 md:p-6">
+          <div role="dialog" aria-modal="true" aria-label={mc("Редактирование услуги")} onKeyDown={(event) => { if (event.key === "Escape") { event.stopPropagation(); requestCloseEditor(); } }} className="fixed inset-0 z-[5000] bg-slate-950/70 flex items-center justify-center p-3 md:p-6">
             <div className={`flex w-full ${proofComparison ? "max-w-7xl" : "max-w-6xl"} max-h-[94dvh] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-slate-50 shadow-2xl`}>
               <div className="flex shrink-0 items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 py-3 md:px-6 md:py-4">
                 <div>
                 <div className="text-lg font-bold text-slate-950">
                   {t("moderation.edit_service", {
-                    defaultValue: "Редактирование услуги",
+                    defaultValue: mc("Редактирование услуги"),
                   })}
                 </div>
-                <div className="mt-0.5 text-sm text-slate-500">#{editItemId} · Проверьте данные и подтверждение перед публикацией</div>
+                <div className="mt-0.5 text-sm text-slate-500">#{editItemId} {mc("· Проверьте данные и подтверждение перед публикацией")}</div>
                 </div>
                 <button
                   type="button"
                   onClick={requestCloseEditor}
+                  aria-label={mc("Закрыть редактор")}
                   disabled={editSaving || imageUploadBusy || proofUploadBusy}
                   className="text-2xl leading-none text-gray-500 hover:text-black"
                 >
@@ -3509,14 +3511,14 @@ export default function AdminModeration({ embedded = false }) {
                 </button>
               </div>
 
-              {!editLoading && ["pending","returned"].includes(tab) && <p className="hidden border-b bg-orange-50 px-4 py-2 text-xs font-semibold text-orange-900 sm:block">📋 Осталось проверить в выбранной очереди: {queueMeta?.pagination?.total ?? items.length}. Фильтры и позиция сохраняются.</p>}
-              {!editLoading && ["pending","returned"].includes(tab) && <label className="hidden shrink-0 items-center gap-2 border-b bg-white px-4 py-2 text-xs text-slate-600 sm:flex"><input type="checkbox" checked={autoNext} onChange={e=>setAutoNext(e.target.checked)}/>Открывать следующую после решения</label>}
-              {!editLoading && <nav aria-label="Разделы редактора" className="flex shrink-0 gap-1 overflow-x-auto border-b border-slate-200 bg-white px-4 py-2 [&>button]:shrink-0 [&>button]:whitespace-nowrap">
-                {[["main", "📝 Основное"], ["details", "🧳 Поездка"], ["pricing", "💰 Цены и доплаты"], ["photos", "🖼️ Фото"], ["proof", "📎 Подтверждения"], ["history", "🕘 История"]].map(([key, label]) => <button key={key} type="button" aria-current={editorSection === key ? "location" : undefined} onClick={() => navigateEditor(key)} className={`rounded-lg px-3 py-2 text-xs font-bold ${editorSection === key ? "bg-slate-900 text-white" : "text-slate-600 hover:bg-slate-100"}`}>{label}</button>)}
-                <button type="button" aria-pressed={proofComparison} onClick={toggleProofComparison} className={`rounded-lg px-3 py-2 text-xs font-bold ${proofComparison ? "bg-violet-700 text-white" : "bg-violet-50 text-violet-800 hover:bg-violet-100"}`}>🔍 Сверить с бронью</button>
+              {!editLoading && ["pending","returned"].includes(tab) && <p className="hidden border-b bg-orange-50 px-4 py-2 text-xs font-semibold text-orange-900 sm:block">{mc("📋 Осталось проверить в выбранной очереди:")} {queueMeta?.pagination?.total ?? items.length}{mc(". Фильтры и позиция сохраняются.")}</p>}
+              {!editLoading && ["pending","returned"].includes(tab) && <label className="hidden shrink-0 items-center gap-2 border-b bg-white px-4 py-2 text-xs text-slate-600 sm:flex"><input type="checkbox" checked={autoNext} onChange={e=>setAutoNext(e.target.checked)}/>{mc("Открывать следующую после решения")}</label>}
+              {!editLoading && <nav aria-label={mc("Разделы редактора")} className="flex shrink-0 gap-1 overflow-x-auto border-b border-slate-200 bg-white px-4 py-2 [&>button]:shrink-0 [&>button]:whitespace-nowrap">
+                {[["main", mc("📝 Основное")], ["details", mc("🧳 Поездка")], ["pricing", mc("💰 Цены и доплаты")], ["photos", mc("🖼️ Фото")], ["proof", mc("📎 Подтверждения")], ["history", mc("🕘 История")]].map(([key, label]) => <button key={key} type="button" aria-current={editorSection === key ? "location" : undefined} onClick={() => navigateEditor(key)} className={`rounded-lg px-3 py-2 text-xs font-bold ${editorSection === key ? "bg-slate-900 text-white" : "text-slate-600 hover:bg-slate-100"}`}>{label}</button>)}
+                <button type="button" aria-pressed={proofComparison} onClick={toggleProofComparison} className={`rounded-lg px-3 py-2 text-xs font-bold ${proofComparison ? "bg-violet-700 text-white" : "bg-violet-50 text-violet-800 hover:bg-violet-100"}`}>{mc("🔍 Сверить с бронью")}</button>
               </nav>}
-              {!editLoading && <div role="status" aria-live="polite" className="flex flex-wrap items-center justify-between gap-2 border-b bg-slate-50 px-4 py-3 text-sm"><span className="font-semibold">{({main:"📝 Название и срок продажи",details:"🧳 Маршрут и условия поездки",pricing:"💰 Цены, доплаты и итоговая сумма",photos:"🖼️ Фото для сайта и Telegram",proof:"📎 Проверка цены и доступности",history:"🕘 Сохранённые изменения"})[editorSection]}</span><span className={hasUnsavedChanges ? "text-amber-800" : "text-emerald-700"}>{editSaving ? "⏳ Сохраняем…" : hasUnsavedChanges ? "● Есть несохранённые изменения" : "✓ Изменений нет"}</span></div>}
-              {editLoading && <div role="status" className="flex min-h-48 items-center justify-center gap-3 p-8 text-slate-600"><span className="h-5 w-5 animate-spin rounded-full border-2 border-slate-200 border-t-violet-600" aria-hidden="true" />Загружаем услугу #{editItemId}…</div>}
+              {!editLoading && <div role="status" aria-live="polite" className="flex flex-wrap items-center justify-between gap-2 border-b bg-slate-50 px-4 py-3 text-sm"><span className="font-semibold">{({main:mc("📝 Название и срок продажи"),details:mc("🧳 Маршрут и условия поездки"),pricing:mc("💰 Цены, доплаты и итоговая сумма"),photos:mc("🖼️ Фото для сайта и Telegram"),proof:mc("📎 Проверка цены и доступности"),history:mc("🕘 Сохранённые изменения")})[editorSection]}</span><span className={hasUnsavedChanges ? "text-amber-800" : "text-emerald-700"}>{editSaving ? mc("⏳ Сохраняем…") : hasUnsavedChanges ? mc("● Есть несохранённые изменения") : mc("✓ Изменений нет")}</span></div>}
+              {editLoading && <div role="status" className="flex min-h-48 items-center justify-center gap-3 p-8 text-slate-600"><span className="h-5 w-5 animate-spin rounded-full border-2 border-slate-200 border-t-violet-600" aria-hidden="true" />{mc("Загружаем услугу #")}{editItemId}…</div>}
               <div aria-busy={editLoading} className={`min-h-0 flex-1 overflow-y-auto p-4 md:p-6 ${editLoading ? "hidden" : ""}`}>
               <div className={proofComparison ? "flex flex-col gap-5 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(320px,0.85fr)]" : "grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_340px]"}>
                 <div className="space-y-4 min-w-0">
@@ -3528,36 +3530,36 @@ export default function AdminModeration({ embedded = false }) {
                       const refreshed=await axios.get(`${API_BASE}/api/admin/services/${editItemId}/moderation-events`,cfg);
                       setModerationEvents(refreshed.data.items || []);
                       // Keep this mounted to preserve the explicit success notice.
-                    } catch(error) { throw new Error(error.response?.data?.message || "Не удалось сохранить проверку"); }
+                    } catch(error) { throw new Error(error.response?.data?.message || mc("Не удалось сохранить проверку")); }
                   }} />}
                   <details id="moderation-editor-history" hidden={editorSection !== "history"} style={{display: (editorSection !== "history") ? "none" : undefined}} open={historyExpanded} onToggle={(event) => setHistoryExpanded(event.currentTarget.open)} className="scroll-mt-4 rounded-xl border border-slate-200 bg-white p-3">
-                    <summary className="cursor-pointer text-sm font-bold text-slate-800">История правок и модерации · {moderationEvents.length}</summary>
+                    <summary className="cursor-pointer text-sm font-bold text-slate-800">{mc("История правок и модерации ·")} {moderationEvents.length}</summary>
                     <div className="mt-3 space-y-3">
-                      {moderationEvents.length > 0 && <p className="text-xs text-slate-500">Последние {moderationEvents.length} событий. История новых правок ведётся с этого обновления.</p>}
-                      {!moderationEvents.length && <p className="text-xs text-slate-500">Записей пока нет. Новые сохранённые изменения появятся здесь.</p>}
+                      {moderationEvents.length > 0 && <p className="text-xs text-slate-500">{mc("Последние")} {moderationEvents.length} {mc("событий. История новых правок ведётся с этого обновления.")}</p>}
+                      {!moderationEvents.length && <p className="text-xs text-slate-500">{mc("Записей пока нет. Новые сохранённые изменения появятся здесь.")}</p>}
                       {moderationEvents.map((event) => <article key={event.id} className="min-w-0 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs">
-                        <div className="flex flex-wrap gap-x-2 gap-y-1 font-semibold text-slate-700"><span>{({ service_edited: "Изменение услуги", telegram_sent: "Отправлено в Telegram", telegram_failed: "Ошибка отправки в Telegram", approved_clean: "Опубликовано", approved_with_warnings: "Опубликовано с предупреждениями", rejected: "Отклонено", correction_requested: "Запрошено исправление", correction_reviewed: "Повторная проверка исправлений", correction_resubmitted: "Поставщик отправил исправления", correction_reminder_requested:"Запрошено напоминание", correction_reminded:"Отправлено напоминание", correction_reminder_failed:"Доставка напоминания не подтверждена", provider_correction_prepared: "Поставщик проверил чеклист", provider_correction_edited: "Исправление поставщика в Telegram", unpublished: "Снято с публикации" })[event.action] || event.action}</span><span>{event.actor_id ? `${event.actor_role === "provider" ? "Поставщик" : "Администратор"} #${event.actor_id}` : "Система"}</span><span>{formatDt(event.created_at)}</span></div>
+                        <div className="flex flex-wrap gap-x-2 gap-y-1 font-semibold text-slate-700"><span>{({ service_edited: mc("Изменение услуги"), telegram_sent: mc("Отправлено в Telegram"), telegram_failed: mc("Ошибка отправки в Telegram"), approved_clean: mc("Опубликовано"), approved_with_warnings: mc("Опубликовано с предупреждениями"), rejected: mc("Отклонено"), correction_requested: mc("Запрошено исправление"), correction_reviewed: mc("Повторная проверка исправлений"), correction_resubmitted: mc("Поставщик отправил исправления"), correction_reminder_requested:mc("Запрошено напоминание"), correction_reminded:mc("Отправлено напоминание"), correction_reminder_failed:mc("Доставка напоминания не подтверждена"), provider_correction_prepared: mc("Поставщик проверил чеклист"), provider_correction_edited: mc("Исправление поставщика в Telegram"), unpublished: mc("Снято с публикации") })[event.action] || event.action}</span><span>{event.actor_id ? `${event.actor_role === "provider" ? mc("Поставщик") : mc("Администратор")} #${event.actor_id}` : mc("Система")}</span><span>{formatDt(event.created_at)}</span></div>
                         {event.reason && <p className="mt-1 break-words text-slate-600">{event.reason}</p>}
-                        {Array.isArray(event.meta?.changes) && <dl className="mt-2 space-y-2">{event.meta.changes.map((change) => <div key={change.field} className="min-w-0"><dt className="font-semibold text-slate-700">{detailLabel(change.field.replace(/^(details|provider)\./, ""))}</dt><dd className="mt-1 grid min-w-0 grid-cols-1 gap-1 sm:grid-cols-2"><span className="min-w-0 whitespace-pre-wrap break-words rounded bg-rose-50 p-2 text-rose-800">Было: {change.before ?? "—"}</span><span className="min-w-0 whitespace-pre-wrap break-words rounded bg-emerald-50 p-2 text-emerald-800">Стало: {change.after ?? "—"}</span></dd></div>)}</dl>}
+                        {Array.isArray(event.meta?.changes) && <dl className="mt-2 space-y-2">{event.meta.changes.map((change) => <div key={change.field} className="min-w-0"><dt className="font-semibold text-slate-700">{mc(detailLabel(change.field.replace(/^(details|provider)\./, "")))}</dt><dd className="mt-1 grid min-w-0 grid-cols-1 gap-1 sm:grid-cols-2"><span className="min-w-0 whitespace-pre-wrap break-words rounded bg-rose-50 p-2 text-rose-800">{mc("Было:")} {change.before ?? "—"}</span><span className="min-w-0 whitespace-pre-wrap break-words rounded bg-emerald-50 p-2 text-emerald-800">{mc("Стало:")} {change.after ?? "—"}</span></dd></div>)}</dl>}
                       </article>)}
                     </div>
                   </details>
-                  {saveError && <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">❌ {saveError}</p>}
-                  {editWarnings.length > 0 && <section aria-label="Проверка связанных данных" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900"><h2 className="font-bold">⚠️ Проверьте связанные данные</h2><ul className="mt-2 space-y-1">{editWarnings.map(w => <li key={w.field}><button type="button" className="text-left underline" onClick={()=>goToEditorField(w.field)}>{w.message} →</button></li>)}</ul></section>}
-                  <details className="rounded-xl border border-slate-200 bg-white p-3"><summary className="cursor-pointer text-sm font-bold">📝 Изменения перед сохранением · {editChanges.length}</summary><div className="mt-3"><ChangesList changes={editChanges}/></div></details>
-                  {editServiceStatus === "published" && <p className="rounded-xl border border-sky-200 bg-sky-50 p-3 text-sm text-sky-900">🌐 Вы редактируете опубликованную услугу. Сохранение обновит сайт; Telegram-рассылка запускается отдельно.</p>}
-                  {editConflict && <div id="moderation-editor-conflict" role="alert" className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950"><p className="font-semibold">{editConflict}</p><p className="mt-1 text-xs">Скопируйте нужные значения из черновика перед обновлением формы.</p><button type="button" onClick={() => setConfirmConflictReload(true)} className="mt-3 rounded-lg bg-slate-900 px-3 py-2 text-xs font-bold text-white">Загрузить актуальную версию</button></div>}
-                  {Object.keys(editErrors).length > 0 && <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800"><p className="font-bold">⚠️ Исправьте поля перед сохранением</p><ul className="mt-2 space-y-2">{Object.entries(editErrors).map(([field,error])=><li key={field}><button type="button" className="text-left underline" onClick={()=>goToEditorField(field)}>{error} →</button></li>)}</ul></div>}
-                <details className="rounded-xl border border-slate-200 bg-white p-3"><summary className="cursor-pointer text-sm font-bold">📋 Проверка перед публикацией · {dangerIssues.filter(issue => issue.blocking).length ? "Есть замечания" : "Проверьте условия"}</summary><div className="mt-3 space-y-3"><ReadinessChecklist items={readinessItems} /><DangerIssuesPanel issues={dangerIssues} onAddPublicPhoto={addPublicPhoto} /></div></details>
+                  {saveError && <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">❌ {mc(saveError)}</p>}
+                  {editWarnings.length > 0 && <section aria-label="Проверка связанных данных" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900"><h2 className="font-bold">{mc("⚠️ Проверьте связанные данные")}</h2><ul className="mt-2 space-y-1">{editWarnings.map(w => <li key={w.field}><button type="button" className="text-left underline" onClick={()=>goToEditorField(w.field)}>{mc(w.message)} →</button></li>)}</ul></section>}
+                  <details className="rounded-xl border border-slate-200 bg-white p-3"><summary className="cursor-pointer text-sm font-bold">{mc("📝 Изменения перед сохранением ·")} {editChanges.length}</summary><div className="mt-3"><ChangesList changes={editChanges}/></div></details>
+                  {editServiceStatus === "published" && <p className="rounded-xl border border-sky-200 bg-sky-50 p-3 text-sm text-sky-900">{mc("🌐 Вы редактируете опубликованную услугу. Сохранение обновит сайт; Telegram-рассылка запускается отдельно.")}</p>}
+                  {editConflict && <div id="moderation-editor-conflict" role="alert" className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950"><p className="font-semibold">{mc(editConflict)}</p><p className="mt-1 text-xs">{mc("Скопируйте нужные значения из черновика перед обновлением формы.")}</p><button type="button" onClick={() => setConfirmConflictReload(true)} className="mt-3 rounded-lg bg-slate-900 px-3 py-2 text-xs font-bold text-white">{mc("Загрузить актуальную версию")}</button></div>}
+                  {Object.keys(editErrors).length > 0 && <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800"><p className="font-bold">{mc("⚠️ Исправьте поля перед сохранением")}</p><ul className="mt-2 space-y-2">{Object.entries(editErrors).map(([field,error])=><li key={field}><button type="button" className="text-left underline" onClick={()=>goToEditorField(field)}>{mc(error)} →</button></li>)}</ul></div>}
+                <details className="rounded-xl border border-slate-200 bg-white p-3"><summary className="cursor-pointer text-sm font-bold">{mc("📋 Проверка перед публикацией ·")} {dangerIssues.filter(issue => issue.blocking).length ? mc("Есть замечания") : mc("Проверьте условия")}</summary><div className="mt-3 space-y-3"><ReadinessChecklist items={readinessItems} /><DangerIssuesPanel issues={dangerIssues} onAddPublicPhoto={addPublicPhoto} /></div></details>
 
                 <section id="moderation-editor-proof" hidden={editorSection !== "proof"} style={{display: (editorSection !== "proof") ? "none" : undefined}} className={`scroll-mt-4 rounded-2xl border p-4 ${editProofStatus === "approved" ? "border-emerald-200 bg-emerald-50" : editProofStatus === "rejected" ? "border-rose-200 bg-rose-50" : "border-amber-200 bg-amber-50"}`}>
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
-                      <div className="text-sm font-bold text-slate-950">📎 Подтверждение цены и доступности</div>
-                      <div className="mt-1 text-xs text-slate-600">Фото, документ или скриншот, подтверждающий цену и доступность услуги.</div>
+                      <div className="text-sm font-bold text-slate-950">{mc("📎 Подтверждение цены и доступности")}</div>
+                      <div className="mt-1 text-xs text-slate-600">{mc("Фото, документ или скриншот, подтверждающий цену и доступность услуги.")}</div>
                     </div>
                     <span className={`rounded-full px-3 py-1 text-xs font-bold ${editProofStatus === "approved" ? "bg-emerald-600 text-white" : editProofStatus === "rejected" ? "bg-rose-600 text-white" : "bg-amber-200 text-amber-900"}`}>
-                      {editProofStatus === "approved" ? "Подтверждено" : editProofStatus === "rejected" ? "Отклонено" : "Не проверено"}
+                      {editProofStatus === "approved" ? mc("Подтверждено") : editProofStatus === "rejected" ? mc("Отклонено") : mc("Не проверено")}
                     </span>
                   </div>
 
@@ -3566,20 +3568,20 @@ export default function AdminModeration({ embedded = false }) {
                       {editProofImages.map((image, index) => (
                         <div key={`${image}-${index}`} className="group relative aspect-[4/3] overflow-hidden rounded-xl border border-white bg-white shadow-sm">
                           <button type="button" onClick={() => setProofViewer(image)} className="h-full w-full">
-                            <img src={image} alt={`Подтверждение ${index + 1}`} className="h-full w-full object-contain" />
+                            <img src={image} alt={mc("Подтверждение {0}",[index + 1])} className="h-full w-full object-contain" />
                           </button>
-                          <button type="button" disabled={proofUploadBusy || editSaving} onClick={() => setProofImages((current) => current.filter((_, itemIndex) => itemIndex !== index))} className="absolute right-2 top-2 grid h-7 w-7 place-items-center rounded-full bg-slate-950/80 text-white transition hover:bg-black disabled:opacity-50" aria-label={`Удалить подтверждение ${index + 1}`}>×</button>
+                          <button type="button" disabled={proofUploadBusy || editSaving} onClick={() => setProofImages((current) => current.filter((_, itemIndex) => itemIndex !== index))} className="absolute right-2 top-2 grid h-7 w-7 place-items-center rounded-full bg-slate-950/80 text-white transition hover:bg-black disabled:opacity-50" aria-label={mc("Удалить подтверждение {0}",[index + 1])}>×</button>
                         </div>
                       ))}
                     </div>
                   ) : (
-                    <div className="mt-4 rounded-xl border border-dashed border-amber-300 bg-white/70 px-4 py-6 text-center text-sm text-amber-900">Подтверждение ещё не загружено</div>
+                    <div className="mt-4 rounded-xl border border-dashed border-amber-300 bg-white/70 px-4 py-6 text-center text-sm text-amber-900">{mc("Подтверждение ещё не загружено")}</div>
                   )}
 
                   <div className="mt-4 flex flex-wrap items-center gap-2">
                     <label className={`cursor-pointer rounded-lg bg-slate-950 px-4 py-2 text-sm font-bold text-white hover:bg-black ${proofUploadBusy || editSaving || editProofImages.length >= 20 ? "pointer-events-none opacity-60" : ""}`}>
                       <input type="file" accept="image/*" multiple className="sr-only" disabled={proofUploadBusy || editSaving || editProofImages.length >= 20} onChange={uploadProofImages} />
-                      {proofUploadBusy ? "Загрузка..." : "Добавить подтверждение"}
+                      {proofUploadBusy ? mc("Загрузка...") : mc("Добавить подтверждение")}
                     </label>
                     <ProofReviewActions
                       status={editProofStatus}
@@ -3588,21 +3590,21 @@ export default function AdminModeration({ embedded = false }) {
                       onChange={(status) => setDetailValue("proofReviewStatus", status)}
                     />
                   </div>
-                  {editProofStatus === "rejected" && <label className="mt-3 block text-sm font-semibold">Причина отклонения подтверждения<textarea value={String(editDetails.proofReviewNote || "")} onChange={e => setDetailValue("proofReviewNote", e.target.value)} aria-required="true" className="mt-1 block w-full rounded-xl border border-rose-300 bg-white p-3 text-sm focus:ring-2 focus:ring-[#FF5722]" placeholder="Например: даты на документе не совпадают с услугой"/><span className="mt-1 block text-xs font-normal text-slate-600">Комментарий сохраняется для модерации. Чтобы отправить его поставщику, используйте «Запросить исправления».</span></label>}
+                  {editProofStatus === "rejected" && <label className="mt-3 block text-sm font-semibold">{mc("Причина отклонения подтверждения")}<textarea value={String(editDetails.proofReviewNote || "")} onChange={e => setDetailValue("proofReviewNote", e.target.value)} aria-required="true" className="mt-1 block w-full rounded-xl border border-rose-300 bg-white p-3 text-sm focus:ring-2 focus:ring-[#FF5722]" placeholder={mc("Например: даты на документе не совпадают с услугой")}/><span className="mt-1 block text-xs font-normal text-slate-600">{mc("Комментарий сохраняется для модерации. Чтобы отправить его поставщику, используйте «Запросить исправления».")}</span></label>}
                   <p className="mt-3 text-xs text-slate-600" role="status">
-                    {proofUploadBusy ? "Дождитесь завершения загрузки перед сохранением." : `${editProofImages.length} из 20 · Изображения до 8 МБ. Добавление и удаление применяются после сохранения.`}
+                    {proofUploadBusy ? mc("Дождитесь завершения загрузки перед сохранением.") : mc("{0} из 20 · Изображения до 8 МБ. Добавление и удаление применяются после сохранения.",[editProofImages.length])}
                   </p>
                 </section>
 
-                <EditSection id="moderation-editor-main" hidden={editorSection !== "main"} style={{display: (editorSection !== "main") ? "none" : undefined}} title="Основные данные">
+                <EditSection id="moderation-editor-main" hidden={editorSection !== "main"} style={{display: (editorSection !== "main") ? "none" : undefined}} title={mc("Основные данные")}>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
                     <label className="block text-sm font-medium mb-1">
-                      Название услуги
+                      {mc("Название услуги")}
                     </label>
                     <input
                       type="text"
-                      data-editor-field="title" aria-label="Название услуги"
+                      data-editor-field="title" aria-label={mc("Название услуги")}
                       value={editForm.title}
                       onChange={(e) =>
                         setEditForm((prev) => ({ ...prev, title: e.target.value }))
@@ -3613,14 +3615,14 @@ export default function AdminModeration({ embedded = false }) {
 
                   <div>
                     <label className="block text-sm font-medium mb-1">
-                      Категория
+                      {mc("Категория")}
                     </label>
                     <input
                       type="text"
-                      aria-label="Категория"
-                      value={({refused_tour:"Отказной тур",refused_hotel:"Отказной отель",refused_flight:"Отказной авиабилет"})[editForm.category] || editForm.category}
+                      aria-label={mc("Категория")}
+                      value={({refused_tour:mc("Отказной тур"),refused_hotel:mc("Отказной отель"),refused_flight:mc("Отказной авиабилет")})[editForm.category] || editForm.category}
                       readOnly={/^refused_/.test(editForm.category)}
-                      title={/^refused_/.test(editForm.category) ? "Тип сохранённой услуги не меняется при редактировании" : undefined}
+                      title={/^refused_/.test(editForm.category) ? mc("Тип сохранённой услуги не меняется при редактировании") : undefined}
                       onChange={(e) =>
                         setEditForm((prev) => ({ ...prev, category: e.target.value }))
                       }
@@ -3630,11 +3632,11 @@ export default function AdminModeration({ embedded = false }) {
 
                   <div hidden={/^refused_/.test(editForm.category)} style={{display: (/^refused_/.test(editForm.category)) ? "none" : undefined}}>
                     <label className="block text-sm font-medium mb-1">
-                      Базовая цена
+                      {mc("Базовая цена")}
                     </label>
                     <input
                       type="text"
-                      data-editor-field="price" aria-label="Базовая цена"
+                      data-editor-field="price" aria-label={mc("Базовая цена")}
                       aria-invalid={Boolean(editErrors.price)}
                       aria-describedby={editErrors.price ? "moderation-price-error" : undefined}
                       value={editForm.price}
@@ -3645,9 +3647,9 @@ export default function AdminModeration({ embedded = false }) {
                     />
                   </div>
 
-                  {editErrors.price && <p id="moderation-price-error" role="alert" className="text-xs text-rose-700">{editErrors.price}</p>}
+                  {editErrors.price && <p id="moderation-price-error" role="alert" className="text-xs text-rose-700">{mc(editErrors.price)}</p>}
                   <div>
-                    <label className="block text-sm font-medium mb-1">Валюта</label>
+                    <label className="block text-sm font-medium mb-1">{mc("Валюта")}</label>
                     <select
                       value={editForm.currency}
                       onChange={(e) => setEditForm((prev) => ({ ...prev, currency: e.target.value }))}
@@ -3659,16 +3661,16 @@ export default function AdminModeration({ embedded = false }) {
                     </select>
                   </div>
 
-                  <TextField label="Город" value={editForm.city} onChange={(value) => setDetailValue("city", value)} />
-                  <TextField label="Локация / маршрут" value={editForm.location} onChange={(value) => setDetailValue("location", value)} />
+                  <TextField label={mc("Город")} value={editForm.city} onChange={(value) => setDetailValue("city", value)} />
+                  <TextField label={mc("Локация / маршрут")} value={editForm.location} onChange={(value) => setDetailValue("location", value)} />
                   <label className="block min-w-0">
-                    <span className="block text-xs font-semibold uppercase tracking-wide text-gray-500 mb-1">Действует до</span>
+                    <span className="block text-xs font-semibold uppercase tracking-wide text-gray-500 mb-1">{mc("Действует до")}</span>
                     <input data-editor-field="expiration_at" aria-invalid={Boolean(editErrors.expiration_at)} type="datetime-local" value={editForm.expiration_at} onChange={(e) => setEditForm((prev) => ({ ...prev, expiration_at: e.target.value }))} className="min-w-0 w-full border rounded-lg px-3 py-2 bg-white" />
                   </label>
 
                   <div hidden={/^refused_/.test(editForm.category)} style={{display: (/^refused_/.test(editForm.category)) ? "none" : undefined}}>
                     <label className="block text-sm font-medium mb-1">
-                      Модель транспорта
+                      {mc("Модель транспорта")}
                     </label>
                     <input
                       type="text"
@@ -3684,7 +3686,7 @@ export default function AdminModeration({ embedded = false }) {
                   </div>
 
                   <details className="md:col-span-2 rounded-xl border border-slate-200 bg-slate-50 p-3">
-                    <summary className="cursor-pointer text-sm font-semibold text-slate-600">Технические контакты Telegram</summary>
+                    <summary className="cursor-pointer text-sm font-semibold text-slate-600">{mc("Технические контакты Telegram")}</summary>
                     <div className="mt-3 grid grid-cols-1 md:grid-cols-3 gap-3">
                   <div>
                     <label className="block text-sm font-medium mb-1">
@@ -3745,7 +3747,7 @@ export default function AdminModeration({ embedded = false }) {
 
                 <div>
                   <label className="block text-sm font-medium mb-1">
-                    Описание для клиента
+                    {mc("Описание для клиента")}
                   </label>
                   <textarea
                     value={editForm.description}
@@ -3761,48 +3763,48 @@ export default function AdminModeration({ embedded = false }) {
                 </div>
                 </EditSection>
 
-                <EditSection id="moderation-editor-details" hidden={editorSection !== "details"} style={{display: (editorSection !== "details") ? "none" : undefined}} title="Параметры карточки"><LinkedDatesNotice category={editForm.category} details={editDetails} expiration={editForm.expiration_at} onChange={patch=>Object.entries(patch).forEach(([key,value])=>setDetailValue(key,value))} onFlight={()=>goToEditorField("flightDetails")} onExpiration={()=>goToEditorField("expiration_at")}/>
+                <EditSection id="moderation-editor-details" hidden={editorSection !== "details"} style={{display: (editorSection !== "details") ? "none" : undefined}} title={mc("Параметры карточки")}><LinkedDatesNotice category={editForm.category} details={editDetails} expiration={editForm.expiration_at} onChange={patch=>Object.entries(patch).forEach(([key,value])=>setDetailValue(key,value))} onFlight={()=>goToEditorField("flightDetails")} onExpiration={()=>goToEditorField("expiration_at")}/>
                   <div className="flex flex-wrap gap-2">
                     <ToggleChip
                       active={yesNoValue(editDetails.flightIncluded || editDetails.airTickets || editDetails.aviaTickets)}
                       hidden={["refused_hotel", "refused_flight"].includes(editForm.category)}
-                      label="Авиабилеты включены"
+                      label={mc("Авиабилеты включены")}
                       onClick={() => toggleDetailBool(detailKey(["flightIncluded", "airTickets", "aviaTickets"], "flightIncluded"))}
                     />
                     <ToggleChip
                       active={yesNoValue(editDetails.transferIncluded || editDetails.hasTransfer || editDetails.transfer)}
                       hidden={editForm.category === "refused_flight"}
-                      label="Трансфер включён"
+                      label={mc("Трансфер включён")}
                       onClick={() => toggleDetailBool(detailKey(["transferIncluded", "hasTransfer", "transfer"], "transferIncluded"))}
                     />
                     <ToggleChip
                       active={yesNoValue(editDetails.insurance || editDetails.insuranceIncluded)}
-                      label="Страховка включена"
+                      label={mc("Страховка включена")}
                       onClick={() => toggleDetailBool(detailKey(["insurance", "insuranceIncluded"], "insurance"))}
                     />
                     <ToggleChip
                       active={yesNoValue(editDetails.visa || editDetails.visaIncluded)}
-                      label="Виза включена"
+                      label={mc("Виза включена")}
                       onClick={() => toggleDetailBool(detailKey(["visa", "visaIncluded"], "visaIncluded"))}
                     />
                   </div>
 
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                     <TextField
-                      label="Страна / город"
+                      label={mc("Страна / город")}
                       value={formatDetailValue(pickFirst(editDetails.directionCountry, editDetails.country, editForm.country))}
                       onChange={(value) => setDetailValue(detailKey(["directionCountry", "country"], "directionCountry"), value)}
                       placeholder="Стамбул, Турция"
                     />
                     <TextField
                       hidden={editForm.category === "refused_hotel"}
-                      label="Вылет из"
+                      label={mc("Вылет из")}
                       value={formatDetailValue(editDetails.directionFrom)}
                       onChange={(value) => setDetailValue("directionFrom", value)}
                       placeholder="Ташкент"
                     />
                     <TextField
-                      label="Направление"
+                      label={mc("Направление")}
                       value={formatDetailValue(editDetails.directionTo || editDetails.direction)}
                       onChange={(value) => setDetailValue(detailKey(["directionTo", "direction"], "directionTo"), value)}
                       placeholder="Анталия"
@@ -3811,7 +3813,7 @@ export default function AdminModeration({ embedded = false }) {
 
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                     <TextField
-                      label={editForm.category === "refused_hotel" ? "📅 Заезд" : "📅 Дата вылета"}
+                      label={editForm.category === "refused_hotel" ? mc("📅 Заезд") : mc("📅 Дата вылета")}
                       type="date"
                       field="startDate"
                       error={editErrors.startDate}
@@ -3820,7 +3822,7 @@ export default function AdminModeration({ embedded = false }) {
                       placeholder="2026-09-23"
                     />
                     <TextField
-                      label={editForm.category === "refused_hotel" ? "📅 Выезд" : "📅 Дата возвращения"}
+                      label={editForm.category === "refused_hotel" ? mc("📅 Выезд") : mc("📅 Дата возвращения")}
                       type="date"
                       field="endDate"
                       error={editErrors.endDate}
@@ -3830,7 +3832,7 @@ export default function AdminModeration({ embedded = false }) {
                     />
                     <TextField
                       hidden={editForm.category === "refused_flight"}
-                      label="Ночей"
+                      label={mc("Ночей")}
                       error={editWarnings.find(w=>w.field==="nights")?.message}
                       value={formatDetailValue(editDetails.nights)}
                       onChange={(value) => setDetailValue("nights", value)}
@@ -3840,13 +3842,13 @@ export default function AdminModeration({ embedded = false }) {
 
                   <div hidden={editForm.category === "refused_flight"} style={{display: (editForm.category === "refused_flight") ? "none" : undefined}} className="grid grid-cols-1 md:grid-cols-2 gap-3">
                     <TextField
-                      label="Отель / объект"
+                      label={mc("Отель / объект")}
                       value={formatDetailValue(editDetails.hotel || editDetails.eventName)}
                       onChange={(value) => setDetailValue(detailKey(["hotel", "eventName"], "hotel"), value)}
                       placeholder="Rixos Premium..."
                     />
                     <TextField
-                      label="Категория номера"
+                      label={mc("Категория номера")}
                       value={formatDetailValue(editDetails.roomCategory || editDetails.accommodationCategory)}
                       onChange={(value) => {
                         setDetailValue("roomCategory", value);
@@ -3854,7 +3856,7 @@ export default function AdminModeration({ embedded = false }) {
                       }}
                     />
                     <TextField
-                      label="Размещение"
+                      label={mc("Размещение")}
                       value={formatDetailValue(editDetails.accommodation)}
                       onChange={(value) => setDetailValue("accommodation", value)}
                       placeholder="DBL / 2ADT+2CHD"
@@ -3864,7 +3866,7 @@ export default function AdminModeration({ embedded = false }) {
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                     <TextField
                       hidden={editForm.category === "refused_flight"} style={{display: (editForm.category === "refused_flight") ? "none" : undefined}}
-                      label="🍽️ Питание"
+                      label={mc("🍽️ Питание")}
                       value={formatDetailValue(editDetails.food)}
                       onChange={(value) => setDetailValue("food", value)}
                       placeholder="AI / BB"
@@ -3873,7 +3875,7 @@ export default function AdminModeration({ embedded = false }) {
 
                     <TextField
                       hidden={editForm.category === "refused_hotel"}
-                      field="flightDetails" label="✈️ Перелёт и багаж"
+                      field="flightDetails" label={mc("✈️ Перелёт и багаж")}
                       value={formatDetailValue(editDetails.flightDetails || editDetails.flight_details || editDetails.flight_info)}
                       onChange={(value) => setDetailValue(detailKey(["flightDetails", "flight_details", "flight_info"], "flightDetails"), value)}
                       textarea
@@ -3882,12 +3884,12 @@ export default function AdminModeration({ embedded = false }) {
                   </div>
                 </EditSection>
 
-                <EditSection id="moderation-editor-pricing" hidden={editorSection !== "pricing"} title="💰 Цены и доплаты">
+                <EditSection id="moderation-editor-pricing" hidden={editorSection !== "pricing"} title={mc("💰 Цены и доплаты")}>
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                     <TextField
                       field="netPrice"
-                      label="💰 Цена для коллег"
-                      hint="Видна поставщикам и коллегам"
+                      label={mc("💰 Цена для коллег")}
+                      hint={mc("Видна поставщикам и коллегам")}
                       error={editErrors.netPrice}
                       value={formatDetailValue(pickFirst(editDetails.netPrice, editDetails.net_price, editForm.net_price))}
                       onChange={(value) => setDetailValue(detailKey(["netPrice", "net_price"], "netPrice"), value)}
@@ -3895,8 +3897,8 @@ export default function AdminModeration({ embedded = false }) {
                     />
                     <TextField
                       field="grossPrice"
-                      label="💵 Цена для туристов"
-                      hint="Эту цену увидят обычные клиенты"
+                      label={mc("💵 Цена для туристов")}
+                      hint={mc("Эту цену увидят обычные клиенты")}
                       error={editErrors.grossPrice}
                       value={formatDetailValue(pickFirst(editDetails.grossPrice, editDetails.gross_price, editDetails.price, editForm.gross_price, editForm.price))}
                       onChange={(value) => setDetailValue(detailKey(["grossPrice", "gross_price", "price"], "grossPrice"), value)}
@@ -3904,7 +3906,7 @@ export default function AdminModeration({ embedded = false }) {
                     />
                     <TextField
                       field="pricePerPerson"
-                      label="За 1 человека"
+                      label={mc("За 1 человека")}
                       error={editWarnings.find(w=>w.field==="pricePerPerson")?.message}
                       value={formatDetailValue(editDetails.pricePerPerson)}
                       onChange={(value) => {
@@ -3918,17 +3920,17 @@ export default function AdminModeration({ embedded = false }) {
                   {perPersonSuggestion && (
                     <div className="rounded-2xl border border-blue-100 bg-blue-50 p-3 text-sm text-blue-900">
                       <div className="font-semibold">
-                        Автосчёт: {fmt(perPersonSuggestion.amount)} USD за 1 человека
+                        {mc("Автосчёт:")} {fmt(perPersonSuggestion.amount)} {mc("USD за 1 человека")}
                       </div>
                       <div className="mt-1 text-xs text-blue-700">
-                        Цена для туристов разделена на {perPersonSuggestion.people} туристов.
+                        {mc("Цена для туристов разделена на")} {perPersonSuggestion.people} {mc("туристов.")}
                       </div>
                       <button
                         type="button"
                         onClick={applyPerPersonSuggestion}
                         className="mt-2 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-blue-700"
                       >
-                        Поставить в поле
+                        {mc("Поставить в поле")}
                       </button>
                     </div>
                   )}
@@ -3939,13 +3941,13 @@ export default function AdminModeration({ embedded = false }) {
                     <div>
                       <div className="text-sm font-semibold">
                         {t("moderation.all_detail_fields", {
-                          defaultValue: "Дополнительные параметры",
+                          defaultValue: mc("Дополнительные параметры"),
                         })}
                       </div>
                       <div className="text-xs text-gray-500">
                         {t("moderation.all_detail_fields_hint", {
                           defaultValue:
-                            "Поля из анкеты поставщика, которые не вошли в основные разделы.",
+                            mc("Поля из анкеты поставщика, которые не вошли в основные разделы."),
                         })}
                       </div>
                     </div>
@@ -3954,7 +3956,7 @@ export default function AdminModeration({ embedded = false }) {
                       onClick={addDetailRow}
                       className="px-3 py-1.5 rounded-lg bg-gray-900 text-white text-sm hover:bg-black"
                     >
-                      {t("common.add", { defaultValue: "Добавить" })}
+                      {t("common.add", { defaultValue: mc("Добавить") })}
                     </button>
                   </div>
 
@@ -3962,7 +3964,7 @@ export default function AdminModeration({ embedded = false }) {
                     {businessDetailRows.length === 0 ? (
                       <div className="rounded-xl border border-dashed border-gray-300 p-4 text-sm text-gray-500">
                         {t("moderation.no_detail_fields", {
-                          defaultValue: "Дополнительных полей пока нет.",
+                          defaultValue: mc("Дополнительных полей пока нет."),
                         })}
                       </div>
                     ) : (
@@ -3972,7 +3974,7 @@ export default function AdminModeration({ embedded = false }) {
                           className="grid grid-cols-1 md:grid-cols-[220px_1fr_auto] gap-2 rounded-xl border border-gray-200 bg-gray-50 p-3"
                         >
                           <div className="self-center">
-                            <div className="text-sm font-semibold text-slate-800">{row.key ? detailLabel(row.key) : "Новое поле"}</div>
+                            <div className="text-sm font-semibold text-slate-800">{row.key ? detailLabel(row.key) : mc("Новое поле")}</div>
                             <input type="text" value={row.key} onChange={(e) => updateDetailRow(row.index, { key: e.target.value })} className="mt-1 w-full border-0 bg-transparent p-0 text-[10px] text-slate-400 focus:ring-0" placeholder="technicalKey" />
                           </div>
                           <textarea
@@ -3982,14 +3984,14 @@ export default function AdminModeration({ embedded = false }) {
                             }
                             rows={String(row.value || "").length > 90 ? 3 : 1}
                             className="min-w-0 w-full border rounded-lg px-3 py-2 text-sm bg-white font-mono"
-                            placeholder="Значение"
+                            placeholder={mc("Значение")}
                           />
                           <button
                             type="button"
                             onClick={() => removeDetailRow(row.index)}
                             className="px-3 py-2 rounded-lg bg-rose-50 text-rose-700 text-sm font-semibold hover:bg-rose-100"
                           >
-                            {t("common.delete", { defaultValue: "Удалить" })}
+                            {t("common.delete", { defaultValue: mc("Удалить") })}
                           </button>
                         </div>
                       ))
@@ -3999,18 +4001,18 @@ export default function AdminModeration({ embedded = false }) {
                   {technicalDetailRows.length > 0 && (
                     <details className="mt-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
                       <summary className="cursor-pointer text-sm font-semibold text-slate-600">
-                        Служебные данные ({technicalDetailRows.length})
+                        {mc("Служебные данные (")}{technicalDetailRows.length})
                       </summary>
                       <div className="mt-2 text-xs text-slate-500">
-                        Эти значения сохраняются автоматически и не показываются в публичной карточке.
+                        {mc("Эти значения сохраняются автоматически и не показываются в публичной карточке.")}
                       </div>
                     </details>
                   )}
                 </div>
 
-                <section id="moderation-editor-photos" hidden={editorSection !== "photos"} style={{display: (editorSection !== "photos") ? "none" : undefined}} ref={publicPhotosRef} aria-label="Фото карточки" className="scroll-mt-4 rounded-2xl border border-sky-200 bg-sky-50/40 p-4">
-                  <h2 className="text-sm font-bold text-slate-900">🖼️ Фото карточки</h2>
-                  <p className="mb-3 mt-1 text-xs text-slate-600">Эти фото видят клиенты на сайте и в Telegram. Подтверждения используются для внутренней проверки — не загружайте сюда брони и документы с личными данными.</p>
+                <section id="moderation-editor-photos" hidden={editorSection !== "photos"} style={{display: (editorSection !== "photos") ? "none" : undefined}} ref={publicPhotosRef} aria-label={mc("Фото карточки")} className="scroll-mt-4 rounded-2xl border border-sky-200 bg-sky-50/40 p-4">
+                  <h2 className="text-sm font-bold text-slate-900">{mc("🖼️ Фото карточки")}</h2>
+                  <p className="mb-3 mt-1 text-xs text-slate-600">{mc("Эти фото видят клиенты на сайте и в Telegram. Подтверждения используются для внутренней проверки — не загружайте сюда брони и документы с личными данными.")}</p>
 
                   {editImages.length > 0 ? (
                     <div className="flex flex-wrap gap-3 mb-3">
@@ -4022,16 +4024,16 @@ export default function AdminModeration({ embedded = false }) {
                           <button
                             type="button"
                             onClick={() => setPhotoViewer(img)}
-                            aria-label={`Открыть фото карточки ${idx + 1}`}
+                            aria-label={mc("Открыть фото карточки {0}",[idx + 1])}
                             className="w-full h-full cursor-zoom-in focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#FF5722]"
                           >
-                            <img src={img} alt={`Фото карточки ${idx + 1}`} className="w-full h-full object-cover" />
+                            <img src={img} alt={mc("Фото карточки {0}",[idx + 1])} className="w-full h-full object-cover" />
                           </button>
                           <button
                             type="button"
                             onClick={() => removeEditImage(idx)}
                             className="absolute top-1 right-1 w-6 h-6 rounded-full bg-black/75 text-white text-sm"
-                            title={t("common.delete", { defaultValue: "Удалить" })}
+                            title={t("common.delete", { defaultValue: mc("Удалить") })}
                           >
                             ×
                           </button>
@@ -4041,7 +4043,7 @@ export default function AdminModeration({ embedded = false }) {
                   ) : (
                     <div className="text-sm text-gray-500 mb-3">
                       {t("moderation.no_images", {
-                        defaultValue: "Нет изображений",
+                        defaultValue: mc("Нет изображений"),
                       })}
                     </div>
                   )}
@@ -4058,14 +4060,14 @@ export default function AdminModeration({ embedded = false }) {
                           disabled={editSaving || proofUploadBusy || imageUploadBusy || editImages.length >= 20}
                           className="sr-only"
                         />
-                        {imageUploadBusy ? "Загрузка..." : "Выбрать изображения"}
+                        {imageUploadBusy ? mc("Загрузка...") : mc("Выбрать изображения")}
                       </label>
                       <span className="text-xs text-gray-500">
-                        JPG, PNG или WebP, до 8 МБ. Добавлено {editImages.length} из 20.
+                        {mc("JPG, PNG или WebP, до 8 МБ. Добавлено")} {editImages.length} {mc("из 20.")}
                       </span>
                     </div>
                     <div className="text-xs font-semibold uppercase tracking-wide text-gray-500">
-                      Или добавьте ссылки
+                      {mc("Или добавьте ссылки")}
                     </div>
                     <textarea
                       value={newImageUrl}
@@ -4073,7 +4075,7 @@ export default function AdminModeration({ embedded = false }) {
                         setNewImageUrl(e.target.value);
                         setImageAddError("");
                       }}
-                      placeholder="https://... (можно несколько ссылок, каждая с новой строки)"
+                      placeholder={mc("https://... (можно несколько ссылок, каждая с новой строки)")}
                       rows={3}
                       className="min-w-0 w-full border rounded-lg px-3 py-2"
                     />
@@ -4083,7 +4085,7 @@ export default function AdminModeration({ embedded = false }) {
                       disabled={!newImageUrl.trim() || imageUploadBusy || editImages.length >= 20}
                       className="px-4 py-2 rounded-lg bg-gray-900 text-white hover:bg-black disabled:cursor-not-allowed disabled:opacity-50"
                     >
-                      Добавить ссылки
+                      {mc("Добавить ссылки")}
                     </button>
                     {imageAddError && (
                       <div role="alert" className="text-sm font-medium text-rose-700">
@@ -4092,10 +4094,10 @@ export default function AdminModeration({ embedded = false }) {
                     )}
                   </div>
                 </section>
-                <details hidden={editorSection !== "details"} style={{display: (editorSection !== "details") ? "none" : undefined}} className="rounded-xl border bg-slate-50 p-3"><summary className="cursor-pointer text-sm font-semibold">⚙️ Расширенные настройки доступности</summary><p className="my-2 text-xs text-slate-500">Служебный формат. Меняйте только при необходимости.</p>
-                  <label className="block text-sm font-medium mb-1">Доступность (JSON)</label>
+                <details hidden={editorSection !== "details"} style={{display: (editorSection !== "details") ? "none" : undefined}} className="rounded-xl border bg-slate-50 p-3"><summary className="cursor-pointer text-sm font-semibold">{mc("⚙️ Расширенные настройки доступности")}</summary><p className="my-2 text-xs text-slate-500">{mc("Служебный формат. Меняйте только при необходимости.")}</p>
+                  <label className="block text-sm font-medium mb-1">{mc("Доступность (JSON)")}</label>
                   <textarea
-                    aria-label="Доступность (JSON)" value={editForm.availabilityJson}
+                    aria-label={mc("Доступность (JSON)")} value={editForm.availabilityJson}
                     onChange={(e) =>
                       setEditForm((prev) => ({
                         ...prev,
@@ -4121,7 +4123,7 @@ export default function AdminModeration({ embedded = false }) {
                   disabled={editSaving || imageUploadBusy || proofUploadBusy}
                   className="px-4 py-2 rounded-lg bg-gray-100 text-gray-800 hover:bg-gray-200"
                 >
-                  {t("common.cancel", { defaultValue: "Отмена" })}
+                  {t("common.cancel", { defaultValue: mc("Отмена") })}
                 </button>
                 <button
                   type="button"
@@ -4130,8 +4132,8 @@ export default function AdminModeration({ embedded = false }) {
                   className="px-4 py-2 rounded-lg bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-60"
                 >
                   {editSaving
-                    ? t("common.saving", { defaultValue: "Сохранение..." })
-                    : "💾 Сохранить изменения"}
+                    ? t("common.saving", { defaultValue: mc("Сохранение...") })
+                    : mc("💾 Сохранить изменения")}
                 </button>
                 <button
                   type="button"
@@ -4140,7 +4142,7 @@ export default function AdminModeration({ embedded = false }) {
                   className="px-4 py-2 rounded-lg bg-slate-900 text-white hover:bg-black"
                 >
                   <span className="sm:hidden">Telegram</span>
-                  <span className="hidden sm:inline">Предпросмотр Telegram</span>
+                  <span className="hidden sm:inline">{mc("Предпросмотр Telegram")}</span>
                 </button>
                 <button
                   type="button"
@@ -4149,7 +4151,7 @@ export default function AdminModeration({ embedded = false }) {
                   disabled={editSaving || editLoading || imageUploadBusy || proofUploadBusy || actionBusy === editItemId}
                   className="px-4 py-2 rounded-lg bg-rose-600 text-white hover:bg-rose-700 disabled:opacity-60"
                 >
-                  Запросить исправление
+                  {mc("Запросить исправление")}
                 </button>
                 <button
                   type="button"
@@ -4159,8 +4161,8 @@ export default function AdminModeration({ embedded = false }) {
                   title={!publishReady ? "Есть предупреждения: перед публикацией будет подтверждение" : ""}
                 >
                   {editSaving
-                    ? t("common.saving", { defaultValue: "Сохранение..." })
-                    : "Сохранить и опубликовать"}
+                    ? t("common.saving", { defaultValue: mc("Сохранение...") })
+                    : mc("Сохранить и опубликовать")}
                 </button>
               </div>
             </div>
@@ -4168,17 +4170,17 @@ export default function AdminModeration({ embedded = false }) {
           document.body
         )}
 
-      {confirmConflictReload && createPortal(<div className="fixed inset-0 z-[6100] flex items-center justify-center bg-slate-950/60 p-4"><div role="alertdialog" aria-modal="true" aria-labelledby="reload-title" className="w-full max-w-md rounded-2xl bg-white p-5 shadow-xl"><h2 id="reload-title" className="text-lg font-bold">Заменить черновик?</h2><p className="mt-2 text-sm text-slate-600">Несохранённые изменения будут заменены актуальными данными с сервера.</p><div className="mt-4 flex flex-col gap-2"><button type="button" onClick={() => openEdit(editItemId)} className="rounded-xl bg-slate-900 px-4 py-2 text-sm font-bold text-white">Загрузить и заменить черновик</button><button type="button" autoFocus onClick={() => setConfirmConflictReload(false)} className="rounded-xl border px-4 py-2 text-sm">Вернуться к черновику</button></div></div></div>, document.body)}
+      {confirmConflictReload && createPortal(<div className="fixed inset-0 z-[6100] flex items-center justify-center bg-slate-950/60 p-4"><div role="alertdialog" aria-modal="true" aria-labelledby="reload-title" className="w-full max-w-md rounded-2xl bg-white p-5 shadow-xl"><h2 id="reload-title" className="text-lg font-bold">{mc("Заменить черновик?")}</h2><p className="mt-2 text-sm text-slate-600">{mc("Несохранённые изменения будут заменены актуальными данными с сервера.")}</p><div className="mt-4 flex flex-col gap-2"><button type="button" onClick={() => openEdit(editItemId)} className="rounded-xl bg-slate-900 px-4 py-2 text-sm font-bold text-white">{mc("Загрузить и заменить черновик")}</button><button type="button" autoFocus onClick={() => setConfirmConflictReload(false)} className="rounded-xl border px-4 py-2 text-sm">{mc("Вернуться к черновику")}</button></div></div></div>, document.body)}
 
       {discardConfirmOpen && createPortal(
         <div className="fixed inset-0 z-[6000] flex items-center justify-center bg-slate-950/60 p-4">
           <div role="alertdialog" aria-modal="true" aria-labelledby="unsaved-title" aria-describedby="unsaved-description" className="w-full max-w-md rounded-2xl bg-white p-5 shadow-xl">
-            <h2 id="unsaved-title" className="text-lg font-bold text-slate-900">Есть несохранённые изменения</h2>
-            <p id="unsaved-description" className="mt-2 text-sm text-slate-600">Сохраните изменения перед закрытием или вернитесь к редактированию.</p>
+            <h2 id="unsaved-title" className="text-lg font-bold text-slate-900">{mc("Есть несохранённые изменения")}</h2>
+            <p id="unsaved-description" className="mt-2 text-sm text-slate-600">{mc("Сохраните изменения перед закрытием или вернитесь к редактированию.")}</p>
             <div className="mt-5 flex flex-col gap-2">
-              <button type="button" disabled={editSaving} onClick={() => { setDiscardConfirmOpen(false); saveEdit(); }} className="rounded-xl bg-blue-600 px-4 py-2 text-sm font-bold text-white disabled:opacity-50">{editSaving ? "Сохраняем…" : "Сохранить и закрыть"}</button>
-              <button type="button" autoFocus disabled={editSaving} onClick={() => setDiscardConfirmOpen(false)} className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold">Продолжить редактирование</button>
-              <button type="button" disabled={editSaving} onClick={discardEditor} className="rounded-xl px-4 py-2 text-sm font-semibold text-rose-700">Закрыть без сохранения</button>
+              <button type="button" disabled={editSaving} onClick={() => { setDiscardConfirmOpen(false); saveEdit(); }} className="rounded-xl bg-blue-600 px-4 py-2 text-sm font-bold text-white disabled:opacity-50">{editSaving ? "Сохраняем…" : mc("Сохранить и закрыть")}</button>
+              <button type="button" autoFocus disabled={editSaving} onClick={() => setDiscardConfirmOpen(false)} className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold">{mc("Продолжить редактирование")}</button>
+              <button type="button" disabled={editSaving} onClick={discardEditor} className="rounded-xl px-4 py-2 text-sm font-semibold text-rose-700">{mc("Закрыть без сохранения")}</button>
             </div>
           </div>
         </div>, document.body
@@ -4216,7 +4218,7 @@ export default function AdminModeration({ embedded = false }) {
       />
 
       {saveReview && createPortal(<SaveReview changes={saveReview.changes} warnings={editWarnings} published={editServiceStatus === "published"} publish={saveReview.approveAfter} onCancel={() => setSaveReview(null)} onConfirm={() => saveEdit({...saveReview, reviewed:true})}/>, document.body)}
-      <ProofLightbox image={photoViewer} title="Просмотр фото карточки" closeLabel="Закрыть фото" onClose={() => setPhotoViewer(null)} />
+      <ProofLightbox image={photoViewer} title={mc("Просмотр фото карточки")} closeLabel={mc("Закрыть фото")} onClose={() => setPhotoViewer(null)} />
       <ProofLightbox
         image={proofViewer}
         onClose={() => setProofViewer(null)}

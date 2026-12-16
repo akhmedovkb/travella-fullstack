@@ -1,0 +1,1258 @@
+export const moderationCopy = {
+  "Редактирование услуги": {
+    "uz": "Xizmatni tahrirlash",
+    "en": "Edit service"
+  },
+  "📝 Основное": {
+    "uz": "📝 Asosiy",
+    "en": "📝 Main"
+  },
+  "🧳 Поездка": {
+    "uz": "🧳 Safar",
+    "en": "🧳 Trip"
+  },
+  "💰 Цены и доплаты": {
+    "uz": "💰 Narxlar va qo‘shimcha to‘lovlar",
+    "en": "💰 Prices and supplements"
+  },
+  "🖼️ Фото": {
+    "uz": "🖼️ Rasmlar",
+    "en": "🖼️ Photos"
+  },
+  "📎 Подтверждения": {
+    "uz": "📎 Tasdiqlar",
+    "en": "📎 Confirmations"
+  },
+  "🕘 История": {
+    "uz": "🕘 Tarix",
+    "en": "🕘 History"
+  },
+  "🔍 Сверить с бронью": {
+    "uz": "🔍 Bron bilan solishtirish",
+    "en": "🔍 Compare with booking"
+  },
+  "Разделы редактора": {
+    "uz": "Tahrirlash bo‘limlari",
+    "en": "Editor sections"
+  },
+  "📝 Название и срок продажи": {
+    "uz": "📝 Nom va sotuv muddati",
+    "en": "📝 Title and sale deadline"
+  },
+  "🧳 Маршрут и условия поездки": {
+    "uz": "🧳 Yo‘nalish va safar shartlari",
+    "en": "🧳 Route and trip terms"
+  },
+  "💰 Цены, доплаты и итоговая сумма": {
+    "uz": "💰 Narxlar, to‘lovlar va jami",
+    "en": "💰 Prices, supplements and total"
+  },
+  "🖼️ Фото для сайта и Telegram": {
+    "uz": "🖼️ Sayt va Telegram uchun rasmlar",
+    "en": "🖼️ Website and Telegram photos"
+  },
+  "📎 Проверка цены и доступности": {
+    "uz": "📎 Narx va mavjudlikni tekshirish",
+    "en": "📎 Price and availability review"
+  },
+  "🕘 Сохранённые изменения": {
+    "uz": "🕘 Saqlangan o‘zgarishlar",
+    "en": "🕘 Saved changes"
+  },
+  "⏳ Сохраняем…": {
+    "uz": "⏳ Saqlanmoqda…",
+    "en": "⏳ Saving…"
+  },
+  "● Есть несохранённые изменения": {
+    "uz": "● Saqlanmagan o‘zgarishlar bor",
+    "en": "● Unsaved changes"
+  },
+  "✓ Изменений нет": {
+    "uz": "✓ O‘zgarish yo‘q",
+    "en": "✓ No changes"
+  },
+  "Открывать следующую после решения": {
+    "uz": "Qarordan keyin keyingi xizmatni ochish",
+    "en": "Open the next service after a decision"
+  },
+  "История правок и модерации ·": {
+    "uz": "Tahrir va moderatsiya tarixi ·",
+    "en": "Edit and moderation history ·"
+  },
+  "Записей пока нет. Новые сохранённые изменения появятся здесь.": {
+    "uz": "Hozircha yozuv yo‘q. Saqlangan o‘zgarishlar shu yerda ko‘rinadi.",
+    "en": "No records yet. Saved changes will appear here."
+  },
+  "Было:": {
+    "uz": "Oldin:",
+    "en": "Before:"
+  },
+  "Стало:": {
+    "uz": "Keyin:",
+    "en": "After:"
+  },
+  "Изменение услуги": {
+    "uz": "Xizmat tahrirlandi",
+    "en": "Service edited"
+  },
+  "Отправлено в Telegram": {
+    "uz": "Telegramga yuborildi",
+    "en": "Sent to Telegram"
+  },
+  "Ошибка отправки в Telegram": {
+    "uz": "Telegramga yuborishda xato",
+    "en": "Telegram delivery failed"
+  },
+  "Опубликовано": {
+    "uz": "E’lon qilindi",
+    "en": "Published"
+  },
+  "Опубликовано с предупреждениями": {
+    "uz": "Ogohlantirishlar bilan e’lon qilindi",
+    "en": "Published with warnings"
+  },
+  "Отклонено": {
+    "uz": "Rad etildi",
+    "en": "Rejected"
+  },
+  "Запрошено исправление": {
+    "uz": "Tuzatish so‘raldi",
+    "en": "Correction requested"
+  },
+  "Повторная проверка исправлений": {
+    "uz": "Tuzatishlar qayta tekshirildi",
+    "en": "Corrections reviewed"
+  },
+  "Поставщик отправил исправления": {
+    "uz": "Yetkazib beruvchi tuzatish yubordi",
+    "en": "Provider submitted corrections"
+  },
+  "Снято с публикации": {
+    "uz": "E’londan olindi",
+    "en": "Unpublished"
+  },
+  "Поставщик": {
+    "uz": "Yetkazib beruvchi",
+    "en": "Provider"
+  },
+  "Администратор": {
+    "uz": "Administrator",
+    "en": "Administrator"
+  },
+  "Система": {
+    "uz": "Tizim",
+    "en": "System"
+  },
+  "📝 Изменения перед сохранением ·": {
+    "uz": "📝 Saqlashdan oldingi o‘zgarishlar ·",
+    "en": "📝 Changes before saving ·"
+  },
+  "⚠️ Проверьте связанные данные": {
+    "uz": "⚠️ Bog‘liq ma’lumotlarni tekshiring",
+    "en": "⚠️ Check related details"
+  },
+  "⚠️ Исправьте поля перед сохранением": {
+    "uz": "⚠️ Saqlashdan oldin maydonlarni tuzating",
+    "en": "⚠️ Correct the fields before saving"
+  },
+  "📋 Проверка перед публикацией ·": {
+    "uz": "📋 E’londan oldingi tekshiruv ·",
+    "en": "📋 Review before publishing ·"
+  },
+  "Есть замечания": {
+    "uz": "Kamchiliklar bor",
+    "en": "Issues found"
+  },
+  "Проверьте условия": {
+    "uz": "Shartlarni tekshiring",
+    "en": "Check the terms"
+  },
+  "📎 Подтверждение цены и доступности": {
+    "uz": "📎 Narx va mavjudlik tasdig‘i",
+    "en": "📎 Price and availability confirmation"
+  },
+  "Фото, документ или скриншот, подтверждающий цену и доступность услуги.": {
+    "uz": "Narx va mavjudlikni tasdiqlovchi rasm, hujjat yoki skrinshot.",
+    "en": "A photo, document or screenshot confirming price and availability."
+  },
+  "Подтверждено": {
+    "uz": "Tasdiqlandi",
+    "en": "Approved"
+  },
+  "Не проверено": {
+    "uz": "Tekshirilmagan",
+    "en": "Not reviewed"
+  },
+  "Подтверждение ещё не загружено": {
+    "uz": "Tasdiq hali yuklanmagan",
+    "en": "No confirmation uploaded yet"
+  },
+  "Добавить подтверждение": {
+    "uz": "📎 Tasdiq qo‘shish",
+    "en": "📎 Add confirmation"
+  },
+  "Загрузка...": {
+    "uz": "Yuklanmoqda…",
+    "en": "Uploading…"
+  },
+  "Причина отклонения подтверждения": {
+    "uz": "Tasdiqni rad etish sababi",
+    "en": "Reason for rejecting confirmation"
+  },
+  "Например: даты на документе не совпадают с услугой": {
+    "uz": "Masalan: hujjatdagi sanalar xizmatga mos emas",
+    "en": "For example: document dates do not match the service"
+  },
+  "Комментарий сохраняется для модерации. Чтобы отправить его поставщику, используйте «Запросить исправления».": {
+    "uz": "Izoh moderatsiya uchun saqlanadi. Yetkazib beruvchiga yuborish uchun «Tuzatish so‘rash»ni bosing.",
+    "en": "The note is saved for moderation. Use “Request correction” to send it to the provider."
+  },
+  "Дождитесь завершения загрузки перед сохранением.": {
+    "uz": "Saqlashdan oldin yuklash tugashini kuting.",
+    "en": "Wait for uploads to finish before saving."
+  },
+  "Основные данные": {
+    "uz": "Asosiy ma’lumotlar",
+    "en": "Main details"
+  },
+  "Название услуги": {
+    "uz": "Xizmat nomi",
+    "en": "Service title"
+  },
+  "Категория": {
+    "uz": "Toifa",
+    "en": "Category"
+  },
+  "Отказной тур": {
+    "uz": "Bekor qilingan tur",
+    "en": "Cancellation tour"
+  },
+  "Отказной отель": {
+    "uz": "Bekor qilingan mehmonxona",
+    "en": "Cancellation hotel"
+  },
+  "Отказной авиабилет": {
+    "uz": "Bekor qilingan aviachipta",
+    "en": "Cancellation flight"
+  },
+  "Тип сохранённой услуги не меняется при редактировании": {
+    "uz": "Saqlangan xizmat toifasi tahrirlashda o‘zgarmaydi",
+    "en": "The saved service category cannot be changed"
+  },
+  "Базовая цена": {
+    "uz": "Asosiy narx",
+    "en": "Base price"
+  },
+  "Валюта": {
+    "uz": "Valyuta",
+    "en": "Currency"
+  },
+  "Город": {
+    "uz": "Shahar",
+    "en": "City"
+  },
+  "Локация / маршрут": {
+    "uz": "Manzil / yo‘nalish",
+    "en": "Location / route"
+  },
+  "Действует до": {
+    "uz": "Sotuv muddati",
+    "en": "Sale deadline"
+  },
+  "Модель транспорта": {
+    "uz": "Transport modeli",
+    "en": "Vehicle model"
+  },
+  "Технические контакты Telegram": {
+    "uz": "Telegram tizim kontaktlari",
+    "en": "Telegram system contacts"
+  },
+  "Описание для клиента": {
+    "uz": "Mijoz uchun tavsif",
+    "en": "Customer description"
+  },
+  "Параметры карточки": {
+    "uz": "Taklif ma’lumotlari",
+    "en": "Offer details"
+  },
+  "Авиабилеты включены": {
+    "uz": "Aviachiptalar kiritilgan",
+    "en": "Flights included"
+  },
+  "Трансфер включён": {
+    "uz": "Transfer kiritilgan",
+    "en": "Transfer included"
+  },
+  "Страховка включена": {
+    "uz": "Sug‘urta kiritilgan",
+    "en": "Insurance included"
+  },
+  "Виза включена": {
+    "uz": "Viza kiritilgan",
+    "en": "Visa included"
+  },
+  "Страна / город": {
+    "uz": "Mamlakat / shahar",
+    "en": "Country / city"
+  },
+  "Вылет из": {
+    "uz": "Jo‘nash shahri",
+    "en": "Departure city"
+  },
+  "Направление": {
+    "uz": "Manzil",
+    "en": "Destination"
+  },
+  "📅 Заезд": {
+    "uz": "📅 Kirish",
+    "en": "📅 Check-in"
+  },
+  "📅 Выезд": {
+    "uz": "📅 Chiqish",
+    "en": "📅 Check-out"
+  },
+  "📅 Дата вылета": {
+    "uz": "📅 Jo‘nash sanasi",
+    "en": "📅 Departure date"
+  },
+  "📅 Дата возвращения": {
+    "uz": "📅 Qaytish sanasi",
+    "en": "📅 Return date"
+  },
+  "Ночей": {
+    "uz": "Kechalar",
+    "en": "Nights"
+  },
+  "Отель / объект": {
+    "uz": "Mehmonxona / obyekt",
+    "en": "Hotel / property"
+  },
+  "Категория номера": {
+    "uz": "Xona turi",
+    "en": "Room type"
+  },
+  "Размещение": {
+    "uz": "Joylashuv",
+    "en": "Occupancy"
+  },
+  "🍽️ Питание": {
+    "uz": "🍽️ Ovqatlanish",
+    "en": "🍽️ Meals"
+  },
+  "✈️ Перелёт и багаж": {
+    "uz": "✈️ Parvoz va bagaj",
+    "en": "✈️ Flight and baggage"
+  },
+  "💰 Цена для коллег": {
+    "uz": "💰 Hamkasblar uchun narx",
+    "en": "💰 Colleague price"
+  },
+  "💵 Цена для туристов": {
+    "uz": "💵 Sayyohlar uchun narx",
+    "en": "💵 Tourist price"
+  },
+  "Видна поставщикам и коллегам": {
+    "uz": "Yetkazib beruvchi va hamkasblarga ko‘rinadi",
+    "en": "Visible to providers and colleagues"
+  },
+  "Эту цену увидят обычные клиенты": {
+    "uz": "Bu narx oddiy mijozlarga ko‘rinadi",
+    "en": "Regular customers see this price"
+  },
+  "За 1 человека": {
+    "uz": "Bir kishi uchun",
+    "en": "Per person"
+  },
+  "Поставить в поле": {
+    "uz": "Maydonga kiritish",
+    "en": "Use this value"
+  },
+  "Новое поле": {
+    "uz": "Yangi maydon",
+    "en": "New field"
+  },
+  "Значение": {
+    "uz": "Qiymat",
+    "en": "Value"
+  },
+  "Служебные данные (": {
+    "uz": "Tizim ma’lumotlari (",
+    "en": "System details ("
+  },
+  "Эти значения сохраняются автоматически и не показываются в публичной карточке.": {
+    "uz": "Bu qiymatlar avtomatik saqlanadi va ommaviy taklifda ko‘rinmaydi.",
+    "en": "These values are saved automatically and are not shown publicly."
+  },
+  "Фото карточки": {
+    "uz": "Taklif rasmlari",
+    "en": "Offer photos"
+  },
+  "🖼️ Фото карточки": {
+    "uz": "🖼️ Taklif rasmlari",
+    "en": "🖼️ Offer photos"
+  },
+  "Эти фото видят клиенты на сайте и в Telegram. Подтверждения используются для внутренней проверки — не загружайте сюда брони и документы с личными данными.": {
+    "uz": "Bu rasmlar sayt va Telegramda mijozlarga ko‘rinadi. Shaxsiy ma’lumotli bron va hujjatlarni bu yerga yuklamang — ular ichki tekshiruv uchun.",
+    "en": "Customers see these photos on the website and in Telegram. Keep bookings and personal documents in internal confirmations."
+  },
+  "Выбрать изображения": {
+    "uz": "🖼️ Rasmlarni tanlash",
+    "en": "🖼️ Choose photos"
+  },
+  "Или добавьте ссылки": {
+    "uz": "Yoki havola qo‘shing",
+    "en": "Or add links"
+  },
+  "Добавить ссылки": {
+    "uz": "Havolalarni qo‘shish",
+    "en": "Add links"
+  },
+  "https://... (можно несколько ссылок, каждая с новой строки)": {
+    "uz": "https://... (har bir havola yangi qatorda)",
+    "en": "https://... (one link per line)"
+  },
+  "⚙️ Расширенные настройки доступности": {
+    "uz": "⚙️ Mavjudlikning qo‘shimcha sozlamalari",
+    "en": "⚙️ Advanced availability settings"
+  },
+  "Служебный формат. Меняйте только при необходимости.": {
+    "uz": "Tizim formati. Faqat zarur bo‘lsa o‘zgartiring.",
+    "en": "System format. Change only when needed."
+  },
+  "Доступность (JSON)": {
+    "uz": "Mavjudlik (JSON)",
+    "en": "Availability (JSON)"
+  },
+  "💾 Сохранить изменения": {
+    "uz": "💾 O‘zgarishlarni saqlash",
+    "en": "💾 Save changes"
+  },
+  "Сохранить изменения": {
+    "uz": "O‘zgarishlarni saqlash",
+    "en": "Save changes"
+  },
+  "Предпросмотр Telegram": {
+    "uz": "Telegram ko‘rinishi",
+    "en": "Telegram preview"
+  },
+  "Запросить исправление": {
+    "uz": "Tuzatish so‘rash",
+    "en": "Request correction"
+  },
+  "Сохранить и опубликовать": {
+    "uz": "Saqlash va e’lon qilish",
+    "en": "Save and publish"
+  },
+  "Есть несохранённые изменения": {
+    "uz": "Saqlanmagan o‘zgarishlar bor",
+    "en": "Unsaved changes"
+  },
+  "Сохраните изменения перед закрытием или вернитесь к редактированию.": {
+    "uz": "Yopishdan oldin saqlang yoki tahrirlashga qayting.",
+    "en": "Save before closing or return to editing."
+  },
+  "Сохранить и закрыть": {
+    "uz": "Saqlash va yopish",
+    "en": "Save and close"
+  },
+  "Продолжить редактирование": {
+    "uz": "Tahrirlashni davom ettirish",
+    "en": "Continue editing"
+  },
+  "Закрыть без сохранения": {
+    "uz": "Saqlamasdan yopish",
+    "en": "Close without saving"
+  },
+  "Заменить черновик?": {
+    "uz": "Qoralama almashtirilsinmi?",
+    "en": "Replace the draft?"
+  },
+  "Несохранённые изменения будут заменены актуальными данными с сервера.": {
+    "uz": "Saqlanmagan o‘zgarishlar serverdagi yangi ma’lumotlar bilan almashtiriladi.",
+    "en": "Unsaved changes will be replaced with the latest server data."
+  },
+  "Загрузить и заменить черновик": {
+    "uz": "Yuklash va qoralamani almashtirish",
+    "en": "Load and replace draft"
+  },
+  "Вернуться к черновику": {
+    "uz": "Qoralamaga qaytish",
+    "en": "Return to draft"
+  },
+  "Загрузить актуальную версию": {
+    "uz": "Yangi versiyani yuklash",
+    "en": "Load latest version"
+  },
+  "Скопируйте нужные значения из черновика перед обновлением формы.": {
+    "uz": "Shaklni yangilashdan oldin kerakli qiymatlarni nusxalang.",
+    "en": "Copy any values you need before reloading the form."
+  },
+  "✅ Подтверждено": {
+    "uz": "✅ Tasdiqlandi",
+    "en": "✅ Approved"
+  },
+  "Подтвердить": {
+    "uz": "Tasdiqlash",
+    "en": "Approve"
+  },
+  "❌ Отклонено": {
+    "uz": "❌ Rad etildi",
+    "en": "❌ Rejected"
+  },
+  "Отклонить": {
+    "uz": "Rad etish",
+    "en": "Reject"
+  },
+  "Сбросить": {
+    "uz": "Bekor qilish",
+    "en": "Reset"
+  },
+  "💾 Сохраните изменения, чтобы применить решение.": {
+    "uz": "💾 Qarorni qo‘llash uchun o‘zgarishlarni saqlang.",
+    "en": "💾 Save changes to apply the decision."
+  },
+  "Изменений нет.": {
+    "uz": "O‘zgarish yo‘q.",
+    "en": "No changes."
+  },
+  "Проверка изменений": {
+    "uz": "O‘zgarishlarni tekshirish",
+    "en": "Review changes"
+  },
+  "📝 Проверьте изменения": {
+    "uz": "📝 O‘zgarishlarni tekshiring",
+    "en": "📝 Review changes"
+  },
+  "Вернуться к редактированию": {
+    "uz": "Tahrirlashga qaytish",
+    "en": "Return to editing"
+  },
+  "Вернуться": {
+    "uz": "Qaytish",
+    "en": "Back"
+  },
+  "После сохранения услуга будет опубликована; результат рассылки покажем отдельно.": {
+    "uz": "Saqlangach xizmat e’lon qilinadi; tarqatish natijasi alohida ko‘rsatiladi.",
+    "en": "The service will be published after saving; delivery results are shown separately."
+  },
+  "Данные на сайте обновятся. Уже отправленные Telegram-сообщения не изменятся; повторная рассылка запускается отдельно.": {
+    "uz": "Saytdagi ma’lumotlar yangilanadi. Yuborilgan Telegram xabarlari o‘zgarmaydi; qayta tarqatish alohida boshlanadi.",
+    "en": "Website details will update. Existing Telegram messages stay unchanged; resending is a separate action."
+  },
+  "Сохраним данные услуги. Публикация и уведомление поставщику не запускаются.": {
+    "uz": "Xizmat ma’lumotlari saqlanadi. E’lon va yetkazib beruvchiga xabar yuborish boshlanmaydi.",
+    "en": "Service details will be saved. Publishing and provider notifications will not start."
+  },
+  "🌐 Вы редактируете опубликованную услугу. Сохранение обновит сайт; Telegram-рассылка запускается отдельно.": {
+    "uz": "🌐 E’lon qilingan xizmat tahrirlanmoqda. Saqlash saytni yangilaydi; Telegram tarqatmasi alohida boshlanadi.",
+    "en": "🌐 You are editing a published service. Saving updates the website; Telegram distribution is separate."
+  },
+  "· Проверьте данные и подтверждение перед публикацией": {
+    "uz": "· E’londan oldin ma’lumot va tasdiqlarni tekshiring",
+    "en": "· Review details and confirmation before publishing"
+  },
+  "📋 Осталось проверить в выбранной очереди:": {
+    "uz": "📋 Tanlangan navbatda qolgan:",
+    "en": "📋 Remaining in this queue:"
+  },
+  ". Фильтры и позиция сохраняются.": {
+    "uz": ". Filtrlar va joylashuv saqlanadi.",
+    "en": ". Filters and position are preserved."
+  },
+  "Загружаем услугу #": {
+    "uz": "Xizmat yuklanmoqda #",
+    "en": "Loading service #"
+  },
+  "Последние": {
+    "uz": "Oxirgi",
+    "en": "Latest"
+  },
+  "событий. История новых правок ведётся с этого обновления.": {
+    "uz": "ta hodisa. Yangi tahrirlar shu yangilanishdan boshlab saqlanadi.",
+    "en": "events. New edit history is recorded from this update."
+  },
+  "Подтверждение {0}": {
+    "uz": "Tasdiq {0}",
+    "en": "Confirmation {0}"
+  },
+  "Удалить подтверждение {0}": {
+    "uz": "Tasdiqni o‘chirish {0}",
+    "en": "Remove confirmation {0}"
+  },
+  "{0} из 20 · Изображения до 8 МБ. Добавление и удаление применяются после сохранения.": {
+    "uz": "{0} / 20 · Rasmlar 8 MB gacha. Qo‘shish va o‘chirish saqlangach qo‘llanadi.",
+    "en": "{0} of 20 · Images up to 8 MB. Additions and removals apply after saving."
+  },
+  "Открыть фото карточки {0}": {
+    "uz": "Taklif rasmini ochish {0}",
+    "en": "Open offer photo {0}"
+  },
+  "Фото карточки {0}": {
+    "uz": "Taklif rasmi {0}",
+    "en": "Offer photo {0}"
+  },
+  "Автосчёт:": {
+    "uz": "Hisoblangan:",
+    "en": "Calculated:"
+  },
+  "USD за 1 человека": {
+    "uz": "USD bir kishi uchun",
+    "en": "USD per person"
+  },
+  "Цена для туристов разделена на": {
+    "uz": "Sayyohlar narxi bo‘lindi:",
+    "en": "Tourist price divided by"
+  },
+  "туристов.": {
+    "uz": "sayyoh.",
+    "en": "tourists."
+  },
+  "JPG, PNG или WebP, до 8 МБ. Добавлено": {
+    "uz": "JPG, PNG yoki WebP, 8 MB gacha. Qo‘shildi",
+    "en": "JPG, PNG or WebP, up to 8 MB. Added"
+  },
+  "из 20.": {
+    "uz": "/ 20.",
+    "en": "of 20."
+  },
+  "Готовность к публикации": {
+    "uz": "E’longa tayyorlik",
+    "en": "Publication readiness"
+  },
+  "Можно публиковать": {
+    "uz": "E’lon qilish mumkin",
+    "en": "Ready to publish"
+  },
+  "Перед публикацией заполните красные пункты": {
+    "uz": "E’londan oldin qizil bandlarni to‘ldiring",
+    "en": "Complete red items before publishing"
+  },
+  "Название": {
+    "uz": "Nom",
+    "en": "Title"
+  },
+  "Описание": {
+    "uz": "Tavsif",
+    "en": "Description"
+  },
+  "Начало": {
+    "uz": "Boshlanish",
+    "en": "Start"
+  },
+  "Окончание": {
+    "uz": "Tugash",
+    "en": "End"
+  },
+  "Номер": {
+    "uz": "Xona",
+    "en": "Room"
+  },
+  "Питание": {
+    "uz": "Ovqatlanish",
+    "en": "Meals"
+  },
+  "Цена для коллег": {
+    "uz": "Hamkasblar uchun narx",
+    "en": "Colleague price"
+  },
+  "Цена для туристов": {
+    "uz": "Sayyohlar uchun narx",
+    "en": "Tourist price"
+  },
+  "Страна": {
+    "uz": "Mamlakat",
+    "en": "Country"
+  },
+  "Локация": {
+    "uz": "Manzil",
+    "en": "Location"
+  },
+  "Транспорт": {
+    "uz": "Transport",
+    "en": "Transport"
+  },
+  "Доступность": {
+    "uz": "Mavjudlik",
+    "en": "Availability"
+  },
+  "Взрослых": {
+    "uz": "Kattalar",
+    "en": "Adults"
+  },
+  "Детей": {
+    "uz": "Bolalar",
+    "en": "Children"
+  },
+  "Младенцев": {
+    "uz": "Chaqaloqlar",
+    "en": "Infants"
+  },
+  "Цена за человека": {
+    "uz": "Bir kishi narxi",
+    "en": "Per-person price"
+  },
+  "Срок продажи": {
+    "uz": "Sotuv muddati",
+    "en": "Sale deadline"
+  },
+  "Единица цены": {
+    "uz": "Narx birligi",
+    "en": "Price unit"
+  },
+  "Период цены": {
+    "uz": "Narx davri",
+    "en": "Price period"
+  },
+  "Условия доплат": {
+    "uz": "Qo‘shimcha to‘lov shartlari",
+    "en": "Supplement terms"
+  },
+  "Доплаты": {
+    "uz": "Qo‘shimcha to‘lovlar",
+    "en": "Supplements"
+  },
+  "Гала-ужин": {
+    "uz": "Gala-kechki ovqat",
+    "en": "Gala dinner"
+  },
+  "Итог для туристов": {
+    "uz": "Sayyohlar uchun jami",
+    "en": "Tourist total"
+  },
+  "Проверка подтверждений": {
+    "uz": "Tasdiqlar tekshiruvi",
+    "en": "Confirmation review"
+  },
+  "Причина отклонения": {
+    "uz": "Rad etish sababi",
+    "en": "Rejection reason"
+  },
+  "Подтверждения": {
+    "uz": "Tasdiqlar",
+    "en": "Confirmations"
+  },
+  "За всё предложение": {
+    "uz": "Butun taklif uchun",
+    "en": "For the whole offer"
+  },
+  "За человека": {
+    "uz": "Bir kishi uchun",
+    "en": "Per person"
+  },
+  "За номер": {
+    "uz": "Bir xona uchun",
+    "en": "Per room"
+  },
+  "За весь срок": {
+    "uz": "Butun muddat uchun",
+    "en": "For the whole stay"
+  },
+  "За ночь": {
+    "uz": "Bir kecha uchun",
+    "en": "Per night"
+  },
+  "Доплат нет": {
+    "uz": "Qo‘shimcha to‘lov yo‘q",
+    "en": "No supplements"
+  },
+  "Нужно уточнить": {
+    "uz": "Aniqlashtirish kerak",
+    "en": "To be confirmed"
+  },
+  "Есть доплаты": {
+    "uz": "Qo‘shimcha to‘lov bor",
+    "en": "Supplements apply"
+  },
+  "Включён в цену": {
+    "uz": "Narxga kiritilgan",
+    "en": "Included in the price"
+  },
+  "Обязательная доплата": {
+    "uz": "Majburiy qo‘shimcha to‘lov",
+    "en": "Mandatory supplement"
+  },
+  "Доплата по желанию": {
+    "uz": "Ixtiyoriy to‘lov",
+    "en": "Optional supplement"
+  },
+  "Требует уточнения": {
+    "uz": "Aniqlashtirish kerak",
+    "en": "Needs confirmation"
+  },
+  "Нет": {
+    "uz": "Yo‘q",
+    "en": "No"
+  },
+  "Введите неотрицательное число, например 1250.50": {
+    "uz": "Musbat son yoki nol kiriting, masalan 1250.50",
+    "en": "Enter zero or a positive number, for example 1250.50"
+  },
+  "Цена для туристов не должна быть ниже цены для коллег": {
+    "uz": "Sayyohlar narxi hamkasblar narxidan past bo‘lmasin",
+    "en": "The tourist price must not be below the colleague price"
+  },
+  "Укажите существующую дату в формате ГГГГ-ММ-ДД": {
+    "uz": "Haqiqiy sanani YYYY-MM-DD formatida kiriting",
+    "en": "Enter a valid date in YYYY-MM-DD format"
+  },
+  "Дата окончания не может быть раньше начала": {
+    "uz": "Tugash sanasi boshlanishdan oldin bo‘la olmaydi",
+    "en": "The end date cannot be before the start date"
+  },
+  "Срок продажи истёк. Проверьте актуальность предложения.": {
+    "uz": "Sotuv muddati tugagan. Taklifni tekshiring.",
+    "en": "The sale deadline has passed. Check availability."
+  },
+  "Срок продажи позже даты начала услуги. Проверьте срок.": {
+    "uz": "Sotuv muddati xizmat boshlanishidan keyin. Tekshiring.",
+    "en": "The sale deadline is after the service starts. Check it."
+  },
+  "Укажите, почему подтверждение не подходит.": {
+    "uz": "Tasdiq nega mos emasligini yozing.",
+    "en": "Explain why the confirmation is not acceptable."
+  },
+  "По датам — {0} ночей, указано {1}. Проверьте ночной перелёт и проживание.": {
+    "uz": "Sanalar bo‘yicha {0} kecha, kiritilgan: {1}. Tungi parvoz va yashashni tekshiring.",
+    "en": "Dates indicate {0} nights; entered: {1}. Check overnight flights and accommodation."
+  },
+  "Закрыть результат сохранения": {
+    "uz": "Saqlash natijasini yopish",
+    "en": "Close save result"
+  },
+  "Что изменилось ·": {
+    "uz": "O‘zgarishlar ·",
+    "en": "What changed ·"
+  },
+  "✅ Услуга #{0}: изменения сохранены": {
+    "uz": "✅ Xizmat #{0}: o‘zgarishlar saqlandi",
+    "en": "✅ Service #{0}: changes saved"
+  },
+  "Данные сохранены. Публикация и уведомление поставщику не запускались.": {
+    "uz": "Ma’lumotlar saqlandi. E’lon va yetkazib beruvchiga xabar yuborilmadi.",
+    "en": "Details saved. Publishing and provider notifications were not started."
+  },
+  "Сайт обновлён. Старые Telegram-сообщения не изменились. Повторная рассылка — отдельное действие в карточке.": {
+    "uz": "Sayt yangilandi. Eski Telegram xabarlari o‘zgarmadi. Qayta tarqatish alohida amal.",
+    "en": "Website updated. Existing Telegram messages are unchanged. Resending is a separate action."
+  },
+  "Результат публикации и Telegram-рассылки показан отдельно.": {
+    "uz": "E’lon va Telegram tarqatish natijasi alohida ko‘rsatiladi.",
+    "en": "Publication and Telegram delivery results are shown separately."
+  },
+  "Изменения сохранены": {
+    "uz": "O‘zgarishlar saqlandi",
+    "en": "Changes saved"
+  },
+  "Изменения сохранены и услуга опубликована": {
+    "uz": "O‘zgarishlar saqlandi va xizmat e’lon qilindi",
+    "en": "Changes saved and service published"
+  },
+  "Не удалось сохранить. Введённые данные остаются в форме — повторите попытку.": {
+    "uz": "Saqlab bo‘lmadi. Ma’lumotlar shaklda qoldi — qayta urining.",
+    "en": "Could not save. Your entries remain in the form — try again."
+  },
+  "Услуга изменена другим администратором. Ваш черновик остался в форме.": {
+    "uz": "Xizmat boshqa administrator tomonidan o‘zgartirilgan. Qoralamangiz shaklda saqlandi.",
+    "en": "Another administrator changed this service. Your draft remains in the form."
+  },
+  "Не удалось завершить публикацию. Сохранённые данные не потеряны.": {
+    "uz": "E’lonni yakunlab bo‘lmadi. Saqlangan ma’lumotlar yo‘qolmadi.",
+    "en": "Could not finish publishing. Saved details are preserved."
+  },
+  "Изменения сохранены, но публикация не завершилась. Загрузите сохранённую версию и проверьте статус перед повторной публикацией.": {
+    "uz": "O‘zgarishlar saqlandi, lekin e’lon yakunlanmadi. Qayta e’londan oldin saqlangan versiya va holatni tekshiring.",
+    "en": "Changes were saved, but publishing did not finish. Reload and check status before retrying."
+  },
+  "Сначала заполните обязательные пункты чеклиста готовности.": {
+    "uz": "Avval tekshiruv ro‘yxatidagi majburiy bandlarni to‘ldiring.",
+    "en": "Complete the required checklist items first."
+  },
+  "Дополнительные параметры": {
+    "uz": "Qo‘shimcha ma’lumotlar",
+    "en": "Additional details"
+  },
+  "Поля из анкеты поставщика, которые не вошли в основные разделы.": {
+    "uz": "Asosiy bo‘limlarga kirmagan yetkazib beruvchi ma’lumotlari.",
+    "en": "Provider fields not included in the main sections."
+  },
+  "Дополнительных полей пока нет.": {
+    "uz": "Qo‘shimcha maydon yo‘q.",
+    "en": "No additional fields yet."
+  },
+  "Нет изображений": {
+    "uz": "Rasmlar yo‘q",
+    "en": "No photos"
+  },
+  "Отмена": {
+    "uz": "Bekor qilish",
+    "en": "Cancel"
+  },
+  "Сохранение...": {
+    "uz": "Saqlanmoqda…",
+    "en": "Saving…"
+  },
+  "Удалить": {
+    "uz": "O‘chirish",
+    "en": "Delete"
+  },
+  "Добавить": {
+    "uz": "Qo‘shish",
+    "en": "Add"
+  },
+  "Дата начала": {
+    "uz": "Boshlanish sanasi",
+    "en": "Start date"
+  },
+  "Фото": {
+    "uz": "Rasm",
+    "en": "Photo"
+  },
+  "Контакт поставщика": {
+    "uz": "Yetkazib beruvchi kontakti",
+    "en": "Provider contact"
+  },
+  "Отель/размещение": {
+    "uz": "Mehmonxona/joylashuv",
+    "en": "Hotel/occupancy"
+  },
+  "Включено": {
+    "uz": "Kiritilgan",
+    "en": "Included"
+  },
+  "Есть proof": {
+    "uz": "Tasdiq bor",
+    "en": "Confirmation added",
+    "ru": "Есть подтверждение"
+  },
+  "Нет proof": {
+    "uz": "Tasdiq yo‘q",
+    "en": "No confirmation",
+    "ru": "Нет подтверждения"
+  },
+  "Нет подтверждения": {
+    "uz": "Tasdiq yo‘q",
+    "en": "No confirmation"
+  },
+  "Открыть": {
+    "uz": "Ochish",
+    "en": "Open"
+  },
+  "Фото карточки обязательно": {
+    "uz": "Taklif rasmi kerak",
+    "en": "Offer photo required"
+  },
+  "Не хватает фото": {
+    "uz": "Rasm yetishmaydi",
+    "en": "Photo missing"
+  },
+  "{0} файлов": {
+    "uz": "{0} fayl",
+    "en": "{0} files"
+  },
+  "{0} файлов · состав изменён": {
+    "uz": "{0} fayl · tarkib o‘zgardi",
+    "en": "{0} files · selection changed"
+  },
+  "Live preview": {
+    "uz": "Jonli ko‘rinish",
+    "en": "Live preview",
+    "ru": "Предпросмотр"
+  },
+  "Как карточка будет читаться": {
+    "uz": "Taklif ko‘rinishi",
+    "en": "How the offer will look"
+  },
+  "Кому видна карточка": {
+    "uz": "Taklif kimga ko‘rinadi",
+    "en": "Offer audience"
+  },
+  "👤 Турист": {
+    "uz": "👤 Sayyoh",
+    "en": "👤 Tourist"
+  },
+  "🤝 Коллега": {
+    "uz": "🤝 Hamkasb",
+    "en": "🤝 Colleague"
+  },
+  "Только цена для туристов. Цена для коллег скрыта.": {
+    "uz": "Faqat sayyohlar narxi ko‘rinadi. Hamkasblar narxi yashirilgan.",
+    "en": "Only the tourist price is shown. The colleague price is hidden."
+  },
+  "Цена для коллег. Аккаунт с обеими ролями получает эту цену.": {
+    "uz": "Hamkasblar narxi. Ikkala rolga ega hisob shu narxni oladi.",
+    "en": "Colleague price. Accounts with both roles receive this price."
+  },
+  "через @OTKAZNYX_TUROV_UZB_BOT": {
+    "uz": "@OTKAZNYX_TUROV_UZB_BOT orqali",
+    "en": "via @OTKAZNYX_TUROV_UZB_BOT"
+  },
+  "✈️ ОТКАЗНОЙ АВИАБИЛЕТ": {
+    "uz": "✈️ BEKOR QILINGAN AVIACHIPTA",
+    "en": "✈️ CANCELLATION FLIGHT"
+  },
+  "🏨 ОТКАЗНОЙ ОТЕЛЬ": {
+    "uz": "🏨 BEKOR QILINGAN MEHMONXONA",
+    "en": "🏨 CANCELLATION HOTEL"
+  },
+  "ОТКАЗНОЙ ТУР": {
+    "uz": "BEKOR QILINGAN TUR",
+    "en": "CANCELLATION TOUR"
+  },
+  "УСЛУГА": {
+    "uz": "XIZMAT",
+    "en": "SERVICE"
+  },
+  "🛫 Вылет из:": {
+    "uz": "🛫 Jo‘nash:",
+    "en": "🛫 Departure from:"
+  },
+  "🟢 Заезд:": {
+    "uz": "🟢 Kirish:",
+    "en": "🟢 Check-in:"
+  },
+  "🔴 Выезд:": {
+    "uz": "🔴 Chiqish:",
+    "en": "🔴 Check-out:"
+  },
+  "🌙 Ночей:": {
+    "uz": "🌙 Kechalar:",
+    "en": "🌙 Nights:"
+  },
+  "🛏 Номер:": {
+    "uz": "🛏 Xona:",
+    "en": "🛏 Room:"
+  },
+  "👥 Размещение:": {
+    "uz": "👥 Joylashuv:",
+    "en": "👥 Occupancy:"
+  },
+  "🍽 Питание:": {
+    "uz": "🍽 Ovqatlanish:",
+    "en": "🍽 Meals:"
+  },
+  "👤 за 1 человека:": {
+    "uz": "👤 Bir kishi uchun:",
+    "en": "👤 Per person:"
+  },
+  "✅ Включено:": {
+    "uz": "✅ Kiritilgan:",
+    "en": "✅ Included:"
+  },
+  "✅ Дополнительно:": {
+    "uz": "✅ Qo‘shimcha:",
+    "en": "✅ Extras:"
+  },
+  "авиабилеты": {
+    "uz": "aviachiptalar",
+    "en": "flights"
+  },
+  "проживание": {
+    "uz": "yashash",
+    "en": "accommodation"
+  },
+  "питание {0}": {
+    "uz": "ovqatlanish {0}",
+    "en": "meals {0}"
+  },
+  "трансфер": {
+    "uz": "transfer",
+    "en": "transfer"
+  },
+  "страховка": {
+    "uz": "sug‘urta",
+    "en": "insurance"
+  },
+  "виза": {
+    "uz": "viza",
+    "en": "visa"
+  },
+  "🔥 отказное": {
+    "uz": "🔥 bekor qilingan",
+    "en": "🔥 cancellation offer"
+  },
+  "🧾 обычная услуга": {
+    "uz": "🧾 oddiy xizmat",
+    "en": "🧾 regular service"
+  },
+  "⚪ Без срока": {
+    "uz": "⚪ Muddat ko‘rsatilmagan",
+    "en": "⚪ No deadline set"
+  },
+  "Цена": {
+    "uz": "Narx",
+    "en": "Price"
+  },
+  "Даты": {
+    "uz": "Sanalar",
+    "en": "Dates"
+  },
+  "за всё предложение": {
+    "uz": "butun taklif uchun",
+    "en": "for the whole offer"
+  },
+  "за человека": {
+    "uz": "bir kishi uchun",
+    "en": "per person"
+  },
+  "за номер": {
+    "uz": "bir xona uchun",
+    "en": "per room"
+  },
+  "за ночь": {
+    "uz": "bir kecha uchun",
+    "en": "per night"
+  },
+  "за весь срок": {
+    "uz": "butun muddat uchun",
+    "en": "for the whole stay"
+  },
+  "единицу цены уточните": {
+    "uz": "narx birligini aniqlashtiring",
+    "en": "confirm the price unit"
+  },
+  "период уточните": {
+    "uz": "davrni aniqlashtiring",
+    "en": "confirm the period"
+  },
+  "Сверка proof": {
+    "uz": "🔍 Bron bilan solishtirish",
+    "en": "🔍 Booking comparison",
+    "ru": "🔍 Сверить с бронью"
+  },
+  "Нет файлов": {
+    "uz": "Fayllar yo‘q",
+    "en": "No files"
+  },
+  "Сверяйте документ с полями слева. Эти изображения не показываются клиентам.": {
+    "uz": "Hujjatni chapdagi maydonlar bilan solishtiring. Rasmlar mijozlarga ko‘rinmaydi.",
+    "en": "Compare the document with the fields on the left. Customers cannot see these images."
+  },
+  "Изображения proof ещё не добавлены.": {
+    "uz": "Tasdiq rasmlari hali qo‘shilmagan.",
+    "en": "No confirmation images added yet.",
+    "ru": "Подтверждения ещё не добавлены."
+  },
+  "Перейти к подтверждениям": {
+    "uz": "Tasdiqlarga o‘tish",
+    "en": "Go to confirmations"
+  },
+  "Вернуться к предпросмотру карточки": {
+    "uz": "Taklif ko‘rinishiga qaytish",
+    "en": "Return to offer preview"
+  },
+  "Предыдущее подтверждение": {
+    "uz": "Oldingi tasdiq",
+    "en": "Previous confirmation"
+  },
+  "Следующее подтверждение": {
+    "uz": "Keyingi tasdiq",
+    "en": "Next confirmation"
+  },
+  "Крупно": {
+    "uz": "Kattalashtirish",
+    "en": "Enlarge"
+  },
+  "Показать": {
+    "uz": "Ko‘rsatish",
+    "en": "Show"
+  },
+  "Свернуть": {
+    "uz": "Yig‘ish",
+    "en": "Collapse"
+  },
+  "Открыть подтверждение {0} крупно": {
+    "uz": "Tasdiqni kattalashtirish {0}",
+    "en": "Enlarge confirmation {0}"
+  },
+  "{0} из {1}": {
+    "uz": "{0} / {1}",
+    "en": "{0} of {1}"
+  },
+  "Так будет выглядеть текст перед публикацией.": {
+    "uz": "E’londan oldin matn shunday ko‘rinadi.",
+    "en": "This is how the text will look before publishing."
+  },
+  "Кнопки под постом": {
+    "uz": "Xabar ostidagi tugmalar",
+    "en": "Buttons below the post"
+  },
+  "Это фронтенд-предпросмотр из текущих полей. Он нужен, чтобы поймать явные ошибки до публикации.": {
+    "uz": "Bu joriy maydonlar asosidagi ko‘rinish. E’londan oldin ma’lumotlarni tekshiring.",
+    "en": "Preview based on the current fields. Check the details before publishing."
+  },
+  "Вернуться к правке": {
+    "uz": "Tahrirlashga qaytish",
+    "en": "Return to editing"
+  },
+  "✅ Сохранить и опубликовать": {
+    "uz": "✅ Saqlash va e’lon qilish",
+    "en": "✅ Save and publish"
+  },
+  "Не удалось сохранить проверку": {
+    "uz": "Tekshiruvni saqlab bo‘lmadi",
+    "en": "Could not save the review"
+  },
+  "Просмотр фото карточки": {
+    "uz": "Taklif rasmini ko‘rish",
+    "en": "View offer photo"
+  },
+  "Закрыть фото": {
+    "uz": "Rasmni yopish",
+    "en": "Close photo"
+  },
+  "Просмотр подтверждения": {
+    "uz": "Tasdiqni ko‘rish",
+    "en": "View confirmation"
+  },
+  "Закрыть подтверждение": {
+    "uz": "Tasdiqni yopish",
+    "en": "Close confirmation"
+  },
+  "Уменьшить": {
+    "uz": "Kichraytirish",
+    "en": "Zoom out"
+  },
+  "Увеличить": {
+    "uz": "Kattalashtirish",
+    "en": "Zoom in"
+  },
+  "↻ Повернуть": {
+    "uz": "↻ Aylantirish",
+    "en": "↻ Rotate"
+  },
+  "Сбросить вид": {
+    "uz": "Ko‘rinishni tiklash",
+    "en": "Reset view"
+  },
+  "✕ Закрыть": {
+    "uz": "✕ Yopish",
+    "en": "✕ Close"
+  },
+  "⚠️ Не удалось загрузить изображение. Закройте просмотр и попробуйте ещё раз.": {
+    "uz": "⚠️ Rasm yuklanmadi. Oynani yopib, qayta urining.",
+    "en": "⚠️ Could not load the image. Close the viewer and try again."
+  },
+  "Увеличьте изображение и прокручивайте, чтобы рассмотреть детали. Escape — закрыть.": {
+    "uz": "Tafsilotlarni ko‘rish uchun rasmni kattalashtiring va aylantiring. Escape — yopish.",
+    "en": "Zoom and scroll to inspect details. Escape closes the viewer."
+  },
+  "Цена за человека отличается от {0} {1} ({2} ÷ {3}). Проверьте единицу цены.": {
+    "uz": "Bir kishi narxi {0} {1} dan farq qiladi ({2} ÷ {3}). Narx birligini tekshiring.",
+    "en": "The per-person price differs from {0} {1} ({2} ÷ {3}). Check the price unit."
+  },
+  "Закрыть редактор": {
+    "uz": "Tahrirlash oynasini yopish",
+    "en": "Close editor"
+  }
+};
+
+Object.assign(moderationCopy,{"Запрошено напоминание":{"uz":"Eslatma so‘raldi","en":"Reminder requested"},"Отправлено напоминание":{"uz":"Eslatma yuborildi","en":"Reminder sent"},"Доставка напоминания не подтверждена":{"uz":"Eslatma yetkazilgani tasdiqlanmagan","en":"Reminder delivery not confirmed"},"Поставщик проверил чеклист":{"uz":"Yetkazib beruvchi ro‘yxatni tekshirdi","en":"Provider reviewed the checklist"},"Исправление поставщика в Telegram":{"uz":"Yetkazib beruvchining Telegramdagi tuzatishi","en":"Provider correction in Telegram"}});
+const templates=Object.keys(moderationCopy).filter(key=>/\{\d+\}/.test(key)).map(key=>({key,pattern:new RegExp('^'+key.split(/(\{\d+\})/).map(part=>/^\{\d+\}$/.test(part)?'(.*?)':part.replace(/[.*+?^$()|[\]\\]/g,'\\$&')).join('')+'$')}));
+export function moderationText(text,language='ru',values=[]){
+ if(typeof text!=='string')return text;
+ let key=text,slots=values;
+ if(!moderationCopy[key])for(const template of templates){const match=text.match(template.pattern);if(match){key=template.key;slots=match.slice(1);break;}}
+ const copy=moderationCopy[key]?.[language.split('-')[0]]||key;
+ return copy.replace(/\{(\d+)\}/g,(match,index)=>slots[index]??match);
+}
+export function moderationChangeValue(label,value,language='ru'){return ['Единица цены','Период цены','Условия доплат','Проверка подтверждений','Итог для туристов'].includes(label)?moderationText(value,language):value;}
