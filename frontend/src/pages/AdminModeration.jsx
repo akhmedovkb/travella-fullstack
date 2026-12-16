@@ -183,6 +183,9 @@ const QUICK_DETAIL_KEYS = new Set([
 ]);
 
 const DETAIL_LABELS = {
+  startDate:'Начало',endDate:'Окончание',checkIn:'📅 Заезд',checkOut:'📅 Выезд',
+  tourFormat:'Tour Format',earlyCheckIn:'Early Check In',flexibleDates:'Flexible Dates',arrivalFastTrack:'Arrival Fast Track',
+
   title: "Название", price: "Базовая цена",
   netPrice: "Цена для коллег", net_price: "Цена для коллег", grossPrice: "Цена для туристов", gross_price: "Цена для туристов",
   images: "Фото карточки", proofImages: "Подтверждения", proofReviewStatus: "Результат проверки подтверждений", proofReviewNote: "Комментарий проверки",
