@@ -45,6 +45,9 @@ const adminImageUpload = multer({
 
 /* ---------- СПИСКИ (идут первыми) ---------- */
 
+const {workspace,ensureWorkspace,recordPrevious} = require("../utils/moderationWorkspace");
+router.post("/services/:id(\\d+)/workspace", authenticateToken, requireAdmin, workspace(pool));
+
 router.get("/services/queue", authenticateToken, requireAdmin, async (req, res) => {
   res.set("Cache-Control", "private, no-store");
   try {
@@ -375,6 +378,7 @@ router.put("/services/:id(\\d+)", authenticateToken, requireAdmin, validateGalaB
   let transactionOpen = false;
   try {
     await ensureServiceModerationEvents(pool);
+    await ensureWorkspace(pool);
     client = await pool.connect();
     await client.query("BEGIN");
     transactionOpen = true;
@@ -571,6 +575,7 @@ router.put("/services/:id(\\d+)", authenticateToken, requireAdmin, validateGalaB
       ]
     );
 
+    await recordPrevious(client,row,upd.rows[0],req.user.id);
     await writeServiceEditHistory(client, {
       before: row, after: upd.rows[0], providerBefore: providerRow,
       providerAfter: { telegram_refused_chat_id: finalTelegramRefusedChatId, telegram_web_chat_id: finalTelegramWebChatId, telegram_chat_id: finalTelegramChatId },

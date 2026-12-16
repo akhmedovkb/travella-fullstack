@@ -1,3 +1,5 @@
+import ModerationWorkspace from "../components/ModerationWorkspace";
+import {previewPrice,extraChecks,previousFields} from "../utils/moderationWorkspace";
 import {mc} from "../components/moderationText";
 import LinkedDatesNotice from "../components/LinkedDatesNotice";
 import RefusalPricingEditor, {pricingErrors} from "../components/RefusalPricingEditor";
@@ -1374,6 +1376,7 @@ function editFormFromService(svc = {}) {
     description: svc.description || "",
     category: svc.category || "",
     price: svc.price ?? "",
+    gross_price: svc.gross_price, net_price: svc.net_price,
     vehicle_model: svc.vehicle_model || "",
     telegram_refused_chat_id:
       svc.telegram_refused_chat_id ||
@@ -1866,12 +1869,35 @@ function ReadinessChecklist({ items }) {
   );
 }
 
-function buildTelegramPreview(serviceId, form, details, images) {
+function serviceForm(s,details,images,availability){
+      return {
+        title: s.title || "",
+        description: s.description || "",
+        category: s.category || "",
+        price: s.price ?? "",
+        currency: s.currency || "USD",
+        net_price: pickFirst(details.netPrice, details.net_price, s.net_price) ?? "",
+        gross_price: pickFirst(details.grossPrice, details.gross_price, s.gross_price, ...(s.category?.startsWith("refused_")?[]:[details.price,s.price])) ?? "",
+        country: pickFirst(details.directionCountry, details.country, s.country) || "",
+        city: pickFirst(details.city, s.city) || "",
+        location: pickFirst(details.location, s.location) || "",
+        expiration_at: s.expiration_at ? String(s.expiration_at).slice(0, 16) : "",
+        vehicle_model: s.vehicle_model || "",
+        telegram_refused_chat_id: s.telegram_refused_chat_id || "",
+        telegram_web_chat_id: s.telegram_web_chat_id || "",
+        telegram_chat_id: s.telegram_chat_id || "",
+        imagesJson: JSON.stringify(images, null, 2),
+        availabilityJson: JSON.stringify(availability, null, 2),
+      };
+
+}
+function buildTelegramPreview(serviceId, form, details, images, audience="tourist") {
+  const isFlight=form.category==="refused_flight";
   const isHotel = isRefusedHotelCategory(form.category);
   const title = pickFirst(
     form.title,
     details.title,
-    details.hotel,
+    isFlight ? "" : details.hotel,
     details.eventName,
     details.ticketTitle,
     details.directionTo,
@@ -1884,8 +1910,8 @@ function buildTelegramPreview(serviceId, form, details, images) {
     details.location
   );
   const from = pickFirst(details.directionFrom, details.fromCity, details.departureCity);
-  const hotel = pickFirst(details.hotel, details.eventName, details.accommodation);
-  const room = pickFirst(details.roomCategory, details.accommodationCategory, details.accommodation);
+  const hotel = isFlight ? "" : pickFirst(details.hotel, details.eventName);
+  const room = isFlight ? "" : pickFirst(details.roomCategory, details.accommodationCategory, details.roomType, details.room);
   const dateFrom = isHotel
     ? pickFirst(details.checkIn, details.checkInDate, details.arrivalDate, details.startDate)
     : pickFirst(
@@ -1893,7 +1919,7 @@ function buildTelegramPreview(serviceId, form, details, images) {
         details.departureDate,
         details.startFlightDate,
         details.startDate,
-        details.checkInDate,
+        isFlight ? "" : details.checkInDate,
         details.eventDate
       );
   const dateTo = isHotel
@@ -1902,26 +1928,19 @@ function buildTelegramPreview(serviceId, form, details, images) {
         details.returnFlightDate,
         details.endFlightDate,
         details.endDate,
-        details.checkOutDate
+        isFlight ? "" : details.checkOutDate
       );
-  const nights = pickFirst(details.nights, details.nightsCount) || calcNights(dateFrom, dateTo);
-  const grossPrice = pickFirst(details.grossPrice, details.gross_price, details.price, form.price);
-  const netPrice = pickFirst(details.netPrice, details.net_price, details.priceNet, details.price_net);
-  const priceFor = pickFirst(details.priceFor, details.pricePer, details.priceType);
-  const guestsCount = isHotel ? hotelGuestCount(details) : 0;
-  const grossPriceNumber = parseMoneyNumber(grossPrice);
-  const computedPerPerson = isHotel && guestsCount > 1 && grossPriceNumber
-    ? `${fmt(grossPriceNumber / guestsCount)} USD`
-    : "";
-  const perPerson = pickFirst(details.pricePerPerson, computedPerPerson);
+  const nights = isFlight ? null : pickFirst(details.nights, details.nightsCount) || calcNights(dateFrom, dateTo);
+  const price=previewPrice(form,details,audience);
+  const basis=({total:"за всё предложение",person:"за человека",room:"за номер"})[details.priceBasis];
+  const period=details.pricePeriod==="night"?"за ночь":details.pricePeriod==="full"?"за весь срок":null;
+  const priceLine=price?["💵 "+fmt(price)+" "+(form.currency||"USD"),basis&&mc(basis),period&&mc(period)].filter(Boolean).join(" · "):mc("Цена не указана");
   const isRefused = form.category?.includes("refused") || yesNoValue(details.isRefused);
-  const proofImages = normalizeImages(details.proofImages);
-  const photos = getPublicServiceImages(images, details);
-  const hasPhoto = photos.length > 0;
+
   const included = [
     !isHotel && yesNoValue(details.flightIncluded || details.airTickets || details.aviaTickets) ? mc("авиабилеты") : null,
     !isHotel && hotel ? mc("проживание") : null,
-    details.food ? mc("питание {0}",[details.food]) : null,
+    !isHotel && !isFlight && details.food ? mc("питание {0}",[details.food]) : null,
     yesNoValue(details.transferIncluded || details.hasTransfer || details.transfer) ? mc("трансфер") : null,
     yesNoValue(details.insurance || details.insuranceIncluded) ? mc("страховка") : null,
     !isHotel && yesNoValue(details.visa || details.visaIncluded) ? mc("виза") : null,
@@ -1942,27 +1961,19 @@ function buildTelegramPreview(serviceId, form, details, images) {
     room ? `🛏 Номер: ${room}` : null,
     details.accommodation ? `👥 Размещение: ${details.accommodation}` : null,
     details.food ? `🍽 Питание: ${details.food}` : null,
-    grossPrice ? `💵 ${fmt(grossPrice)} USD за номер / весь период` : null,
-    perPerson ? `👤 за 1 человека: ${perPerson}` : null,
-    netPrice ? `Для коллег: ${fmt(netPrice)} USD` : null,
+    priceLine,
     included.length ? ["", mc("✅ Дополнительно:"), ...included.map((item) => `• ${item}`)].join("\n") : null,
     "",
     `🔥 отказной отель · ${
       pickFirst(details.expiration, details.expiration_at, details.expiration_ts) ? "⚡ срочно" : "⏳ срок не указан"
     }`,
     "",
-    contactVisible
-      ? providerName
-        ? `🤝 ${providerName}`
-        : "🤝 Контакт поставщика будет доступен"
-      : "🔒 Контакты откроются после оплаты.",
-    hasPhoto ? null : "⚠️ Фото не прикреплено.",
-    proofImages.length ? null : "⚠️ Proof не прикреплён.",
+    contactVisible && providerName ? "🤝 "+providerName : null,
   ].filter((line) => line !== null && typeof line !== "undefined") : null;
 
   const lines = hotelLines || [
     mc("через @OTKAZNYX_TUROV_UZB_BOT"),
-    `📍 ${isRefused ? mc("ОТКАЗНОЙ ТУР") : mc("УСЛУГА")} #${serviceId || ""}`.trim(),
+    isFlight ? mc("✈️ ОТКАЗНОЙ АВИАБИЛЕТ")+" #"+serviceId : `📍 ${isRefused ? mc("ОТКАЗНОЙ ТУР") : mc("УСЛУГА")} #${serviceId || ""}`.trim(),
     `📝 ${title}`,
     direction ? `🌎 ${direction}` : null,
     from ? `🛫 Вылет из: ${from}` : null,
@@ -1970,9 +1981,7 @@ function buildTelegramPreview(serviceId, form, details, images) {
     (dateFrom || dateTo || nights || room)
       ? `📅 ${dateFrom || "—"}${dateTo ? ` → ${dateTo}` : ""}${nights ? ` · ${nights} ноч.` : ""}${room ? ` · ${room}` : ""}`
       : null,
-    grossPrice ? `💵 ${fmt(grossPrice)} USD${priceFor ? ` ${priceFor}` : ""}` : null,
-    perPerson ? `👤 за 1 человека: ${perPerson}` : null,
-    netPrice ? `Для коллег: ${fmt(netPrice)} USD` : null,
+    priceLine,
     included.length ? ["", mc("✅ Включено:"), ...included.map((item) => `• ${item}`)].join("\n") : null,
     flightDetails ? ["", "ℹ️ Детали рейса:", String(flightDetails)].join("\n") : null,
     "",
@@ -1980,13 +1989,7 @@ function buildTelegramPreview(serviceId, form, details, images) {
       pickFirst(details.expiration, details.expiration_at, details.expiration_ts) ? "⚡ срочно" : "⏳ срок не указан"
     }`,
     "",
-    contactVisible
-      ? providerName
-        ? `🤝 ${providerName}`
-        : "🤝 Контакт поставщика будет доступен"
-      : "🔒 Контакты откроются после оплаты.",
-    hasPhoto ? null : "⚠️ Фото не прикреплено.",
-    proofImages.length ? null : "⚠️ Proof не прикреплён.",
+    contactVisible && providerName ? "🤝 "+providerName : null,
   ].filter((line) => line !== null && typeof line !== "undefined");
 
   return {
@@ -2000,7 +2003,8 @@ function buildTelegramPreview(serviceId, form, details, images) {
 }
 
 function TelegramPreviewModal({ serviceId, form, details, images, onClose, onPublish, publishDisabled, saving }) {
-  const preview = buildTelegramPreview(serviceId, form, details, images);
+  const [audience,setAudience]=useState("tourist");
+  const preview = buildTelegramPreview(serviceId, form, details, images,audience);
 
   return createPortal(
     <div className="fixed inset-0 z-[5400] bg-black/65 flex items-center justify-center p-4">
@@ -2015,11 +2019,17 @@ function TelegramPreviewModal({ serviceId, form, details, images, onClose, onPub
           </button>
         </div>
 
+        <div className="flex gap-2 px-5 py-3">
+          {[["tourist","👤 Турист"],["colleague","🤝 Коллега"]].map(([id,label])=>
+            <button type="button" key={id} aria-pressed={audience===id} onClick={()=>setAudience(id)}
+              className={"rounded-lg px-3 py-2 text-sm font-bold "+(audience===id?"bg-slate-900 text-white":"bg-slate-100")}>{mc(label)}</button>)}
+        </div>
         <div className="p-5 grid grid-cols-1 lg:grid-cols-[1fr_260px] gap-4 bg-slate-100">
           <div className="rounded-3xl bg-[#e9ffd9] p-4 shadow-sm">
             <pre className="whitespace-pre-wrap break-words font-sans text-[15px] leading-relaxed text-black">
               {preview.text}
             </pre>
+            <GalaDinnerSummary category={form.category} value={details.galaDinner}/>
           </div>
 
           <div className="space-y-3">
@@ -2066,7 +2076,7 @@ function ModerationPreview({ serviceId, form, details, images }) {
   const title = pickFirst(
     form.title,
     details.title,
-    details.hotel,
+    isFlight ? "" : details.hotel,
     details.eventName,
     details.ticketTitle,
     details.directionTo,
@@ -2086,7 +2096,7 @@ function ModerationPreview({ serviceId, form, details, images }) {
         details.departureDate,
         details.startFlightDate,
         details.startDate,
-        details.checkInDate,
+        isFlight ? "" : details.checkInDate,
         details.eventDate
       );
   const dateTo = isHotel
@@ -2095,13 +2105,11 @@ function ModerationPreview({ serviceId, form, details, images }) {
         details.returnFlightDate,
         details.endFlightDate,
         details.endDate,
-        details.checkOutDate
+        isFlight ? "" : details.checkOutDate
       );
   const nights = pickFirst(details.nights, details.nightsCount) || calcNights(dateFrom, dateTo);
   const room = pickFirst(details.roomCategory, details.accommodationCategory, details.room, details.roomType);
-  const grossPrice = audience === "colleague" ? pickFirst(details.netPrice,details.net_price,form.net_price) : pickFirst(details.grossPrice, details.gross_price, form.gross_price, details.price, form.price);
-  const netPrice = pickFirst(details.netPrice, details.net_price, details.priceNet, details.price_net);
-  const proofImages = normalizeImages(details.proofImages);
+  const grossPrice = previewPrice(form,details,audience);
   const cover = getPublicServiceImages(images, details)[0] || "";
   const included = [
     !isHotel && (details.flightIncluded || details.airTickets || details.aviaTickets) ? mc("авиабилеты") : null,
@@ -2126,7 +2134,7 @@ function ModerationPreview({ serviceId, form, details, images }) {
     <div className="sticky top-4 rounded-2xl border border-slate-200 bg-slate-950 p-4 text-white shadow-xl">
       <div className="mb-3 flex items-center justify-between gap-2">
         <div>
-          <div className="text-xs uppercase tracking-wide text-slate-400">{mc("Live preview")}</div>
+          <div className="text-xs uppercase tracking-wide text-slate-400">{mc("Предпросмотр сайта")}</div>
           <div className="text-sm font-semibold">{mc("Как карточка будет читаться")}</div>
         </div>
         <span className="rounded-full bg-white/10 px-2.5 py-1 text-xs">#{serviceId || "new"}</span>
@@ -2135,7 +2143,7 @@ function ModerationPreview({ serviceId, form, details, images }) {
       <div role="group" aria-label={mc("Кому видна карточка")} className="mb-3 flex flex-wrap gap-2">{[["tourist",mc("👤 Турист")],["colleague",mc("🤝 Коллега")]].map(([key,label])=><button type="button" key={key} aria-pressed={audience===key} onClick={()=>setAudience(key)} className={`rounded-lg px-3 py-2 text-xs font-bold ${audience===key?"bg-white text-slate-950":"bg-slate-800 text-white"}`}>{label}</button>)}</div><p className="mb-3 text-xs text-slate-300">{audience==="tourist"?mc("Только цена для туристов. Цена для коллег скрыта."):mc("Цена для коллег. Аккаунт с обеими ролями получает эту цену.")}</p><div className="overflow-hidden rounded-2xl bg-[#e9ffd9] text-black">
         {cover && <img src={cover} alt="" className="h-44 w-full object-cover bg-white" />}
         <div className="space-y-2 p-4 text-sm leading-snug">
-          <div className="text-xs text-emerald-700">{mc("через @OTKAZNYX_TUROV_UZB_BOT")}</div>
+
           <div className="font-bold">
             {isFlight ? mc("✈️ ОТКАЗНОЙ АВИАБИЛЕТ") : isHotel ? mc("🏨 ОТКАЗНОЙ ОТЕЛЬ") : `📍 ${isRefused ? mc("ОТКАЗНОЙ ТУР") : mc("УСЛУГА")}`} #{serviceId}
           </div>
@@ -2159,10 +2167,11 @@ function ModerationPreview({ serviceId, form, details, images }) {
               </div>
             )
           )}
+          {!isHotel&&!isFlight&&room&&<div>{mc("🛏 Номер:")} {room}</div>}
           {grossPrice && (
             <div>
-              💵 <b>{fmt(grossPrice)} USD</b>
-              {isHotel ? (
+              💵 <b>{fmt(grossPrice)} {form.currency||"USD"}</b>
+              {isHotel || details.priceBasis ? (
                 <span className="text-xs"> · {({total:mc("за всё предложение"),person:mc("за человека"),room:mc("за номер")})[details.priceBasis] || mc("единицу цены уточните")} · {details.pricePeriod === "night" ? mc("за ночь") : details.pricePeriod === "full" ? mc("за весь срок") : mc("период уточните")}</span>
               ) : priceAudience ? (
                 <span className="text-xs"> · {mc(priceAudience)}</span>
@@ -2170,7 +2179,8 @@ function ModerationPreview({ serviceId, form, details, images }) {
 
             </div>
           )}
-          {audience === "tourist" && details.pricePeriod !== "night" && (details.pricePerPerson || hotelPerPerson) && (
+          <GalaDinnerSummary category={form.category} value={details.galaDinner}/>
+          {grossPrice && audience === "tourist" && details.pricePeriod !== "night" && (details.pricePerPerson || hotelPerPerson) && (
             <div>{mc("👤 за 1 человека:")} {pickFirst(details.pricePerPerson, hotelPerPerson)}</div>
           )}
           {included.length > 0 && (
@@ -2563,6 +2573,11 @@ export default function AdminModeration({ embedded = false }) {
   }, [hasUnsavedChanges]);
 
   const recovery = useEditorRecovery({enabled:editOpen&&!editLoading,storageKey:editorRecoveryKey('moderation',localStorage.getItem('token'),editItemId),baseline:editBaseline,snapshot:currentEditSnapshot,onRestore:value=>{setEditForm(value.form);setEditDetailsRows(value.rows);setEditImages(value.images);}});
+  const cloudControl=useRef(null);
+  const applyCopy=({form,rows,images})=>{
+    setEditForm(form);setEditDetailsRows(rows);setEditImages(images);
+    setNewImageUrl("");setSaveError("");setSaveReview(null);
+  };
   const discardEditor = () => {
     if (!recovery.offer) recovery.clear();
     editRequestId.current += 1;
@@ -2669,6 +2684,7 @@ export default function AdminModeration({ embedded = false }) {
   };
 
   const publishWarningsForAnalysis = (analysis) => [
+    ...extraChecks(analysis.form,analysis.details).map(label=>mc(label)),
     ...analysis.blockingIssues.map((issue) => issue.title),
     ...analysis.warningIssues.map((issue) => issue.title),
     ...analysis.missingRequired.map((item) => `Нет: ${mc(item.label)}`),
@@ -2865,25 +2881,7 @@ export default function AdminModeration({ embedded = false }) {
       setImageAddError("");
 
       setEditItemId(id);
-      const nextForm = {
-        title: s.title || "",
-        description: s.description || "",
-        category: s.category || "",
-        price: s.price ?? "",
-        currency: s.currency || "USD",
-        net_price: pickFirst(details.netPrice, details.net_price, s.net_price) ?? "",
-        gross_price: pickFirst(details.grossPrice, details.gross_price, details.price, s.gross_price, s.price) ?? "",
-        country: pickFirst(details.directionCountry, details.country, s.country) || "",
-        city: pickFirst(details.city, s.city) || "",
-        location: pickFirst(details.location, s.location) || "",
-        expiration_at: s.expiration_at ? String(s.expiration_at).slice(0, 16) : "",
-        vehicle_model: s.vehicle_model || "",
-        telegram_refused_chat_id: s.telegram_refused_chat_id || "",
-        telegram_web_chat_id: s.telegram_web_chat_id || "",
-        telegram_chat_id: s.telegram_chat_id || "",
-        imagesJson: JSON.stringify(images, null, 2),
-        availabilityJson: JSON.stringify(availability, null, 2),
-      };
+      const nextForm = serviceForm(s,details,images,availability);
       setEditForm(nextForm);
       setEditBaseline(JSON.stringify({ form: nextForm, rows: detailsToRows(details), images: getPublicServiceImages(images, details) }));
     } catch {
@@ -3251,6 +3249,7 @@ export default function AdminModeration({ embedded = false }) {
   const requestPublishFromEdit = () => {
     if (!editItemId) return;
     const warnings = [
+      ...extraChecks(editForm,editDetails).map(label=>mc(label)),
       ...blockingIssues.map((issue) => issue.title),
       ...dangerIssues.filter((issue) => !issue.blocking).map((issue) => issue.title),
       ...readinessItems
@@ -3526,6 +3525,22 @@ export default function AdminModeration({ embedded = false }) {
               <div className={proofComparison ? "flex flex-col gap-5 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(320px,0.85fr)]" : "grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_340px]"}>
                 <div className="space-y-4 min-w-0">
                   <EditorRecoveryNotice recovery={recovery}/>
+                  {editOpen&&!editLoading&&editBaseline&&["refused_tour","refused_hotel","refused_flight"].includes(baselineSnapshot.form?.category)&&
+                    <ModerationWorkspace key={editItemId} api={axios} token={token} control={cloudControl}
+                      url={API_BASE+"/api/admin/services/"+editItemId+"/workspace"}
+                      version={editVersion} providerVersion={providerEditVersion} localOffer={recovery.offer}
+                      snapshot={currentEditSnapshot} baseline={editBaseline}
+                      onApply={copy=>{recovery.clear();applyCopy(copy);}}
+                      onPrevious={old=>{
+                        const details=previousFields(normalizeDetails(old.details),editDetails);
+                        const images=normalizeImages(old.images);
+                        const form=serviceForm({...editForm,...old},details,images,old.availability||[]);
+                        applyCopy({form,rows:detailsToRows(details),images:getPublicServiceImages(images,details)});
+                      }}/>}
+                  {extraChecks(editForm,editDetails).length>0&&<div className="rounded-xl bg-amber-50 p-3 text-sm text-amber-950">
+                    <b>{mc("Перед публикацией")}</b>
+                    <ul>{extraChecks(editForm,editDetails).map(label=><li key={label}>• {mc(label)}</li>)}</ul>
+                  </div>}
                   <CorrectionTrackingPanel key={editItemId} api={axios} config={cfg} base={API_BASE} serviceId={editItemId} dirty={hasUnsavedChanges}/>
                   {correctionReview && <CorrectionReview key={`${editItemId}:${correctionReview.requestId}:${correctionReview.fingerprint}`} correction={correctionReview} options={REJECT_REASON_OPTIONS} disabled={hasUnsavedChanges || editSaving || editLoading || proofUploadBusy || imageUploadBusy || correctionReview.editVersion !== editVersion} onNavigate={navigateEditor} onSave={async (checkedCodes)=>{
                     try {
@@ -4182,8 +4197,18 @@ export default function AdminModeration({ embedded = false }) {
             <p id="unsaved-description" className="mt-2 text-sm text-slate-600">{mc("Сохраните изменения перед закрытием или вернитесь к редактированию.")}</p>
             <div className="mt-5 flex flex-col gap-2">
               <button type="button" disabled={editSaving} onClick={() => { setDiscardConfirmOpen(false); saveEdit(); }} className="rounded-xl bg-blue-600 px-4 py-2 text-sm font-bold text-white disabled:opacity-50">{editSaving ? "Сохраняем…" : mc("Сохранить и закрыть")}</button>
+              {cloudControl.current?.keep&&!newImageUrl.trim()&&<button type="button" disabled={editSaving} onClick={async()=>{
+                const id=editRequestId.current;
+                setEditSaving(true);
+                try{
+                  const ok=await cloudControl.current?.keep?.();
+                  if(id!==editRequestId.current)return;
+                  if(ok)discardEditor();
+                  else {setDiscardConfirmOpen(false);tError(mc("Не удалось сохранить черновик"));}
+                }finally{setEditSaving(false);}
+              }} className="rounded-xl border border-blue-200 px-4 py-2 text-sm font-bold text-blue-800">{mc("Закрыть и оставить черновик")}</button>}
               <button type="button" autoFocus disabled={editSaving} onClick={() => setDiscardConfirmOpen(false)} className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold">{mc("Продолжить редактирование")}</button>
-              <button type="button" disabled={editSaving} onClick={discardEditor} className="rounded-xl px-4 py-2 text-sm font-semibold text-rose-700">{mc("Закрыть без сохранения")}</button>
+              <button type="button" disabled={editSaving} onClick={()=>{cloudControl.current?.discard();discardEditor();}} className="rounded-xl px-4 py-2 text-sm font-semibold text-rose-700">{mc("Закрыть без сохранения")}</button>
             </div>
           </div>
         </div>, document.body
@@ -4196,7 +4221,7 @@ export default function AdminModeration({ embedded = false }) {
           details={editDetails}
           images={editImages}
           onClose={() => setTelegramPreviewOpen(false)}
-          onPublish={() => saveEdit({ approveAfter: true })}
+          onPublish={()=>{setTelegramPreviewOpen(false);requestPublishFromEdit();}}
           publishDisabled={!publishReady || editLoading}
           saving={editSaving}
         />
