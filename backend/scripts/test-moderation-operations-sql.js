@@ -1,0 +1,31 @@
+const {PGlite}=require('@electric-sql/pglite');
+const {scan,report,ensureOps}=require('../utils/moderationOperations');
+const assert=require('node:assert/strict');
+(async()=>{
+ const pg=new PGlite();
+ await pg.exec(`CREATE TABLE providers(id serial primary key,updated_at timestamptz DEFAULT now());
+ INSERT INTO providers DEFAULT VALUES;
+ CREATE TABLE services(id serial primary key,provider_id int default 1,category text,updated_at timestamptz default now(),deleted_at timestamptz,details jsonb,status text default 'pending', moderation_status text,expiration_at timestamptz,approved_at timestamptz,approved_by int,published_at timestamptz,rejected_at timestamptz,rejected_by int,rejected_reason text);
+ INSERT INTO services(category,details) VALUES ('refused_tour','{"proofReviewStatus":"approved","hotel":"Test","directionFrom":"TAS","directionTo":"MLE","startDate":"2027-03-10","endDate":"2027-03-17"}');
+ INSERT INTO services(category,details) SELECT category,details FROM services;`);
+ const db={query:async(sql,args)=>{const r=await pg.query(sql,args);return {...r,rowCount:r.affectedRows}}};
+ const ids=new Set(['1']);
+ assert.equal((await scan(db,ids))[1].duplicates.length,1);
+ await pg.exec('UPDATE services SET deleted_at=now() WHERE id=2');
+ const check=(await scan(db,ids))[1];
+ assert.deepEqual(check.duplicates,[]);
+ await ensureOps(db);
+ await report(db,7);
+ await pg.exec(`INSERT INTO moderation_activity(actor_id,service_id,operation,code,created_at) VALUES (4,1,'open','ok',now()-interval '90 seconds'),(4,1,'save','409',now());
+ INSERT INTO service_moderation_events(actor_id,service_id,action) VALUES (4,1,'approved_clean');`);
+ const data=await report(db,7);
+ assert.equal(data.errors.length,1);assert.equal(+data.stats[0].seconds,90);assert.equal(+data.stats[0].approved,1);
+ const src=require('fs').readFileSync(require.resolve('../routes/adminRoutes'),'utf8');
+ const start=src.indexOf('`UPDATE services',src.indexOf('const batch = body.batch'));
+ const query=src.slice(start+1,src.indexOf('`',start+1));
+ const provider=(await db.query(`SELECT to_char(updated_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') v FROM providers`)).rows[0].v;
+ for(const [v,p,n] of [['stale',provider,0],[check.version,'stale',0],[check.version,provider,1],[check.version,provider,0]]){
+   assert.equal((await db.query(query,[1,4,v,p])).rows.length,n);
+ }
+ await pg.close();console.log("Operations SQL PASS");
+})().catch(e=>{console.error(e.message);process.exitCode=1});

@@ -1,3 +1,4 @@
+import {QueueTools,DuplicateNotice,useChecks,activity} from "../components/ModerationTools";
 import ModerationWorkspace from "../components/ModerationWorkspace";
 import {previewPrice,extraChecks,previousFields} from "../utils/moderationWorkspace";
 import {mc} from "../components/moderationText";
@@ -380,6 +381,7 @@ function parseDateValue(value) {
 
 
 function Card({
+  selection,
   item,
   tab,
   analysis,
@@ -607,6 +609,7 @@ function Card({
 
   return (
     <div id={`moderation-service-${s.id}`} role="article" aria-label={`Услуга #${s.id}`} tabIndex={-1} className={`min-w-0 border border-slate-200 rounded-2xl p-4 bg-white shadow-sm flex flex-col relative outline-none ${focused ? "ring-2 ring-violet-400" : "focus:ring-2 focus:ring-violet-400"}`}>
+      {selection}
       <div className="mb-3 flex justify-end">
         {hasProof ? (
           <span className="inline-flex items-center gap-1 rounded-full bg-emerald-600 text-white text-[11px] font-semibold px-2.5 py-1 shadow">
@@ -2600,6 +2603,10 @@ export default function AdminModeration({ embedded = false }) {
 
   const token = localStorage.getItem("token");
   const cfg = { headers: { Authorization: `Bearer ${token}` } };
+  const [selectedIds,setSelectedIds]=useState([]);
+
+  useEffect(()=>setSelectedIds([]),[items,queueKey]);
+  const track=(operation,id,error)=>activity(API_BASE,cfg,operation,id,error);
 
   const isAdmin = (() => {
     try {
@@ -2623,11 +2630,12 @@ export default function AdminModeration({ embedded = false }) {
     }
   })();
 
+  const checks=useChecks(API_BASE,token,items,isAdmin&&loadedQueueKey===queueKey&&["pending","returned","published"].includes(tab));
   queueFetchRef.current = (state, signal) => fetchModerationQueue(axios, { apiBase: API_BASE, state, signal, config: cfg });
   if (!queueRunnerRef.current) queueRunnerRef.current = createQueueRunner({
     request: (state, signal) => queueFetchRef.current(state,signal),
     onLoading: (value) => { setLoading(value); if (value) setQueueError(""); },
-    onError: (error,state) => { if (queueRequestKey(state) === queueRequestKey(queueLocationRef.current)) setQueueError("Не удалось загрузить очередь. Данные не потеряны — повторите запрос."); },
+    onError: (error,state) => { track('queue',null,error); if (queueRequestKey(state) === queueRequestKey(queueLocationRef.current)) setQueueError("Не удалось загрузить очередь. Данные не потеряны — повторите запрос."); },
     onData: (data,state) => {
       if (queueRequestKey(state) !== queueRequestKey(queueLocationRef.current)) return;
       setItems(data.items); setQueueMeta(data); setCounts(data.counts); setCountsLoaded(true); setQueueError("");
@@ -2674,7 +2682,8 @@ export default function AdminModeration({ embedded = false }) {
       pendingLocateRef.current=null;
       const refreshed=await load();
       if (autoNext && ["pending","returned"].includes(tab) && refreshed && decisionKey===queueRequestKey(queueLocationRef.current)) setNextAfterPublish({id:nextModerationService(items,id,refreshed.items),key:decisionKey});
-    } catch {
+    } catch (error) {
+      track("publish",id,error);
       tError(
         t("moderation.approve_error", { defaultValue: "Ошибка approve" })
       );
@@ -2693,6 +2702,7 @@ export default function AdminModeration({ embedded = false }) {
   const requestPublish = (svc, analysis = null) => {
     const currentAnalysis = analysis || analyzeModerationService(svc);
     const warnings = publishWarningsForAnalysis(currentAnalysis);
+    if(checks.data?.[svc.id]?.duplicates.length)warnings.push(mc("Возможные дубли"));
     if (!warnings.length) {
       return approve(svc.id, { warnings: [] });
     }
@@ -2865,6 +2875,7 @@ export default function AdminModeration({ embedded = false }) {
       ]);
       if (requestId !== editRequestId.current) return;
       const s = res.data || {};
+      track("open",id);
       setEditVersion(s.edit_version);
       setEditServiceStatus(s.moderation_status || s.status);
       setCorrectionReview(eventsRes?.data?.correction || null);
@@ -2884,7 +2895,8 @@ export default function AdminModeration({ embedded = false }) {
       const nextForm = serviceForm(s,details,images,availability);
       setEditForm(nextForm);
       setEditBaseline(JSON.stringify({ form: nextForm, rows: detailsToRows(details), images: getPublicServiceImages(images, details) }));
-    } catch {
+    } catch (error) {
+      track("load",id,error);
       if (requestId !== editRequestId.current) return;
       setEditOpen(false);
       tError(
@@ -3175,6 +3187,7 @@ export default function AdminModeration({ embedded = false }) {
       if (approveAfter && autoNext && ["pending","returned"].includes(tab) && refreshed && queueKey===queueRequestKey(queueLocationRef.current)) setNextAfterPublish({id:nextModerationService(items,editItemId,refreshed.items),key:queueKey});
       await refreshCounts();
     } catch (error) {
+      track(savedOnServer?"publish":"save",editItemId,error);
       if (savedOnServer) {
         setEditConflict(mc("Изменения сохранены, но публикация не завершилась. Загрузите сохранённую версию и проверьте статус перед повторной публикацией."));
         setSaveError(error?.response?.data?.message || mc("Не удалось завершить публикацию. Сохранённые данные не потеряны."));
@@ -3207,6 +3220,25 @@ export default function AdminModeration({ embedded = false }) {
     openEdit(id,searchParams.get("m_section")||"main");
   },[isAdmin,loading,loadedQueueKey,queueKey,editLoading,editOpen,queueLocation.focus,searchParams]);
 
+  useEffect(()=>{
+    if(!editOpen)return;
+    const handle=e=>{
+      const save=(e.ctrlKey||e.metaKey)&&e.code==="KeyS";
+      const step=e.altKey&&["ArrowLeft","ArrowRight"].includes(e.code);
+      if(!save&&!step)return;
+      e.preventDefault();
+      if(e.repeat||editSaving||editLoading||imageUploadBusy||proofUploadBusy||proofViewer||photoViewer||telegramPreviewOpen||
+         saveReview||publishConfirm||discardConfirmOpen||rejectTarget||confirmConflictReload||publishResult)return;
+      if(save){if(hasUnsavedChanges)saveEdit();return;}
+      if(hasUnsavedChanges||recovery.offer)return tInfo(mc("Сначала сохраните правки или закройте редактор"));
+      const index=items.findIndex(s=>String(s.id)===String(editItemId));
+      const next=items[index+(e.code==="ArrowRight"?1:-1)];
+      if(index<0||!next)return tInfo(mc("Граница страницы"));
+      openEdit(next.id);
+    };
+    window.addEventListener("keydown",handle);
+    return ()=>window.removeEventListener("keydown",handle);
+  });
   if (!isAdmin) {
     return (
       <div className="max-w-5xl mx-auto p-4">
@@ -3249,6 +3281,7 @@ export default function AdminModeration({ embedded = false }) {
   const requestPublishFromEdit = () => {
     if (!editItemId) return;
     const warnings = [
+      ...(checks.data?.[editItemId]?.duplicates.length?[mc("Возможные дубли")]:[]),
       ...extraChecks(editForm,editDetails).map(label=>mc(label)),
       ...blockingIssues.map((issue) => issue.title),
       ...dangerIssues.filter((issue) => !issue.blocking).map((issue) => issue.title),
@@ -3429,6 +3462,18 @@ export default function AdminModeration({ embedded = false }) {
           </div>
         )}
 
+        <QueueTools base={API_BASE} token={token} rows={displayedItems} checks={checks}
+          enabled={["pending","returned"].includes(tab)&&!loading&&!queueError&&!actionBusy}
+          selected={selectedIds} setSelected={setSelectedIds} refresh={load}
+          inspect={s=>{
+            const a=analyzeModerationService(s);
+            const reasons=publishWarningsForAnalysis(a);
+            if(a.details.proofReviewStatus!=="approved")reasons.push(mc("Проверьте подтверждение"));
+            if(a.hasCorrectionHistory||Object.keys(validateModerationEditor(a.form,a.details)).length||
+              moderationWarnings(a.form,a.details).length||galaDinnerError(a.details.galaDinner,a.details))
+              reasons.push(mc("Проверьте данные вручную"));
+            return reasons;
+          }}/>
         {saveNotice && <section role="status" className="mb-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4"><div className="flex justify-between gap-3"><h2 className="font-bold text-emerald-900">{mc("✅ Услуга #{0}: изменения сохранены",[saveNotice.id])}</h2><button type="button" aria-label={mc("Закрыть результат сохранения")} onClick={() => setSaveNotice(null)}>×</button></div><p className="mt-1 text-sm">{saveNotice.published ? mc("Результат публикации и Telegram-рассылки показан отдельно.") : saveNotice.wasPublished ? mc("Сайт обновлён. Старые Telegram-сообщения не изменились. Повторная рассылка — отдельное действие в карточке.") : mc("Данные сохранены. Публикация и уведомление поставщику не запускались.")}</p><details className="mt-2"><summary className="cursor-pointer text-sm font-semibold">{mc("Что изменилось ·")} {saveNotice.changes.length}</summary><ChangesList changes={saveNotice.changes}/></details></section>}
         {returnNotice && <div role="status" className="mb-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">{returnNotice}</div>}
         <nav aria-label="Страницы услуг" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-3">
@@ -3468,6 +3513,14 @@ export default function AdminModeration({ embedded = false }) {
                 item={it}
                 tab={tab}
                 analysis={analysis}
+                selection={<>
+                  {["pending","returned"].includes(tab)&&it.category?.startsWith("refused_")&&
+                    <label className="mb-2 flex cursor-pointer items-center gap-2 text-xs font-semibold text-slate-600">
+                      <input type="checkbox" checked={selectedIds.includes(it.id)} onChange={()=>setSelectedIds(ids=>ids.includes(it.id)?ids.filter(id=>id!==it.id):[...ids,it.id])}/>
+                      {mc("Выбрать")} #{it.id}
+                    </label>}
+                  <DuplicateNotice check={checks.data?.[it.id]}/>
+                </>}
                 onEdit={openEdit}
                 editorLoading={editLoading}
                 openingServiceId={editItemId}
@@ -3500,6 +3553,7 @@ export default function AdminModeration({ embedded = false }) {
                     defaultValue: mc("Редактирование услуги"),
                   })}
                 </div>
+                <div className="hidden text-xs font-normal text-slate-500 md:block">Ctrl/⌘ S · {mc("Сохранить")}　 Alt ← → · {mc("Карточки")}　 Esc · {mc("Закрыть")}</div>
                 <div className="mt-0.5 text-sm text-slate-500">#{editItemId} {mc("· Проверьте данные и подтверждение перед публикацией")}</div>
                 </div>
                 <button
@@ -3524,6 +3578,7 @@ export default function AdminModeration({ embedded = false }) {
               <div aria-busy={editLoading} className={`min-h-0 flex-1 overflow-y-auto p-4 md:p-6 ${editLoading ? "hidden" : ""}`}>
               <div className={proofComparison ? "flex flex-col gap-5 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(320px,0.85fr)]" : "grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_340px]"}>
                 <div className="space-y-4 min-w-0">
+                  <DuplicateNotice check={checks.data?.[editItemId]}/>
                   <EditorRecoveryNotice recovery={recovery}/>
                   {editOpen&&!editLoading&&editBaseline&&["refused_tour","refused_hotel","refused_flight"].includes(baselineSnapshot.form?.category)&&
                     <ModerationWorkspace key={editItemId} api={axios} token={token} control={cloudControl}

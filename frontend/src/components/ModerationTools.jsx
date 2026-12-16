@@ -1,0 +1,109 @@
+import React,{useState,useEffect,useRef} from "react";
+import axios from "axios";
+import {mc} from "./moderationText";
+
+const btn="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-semibold hover:bg-slate-50 disabled:opacity-40";
+const labels={queue:"Очередь",load:"Открытие",save:"Сохранение",publish:"Публикация",broadcast:"Рассылка",draft:"Черновик"};
+const reason={delivery:"Ошибка доставки",network:"Нет соединения",timeout:"Время ожидания истекло",response:"Неожиданный ответ",401:"Войдите снова",403:"Нет доступа",409:"Версия изменилась",429:"Слишком много запросов",503:"Сервис недоступен"};
+export function activity(base,config,operation,id,error){
+  const code=!error?"ok":error.response?.status||({ERR_NETWORK:"network",ETIMEDOUT:"timeout",ECONNABORTED:"timeout"})[error.code]||"response";
+  axios.post(base+"/api/admin/moderation/activity",{operation,id,code:String(code)},{...config,timeout:4500}).catch(()=>{});
+}
+
+export function useChecks(base,token,items,enabled){
+  const [result,set]=useState({});
+  const ids=enabled?items.filter(s=>s.category?.startsWith("refused_")).map(s=>s.id).join(","):"";
+  useEffect(()=>{
+    if(!ids)return;
+    const controller=new AbortController();
+    axios.get(base+"/api/admin/moderation/check",{headers:{Authorization:"Bearer "+token},params:{ids},signal:controller.signal,timeout:12000})
+      .then(({data})=>{if(!controller.signal.aborted)set({items,data});})
+      .catch(()=>{if(!controller.signal.aborted)set({items,error:true});});
+    return ()=>controller.abort();
+  },[base,token,ids,items]);
+  return ids&&result.items===items?result:{};
+}
+
+export function DuplicateNotice({check}){
+  if(!check?.duplicates?.length)return null;
+  return <div className="my-2 rounded-lg bg-amber-50 p-2 text-xs text-amber-950">
+    <b>{mc("Возможные дубли")}</b> · {check.duplicates.map(x=>"#"+x.id+" ("+mc(x.sameProvider?"тот же поставщик":"другой поставщик")+")").join(", ")}
+  </div>;
+}
+
+function Report({base,token}){
+  const [days,setDays]=useState(7),[data,set]=useState(null),[refresh,reload]=useState(0);
+  useEffect(()=>{
+    const controller=new AbortController();
+    set(null);
+    axios.get(base+"/api/admin/moderation/report",{headers:{Authorization:"Bearer "+token},params:{days},signal:controller.signal,timeout:15000})
+      .then(r=>{if(!controller.signal.aborted)set(r.data);}).catch(()=>{if(!controller.signal.aborted)set({error:true});});
+    return ()=>controller.abort();
+  },[base,token,days,refresh]);
+  return <div className="space-y-3 border-t pt-3">
+    <div className="flex flex-wrap gap-2">{[1,7,30].map(n=><button type="button" key={n} className={btn+" aria-pressed:bg-slate-900 aria-pressed:text-white"} aria-pressed={days===n} onClick={()=>setDays(n)}>{n} {mc("дн.")}</button>)}
+      <button type="button" className={btn} onClick={()=>reload(n=>n+1)}>↻ {mc("Обновить")}</button></div>
+    {!data?mc("Загрузка…"):data.error?mc("Отчёт недоступен"):<>
+      <div className="overflow-auto"><table className="w-full whitespace-nowrap text-left text-sm"><thead><tr>{["Модератор","Открыто услуг","Опубликовано","Возвращено","До решения, мин"].map(k=><th className="p-2" key={k}>{mc(k)}</th>)}</tr></thead>
+        <tbody>{data.stats?.map(r=><tr className="border-t" key={r.actor_id}>{["#"+r.actor_id,r.opened,r.approved,r.returned,r.seconds==null?"—":Math.round(r.seconds/6)/10].map((v,i)=><td key={i} className="p-2">{v}</td>)}</tr>)}</tbody></table></div>
+      <p className="text-xs text-slate-500">{mc("Время от последнего открытия до решения в пределах двух часов. Прочерк означает, что замеров нет.")}</p>
+      <h3 className="font-bold">{mc("Последние ошибки")} · {data.errors?.length||0}</h3>
+      <div className="max-h-64 overflow-auto">{data.errors?.map((e,i)=><div className="border-t py-2 text-sm" key={i}>
+        {new Date(e.created_at).toLocaleString()} · {mc("Модератор")} #{e.actor_id} · {mc(labels[e.operation])} {e.service_id?"#"+e.service_id:""} · <b>{mc(reason[e.code]||"Ошибка")} {/^\d+$/.test(e.code)&&e.code}</b>
+      </div>)}</div>
+    </>}
+  </div>;
+}
+
+export function QueueTools({base,token,rows,checks,selected,setSelected,inspect,refresh,enabled}){
+  const [report,toggle]=useState(false),[review,show]=useState(false),[busy,run]=useState(false),[results,setResults]=useState([]);
+  const lock=useRef(false);
+  useEffect(()=>show(false),[selected,checks.data,enabled]);
+  const eligible=rows.filter(s=>s.category?.startsWith("refused_"));
+  const list=eligible.filter(s=>selected.includes(s.id)).map(s=>{
+    const check=checks.data?.[s.id],issues=inspect(s);
+    if(!check?.checked||!s.edit_version||!s.provider_edit_version||check.version!==s.edit_version)issues.push(mc("Проверьте данные вручную"));
+    if(check?.busy)issues.push(mc("Есть редактор или черновик"));
+    if(check?.duplicates?.length)issues.push(mc("Возможные дубли"));
+    return {s,issues};
+  });
+  const ready=list.filter(x=>!x.issues.length);
+  async function submit(){
+    if(!enabled||lock.current||!ready.length)return;
+    lock.current=true;run(true);setResults([]);
+    const config={headers:{Authorization:"Bearer "+token}};
+    try{
+      for(const {s} of ready){
+        try{
+          const {data}=await axios.post(base+"/api/admin/services/"+s.id+"/approve",
+            {batch:true,version:s.edit_version,providerVersion:s.provider_edit_version},config);
+          if(!data?.ok)throw Error();
+          setResults(old=>[...old,"#"+s.id+" · "+mc("Опубликовано")+" · Telegram "+(data.broadcast?.ok?"✓":mc("Проверьте рассылку"))]);
+        }catch(e){
+          activity(base,config,"publish",s.id,e);
+          setResults(old=>[...old,"#"+s.id+" · "+mc(e.response?.status===409?"Требуется повторная проверка":"Остановлено. Проверьте статус перед повтором.")]);
+          if(e.response?.status!==409)break;
+        }
+      }
+    }finally{setSelected([]);show(false);await refresh();run(false);lock.current=false;}
+  }
+  return <section className="mb-3 space-y-3 rounded-xl border bg-white p-3 text-sm">
+    <div className="flex flex-wrap items-center gap-2">
+      {enabled&&eligible.length>0&&<>
+        <button type="button" className={btn} onClick={()=>{show(false);setSelected(selected.length?[]:eligible.map(s=>s.id));}}>{mc(selected.length?"Снять выбор":"Выбрать отказы на странице")}</button>
+        <button type="button" className={btn} disabled={!list.length} onClick={()=>show(!review)}>{mc("Проверить выбранные")} · {list.length}</button>
+      </>}
+      <button type="button" className={btn+" ml-auto"} aria-expanded={report} onClick={()=>toggle(!report)}>📊 {mc("Статистика и ошибки")}</button>
+    </div>
+    {checks.error&&<p role="alert">{mc("Не удалось проверить дубли")}</p>}
+    {report&&<Report base={base} token={token}/>}
+    {review&&enabled&&!!list.length&&<div className="space-y-2">
+      {list.map(({s,issues})=><div className="border-t pt-2" key={s.id}>#{s.id} · {s.title} <span className={issues.length?"text-amber-800":"text-emerald-700"}>{issues.length?issues.join(" · "):"✓ "+mc("Готово")}</span></div>)}
+      {!!ready.length&&<p className="font-bold">{mc("Будут опубликованы на сайте и отправлены в Telegram")} · {ready.map(x=>"#"+x.s.id).join(", ")}</p>}
+      <button type="button" disabled={busy||!ready.length||!enabled} className="rounded-lg bg-emerald-700 px-4 py-2 font-bold text-white disabled:opacity-40" onClick={submit}>{mc("Опубликовать и разослать")} · {ready.length}</button>
+      <button type="button" className={btn} disabled={busy} onClick={()=>show(false)}>{mc("Отмена")}</button>
+    </div>}
+    {busy&&<div role="status" className="fixed inset-0 z-[6000] grid place-items-center bg-slate-900/80 text-lg text-white">{mc("Публикуем…")} {results.length} / {ready.length}</div>}
+    {!!results.length&&<div role="status">{results.map(r=><p key={r}>{r}</p>)}</div>}
+  </section>;
+}

@@ -48,6 +48,9 @@ const adminImageUpload = multer({
 const {workspace,ensureWorkspace,recordPrevious} = require("../utils/moderationWorkspace");
 router.post("/services/:id(\\d+)/workspace", authenticateToken, requireAdmin, workspace(pool));
 
+const moderationOps=require("../utils/moderationOperations");
+moderationOps.register(router,pool,authenticateToken,requireAdmin);
+
 router.get("/services/queue", authenticateToken, requireAdmin, async (req, res) => {
   res.set("Cache-Control", "private, no-store");
   try {
@@ -683,6 +686,16 @@ router.patch("/services/:id(\\d+)/price", authenticateToken, requireAdmin, async
 router.post("/services/:id(\\d+)/approve", authenticateToken, requireAdmin, async (req, res) => {
   const adminId = req.user.id;
   const body = req.body || {};
+  const batch = body.batch === true;
+  if(batch){
+    try{
+      const id=String(req.params.id);
+      const current=(await moderationOps.scan(pool,new Set([id])))[id];
+      if(!body.version||!current?.checked||current.version!==body.version||current.busy||current.duplicates.length){
+        return res.status(409).json({code:"REVIEW_REQUIRED"});
+      }
+    }catch{return res.sendStatus(503);}
+  }
   const approvalMode = String(body.approvalMode || body.approval_mode || "clean").trim().toLowerCase();
   const approvalWarnings = Array.isArray(body.warnings)
     ? body.warnings.map((x) => String(x || "").trim()).filter(Boolean).slice(0, 20)
@@ -710,10 +723,17 @@ router.post("/services/:id(\\d+)/approve", authenticateToken, requireAdmin, asyn
             rejected_reason   = NULL,
             updated_at        = NOW()
       WHERE id = $1 AND COALESCE(moderation_status, status) IN ('pending','rejected','approved') AND deleted_at IS NULL
+        AND ($3::text IS NULL OR (COALESCE(moderation_status,status)='pending'
+          AND to_char(updated_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"')=$3
+          AND details->>'proofReviewStatus'='approved'
+          AND (expiration_at IS NULL OR expiration_at>now())
+          AND EXISTS (SELECT 1 FROM providers p WHERE p.id=services.provider_id AND
+             to_char(p.updated_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"')=$4::text)))
       RETURNING id, status, moderation_status, published_at`,
-    [req.params.id, adminId]
+    [req.params.id, adminId,batch?body.version:null,batch?body.providerVersion:null]
   );
 
+  if(batch&&!rows.length)return res.status(409).json({code:"REVIEW_REQUIRED"});
   if (!rows.length) {
     return res.status(400).json({ message: "Service is not available for this moderation action" });
   }

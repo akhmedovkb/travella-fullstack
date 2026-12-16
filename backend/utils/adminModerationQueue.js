@@ -82,7 +82,8 @@ async function readModerationQueue(pool, input) {
     const selected = selectQueuePage(candidates, options);
     let items = [];
     if (selected.ids.length) {
-      items = (await client.query(`SELECT s.*, ${PROVIDER_FIELDS}, ${EVENT_FIELDS}, ${STAT_FIELDS} FROM services s JOIN providers p ON p.id = s.provider_id ${LAST_EVENT} ${STATS} WHERE s.id = ANY($1::bigint[]) AND s.deleted_at IS NULL ORDER BY array_position($1::bigint[], s.id::bigint)`, [selected.ids])).rows;
+      items = (await client.query(`SELECT s.*, to_char(s.updated_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS edit_version,
+        to_char(p.updated_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS provider_edit_version, ${PROVIDER_FIELDS}, ${EVENT_FIELDS}, ${STAT_FIELDS} FROM services s JOIN providers p ON p.id = s.provider_id ${LAST_EVENT} ${STATS} WHERE s.id = ANY($1::bigint[]) AND s.deleted_at IS NULL ORDER BY array_position($1::bigint[], s.id::bigint)`, [selected.ids])).rows;
       if (items.length !== selected.ids.length) throw new Error("QUEUE_SNAPSHOT_MISMATCH");
     }
     await client.query("COMMIT"); open = false;
