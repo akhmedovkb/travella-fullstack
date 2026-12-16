@@ -1376,7 +1376,6 @@ useEffect(()=>{if(['q','category','start_date','end_date','return_from','return_
           {t("marketplace.hero_subtitle", { defaultValue: "Гиды, транспорт, отели и туры от проверенных поставщиков в одном месте." })}
         </p>
 
-        {role&&<OfferWishes key={role} role={role} lang={i18n.language.slice(0,2)}/>}
         <div className="mp-categories" role="group" aria-label={t("marketplace.categories", { defaultValue: "Категории услуг" })}>
           {quickCategories.map((option) => (
             <button
@@ -1513,6 +1512,7 @@ useEffect(()=>{if(['q','category','start_date','end_date','return_from','return_
       {searchMode&&appliedFilters&&<div className="mp-applied" aria-label={t('marketplace_product.applied')}><SlidersHorizontal size={16}/>{[appliedFilters.q,quickCategories.find(c=>c.value===appliedFilters.category)?.label,(appliedFilters.stay_from||appliedFilters.stay_to)&&t('marketplace_ranges.stay')+': '+(appliedFilters.stay_from||'…')+' — '+(appliedFilters.stay_to||'…'),(appliedFilters.service_from||appliedFilters.service_to||appliedFilters.visit_from||appliedFilters.visit_to||appliedFilters.period_from||appliedFilters.period_to)&&t('marketplace_ranges.'+(appliedFilters.visit_from||appliedFilters.visit_to?'visit':appliedFilters.period_from||appliedFilters.period_to?'period':'service'))+': '+(appliedFilters.service_from||appliedFilters.visit_from||appliedFilters.period_from||'…')+' — '+(appliedFilters.service_to||appliedFilters.visit_to||appliedFilters.period_to||'…'),(appliedFilters.start_date||appliedFilters.end_date)&&t('marketplace_ranges.departure')+': '+(appliedFilters.start_date||'…')+' — '+(appliedFilters.end_date||'…'),(appliedFilters.return_from||appliedFilters.return_to)&&t('marketplace_ranges.return')+': '+(appliedFilters.return_from||'…')+' — '+(appliedFilters.return_to||'…'),travelerSummary(t,{adults:appliedFilters.adults||1,children:appliedFilters.children||0,infants:appliedFilters.infants||0})].filter(Boolean).map((value,index)=><span key={index}>{value}</span>)}<p>{t('marketplace_product.availability')}</p></div>}
       {searchMode&&appliedFilters&&Object.keys(filters).some(key=>String(filters[key]||'')!==String(appliedFilters[key]||''))&&<p className="mb-4 rounded-lg border border-orange-100 bg-orange-50 px-4 py-3 text-sm text-orange-800" role="status">{t('marketplace_product.filters_changed')}</p>}
       {validation&&<p className="mp-validation" role="alert">{validation}</p>}
+      {role&&<OfferWishes key={role} role={role} lang={i18n.language.slice(0,2)}/>}
       {renderOpenedServiceBlock()}
 
             {/* Список / секции */}
