@@ -2541,7 +2541,7 @@ export default function AdminRefusedActual() {
 
     async function openEdit(id, initialTab = "main") {
       const service=items.find(item=>Number(item.id)===Number(id)) || detailsItem;
-      if(["refused_tour","refused_hotel","refused_flight"].includes(service?.category)){navigate(moderationEditorLink(id,initialTab,route.pathname.split("/")[1]));return;}
+      if(["refused_tour","refused_hotel","refused_flight"].includes(service?.category)){navigate(moderationEditorLink(id,initialTab,route.pathname.split("/")[1],true));return;}
       setEditOpen(true);
       setEditLoading(true);
       setEditError("");

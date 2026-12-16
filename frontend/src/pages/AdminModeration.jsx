@@ -21,7 +21,7 @@ import { useTranslation } from "react-i18next";
 import { tSuccess, tError, tInfo } from "../shared/toast";
 import { getServiceUrgency } from "../utils/serviceUrgency";
 
-import { validateModerationEditor, changedProviderContacts, editorServiceDate, updateEditorServiceDate, updateLinkedDates, editorErrorTarget, editorRecoveryKey } from "../utils/moderationEditor";
+import { validateModerationEditor, changedProviderContacts, editorServiceDate, updateEditorServiceDate, updateLinkedDates, editorErrorTarget, editorRecoveryKey, canSuggestPerPerson } from "../utils/moderationEditor";
 
 import { correctionWaitLabel, nextModerationService, readQueueLocation, writeQueueLocation, queueRequestKey, fetchModerationQueue, createQueueRunner } from "../utils/moderationQueue";
 
@@ -2111,7 +2111,7 @@ function ModerationPreview({ serviceId, form, details, images }) {
   const priceAudience = pickFirst(details.priceFor, details.pricePer, details.priceType);
   const guestsCount = isHotel ? hotelGuestCount(details) : 0;
   const grossPriceNumber = parseMoneyNumber(grossPrice);
-  const hotelPerPerson = isHotel && guestsCount > 1 && grossPriceNumber
+  const hotelPerPerson = isHotel && canSuggestPerPerson(details) && guestsCount > 1 && grossPriceNumber
     ? `${fmt(grossPriceNumber / guestsCount)} USD`
     : "";
   const urgencyBadge = getServiceUrgency(
@@ -2166,7 +2166,7 @@ function ModerationPreview({ serviceId, form, details, images }) {
 
             </div>
           )}
-          {audience === "tourist" && (details.pricePerPerson || hotelPerPerson) && (
+          {audience === "tourist" && details.pricePeriod !== "night" && (details.pricePerPerson || hotelPerPerson) && (
             <div>👤 за 1 человека: {pickFirst(details.pricePerPerson, hotelPerPerson)}</div>
           )}
           {included.length > 0 && (
@@ -3240,7 +3240,7 @@ export default function AdminModeration({ embedded = false }) {
   const readinessItems = getModerationReadiness(editForm, editDetails, editImages);
   const dangerIssues = getDangerIssues(editForm, editDetails, editImages);
   const blockingIssues = dangerIssues.filter((issue) => issue.blocking);
-  const perPersonSuggestion = calculatePerPersonPrice(editDetails, editForm.price);
+  const perPersonSuggestion = canSuggestPerPerson(editDetails) ? calculatePerPersonPrice(editDetails, editForm.price) : null;
   const publishReady = readinessItems
     .filter((item) => item.required)
     .every((item) => item.ok) && blockingIssues.length === 0;
