@@ -27,8 +27,38 @@ export function useChecks(base,token,items,enabled){
 export function DuplicateNotice({check}){
   if(!check?.duplicates?.length)return null;
   return <div className="my-2 rounded-lg bg-amber-50 p-2 text-xs text-amber-950">
-    <b>{mc("Возможные дубли")}</b> · {check.duplicates.map(x=>"#"+x.id+" ("+mc(x.sameProvider?"тот же поставщик":"другой поставщик")+")").join(", ")}
+    <b>{mc("Возможные дубли")}</b> · {check.duplicates.map(x=><div key={x.id}>
+      #{x.id} · {mc(x.sameProvider?"тот же поставщик":"другой поставщик")}
+      {x.changes?.map(c=><div key={c.role} className="font-semibold">
+        {mc(c.role==="net"?"Цена для коллег":"Цена для туристов")} · #{x.id} {c.previous} {c.currency} → {mc("Эта карточка")} {c.value} {c.currency}
+      </div>)}
+    </div>)}
   </div>;
+}
+
+const reasonLabel=code=>mc(({NO_PROOF:"Нет подтверждения",BAD_PROOF:"Подтверждение нечитаемо",NO_DATES:"Даты",BAD_PRICE:"Цена",HOTEL_DETAILS:"Отель и размещение",NO_PHOTO:"Фото",MISSING_DETAILS:"Данные",WRONG_CATEGORY:"Категория",DUPLICATE:"Дубликат",OTHER:"Другое"})[code]||"—");
+export function SupplierHistory({base,token,providerId}){
+  const [open,toggle]=useState(false);
+  const [history,set]=useState(null);
+  useEffect(()=>{
+    if(!open||!providerId)return;
+    const controller=new AbortController();
+    set(null);
+    axios.get(base+"/api/admin/moderation/report",{params:{days:30},headers:{Authorization:"Bearer "+token},signal:controller.signal,timeout:15000})
+      .then(({data})=>{if(!controller.signal.aborted)set(data.suppliers?.find(s=>String(s.provider_id)===String(providerId))||{});})
+      .catch(()=>{if(!controller.signal.aborted)set({error:true});});
+    return ()=>controller.abort();
+  },[open,base,token,providerId]);
+  if(!providerId)return null;
+  return <details onToggle={e=>toggle(e.currentTarget.open)} className="rounded-xl border bg-white p-3 text-sm">
+    <summary className="cursor-pointer font-semibold">{mc("История поставщика")} · 30 {mc("дн.")}</summary>
+    {!history?mc("Загрузка…"):history.error?mc("Отчёт недоступен"):!history.reviewed?mc("Нет решений за период"):
+      <div className="mt-2 grid grid-cols-2 gap-2">
+        <b className="col-span-2">{history.name} · #{providerId}</b>
+        {Object.entries({"Без возвратов":history.quality+"%","Проверено":history.reviewed,"С замечаниями":history.affected,"Возвраты":history.returns,"Исправление, ч":history.hours??"—","Частая причина":reasonLabel(history.common_reason)}).map(([label,value])=>
+          <div key={label} className="rounded-lg bg-slate-50 p-2">{mc(label)}<strong className="block">{value}</strong></div>)}
+      </div>}
+  </details>;
 }
 
 function Report({base,token}){
@@ -55,7 +85,7 @@ function Report({base,token}){
           <tbody>{data.suppliers?.map(s=><tr key={s.provider_id} className="border-t">
             <td className="p-2">{s.name} #{s.provider_id}</td><td className="p-2 font-bold">{s.quality}%</td>
             <td className="p-2">{s.reviewed}</td><td className="p-2">{s.affected}</td><td className="p-2">{s.returns}</td>
-            <td className="p-2">{mc(({NO_PROOF:"Нет подтверждения",BAD_PROOF:"Подтверждение нечитаемо",NO_DATES:"Даты",BAD_PRICE:"Цена",HOTEL_DETAILS:"Отель и размещение",NO_PHOTO:"Фото",MISSING_DETAILS:"Данные",WRONG_CATEGORY:"Категория",DUPLICATE:"Дубликат",OTHER:"Другое"})[s.common_reason]||"—")}</td>
+            <td className="p-2">{reasonLabel(s.common_reason)}</td>
             <td className="p-2">{s.hours??"—"}</td>
           </tr>)}</tbody>
         </table></div>

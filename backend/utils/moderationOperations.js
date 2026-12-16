@@ -21,6 +21,22 @@ function fingerprint(s){
   if(!/^\d{4}-\d\d-\d\d$/.test(start)||(!hotel&&(!from||!to))||(!flight&&(!stay||!end)))return null;
   return JSON.stringify([s.category,from,to,start,end,stay]);
 }
+function priceDifference(other,current){
+  const a=other.details||{},b=current.details||{};
+  if(other.provider_id==null||other.provider_id!==current.provider_id)return {};
+  const currency=other.currency||a.currency||'USD';
+  if(currency!==(current.currency||b.currency||'USD'))return {};
+  for(const key of ['priceBasis','pricePeriod','roomCategory','food','accommodation','adt','chd','inf']){
+    if(norm(a[key])!==norm(b[key]))return {};
+  }
+  const changes=[];
+  for(const role of ['gross','net']){
+    const read=(s)=>Number(String(s.details[role+'Price']||s.details[role+'_price']||s[role+'_price']||'').replace(/\s/g,'').replace(',','.'));
+    const previous=read(other),value=read(current);
+    if(previous>0&&value>0&&previous!==value&&Number.isFinite(previous+value))changes.push({role,previous,value,currency});
+  }
+  return changes.length?{changes}:{};
+}
 function matches(rows,ids){
   const byKey=new Map(),result={};
   for(const row of rows){
@@ -32,8 +48,8 @@ function matches(rows,ids){
   for(const row of rows){
     if(!ids.has(String(row.id)))continue;
     const key=fingerprint(row);
-    result[row.id]={checked:!!key,version:row.version,busy:row.busy,duplicates:(byKey.get(key)||[])
-      .filter(x=>x.id!==row.id).map(x=>({id:x.id,sameProvider:x.provider_id===row.provider_id}))
+    result[row.id]={providerId:row.provider_id,checked:!!key,version:row.version,busy:row.busy,duplicates:(byKey.get(key)||[])
+      .filter(x=>x.id!==row.id).map(x=>({id:x.id,sameProvider:x.provider_id===row.provider_id,...priceDifference(x,row)}))
       .sort((a,b)=>Number(b.sameProvider)-Number(a.sameProvider))};
   }
   return result;
@@ -41,13 +57,15 @@ function matches(rows,ids){
 async function scan(pool,ids){
   await ensureWorkspace(pool);
   const {rows}=await pool.query(`SELECT s.id,s.provider_id,s.category,
+    s.net_price,s.gross_price,s.currency,
     to_char(s.updated_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') version,
     EXISTS(SELECT 1 FROM moderation_workspace w WHERE w.service_id=s.id AND
       ((w.owner_key LIKE 'active:%' AND w.touched>now()-interval '65 seconds') OR
        (w.owner_key LIKE 'draft:%' AND w.touched>now()-interval '24 hours'))) busy,
     (SELECT jsonb_object_agg(k,s.details->k) FROM unnest(ARRAY['startDate','endDate','departureFlightDate',
     'departureDate','checkInDate','checkIn','returnFlightDate','endFlightDate','checkOutDate','checkOut',
-    'directionFrom','fromCity','departureCity','directionTo','toCity','direction','city','hotel','hotelName']) k) details
+    'directionFrom','fromCity','departureCity','directionTo','toCity','direction','city','hotel','hotelName','grossPrice','netPrice','gross_price','net_price','currency',
+    'priceBasis','pricePeriod','roomCategory','food','accommodation','adt','chd','inf']) k) details
     FROM services s WHERE deleted_at IS NULL AND category IN ('refused_tour','refused_hotel','refused_flight')
     AND (COALESCE(moderation_status,status)='pending' OR (status IN ('active','approved','published')
     AND COALESCE(moderation_status,'approved') IN ('approved','active','published')))`);

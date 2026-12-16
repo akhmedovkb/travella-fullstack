@@ -1,4 +1,11 @@
 export const moderationCopy = {
+  "Сравнить обе версии": {"uz":"Ikkala ko‘rinishni solishtirish","en":"Compare both views"},
+  "Расхождения на фото": {"uz":"Suratdagi farqlar","en":"Differences on photo"},
+  "История поставщика": {"uz":"Yetkazib beruvchi tarixi","en":"Supplier history"},
+  "Нет решений за период": {"uz":"Bu davrda qarorlar yo‘q","en":"No decisions in this period"},
+  "Эта карточка": {"uz":"Ushbu e’lon","en":"This listing"},
+  "Уточните состав туристов для расчёта цены": {"uz":"Narx uchun sayyohlar sonini aniqlang","en":"Check guest counts for pricing"},
+  "Цена за человека не совпадает с расчётом": {"uz":"Bir kishilik narx hisobga mos emas","en":"Price per person differs from the calculation"},
   "Цена для туристов ниже цены для коллег": {"uz":"Turist narxi hamkor narxidan past","en":"Tourist price is below partner price"},
   "Разница цен больше 50%": {"uz":"Narxlar farqi 50% dan yuqori","en":"Price difference exceeds 50%"},
   "Проверьте итог с обязательными доплатами": {"uz":"Majburiy to‘lovlar bilan jami summani tekshiring","en":"Check total with mandatory fees"},

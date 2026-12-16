@@ -1,4 +1,5 @@
 import {createWorker} from 'tesseract.js';
+import {evidenceLines} from './moderationIntelligence.js';
 export async function recognize(image,signal){
  signal.throwIfAborted();
  let worker,timer;
@@ -17,7 +18,11 @@ export async function recognize(image,signal){
    }).then(w=>{if(finished)return w.terminate();worker=w;});
    await Promise.race([ready,deadline]);
    signal.throwIfAborted();
-   const {data}=await Promise.race([worker.recognize(image),deadline]);
-   return data.lines.filter(line=>line.confidence>=75).map(line=>line.text).join('\n');
+   const source=new Image();
+   source.crossOrigin='anonymous';
+   source.src=image;
+   await Promise.race([source.decode(),deadline]);
+   const {data}=await Promise.race([worker.recognize(source),deadline]);
+   return evidenceLines(data.lines,source.naturalWidth,source.naturalHeight);
  }finally{finished=true;clearTimeout(timer);await stop();}
 }

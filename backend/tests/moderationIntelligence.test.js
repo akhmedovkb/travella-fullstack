@@ -1,5 +1,28 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
+test('Compare only compatible saved offers of same supplier',()=>{
+ const {matches}=require('../utils/moderationOperations');
+ const a={id:1,provider_id:10,category:'refused_hotel',details:{startDate:'2027-01-01',endDate:'2027-01-02',hotel:'A',grossPrice:100}};
+ for(const b of [{...a,provider_id:11},{...a,currency:'EUR'},{...a,details:{...a.details,food:'BB'}}]){
+   assert.equal(matches([a,{...b,id:2,details:{...b.details,grossPrice:120}}],new Set(['1']))[1].duplicates[0].changes,undefined);
+ }
+});
+test('Image coordinates omit ambiguous lines and low confidence',async()=>{
+ const {evidenceLines}=await mod;
+ const line={text:'Hotel: Rixos',confidence:95,bbox:{x0:10,x1:60,y0:50,y1:80}};
+ const result=evidenceLines([line,{...line,text:'Room: Deluxe',confidence:30}],100,200);
+ assert.deepEqual(result.fields,{hotel:'Rixos'});
+ assert.equal(result.boxes[0].style.top,'25%');
+ assert.equal(evidenceLines([line,{...line,text:'Hotel: Another'}],100,200).boxes.length,0);
+});
+test('Only compare per-person price for simple adult bookings',async()=>{
+ const {partyWarnings}=await mod;
+ const d={priceBasis:'total',pricePeriod:'full',surchargesStatus:'none',adt:2,pricePerPerson:'600 USD'};
+ assert.equal(partyWarnings(d,1000)[0].field,'pricePerPerson');
+ assert.equal(partyWarnings(d,1200).length,0);
+ assert.equal(partyWarnings({...d,chd:1},1000).length,0);
+ assert.equal(partyWarnings({...d,adt:0},1000)[0].field,'party');
+});
 const mod=import('../../frontend/src/utils/moderationIntelligence.js');
 test('Booking labels, guest counts, date and meal conflicts',async()=>{
  const {extractBooking}=await mod;

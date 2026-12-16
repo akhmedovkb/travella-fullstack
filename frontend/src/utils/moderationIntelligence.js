@@ -34,12 +34,43 @@ export function extractBooking(text){
  return Object.fromEntries(Object.entries(candidates).map(([k,s])=>[k,s.size===1?[...s][0]:null]));
 }
 
+export function evidenceLines(lines,width,height){
+ const usable=lines.filter(l=>l.confidence>=75);
+ const fields=extractBooking(usable.map(l=>l.text).join('\n'));
+ const boxes=[];
+ if(width&&height)for(const {text,bbox} of usable){
+   const keys=Object.keys(extractBooking(text)).filter(k=>fields[k]);
+   if(!keys.length||!bbox)continue;
+   const {x0,y0,x1,y1}=bbox;
+   boxes.push({keys,style:{left:x0/width*100+'%',top:y0/height*100+'%',width:(x1-x0)/width*100+'%',height:(y1-y0)/height*100+'%'}});
+ }
+ return {fields,boxes};
+}
+
+export function partyWarnings(d,gross){
+ const out=[];
+ const adults=Number(d.adt??d.adults??d.accommodationADT);
+ const children=Number(d.chd??d.children??d.accommodationCHD??0);
+ const infants=Number(d.inf??d.infants??0);
+ const per=Number(String(d.pricePerPerson??'').replace(/\s|USD/gi,'').replace(',','.'));
+ if(!['total','person'].includes(d.priceBasis))return out;
+ if(!Number.isInteger(adults)||adults<1||![children,infants].every(n=>Number.isInteger(n)&&n>=0)){
+   out.push({field:'party',code:'MISSING_DETAILS',label:'Уточните состав туристов для расчёта цены'});
+ }else if(per>0&&gross>0&&d.pricePeriod==='full'&&d.surchargesStatus==='none'&&
+    d.galaDinner?.status!=='mandatory'&&!children&&!infants&&
+    Math.abs(per-gross/(d.priceBasis==='total'?adults:1))>0.01){
+   out.push({field:'pricePerPerson',code:'BAD_PRICE',label:'Цена за человека не совпадает с расчётом'});
+ }
+ return out;
+}
+
 export function risks(f,d,now=Date.now()){
  if(!['refused_hotel','refused_tour','refused_flight'].includes(f.category))return [];
  const issues=[];
  const warn=(field,label,code='BAD_PRICE')=>issues.push({field,label,code});
  const price=role=>Number(String(previewPrice(f,d,role)).replace(/\s/g,'').replace(',','.'));
  const net=price('colleague'),gross=price('tourist');
+ issues.push(...partyWarnings(d,gross));
  if(net>0&&gross>0){
    if(net>gross)warn('grossPrice','Цена для туристов ниже цены для коллег');
    if(gross>net*1.5)warn('grossPrice','Разница цен больше 50%');

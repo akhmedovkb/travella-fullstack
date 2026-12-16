@@ -1,5 +1,5 @@
 import {QueueImage,QueueViewer} from "../components/ModerationMedia";
-import {QueueTools,DuplicateNotice,useChecks,activity} from "../components/ModerationTools";
+import {SupplierHistory,QueueTools,DuplicateNotice,useChecks,activity} from "../components/ModerationTools";
 import ModerationWorkspace from "../components/ModerationWorkspace";
 import BookingReview,{labels as bookingLabels} from "../components/BookingReview";
 import {risks,compareBooking} from "../utils/moderationIntelligence";
@@ -2026,16 +2026,20 @@ function TelegramPreviewModal({ serviceId, form, details, images, onClose, onPub
         </div>
 
         <div className="flex gap-2 px-5 py-3">
-          {[["tourist","👤 Турист"],["colleague","🤝 Коллега"]].map(([id,label])=>
+          {[["tourist","👤 Турист"],["colleague","🤝 Коллега"],["both","Сравнить обе версии"]].map(([id,label])=>
             <button type="button" key={id} aria-pressed={audience===id} onClick={()=>setAudience(id)}
               className={"rounded-lg px-3 py-2 text-sm font-bold "+(audience===id?"bg-slate-900 text-white":"bg-slate-100")}>{mc(label)}</button>)}
         </div>
         <div className="p-5 grid grid-cols-1 lg:grid-cols-[1fr_260px] gap-4 bg-slate-100">
-          <div className="rounded-3xl bg-[#e9ffd9] p-4 shadow-sm">
-            <pre className="whitespace-pre-wrap break-words font-sans text-[15px] leading-relaxed text-black">
-              {preview.text}
-            </pre>
-            <GalaDinnerSummary category={form.category} value={details.galaDinner}/>
+          <div className={audience==="both"?"grid gap-3 xl:grid-cols-2":"min-w-0"}>
+            {(audience==="both"?["tourist","colleague"]:[audience]).map(role=>
+              <div key={role} className="min-w-0 rounded-3xl bg-[#e9ffd9] p-4 shadow-sm">
+                <strong>{mc(role==="tourist"?"👤 Турист":"🤝 Коллега")}</strong>
+                <pre className="mt-2 whitespace-pre-wrap break-words font-sans text-[15px] leading-relaxed text-black">
+                  {buildTelegramPreview(serviceId,form,details,images,role).text}
+                </pre>
+                <GalaDinnerSummary category={form.category} value={details.galaDinner}/>
+              </div>)}
           </div>
 
           <div className="space-y-3">
@@ -2458,6 +2462,7 @@ export default function AdminModeration({ embedded = false }) {
   const [confirmConflictReload, setConfirmConflictReload] = useState(false);
   const [editorSection, setEditorSection] = useState("main");
   const [historyExpanded, setHistoryExpanded] = useState(false);
+  const [historyProvider,setHistoryProvider]=useState(null);
   const [booking,setBooking]=useState(null);
   useEffect(()=>{if(!editOpen)setBooking(null)},[editOpen]);
   const [proofComparison, setProofComparison] = useState(false);
@@ -2899,6 +2904,7 @@ export default function AdminModeration({ embedded = false }) {
 
       setEditItemId(id);
       const nextForm = serviceForm(s,details,images,availability);
+      setHistoryProvider({id,providerId:s.provider_id??s.provider?.id});
       setEditForm(nextForm);
       setEditBaseline(JSON.stringify({ form: nextForm, rows: detailsToRows(details), images: getPublicServiceImages(images, details) }));
     } catch (error) {
@@ -3613,6 +3619,7 @@ export default function AdminModeration({ embedded = false }) {
               <div className={proofComparison ? "flex flex-col gap-5 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(320px,0.85fr)]" : "grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_340px]"}>
                 <div className="space-y-4 min-w-0">
                   <DuplicateNotice check={checks.data?.[editItemId]}/>
+                  <SupplierHistory key={editItemId} base={API_BASE} token={token} providerId={(historyProvider?.id===editItemId?historyProvider.providerId:null)??checks.data?.[editItemId]?.providerId}/>
                   <EditorRecoveryNotice recovery={recovery}/>
                   {editOpen&&!editLoading&&editBaseline&&["refused_tour","refused_hotel","refused_flight"].includes(baselineSnapshot.form?.category)&&
                     <ModerationWorkspace key={editItemId} api={axios} token={token} control={cloudControl}
@@ -3629,13 +3636,14 @@ export default function AdminModeration({ embedded = false }) {
                   {!editLoading&&["refused_tour","refused_hotel","refused_flight"].includes(editForm.category)&&
                     <BookingReview key={bookingKey} images={editProofImages} rows={matches} issues={reviewIssues}
                       checks={readinessItems.filter(c=>c.required)} jump={goToEditorField}
-                      onResult={fields=>setBooking({key:bookingKey,fields})}
+                      boxes={booking?.key===bookingKey?booking.boxes:[]}
+                      onResult={(fields,boxes=[])=>setBooking({key:bookingKey,fields,boxes})}
                       apply={(field,value)=>{
                         if(field==="startDate"||field==="endDate")return setServiceDate(field==="startDate"?"start":"end",value);
                         if(field==="roomCategory")setDetailValue("accommodationCategory",value);
                         setDetailValue(field==="hotel"?detailKey(["hotel","eventName"],"hotel"):field,value);
                       }}/>}
-                  {matches.some(r=>r.field==="party")&&<div data-editor-field="party" className="grid grid-cols-2 gap-2">
+                  {(matches.some(r=>r.field==="party")||["total","person"].includes(editDetails.priceBasis))&&<div data-editor-field="party" className="grid grid-cols-2 gap-2">
                     <TextField label={mc("Взрослых")} value={editDetails.adt??editDetails.adults??editDetails.accommodationADT??""} onChange={v=>{if(/^[1-9]?\d?$/.test(v))setDetailValue(detailKey(["adt","adults","accommodationADT"],"adt"),v)}}/>
                     <TextField label={mc("Детей")} value={editDetails.chd??editDetails.children??editDetails.accommodationCHD??""} onChange={v=>{if(/^\d{0,2}$/.test(v))setDetailValue(detailKey(["chd","children","accommodationCHD"],"chd"),v)}}/>
                   </div>}

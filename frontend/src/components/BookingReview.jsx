@@ -3,7 +3,7 @@ import {extractBooking} from '../utils/moderationIntelligence';
 import {mc} from './moderationText';
 
 export const labels={startDate:'Дата начала',endDate:'Дата окончания',hotel:'Отель',roomCategory:'Тип номера',food:'Питание',party:'Взрослые + дети'};
-export default function BookingReview({images,rows,onResult,apply,jump,issues,checks}){
+export default function BookingReview({images,rows,boxes=[],onResult,apply,jump,issues,checks}){
  const [index,setIndex]=useState(0),[busy,setBusy]=useState(false),[error,setError]=useState(false);
  const controller=useRef(null);
  useEffect(()=>()=>controller.current?.abort(),[]);
@@ -13,8 +13,8 @@ export default function BookingReview({images,rows,onResult,apply,jump,issues,ch
    setBusy(true);setError(false);onResult(null);
    try{
      const {recognize}=await import('../utils/bookingOcr');
-     const fields=extractBooking(await recognize(images[index],job.signal));
-     if(!job.signal.aborted)onResult(fields);
+     const result=await recognize(images[index],job.signal);
+     if(!job.signal.aborted)onResult(result.fields,result.boxes);
    }catch{if(!job.signal.aborted)setError(true);}
    finally{if(!job.signal.aborted)setBusy(false);}
  }
@@ -35,6 +35,16 @@ export default function BookingReview({images,rows,onResult,apply,jump,issues,ch
      <textarea key={index} disabled={busy} className="w-full rounded border p-2" placeholder={mc('Без личных данных. Например, Отель: Rixos')} onChange={e=>onResult(e.target.value?extractBooking(e.target.value):null)}/>
    </details>
    {!rows.length&&<p className="text-xs text-slate-500">{mc('Сверка брони ещё не выполнена')}</p>}
+   {boxes.length>0&&<details open>
+     <summary className="cursor-pointer font-semibold">{mc('Расхождения на фото')}</summary>
+     <div className="overflow-auto max-h-96 rounded border">
+       <div className="relative min-w-[680px]">
+         <img src={images[index]} alt={mc('Подтверждение')} className="block w-full"/>
+         {boxes.map(({keys,style},i)=>keys.some(key=>rows.some(r=>r.field===key&&!r.match&&r.next))&&
+           <span key={i} className="pointer-events-none absolute bg-amber-300/25 ring-2 ring-orange-600" style={style}/>)}
+       </div>
+     </div>
+   </details>}
    {rows.map(r=><div className="flex flex-wrap items-center justify-between gap-2 border-t py-2" key={r.field}>
      <button className="text-left underline" type="button" onClick={()=>jump(r.field)}>{r.match?'✅':'⚠️'} {mc(labels[r.field])}</button>
      <span className="break-all">{r.value||'—'}{!r.match&&(' → '+(r.next||mc('Проверьте вручную')))}</span>
