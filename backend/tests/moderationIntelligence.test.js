@@ -23,6 +23,29 @@ test('Only compare per-person price for simple adult bookings',async()=>{
  assert.equal(partyWarnings({...d,chd:1},1000).length,0);
  assert.equal(partyWarnings({...d,adt:0},1000)[0].field,'party');
 });
+test('Booking tables, multiple screenshots, conflicts and local confidence',async()=>{
+ const {evidenceLines,mergeEvidence,extractBooking}=await mod;
+ const bbox={x0:1,y0:1,x1:50,y1:20};
+ const scan=evidenceLines([{text:'Hotel | Room type | Meal plan',confidence:92,bbox},{text:'Rixos | Deluxe | BB',confidence:87,bbox}],100,100);
+ assert.equal(scan.confidence.hotel,87);
+ assert.deepEqual(scan.fields,{hotel:'Rixos',roomCategory:'Deluxe',food:'BB'});
+ const second=evidenceLines([{text:'Питание: HB',confidence:95,bbox}],100,100);
+ const result=mergeEvidence([{index:0,scan},{index:1,scan:second}]);
+ assert.equal(result.fields.food,null);
+ assert.equal(result.fields.hotel,'Rixos');
+ assert.deepEqual(result.boxes.map(b=>b.index),[0,1]);
+ assert.deepEqual(extractBooking('Заезд: 21.12.2027\nВыезд: 25.12.2027','refused_tour'),{});
+ assert.equal(extractBooking('Заезд: 21.12.2027','refused_hotel').startDate,'2027-12-21');
+});
+test('48 hour priority follows Tashkent and handles rechecks',()=>{
+ const {queuePriority}=require('../utils/adminModerationQueue');
+ const now=Date.parse('2027-01-02T05:00:00Z');
+ const priority=(time,extra={})=>queuePriority({details:{startDate:'2027-01-04',departureTime:time}},{ready:true,...extra},now);
+ assert.equal(priority('10:00'),'urgent');
+ assert.equal(priority('10:01'),'ready');
+ assert.equal(priority('11:00',{hasCorrectionHistory:true}),'returned');
+ assert.equal(priority('11:00',{ready:false}),'review');
+});
 const mod=import('../../frontend/src/utils/moderationIntelligence.js');
 test('Booking labels, guest counts, date and meal conflicts',async()=>{
  const {extractBooking}=await mod;

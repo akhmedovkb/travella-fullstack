@@ -36,11 +36,17 @@ function correctionSnapshot(service) {
   file("photos", "photos", "Фото карточки", [...new Set([...images(service.images), ...images(d.images), ...images(d.photos), ...images(d.photoUrls), ...images(d.galleryImages), ...[d.image,d.imageUrl,d.cover,d.coverImage,d.photo,d.photoUrl].filter(Boolean)])]);
   for (const [key,label] of [["title","Название"],["category","Категория"],["description","Описание"],["country","Страна"],["city","Город"],["location","Маршрут"]]) add(key,"details",label,service[key]);
   for (const [key,label] of [["directionCountry","Страна предложения"],["directionTo","Направление"],["directionFrom","Вылет из"],["meal","Питание"],["flightDetails","Рейс"]]) add(`detail_${key}`,"details",label,d[key]);
-  add("food","details","Питание",first(d.food,d.meal,d.mealPlan));
+  add("food","hotel","Питание",first(d.food,d.meal,d.mealPlan));
   add("flight","details","Рейс",first(d.flightDetails,d.flight_details,d.flight_info));
   add("nights","dates","Ночей",d.nights);
   for (const key of ["persons","peopleCount","priceFor","priceForChild","priceForInfant"]) add(`price_${key}`,"price",key,d[key]);
   for (const key of ["includesFlight","transferIncluded","insuranceIncluded","visaIncluded","description","eventLocation","eventTime","ticketType","ticketCategory"]) add(`extra_${key}`,"details",key,d[key]);
+  for(const [key,label] of [["priceBasis","Единица цены"],["pricePeriod","Период цены"],["surchargesStatus","Условия доплат"],["surcharges","Доплаты"]])
+    add(key,"price",label,Array.isArray(d[key])?JSON.stringify(d[key]):d[key]);
+  add("adults","hotel","Взрослых",first(d.adt,d.adults,d.accommodationADT));
+  add("children","hotel","Детей",first(d.chd,d.children,d.accommodationCHD));
+  add("infants","hotel","Младенцев",first(d.inf,d.infants));
+  add("expiry","dates","Срок продажи",first(service.expiration_at,d.expiration));
   if (d.companion !== undefined) add("companion", "details", "Поиск попутчика", JSON.stringify(d.companion));
   if (d.galaDinner !== undefined) add("galaDinner", "details", "Гала-ужин", JSON.stringify(d.galaDinner));
   return result;
@@ -56,7 +62,13 @@ function buildCorrectionReview(request, service, review) {
   const fingerprint = hash({current,details:canonical(Object.fromEntries(Object.entries(businessDetails).filter(([key])=>!ignored.has(key))))});
   const codes = Array.isArray(saved.reasonCodes) ? saved.reasonCodes.filter(c => Object.hasOwn(REASON_GROUPS,c)) : [Object.hasOwn(REASON_GROUPS,request.reason_code) ? request.reason_code : "OTHER"];
   const hasBaseline = Object.keys(baseline).length > 0;
-  const changes = Object.entries(current).filter(([key,v]) => baseline[key] && (baseline[key].signature || baseline[key].value) !== (v.signature || v.value)).map(([key,v]) => ({field:key,group:v.group,label:v.label,before:baseline[key].display || baseline[key].value || "—",after:v.display || v.value || "—"}));
+  const changes = hasBaseline ? [...new Set([...Object.keys(current),...Object.keys(baseline)])].flatMap(key=>{
+    const before=baseline[key],after=current[key],info=after||before;
+    if(!before&&!["companion","galaDinner"].includes(key))return [];
+    if(["detail_meal","detail_flightDetails"].includes(key))return [];
+    if((before?.signature??before?.value??"")===(after?.signature??after?.value??""))return [];
+    return [{field:key,group:info.group,label:info.label,before:before?.display||before?.value||"—",after:after?.display||after?.value||"—"}];
+  }) : [];
   const validReview = String(review?.meta?.requestId) === String(request.id) && review?.meta?.fingerprint === fingerprint;
   return { requestId:request.id, requestedAt:request.created_at, reason:request.reason, reasonCodes:codes, reasonItems:Array.isArray(saved.reasonItems) ? saved.reasonItems.filter(item=>codes.includes(item.code) && typeof item.text==="string").map(item=>({code:item.code,text:item.text})) : [], hasBaseline, changes, checkedCodes:validReview ? (review.meta.checkedCodes || []).filter(c=>codes.includes(c)) : [], reviewStale:!!review && !validReview, editVersion:service.edit_version, fingerprint };
 }

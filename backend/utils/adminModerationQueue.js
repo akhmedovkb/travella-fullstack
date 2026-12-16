@@ -15,11 +15,24 @@ function normalizeQueueRequest(input = {}) {
   const integer = (value, fallback, max) => /^\d+$/.test(String(value)) ? Math.max(1, Math.min(Number(value), max)) : fallback;
   return { status, q: String(input.q || "").trim().slice(0, 200), filter: filters.includes(input.filter) ? input.filter : "all", sort: sorts.includes(input.sort) ? input.sort : sorts[0], page: integer(input.page, 1, 1000000), limit: [12, 24, 48].includes(Number(input.limit)) ? Number(input.limit) : 12, focusId: Number(input.focus_id ?? input.focusId) > 0 ? integer(input.focus_id ?? input.focusId, null, Number.MAX_SAFE_INTEGER) : null };
 }
+function queuePriority(s,analysis,now=Date.now()){
+  const d=analysis.details||s.details||{};
+  const hotel=s.category==="refused_hotel";
+  const date=String(d.startDate||(hotel?d.checkIn||d.checkInDate:d.departureFlightDate||d.departureDate||d.startFlightDate)||"").slice(0,10);
+  const clock=String(hotel?d.checkInTime:d.departureTime||d.departureFlightTime||"").match(/^([01]\d|2[0-3]):[0-5]\d/);
+  const start=Date.parse(date+"T"+(clock?clock[0]:"00:00")+":00+05:00");
+  const urgent=start<=now+48*3600000&&(clock?start>=now:start+86400000>now);
+  if(urgent)return "urgent";
+  if(analysis.hasCorrectionHistory)return "returned";
+  return !analysis.ready||analysis.warningIssues?.length?"review":"ready";
+}
 function selectQueuePage(candidates, input) {
   const options = normalizeQueueRequest(input);
   const published = options.status === "published";
   const metrics = published ? getPublishedMetrics(candidates) : getQueueMetrics(candidates);
   const analyses = published ? null : new Map(candidates.map((item) => [item.id, analyzeModerationService(item)]));
+  const now=Date.now(),ranks={urgent:0,returned:1,review:2,ready:3};
+  const priorities=new Map(published?[]:candidates.map(s=>[s.id,queuePriority(s,analyses.get(s.id),now)]));
   let filtered = candidates.filter((item) => {
     if (published) return matchesPublishedFilter(item, options.filter);
     const analysis = analyses.get(item.id);
@@ -36,7 +49,7 @@ function selectQueuePage(candidates, input) {
       if(options.sort==="oldest"){
         const time=item=>{const since=(item.status==='pending'||item.moderation_status==='pending')?(item.correction_returned_at||item.submitted_at):(item.correction_requested_at||item.legacy_correction_requested_at||item.rejected_at);const parsed=Date.parse(since);return Number.isFinite(parsed)?parsed:Infinity;};
         order=(time(a)-time(b))||0;
-      } else order = options.sort === "priority" ? analyses.get(b.id).priority - analyses.get(a.id).priority : 0;
+      } else order = options.sort === "priority" ? ranks[priorities.get(a.id)]-ranks[priorities.get(b.id)] || analyses.get(b.id).priority - analyses.get(a.id).priority : 0;
       if (!order) order = new Date(b.created_at || b.submitted_at || b.updated_at || 0) - new Date(a.created_at || a.submitted_at || a.updated_at || 0);
     }
     return order || Number(b.id) - Number(a.id);
@@ -45,7 +58,7 @@ function selectQueuePage(candidates, input) {
   const focusIndex = options.focusId ? filtered.findIndex((item) => Number(item.id) === options.focusId) : -1;
   const page = focusIndex >= 0 ? Math.floor(focusIndex / options.limit) + 1 : Math.min(options.page, pages);
   const ids = filtered.slice((page - 1) * options.limit, page * options.limit).map((item) => item.id);
-  return { ids, metrics, pagination: { page, limit: options.limit, total, pages }, focusFound: focusIndex >= 0 };
+  return { ids, priorities, metrics, pagination: { page, limit: options.limit, total, pages }, focusFound: focusIndex >= 0 };
 }
 const LAST_EVENT = `LEFT JOIN LATERAL (SELECT action, reason_code, reason, created_at, actor_id FROM service_moderation_events WHERE service_id = s.id AND action NOT IN ('service_edited','correction_reviewed','correction_resubmitted','provider_correction_prepared','correction_reminder_requested','correction_reminded','correction_reminder_failed','provider_correction_edited') ORDER BY created_at DESC, id DESC LIMIT 1) ev ON TRUE`;
 const STATS = `LEFT JOIN (SELECT service_id, COUNT(*)::int AS views_count FROM service_views GROUP BY service_id) v ON v.service_id = s.id
@@ -84,6 +97,7 @@ async function readModerationQueue(pool, input) {
     if (selected.ids.length) {
       items = (await client.query(`SELECT s.*, to_char(s.updated_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS edit_version,
         to_char(p.updated_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS provider_edit_version, ${PROVIDER_FIELDS}, ${EVENT_FIELDS}, ${STAT_FIELDS} FROM services s JOIN providers p ON p.id = s.provider_id ${LAST_EVENT} ${STATS} WHERE s.id = ANY($1::bigint[]) AND s.deleted_at IS NULL ORDER BY array_position($1::bigint[], s.id::bigint)`, [selected.ids])).rows;
+      if(["pending","returned"].includes(options.status))for(const item of items)item.queue_priority=selected.priorities.get(item.id);
       if (items.length !== selected.ids.length) throw new Error("QUEUE_SNAPSHOT_MISMATCH");
     }
     await client.query("COMMIT"); open = false;
@@ -93,4 +107,4 @@ async function readModerationQueue(pool, input) {
     client.release();
   }
 }
-module.exports = { normalizeQueueRequest, selectQueuePage, queueCandidateQuery, readModerationQueue };
+module.exports = { queuePriority, normalizeQueueRequest, selectQueuePage, queueCandidateQuery, readModerationQueue };

@@ -1,6 +1,6 @@
 import {createWorker} from 'tesseract.js';
 import {evidenceLines} from './moderationIntelligence.js';
-export async function recognize(image,signal){
+export async function recognize(image,signal,category){
  signal.throwIfAborted();
  let worker,timer;
  const stop=()=>worker?.terminate();
@@ -22,7 +22,16 @@ export async function recognize(image,signal){
    source.crossOrigin='anonymous';
    source.src=image;
    await Promise.race([source.decode(),deadline]);
-   const {data}=await Promise.race([worker.recognize(source),deadline]);
-   return evidenceLines(data.lines,source.naturalWidth,source.naturalHeight);
+   const w=source.naturalWidth,h=source.naturalHeight;
+   const scale=Math.min(2,Math.max(1,2000/w),Math.sqrt(8000000/(w*h)));
+   const canvas=document.createElement('canvas');
+   canvas.width=Math.round(w*scale);canvas.height=Math.round(h*scale);
+   const ctx=canvas.getContext('2d');
+   ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);
+   ctx.imageSmoothingQuality='high';
+   ctx.drawImage(source,0,0,canvas.width,canvas.height);
+   await worker.setParameters({preserve_interword_spaces:'1'});
+   const {data}=await Promise.race([worker.recognize(canvas),deadline]);
+   return evidenceLines(data.lines,canvas.width,canvas.height,category);
  }finally{finished=true;clearTimeout(timer);await stop();}
 }

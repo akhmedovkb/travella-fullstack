@@ -90,6 +90,8 @@ async function report(pool,days){
   SELECT actor_id,count(DISTINCT service_id) FILTER(WHERE action='open') AS opened,
     count(*) FILTER(WHERE action LIKE 'approved%') AS approved,
     count(*) FILTER(WHERE action IN ('rejected','correction_requested')) AS returned,
+    count(*) FILTER(WHERE action<>'open' AND preceding='open' AND created_at-started<interval '2 hours') AS samples,
+    sum(extract(epoch FROM created_at-started)) FILTER(WHERE action<>'open' AND preceding='open' AND created_at-started<interval '2 hours') AS duration,
     round(avg(extract(epoch FROM created_at-started)) FILTER(WHERE action<>'open' AND preceding='open'
       AND created_at-started<interval '2 hours')) AS seconds
     FROM timed GROUP BY actor_id ORDER BY approved DESC,actor_id`,[days]);
@@ -119,7 +121,31 @@ async function report(pool,days){
   FROM decisions d JOIN providers p ON p.id=d.provider_id
   LEFT JOIN replies r ON d.service_id=r.service_id AND d.id::text=r.request_id
   GROUP BY d.provider_id,p.name ORDER BY quality DESC,reviewed DESC,d.provider_id`,[days]);
-  return {stats:stats.rows,errors:errors.rows,suppliers:suppliers.rows};
+  const daily=await pool.query(`WITH days AS (
+    SELECT (now() AT TIME ZONE 'Asia/Tashkent')::date - i AS day FROM generate_series(0,$1::int-1) i
+  ), approved AS (
+    SELECT (created_at AT TIME ZONE 'Asia/Tashkent')::date AS day,count(DISTINCT service_id) AS n
+    FROM service_moderation_events WHERE action IN ('approved','approved_clean','approved_with_warnings')
+      AND created_at>=now()-($1::int+1)*interval '1 day' GROUP BY 1
+  ), expired AS (
+    SELECT (s.expiration_at AT TIME ZONE 'Asia/Tashkent')::date AS day,count(*) AS n
+    FROM services s WHERE s.expiration_at BETWEEN now()-($1::int+1)*interval '1 day' AND now()
+      AND s.submitted_at<=s.expiration_at AND s.deleted_at IS NULL
+      AND (COALESCE(s.moderation_status,s.status)='pending' OR s.approved_at>=s.expiration_at OR s.rejected_at>=s.expiration_at)
+      AND NOT EXISTS(SELECT 1 FROM service_moderation_events e WHERE e.service_id=s.id
+        AND e.created_at BETWEEN s.submitted_at AND s.expiration_at
+        AND e.action IN ('approved','approved_clean','approved_with_warnings','correction_requested','rejected'))
+    GROUP BY 1
+  ) SELECT to_char(days.day,'DD.MM.YYYY') AS date,coalesce(approved.n,0) AS approved,coalesce(expired.n,0) AS expired
+    FROM days LEFT JOIN approved USING(day) LEFT JOIN expired USING(day) ORDER BY days.day DESC`,[days]);
+  const reasons=await pool.query(`SELECT code,count(*) AS n FROM (
+    SELECT DISTINCT e.id,coalesce(c.code,e.reason_code,'OTHER') AS code
+    FROM service_moderation_events e LEFT JOIN LATERAL jsonb_array_elements_text(
+      CASE WHEN jsonb_typeof(e.meta->'correction'->'reasonCodes')='array' THEN e.meta->'correction'->'reasonCodes' ELSE '[]'::jsonb END
+    ) c(code) ON true WHERE e.created_at>=now()-$1::int*interval '1 day'
+    AND e.action IN ('correction_requested','rejected')
+  ) issues GROUP BY code ORDER BY n DESC,code LIMIT 5`,[days]);
+  return {daily:daily.rows,reasons:reasons.rows,stats:stats.rows,errors:errors.rows,suppliers:suppliers.rows};
 }
 function register(router,pool,auth,admin){
   const route=fn=>async(req,res)=>{

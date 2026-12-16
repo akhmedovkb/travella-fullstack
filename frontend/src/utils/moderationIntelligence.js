@@ -7,12 +7,56 @@ function date(value){
  const iso=(v[0].length===4?v:v.reverse()).join('-');
  return Number.isFinite(Date.parse(iso))&&new Date(iso).toISOString().startsWith(iso)?iso:null;
 }
-export function extractBooking(text){
+const aliases={
+ 'название отеля':'hotel','гостиница':'hotel','отель':'hotel','hotel':'hotel','hotel name':'hotel','otel':'hotel',
+ 'тип номера':'room','категория номера':'room','номер':'room','room type':'room','room':'room','xona':'room',
+ 'meal plan':'meal','meal':'meal','board':'meal','питание':'meal','ovqatlanish':'meal',
+ 'заезд':'check-in','check in':'check-in','check-in':'check-in','выезд':'check-out','check out':'check-out','check-out':'check-out',
+ 'вылет':'departure','departure':'departure','return':'return','возвращение':'return','туристы':'guests','guests':'guests'
+};
+function cells(line){return line.split(/\s*[|;\t]\s*|\s{3,}/).map(c=>c.trim());}
+function structuredLines(text,category){
+ const output=[];
+ let headers=null;
+ for(const line of text.slice(0,12000).split(/\r?\n/)){
+   const parts=cells(line.trim());
+   const names=parts.map(v=>aliases[v.toLowerCase()]);
+   if(names.filter(Boolean).length>=2){headers=names;continue;}
+   if(headers&&headers.length===parts.length){
+     headers.forEach((name,i)=>{if(name&&parts[i])output.push(name+': '+parts[i]);});
+     continue;
+   }
+   headers=null;
+   const pair=line.match(/^([^:|=]{2,24})\s*[:|=]\s*(.+)$/);
+   const key=pair&&aliases[pair[1].trim().toLowerCase()];
+   if(key==='room'&&/^\d+$/.test(pair[2]))continue;
+   output.push(key?key+': '+pair[2]:line);
+   const stay=line.match(/^[^|\n]{2,80}[1-5][*★]\s+(\d\d\.\d\d\.20\d\d)\s*[—–-]\s*(\d\d\.\d\d\.20\d\d)\s+([\p{L} .-]{2,42})\s*\(/u);
+   if(stay){
+     if(category==='refused_hotel')output.push('Stay dates: '+stay[1]+' — '+stay[2]);
+     output.push('Room: '+stay[3]);
+   }
+ }
+ return output.filter(line=>category==='refused_hotel'||!category||!/^(?:check.in|check.out|stay dates|даты проживания|заезд|выезд)\b/i.test(line.trim()));
+}
+export function mergeEvidence(scans){
+ const fields={},confidence={},boxes=[];
+ for(const {index,scan} of scans){
+   for(const [key,value] of Object.entries(scan.fields)){
+     const different=Object.hasOwn(fields,key)&&String(fields[key]).toLowerCase()!==String(value).toLowerCase();
+     fields[key]=different?null:value;
+     confidence[key]=fields[key]?Math.min(confidence[key]??100,scan.confidence[key]):0;
+   }
+   boxes.push(...scan.boxes.map(box=>({...box,index})));
+ }
+ return {fields,confidence,boxes};
+}
+export function extractBooking(text,category){
  const candidates={};
  function add(k,v){
    if(v)(candidates[k]??=new Set()).add(v.trim());
  }
- for(const line of text.slice(0,12000).split(/\r?\n/).map(s=>s.trim())){
+ for(const line of structuredLines(text,category).map(s=>s.trim())){
    const dates=line.match(/\b(?:20\d\d-\d\d-\d\d|\d\d[./]\d\d[./]20\d\d)\b/g)||[];
    if(/^(?:даты тура|даты проживания|travel dates|stay dates|даты|период)\s*[:\- ]/i.test(line)&&dates.length===2){
      add('startDate',date(dates[0]));add('endDate',date(dates[1]));
@@ -34,17 +78,23 @@ export function extractBooking(text){
  return Object.fromEntries(Object.entries(candidates).map(([k,s])=>[k,s.size===1?[...s][0]:null]));
 }
 
-export function evidenceLines(lines,width,height){
+export function evidenceLines(lines,width,height,category){
  const usable=lines.filter(l=>l.confidence>=75);
- const fields=extractBooking(usable.map(l=>l.text).join('\n'));
- const boxes=[];
- if(width&&height)for(const {text,bbox} of usable){
-   const keys=Object.keys(extractBooking(text)).filter(k=>fields[k]);
-   if(!keys.length||!bbox)continue;
+ const text=usable.map(l=>l.text.trim()).join('\n');
+ const fields=extractBooking(text,category);
+ const boxes=[],confidence={};
+ if(width&&height)usable.forEach(({text,bbox,confidence:score},i)=>{
+   const previous=usable[i-1];
+   const direct=extractBooking(text,category);
+   const paired=previous?extractBooking(previous.text.trim()+'\n'+text,category):{};
+   const keys=Object.keys(fields).filter(k=>fields[k]&&(direct[k]===fields[k]||(!direct[k]&&paired[k]===fields[k]&&
+     !Object.hasOwn(extractBooking(previous.text,category),k))));
+   if(!keys.length||!bbox)return;
+   for(const key of keys)confidence[key]=Math.round(Math.min(confidence[key]??100,score,direct[key]?100:previous.confidence));
    const {x0,y0,x1,y1}=bbox;
    boxes.push({keys,style:{left:x0/width*100+'%',top:y0/height*100+'%',width:(x1-x0)/width*100+'%',height:(y1-y0)/height*100+'%'}});
- }
- return {fields,boxes};
+ });
+ return {fields,boxes,confidence};
 }
 
 export function partyWarnings(d,gross){

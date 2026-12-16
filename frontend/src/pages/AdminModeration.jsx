@@ -1578,7 +1578,7 @@ function QueuePanel({ items, filter, onFilterChange, metricsOverride, query, onQ
         </div>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_220px]">
           <label className="min-w-0"><span className="mb-1.5 block text-xs font-semibold text-slate-600">Поиск услуги</span><input type="search" aria-label="Поиск услуг" value={query} onChange={event=>onQueryChange(event.target.value)} placeholder="Номер, название, отель или поставщик" className="h-10 w-full min-w-0 rounded-lg border border-slate-200 bg-slate-50 px-3 text-sm focus:border-slate-400 focus:bg-white focus:outline-none" /></label>
-          <label className="min-w-0"><span className="mb-1.5 block text-xs font-semibold text-slate-600">Порядок карточек</span><select aria-label="Сортировка услуг" value={sort} onChange={event=>onSortChange(event.target.value)} className="h-10 w-full min-w-0 rounded-lg border border-slate-200 bg-white px-3 text-sm"><option value="oldest">Дольше всех ожидают</option><option value="priority">Сначала проблемные</option><option value="newest">Сначала новые</option></select></label>
+          <label className="min-w-0"><span className="mb-1.5 block text-xs font-semibold text-slate-600">Порядок карточек</span><select aria-label="Сортировка услуг" value={sort} onChange={event=>onSortChange(event.target.value)} className="h-10 w-full min-w-0 rounded-lg border border-slate-200 bg-white px-3 text-sm"><option value="oldest">Дольше всех ожидают</option><option value="priority">{mc("Сначала срочные")}</option><option value="newest">Сначала новые</option></select></label>
         </div>
         <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3">
           <span className="mr-1 text-xs font-semibold text-slate-500">Проверить:</span>
@@ -2557,6 +2557,7 @@ export default function AdminModeration({ embedded = false }) {
     });
   };
   const goToEditorField = (field) => {
+    setQuickMode(null);
     navigateEditor(editorErrorTarget(field).section);
     requestAnimationFrame(() => requestAnimationFrame(() => {
       const target=document.querySelector('[data-editor-field="'+field+'"]');
@@ -2585,6 +2586,28 @@ export default function AdminModeration({ embedded = false }) {
     return () => window.removeEventListener("beforeunload", warnBeforeUnload);
   }, [hasUnsavedChanges]);
 
+  const previousEdit=useRef(null);
+  const [undoEdit,setUndoEdit]=useState(null);
+  const [quickRequest,setQuickMode]=useState(null);
+  const [guided,setGuided]=useState(false);
+  const lastProblem=useRef(null);
+  useEffect(()=>{
+    if(!editOpen||editLoading||!editBaseline){
+      previousEdit.current=null;
+      lastProblem.current=null;
+      setGuided(false);
+      setUndoEdit(null);
+      return;
+    }
+    const prev=previousEdit.current;
+    if(prev?.id===editItemId&&prev.snapshot===currentEditSnapshot)return;
+    const active=document.activeElement;
+    const typing=active?.matches('textarea,input:not([type=checkbox]):not([type=file])');
+    if(prev?.id===editItemId&&prev.baseline===editBaseline){
+      if(!typing||prev.input!==active)setUndoEdit(prev.snapshot);
+    }else setUndoEdit(null);
+    previousEdit.current={snapshot:currentEditSnapshot,baseline:editBaseline,id:editItemId,input:typing?active:null};
+  },[editOpen,editLoading,editBaseline,editItemId,currentEditSnapshot]);
   const recovery = useEditorRecovery({enabled:editOpen&&!editLoading,storageKey:editorRecoveryKey('moderation',localStorage.getItem('token'),editItemId),baseline:editBaseline,snapshot:currentEditSnapshot,onRestore:value=>{setEditForm(value.form);setEditDetailsRows(value.rows);setEditImages(value.images);}});
   const cloudControl=useRef(null);
   const applyCopy=({form,rows,images})=>{
@@ -2860,10 +2883,11 @@ export default function AdminModeration({ embedded = false }) {
     }
   };
 
-  const openEdit = async (id, initialSection="main") => {
+  const openEdit = async (id, initialSection="main", quickField=null) => {
     if (editLoading) return;
     const requestId = ++editRequestId.current;
     pendingLocateRef.current = Number(id);
+    setQuickMode(quickField);
     setReturnNotice("");
     updateQueueLocation({ focus: id },true);
     setEditItemId(id);
@@ -2906,6 +2930,7 @@ export default function AdminModeration({ embedded = false }) {
       const nextForm = serviceForm(s,details,images,availability);
       setHistoryProvider({id,providerId:s.provider_id??s.provider?.id});
       setEditForm(nextForm);
+
       setEditBaseline(JSON.stringify({ form: nextForm, rows: detailsToRows(details), images: getPublicServiceImages(images, details) }));
     } catch (error) {
       track("load",id,error);
@@ -3290,7 +3315,7 @@ export default function AdminModeration({ embedded = false }) {
     startDate:String(editorServiceDate(editDetails,editForm.category,"start")||"").slice(0,10),
     endDate:String(editorServiceDate(editDetails,editForm.category,"end")||"").slice(0,10)
   },booking.fields):[];
-  const differences=matches.filter(r=>r.next&&!r.match);
+  const differences=matches.filter(r=>(r.next||r.next===null)&&!r.match);
   const reviewIssues=[
     ...risks(editForm,editDetails),
     ...extraChecks(editForm,editDetails).map(label=>{
@@ -3306,6 +3331,34 @@ export default function AdminModeration({ embedded = false }) {
       return {field,label,code};
     })
   ];
+  const quickMode=editLoading||recovery.offer||editConflict||saveError||discardConfirmOpen||cloudControl.current?.offer?null:quickRequest;
+  const undoLast=()=>{
+    if(!undoEdit)return;
+    const value=JSON.parse(undoEdit);
+    previousEdit.current={id:editItemId,baseline:editBaseline,snapshot:undoEdit};
+    applyCopy(value);setUndoEdit(null);
+  };
+  const problemFields=[...new Set([...Object.keys(editErrors),...reviewIssues.map(i=>i.field),...differences.map(i=>i.field),...editWarnings.map(i=>i.field)])].filter(Boolean);
+  const nextProblem=()=>{
+    if(!problemFields.length)return;
+    const next=problemFields[(problemFields.indexOf(lastProblem.current)+1)%problemFields.length];
+    lastProblem.current=next;
+    goToEditorField(next);
+  };
+  const advanceProblem=e=>{
+    if(!guided||!lastProblem.current||problemFields.includes(lastProblem.current)||!problemFields.length)return;
+    if(e.type==='keydown'&&(e.key!=='Tab'||e.shiftKey))return;
+    if(e.relatedTarget?.closest('button,a,[role=button]'))return;
+    const field=e.target.closest('[data-editor-field]')?.dataset.editorField;
+    if(field!==lastProblem.current)return;
+    const group=e.target.closest('[data-editor-field]');
+    if(group.contains(e.relatedTarget))return;
+    if(e.type==='keydown'){
+      if(field==='party'&&group.querySelector('input')===e.target)return;
+      e.preventDefault();
+    }
+    nextProblem();
+  };
   const correctionTexts={};
   for(const issue of [...reviewIssues,...differences]){
     const text=issue.label||("Сверьте с бронью — "+bookingLabels[issue.field]);
@@ -3559,6 +3612,12 @@ export default function AdminModeration({ embedded = false }) {
                       <input type="checkbox" checked={selectedIds.includes(it.id)} onChange={()=>setSelectedIds(ids=>ids.includes(it.id)?ids.filter(id=>id!==it.id):[...ids,it.id])}/>
                       {mc("Выбрать")} #{it.id}
                     </label>}
+                  {it.queue_priority&&<div className="mb-2 flex flex-wrap items-center gap-2 text-xs">
+                    <strong className="rounded-full bg-slate-100 px-3 py-2">{mc(({urgent:"🔴 Срочно · до 48 ч",returned:"🔵 Повторная проверка",review:"🟠 Требует проверки",ready:"🟢 Готово"})[it.queue_priority])}</strong>
+                    {it.category?.startsWith("refused_")&&[["grossPrice","Цена"],["startDate","Даты"],...(it.category==="refused_flight"?[]:[["food","Питание"]])].map(([field,label])=>
+                      <button type="button" key={field} disabled={editLoading||!!actionBusy} className="rounded-lg border bg-white px-2 py-1.5 font-semibold hover:bg-blue-50"
+                        onClick={e=>{e.stopPropagation();openEdit(it.id,field==="grossPrice"?"pricing":"details",field)}}>✎ {mc(label)}</button>)}
+                  </div>}
                   <DuplicateNotice check={checks.data?.[it.id]}/>
                 </>}
                 onEdit={openEdit}
@@ -3585,7 +3644,27 @@ export default function AdminModeration({ embedded = false }) {
       {editOpen &&
         createPortal(
           <div role="dialog" aria-modal="true" aria-label={mc("Редактирование услуги")} onKeyDown={(event) => { if (event.key === "Escape") { event.stopPropagation(); requestCloseEditor(); } }} className="fixed inset-0 z-[5000] bg-slate-950/70 flex items-center justify-center p-3 md:p-6">
-            <div className={`flex w-full ${proofComparison ? "max-w-7xl" : "max-w-6xl"} max-h-[94dvh] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-slate-50 shadow-2xl`}>
+            <div className={`flex w-full ${quickMode?"max-w-md":proofComparison ? "max-w-7xl" : "max-w-6xl"} max-h-[94dvh] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-slate-50 shadow-2xl`}>
+              {quickMode&&<section className="space-y-4 overflow-auto bg-white p-5">
+                <h2 className="text-lg font-bold">{mc("Быстрая правка")} · #{editItemId}</h2>
+                <p className="break-words text-sm">{editForm.title}</p>
+                {quickMode==="food"?<TextField label={mc("Питание")} value={formatDetailValue(editDetails.food)} onChange={v=>setDetailValue("food",v)}/>:
+                 quickMode==="startDate"?["start","end"].map(edge=><TextField key={edge} type="date" label={mc(edge==="start"?"Дата начала":"Дата окончания")}
+                   value={String(editorServiceDate(editDetails,editForm.category,edge)||"").slice(0,10)} onChange={v=>setServiceDate(edge,v)}/>):
+                 [["netPrice","net_price"],["grossPrice","gross_price","price"]].map(keys=><TextField key={keys[0]}
+                   label={mc(keys.length===2?"Цена для коллег":"Цена для туристов")+" · "+(editForm.currency||"USD")}
+                   value={formatDetailValue(pickFirst(...keys.map(k=>editDetails[k]),...keys.map(k=>editForm[k])))}
+                   onChange={v=>setDetailValue(detailKey(keys,keys[0]),v)}/>)}
+                {Object.values(editErrors).map((error,i)=><p key={i} className="text-sm text-red-700">{mc(error)}</p>)}
+                {reviewIssues.map(i=><p key={i.label} className="text-sm text-amber-800">{mc(i.label)}</p>)}
+                <div className="flex flex-wrap items-center gap-3 text-sm">
+                  <button type="button" onClick={requestCloseEditor}>{mc("Отмена")}</button>
+                  <button type="button" onClick={undoLast} disabled={!undoEdit||editSaving} className="disabled:opacity-40">↶ {mc("Отменить правку")}</button>
+                  <button type="button" onClick={()=>{setQuickMode(null);goToEditorField(quickMode)}}>{mc("Все поля")}</button>
+                  <button type="button" disabled={!hasUnsavedChanges||editSaving} className="rounded-lg bg-blue-700 px-3 py-2 text-white disabled:opacity-40" onClick={()=>saveEdit()}>{mc("Сохранить")}</button>
+                </div>
+              </section>}
+              <div style={{display:quickMode?"none":"contents"}}>
               <div className="flex shrink-0 items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 py-3 md:px-6 md:py-4">
                 <div>
                 <div className="text-lg font-bold text-slate-950">
@@ -3609,6 +3688,14 @@ export default function AdminModeration({ embedded = false }) {
 
               {!editLoading && ["pending","returned"].includes(tab) && <p className="hidden border-b bg-orange-50 px-4 py-2 text-xs font-semibold text-orange-900 sm:block">{mc("📋 Осталось проверить в выбранной очереди:")} {queueMeta?.pagination?.total ?? items.length}{mc(". Фильтры и позиция сохраняются.")}</p>}
               {!editLoading && ["pending","returned"].includes(tab) && <label className="hidden shrink-0 items-center gap-2 border-b bg-white px-4 py-2 text-xs text-slate-600 sm:flex"><input type="checkbox" checked={autoNext} onChange={e=>setAutoNext(e.target.checked)}/>{mc("Открывать следующую после решения")}</label>}
+              {!editLoading&&<div className="flex shrink-0 flex-wrap items-center gap-3 border-b bg-slate-50 px-4 py-2 text-xs">
+                <button type="button" className="font-semibold disabled:opacity-40" disabled={!undoEdit||editSaving||proofUploadBusy||imageUploadBusy}
+                  onClick={undoLast}>↶ {mc("Отменить правку")}</button>
+                {problemFields.length>0&&<>
+                  <button type="button" className="font-bold text-orange-800" onClick={nextProblem}>{mc("Следующее замечание")} · {problemFields.length} →</button>
+                  <label className="flex items-center gap-1"><input type="checkbox" checked={guided} onChange={e=>{setGuided(e.target.checked);if(e.target.checked)nextProblem();}}/>{mc("Переходить после исправления")}</label>
+                </>}
+              </div>}
               {!editLoading && <nav aria-label={mc("Разделы редактора")} className="flex shrink-0 gap-1 overflow-x-auto border-b border-slate-200 bg-white px-4 py-2 [&>button]:shrink-0 [&>button]:whitespace-nowrap">
                 {[["main", mc("📝 Основное")], ["details", mc("🧳 Поездка")], ["pricing", mc("💰 Цены и доплаты")], ["photos", mc("🖼️ Фото")], ["proof", mc("📎 Подтверждения")], ["history", mc("🕘 История")]].map(([key, label]) => <button key={key} type="button" aria-current={editorSection === key ? "location" : undefined} onClick={() => navigateEditor(key)} className={`rounded-lg px-3 py-2 text-xs font-bold ${editorSection === key ? "bg-slate-900 text-white" : "text-slate-600 hover:bg-slate-100"}`}>{label}</button>)}
                 <button type="button" aria-pressed={proofComparison} onClick={toggleProofComparison} className={`rounded-lg px-3 py-2 text-xs font-bold ${proofComparison ? "bg-violet-700 text-white" : "bg-violet-50 text-violet-800 hover:bg-violet-100"}`}>{mc("🔍 Сверить с бронью")}</button>
@@ -3617,7 +3704,7 @@ export default function AdminModeration({ embedded = false }) {
               {editLoading && <div role="status" className="flex min-h-48 items-center justify-center gap-3 p-8 text-slate-600"><span className="h-5 w-5 animate-spin rounded-full border-2 border-slate-200 border-t-violet-600" aria-hidden="true" />{mc("Загружаем услугу #")}{editItemId}…</div>}
               <div aria-busy={editLoading} className={`min-h-0 flex-1 overflow-y-auto p-4 md:p-6 ${editLoading ? "hidden" : ""}`}>
               <div className={proofComparison ? "flex flex-col gap-5 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(320px,0.85fr)]" : "grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_340px]"}>
-                <div className="space-y-4 min-w-0">
+                <div onKeyDown={advanceProblem} onBlur={advanceProblem} className="space-y-4 min-w-0">
                   <DuplicateNotice check={checks.data?.[editItemId]}/>
                   <SupplierHistory key={editItemId} base={API_BASE} token={token} providerId={(historyProvider?.id===editItemId?historyProvider.providerId:null)??checks.data?.[editItemId]?.providerId}/>
                   <EditorRecoveryNotice recovery={recovery}/>
@@ -3634,10 +3721,10 @@ export default function AdminModeration({ embedded = false }) {
                         applyCopy({form,rows:detailsToRows(details),images:getPublicServiceImages(images,details)});
                       }}/>}
                   {!editLoading&&["refused_tour","refused_hotel","refused_flight"].includes(editForm.category)&&
-                    <BookingReview key={bookingKey} images={editProofImages} rows={matches} issues={reviewIssues}
+                    <BookingReview category={editForm.category} confidence={booking?.key===bookingKey?booking.confidence:{}} key={bookingKey} images={editProofImages} rows={matches} issues={reviewIssues}
                       checks={readinessItems.filter(c=>c.required)} jump={goToEditorField}
                       boxes={booking?.key===bookingKey?booking.boxes:[]}
-                      onResult={(fields,boxes=[])=>setBooking({key:bookingKey,fields,boxes})}
+                      onResult={(fields,boxes=[],confidence={})=>setBooking({key:bookingKey,fields,boxes,confidence})}
                       apply={(field,value)=>{
                         if(field==="startDate"||field==="endDate")return setServiceDate(field==="startDate"?"start":"end",value);
                         if(field==="roomCategory")setDetailValue("accommodationCategory",value);
@@ -4288,6 +4375,7 @@ export default function AdminModeration({ embedded = false }) {
                     ? t("common.saving", { defaultValue: mc("Сохранение...") })
                     : mc("Сохранить и опубликовать")}
                 </button>
+              </div>
               </div>
             </div>
           </div>,

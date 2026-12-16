@@ -61,6 +61,27 @@ export function SupplierHistory({base,token,providerId}){
   </details>;
 }
 
+function Efficiency({data}){
+  if(!data.daily?.length)return null;
+  const expired=data.daily.reduce((n,d)=>n+Number(d.expired),0);
+  const samples=data.stats.reduce((n,r)=>n+Number(r.samples||0),0);
+  const seconds=data.stats.reduce((n,r)=>n+Number(r.duration||0),0);
+  return <section className="space-y-3">
+    <div className="grid gap-2 sm:grid-cols-3">
+      {Object.entries({"Одобрено сегодня":data.daily[0].approved,"До решения, мин":samples?(seconds/samples/60).toFixed(1):"—","Срок истёк в очереди":expired}).map(([k,v])=>
+        <div key={k} className="rounded-xl bg-slate-50 p-3 text-sm">{mc(k)}<strong className="block text-xl">{v}</strong></div>)}
+    </div>
+    <p className="text-xs text-slate-600">{mc("Время от открытия до решения по сеансам короче двух часов. Дни по Ташкенту.")}</p>
+    <details className="rounded-xl border p-3">
+      <summary className="cursor-pointer font-semibold">{mc("По дням и причинам возврата")}</summary>
+      <ul className="my-2 flex flex-wrap gap-2">{data.reasons?.map(row=><li key={row.code} className="rounded bg-amber-50 px-2 py-1 text-sm">{reasonLabel(row.code)} · {row.n}</li>)}</ul>
+      <div className="max-h-64 overflow-auto"><table className="w-full text-left text-sm">
+        <thead><tr><th>{mc("Дата")}</th><th>{mc("Одобрено")}</th><th>{mc("Срок истёк в очереди")}</th></tr></thead>
+        <tbody>{data.daily.map(day=><tr key={day.date} className="border-t"><td className="py-1">{day.date}</td><td>{day.approved}</td><td>{day.expired}</td></tr>)}</tbody>
+      </table></div>
+    </details>
+  </section>;
+}
 function Report({base,token}){
   const [days,setDays]=useState(7),[data,set]=useState(null),[refresh,reload]=useState(0);
   useEffect(()=>{
@@ -74,6 +95,7 @@ function Report({base,token}){
     <div className="flex flex-wrap gap-2">{[1,7,30].map(n=><button type="button" key={n} className={btn+" aria-pressed:bg-slate-900 aria-pressed:text-white"} aria-pressed={days===n} onClick={()=>setDays(n)}>{n} {mc("дн.")}</button>)}
       <button type="button" className={btn} onClick={()=>reload(n=>n+1)}>↻ {mc("Обновить")}</button></div>
     {!data?mc("Загрузка…"):data.error?mc("Отчёт недоступен"):<>
+      <Efficiency data={data}/>
       <div className="overflow-auto"><table className="w-full whitespace-nowrap text-left text-sm"><thead><tr>{["Модератор","Открыто услуг","Опубликовано","Возвращено","До решения, мин"].map(k=><th className="p-2" key={k}>{mc(k)}</th>)}</tr></thead>
         <tbody>{data.stats?.map(r=><tr className="border-t" key={r.actor_id}>{["#"+r.actor_id,r.opened,r.approved,r.returned,r.seconds==null?"—":Math.round(r.seconds/6)/10].map((v,i)=><td key={i} className="p-2">{v}</td>)}</tr>)}</tbody></table></div>
       <p className="text-xs text-slate-500">{mc("Время от последнего открытия до решения в пределах двух часов. Прочерк означает, что замеров нет.")}</p>

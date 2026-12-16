@@ -6,6 +6,15 @@ const path = require('node:path');
 const {normalizeReasonCodes,correctionSnapshot,correctionNotificationParts,buildCorrectionReview,readCorrectionReview} = require('../utils/serviceCorrections');
 const service = (extra={}) => ({id:42,status:'pending',moderation_status:'pending',title:'Tour',currency:'USD',edit_version:'v1',details:{netPrice:'100',grossPrice:'120',startDate:'2026-11-01',hotel:'Hotel A',proofImages:['https://proof/one']},...extra});
 const request = (s=service(),codes=['BAD_PRICE','BAD_PROOF']) => ({id:7,created_at:'2026-10-29T00:00:00Z',reason:'Fix price and proof',meta:{correction:{reasonCodes:codes,snapshot:correctionSnapshot(s)}}});
+test('review includes guest and meal changes and removed optional fields once',()=>{
+ const before=service({details:{adt:2,meal:'BB',galaDinner:{status:'included'}}});
+ const after=service({details:{adt:1,meal:'HB',companion:{enabled:true}}});
+ const {changes}=buildCorrectionReview(request(before,['HOTEL_DETAILS']),after);
+ assert.equal(changes.filter(c=>c.label==='Питание').length,1);
+ assert.equal(changes.find(c=>c.field==='adults').before,'2');
+ assert.equal(changes.find(c=>c.field==='companion').before,'—');
+ assert.equal(changes.find(c=>c.field==='galaDinner').after,'—');
+});
 test('multiple reasons validate, deduplicate and preserve legacy single reason',()=>{
   assert.deepEqual(normalizeReasonCodes(['BAD_PRICE','NO_DATES','BAD_PRICE']),['BAD_PRICE','NO_DATES']);
   assert.deepEqual(normalizeReasonCodes(undefined,'NO_PROOF'),['NO_PROOF']);
@@ -56,7 +65,9 @@ test('request lookup is independent of the last 30 audit events',async()=>{
 function loadRoutes(pool,send=async()=>true) {
   const routes=[];const router={};for(const method of ['get','post','put','patch','delete']) router[method]=(url,...handlers)=>routes.push({method,url,handler:handlers.at(-1)});
   const upload=()=>({array:()=> (_req,_res,next)=>next()});upload.memoryStorage=()=>({});
-  const localRequire=id=>id==='express'?{Router:()=>router}:id==='multer'?upload:id==='../db'?pool:id==='../utils/telegram'?{tgSend:send}:id==='../utils/serviceCorrections'?require('../utils/serviceCorrections'):id==='../utils/serviceModerationEvents'?{ensureServiceModerationEvents:async()=>{},listServiceModerationEvents:async()=>[],logServiceModerationEvent:async()=>{}}:{};
+  const localRequire=id=>id==='../utils/moderationWorkspace'?{workspace:()=>()=>{}}:
+    id==='../utils/moderationOperations'?{register:()=>{}}:
+    id==='../utils/moderationMedia'?{queueMedia:()=>()=>{}}:id==='express'?{Router:()=>router}:id==='multer'?upload:id==='../db'?pool:id==='../utils/telegram'?{tgSend:send}:id==='../utils/serviceCorrections'?require('../utils/serviceCorrections'):id==='../utils/serviceModerationEvents'?{ensureServiceModerationEvents:async()=>{},listServiceModerationEvents:async()=>[],logServiceModerationEvent:async()=>{}}:{};
   vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../routes/adminRoutes.js'),'utf8'),{require:localRequire,module:{exports:{}},console,process});
   return suffix=>routes.find(r=>r.method==='post'&&r.url.endsWith(suffix)).handler;
 }
