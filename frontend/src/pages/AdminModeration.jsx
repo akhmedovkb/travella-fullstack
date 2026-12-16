@@ -2564,7 +2564,7 @@ export default function AdminModeration({ embedded = false }) {
 
   const recovery = useEditorRecovery({enabled:editOpen&&!editLoading,storageKey:editorRecoveryKey('moderation',localStorage.getItem('token'),editItemId),baseline:editBaseline,snapshot:currentEditSnapshot,onRestore:value=>{setEditForm(value.form);setEditDetailsRows(value.rows);setEditImages(value.images);}});
   const discardEditor = () => {
-    recovery.clear();
+    if (!recovery.offer) recovery.clear();
     editRequestId.current += 1;
     pendingLocateRef.current = null;
     setEditLoading(false);

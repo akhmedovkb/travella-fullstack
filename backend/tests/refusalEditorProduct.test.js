@@ -13,3 +13,22 @@ test('refusal list links open the shared admin editor with bounded IDs and known
 test('shared editor links respect the language router basename',async()=>{const {moderationEditorLink}=await import('../../frontend/src/utils/moderationEditor.js');for(const lang of ['ru','uz','en']){const relative=moderationEditorLink(1363,'price',lang,true);assert.ok(relative.startsWith('/admin/operations?'));assert.ok(!relative.startsWith('/'+lang));const browserPath='/'+lang+relative;assert.ok(browserPath.startsWith('/'+lang+'/admin/operations?'));assert.ok(!browserPath.includes('/'+lang+'/'+lang+'/'));}});
 
 test('per-person suggestions never divide nightly room rates or prices with unknown extras',async()=>{const {canSuggestPerPerson}=await import('../../frontend/src/utils/moderationEditor.js');const d={priceBasis:'total',pricePeriod:'full',surchargesStatus:'none',adt:2};assert.equal(canSuggestPerPerson(d),true);assert.equal(canSuggestPerPerson({...d,priceBasis:'room',pricePeriod:'night'}),false);assert.equal(canSuggestPerPerson({...d,surchargesStatus:'known'}),false);assert.equal(canSuggestPerPerson({...d,adt:0,accommodation:'DBL'}),false);assert.equal(canSuggestPerPerson({...d,galaDinner:{status:'mandatory'}}),false);});
+
+test('closing moderation preserves pending recovery until an explicit decision', () => {
+  const fs = require('node:fs');
+  const vm = require('node:vm');
+  const source = fs.readFileSync(require.resolve('../../frontend/src/pages/AdminModeration.jsx'), 'utf8');
+  const code = source.slice(source.indexOf('const discardEditor ='), source.indexOf('const addPublicPhoto ='));
+  for (const offer of [null, {compatible:true}, {compatible:false}]) {
+    let cleared = false, closed = false;
+    vm.runInNewContext(code + '\nrequestCloseEditor();', {
+      recovery: {offer, clear: () => { cleared = true; }},
+      editRequestId: {current: 1}, pendingLocateRef: {},
+      editSaving:false, imageUploadBusy:false, proofUploadBusy:false, hasUnsavedChanges:false,
+      setEditOpen: open => { closed = !open; },
+      setEditLoading(){}, setDiscardConfirmOpen(){}, setEditBaseline(){}, setNewImageUrl(){}
+    });
+    assert.equal(closed, true);
+    assert.equal(cleared, !offer);
+  }
+});
