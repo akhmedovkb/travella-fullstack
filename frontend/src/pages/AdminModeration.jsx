@@ -2490,7 +2490,7 @@ export default function AdminModeration({ embedded = false }) {
   const updateQueueLocation = (patch, replace = false) => {
     if (Object.hasOwn(patch,"focus") && patch.focus === null) pendingLocateRef.current = null;
     const next=writeQueueLocation(new URLSearchParams(window.location.search),patch);
-    if(Object.hasOwn(patch,"focus")){next.delete("m_open");next.delete("m_section");}
+    if(Object.hasOwn(patch,"focus")){next.delete("m_open");next.delete("m_section");next.delete("m_direct");}
     setSearchParams(next, { replace });
   };
   const setTab = (status) => updateQueueLocation({ status, filter: "all", sort: status === "published" ? "newest" : ["waiting","returned"].includes(status)?"oldest":"priority", page: 1, focus: null });
@@ -2819,7 +2819,7 @@ export default function AdminModeration({ embedded = false }) {
     }
   };
 
-  const openEdit = async (id) => {
+  const openEdit = async (id, initialSection="main") => {
     if (editLoading) return;
     const requestId = ++editRequestId.current;
     pendingLocateRef.current = Number(id);
@@ -2835,7 +2835,7 @@ export default function AdminModeration({ embedded = false }) {
     setConfirmConflictReload(false);
     setHistoryExpanded(false);
     setProofComparison(false);
-    setEditorSection("main");
+    setEditorSection(["main","details","pricing","photos","proof","history"].includes(initialSection)?initialSection:"main");
     setEditOpen(true);
     setEditLoading(true);
     try {
@@ -3198,11 +3198,11 @@ export default function AdminModeration({ embedded = false }) {
   useEffect(()=>{
     if(!isAdmin || searchParams.get("m_open")!=="1" || loading || editLoading || editOpen || loadedQueueKey!==queueKey) return;
     const id=queueLocation.focus;
-    if(!id || !items.some(item=>Number(item.id)===id)) {
+    if(!id || (searchParams.get("m_direct")!=="1" && !items.some(item=>Number(item.id)===id))) {
       const next=new URLSearchParams(searchParams);next.delete("m_open");next.delete("m_section");setSearchParams(next,{replace:true});
       setReturnNotice("Услуга больше не находится в этой очереди. Возможно, её уже обработал другой модератор.");return;
     }
-    openEdit(id);
+    openEdit(id,searchParams.get("m_section")||"main");
   },[isAdmin,loading,loadedQueueKey,queueKey,editLoading,editOpen,queueLocation.focus,searchParams]);
 
   if (!isAdmin) {

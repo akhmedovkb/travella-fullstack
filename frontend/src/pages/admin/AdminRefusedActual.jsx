@@ -1,3 +1,5 @@
+import {useNavigate,useLocation} from "react-router-dom";
+import {moderationEditorLink} from "../../utils/moderationEditor";
 // frontend/src/pages/admin/AdminRefusedActual.jsx
 import React, { useEffect, useMemo, useState } from "react";
 import axios from "axios";
@@ -1850,6 +1852,7 @@ function renderDetailFields(editForm, setEditForm, extra = {}) {
 
 
 export default function AdminRefusedActual() {
+  const navigate=useNavigate(),route=useLocation();
   const token = useMemo(() => getAuthToken(), []);
 
   const base = useMemo(() => {
@@ -2537,6 +2540,8 @@ export default function AdminRefusedActual() {
   }
 
     async function openEdit(id, initialTab = "main") {
+      const service=items.find(item=>Number(item.id)===Number(id)) || detailsItem;
+      if(["refused_tour","refused_hotel","refused_flight"].includes(service?.category)){navigate(moderationEditorLink(id,initialTab,route.pathname.split("/")[1]));return;}
       setEditOpen(true);
       setEditLoading(true);
       setEditError("");
