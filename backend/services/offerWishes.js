@@ -84,24 +84,23 @@ function start(){
  }
  tick();setInterval(tick,60000).unref();
 }
-async function handle(req,res){
- const {role,id}=req.user||{};
- if(!['client','provider'].includes(role)||!id)return res.sendStatus(403);
- try{
+function reject(status){throw Object.assign(new Error('Invalid wish request'),{status})}
+async function requests({role,id},body){
+ if(!['client','provider'].includes(role)||!id)reject(403);
   await init();
   const owner=[role,id],mine='owner_role=$1 AND owner_id=$2 AND '+active;
-  if(req.method==='POST'){
-   if(req.body?.close){
-    await pool.query('DELETE FROM offer_wishes WHERE '+mine+' AND id=$3',[...owner,req.body.close]);
-   }else if(req.body?.seen){
-    await pool.query('UPDATE wish_matches SET seen=true WHERE wish_id=$3 AND service_id=$4 AND wish_id IN (SELECT id FROM offer_wishes WHERE '+mine+')',[...owner,req.body.seen,req.body.service]);
+  if(body){
+   if(body?.close){
+    await pool.query('DELETE FROM offer_wishes WHERE '+mine+' AND id=$3',[...owner,body.close]);
+   }else if(body?.seen){
+    await pool.query('UPDATE wish_matches SET seen=true WHERE wish_id=$3 AND service_id=$4 AND wish_id IN (SELECT id FROM offer_wishes WHERE '+mine+')',[...owner,body.seen,body.service]);
    }else{
-    const values=parse(req.body||{});
-    if(!values)return res.sendStatus(400);
+    const values=parse(body||{});
+    if(!values)reject(400);
     const result=await pool.query('INSERT INTO offer_wishes(owner_role,owner_id,category,destination,origin,from_day,until_day,lang) SELECT $1,$2,$3,$4,$5,$6::date,$7::date,$8 WHERE (SELECT count(*) FROM offer_wishes WHERE '+mine+')<10 ON CONFLICT DO NOTHING RETURNING id',[...owner,...values]);
-    if(!result.rows.length)return res.sendStatus(409);
+    if(!result.rows.length)reject(409);
    }
-   return res.json({ok:true});
+   return {ok:true};
   }
   const wishes=(await pool.query('SELECT '+fields+' FROM offer_wishes WHERE '+mine+' ORDER BY id DESC',owner)).rows;
   if(wishes.length){
@@ -113,7 +112,15 @@ async function handle(req,res){
    });
   }
   const demand=role==='provider'?(await pool.query('SELECT category,destination,origin,from_day::text AS start,until_day::text AS end,count(*)::int AS amount FROM offer_wishes WHERE '+active+' AND NOT(owner_role=$1 AND owner_id=$2) GROUP BY category,destination,origin,from_day,until_day ORDER BY amount DESC,until_day',owner)).rows:[];
-  res.set('Cache-Control','private, no-store').json({wishes,demand,telegram:!!await binding(pool,role,id),today:today()});
- }catch(e){console.error('[wishes]',e.code||e.name);res.sendStatus(500)}
+  return {wishes,demand,telegram:!!await binding(pool,role,id),today:today()};
 }
-module.exports={handle,start,parse,matches,scan,schema};
+async function handle(req,res){
+ try{
+  const data=await requests(req.user||{},req.method==='POST'?req.body||{}:null);
+  return res.set('Cache-Control','private, no-store').json(data);
+ }catch(e){
+  if([400,403,409].includes(e.status))return res.sendStatus(e.status);
+  console.error('[wishes]',e.code||e.name);return res.sendStatus(500);
+ }
+}
+module.exports={requests,today,handle,start,parse,matches,scan,schema};

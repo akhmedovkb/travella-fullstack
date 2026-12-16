@@ -2214,6 +2214,7 @@ bot.use(
 // Unified activity/audit log for all Telegram updates. Must be after session middleware
 // so actor role/state can be attached, and before business handlers.
 bot.use(telegramActivityMiddleware());
+bot.use(require("./handlers/offerWishFlow").createWishFlow(pool));
 
 // ===================== PERSISTENT PROVIDER SERVICE DRAFTS =====================
 // Railway redeploy restarts the Node process, so Telegraf session can be lost.
@@ -2651,6 +2652,7 @@ function getMainMenuKeyboard(role) {
     return buildPersistentReplyKeyboard([
       [{ text: "🏠 Главное меню" }],
       [{ text: "🔍 Найти услугу" }, { text: "🧳 Мои услуги" }],
+      [{ text: "🔔 Подписки на отказы" }],
       [{ text: "🧺 Корзина" }, { text: "📄 Бронирования" }],
       [{ text: "📨 Заявки" }, { text: "👤 Мой профиль" }],
       [{ text: "⭐ Мои отзывы" }, { text: "🎓 Обучение" }],
@@ -2661,6 +2663,7 @@ function getMainMenuKeyboard(role) {
   return buildPersistentReplyKeyboard([
     [{ text: "🏠 Главное меню" }],
     [{ text: "🔍 Найти услугу" }, { text: "🔥 Горящие предложения" }],
+    [{ text: "🔔 Подписки на отказы" }],
     [{ text: "❤️ Избранное" }, { text: "📄 Бронирования" }],
     [{ text: "📨 Заявки" }, { text: "👤 Мой профиль" }],
     [{ text: "⭐ Мои отзывы" }, { text: "🎓 Обучение" }],
@@ -2788,6 +2791,7 @@ function getClientHomeKeyboard() {
   return {
     keyboard: [
       [{ text: "🔍 Найти услугу" }, { text: "🔥 Горящие предложения" }],
+      [{ text: "🔔 Подписки на отказы" }],
       [{ text: "❤️ Избранное" }, { text: "📄 Бронирования" }],
       [{ text: "📨 Заявки" }, { text: "👤 Мой профиль" }],
       [{ text: "🏢 Стать поставщиком" }],

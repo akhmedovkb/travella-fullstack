@@ -95,7 +95,7 @@ function createPrivateGroupAssistant({ pool, env=process.env, store=createGroupA
     return {sent:true,text:'✅ Подбор опубликован в исходной группе.'};
   }
   const core=createGroupAssistantFlow({pool,env,...options,now,store:scopedStore,search,handoffs,onShare:share});
-  const menu=/^(главное меню|мои услуги|мой профиль|профиль|корзина|бронирования|заявки|мои отзывы|обучение|поддержка|настройки|найти услугу)$/;
+  const menu=/^(главное меню|мои услуги|мой профиль|профиль|корзина|бронирования|заявки|мои отзывы|обучение|поддержка|настройки|найти услугу|подписки на отказы)$/;
   const middleware=async(ctx,next)=>{
     const type=ctx.chat?.type;
     if(['group','supergroup'].includes(type)){
