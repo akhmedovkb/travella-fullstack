@@ -1,0 +1,51 @@
+import React,{useState,useEffect} from 'react';
+import {apiPost} from '../api';
+import {Users,TrendingUp,Calendar,Wallet,Search} from 'lucide-react';
+
+export function BuyerCount({category,details,lang}){
+ const [count,set]=useState(null);
+ const t=(ru,uz,en)=>lang==='uz'?uz:lang==='en'?en:ru;
+ const payload=JSON.stringify({category,details:Object.fromEntries('directionTo toCity city directionCountry country directionFrom fromCity checkInDate checkIn startFlightDate departureFlightDate departureDate startDate start_date currency grossPrice gross_price adt adults accommodationADT passengersCount chd children inf infants hotel food hotelStars stars accommodation'.split(' ').map(k=>[k,details[k]]))});
+ useEffect(()=>{
+  set(null);
+  if(!['refused_tour','refused_flight','refused_hotel'].includes(category))return;
+  let alive=true;
+  const timer=setTimeout(()=>apiPost('/api/requests/wishes',{preview:JSON.parse(payload)},'provider').then(r=>{if(alive)set(r.count)}).catch(()=>{if(alive)set(null)}),600);
+  return ()=>{alive=false;clearTimeout(timer)};
+ },[payload,category]);
+ if(count===null)return null;
+ return <div role="status" className="mt-3 rounded-2xl bg-teal-50 p-4 text-sm text-teal-900">
+ <b className="flex items-center gap-2"><Users size={18}/>{t('Подходящих аккаунтов','Mos hisoblar','Matching accounts')} · {count}</b>
+ {t('Предварительно по данным формы. После одобрения проверим совпадения и уведомим авторов.','Dastlabki hisob. Tasdiqlangach, qayta tekshiramiz va xabar beramiz.','Estimate based on this form. We check again after approval and notify matching users.')}</div>;
+}
+export function DemandStats({rows,t}){
+ if(!rows.length)return null;
+ const areas=new Map(),dates=new Map();
+ let sum=0,n=0;
+ for(const w of rows){
+  const key=w.destination==='*'?t('Любое','Istalgan','Anywhere'):w.destination;
+  areas.set(key,(areas.get(key)||0)+w.amount);
+  const period=[w.start,w.end].map(d=>d.split('-').reverse().join('.')).join(' – ');
+  dates.set(period,(dates.get(period)||0)+w.amount);
+  if(w.prefs?.budget){sum+=w.prefs.budget*w.amount;n+=w.amount}
+ }
+ const top=m=>Array.from(m).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([k,v])=>k+' · '+v);
+ const gap=rows.filter(w=>!w.supply).reduce((a,w)=>a+w.amount,0);
+ return <div className="ow-stats">{[
+ [TrendingUp,t('Топ направлений','Yo‘nalishlar','Top destinations'),top(areas)],
+ [Calendar,t('Популярные даты','Tanlangan sanalar','Popular dates'),top(dates)],
+ [Wallet,t('Средний лимит','O‘rtacha limit','Average cap'),[n?Math.round(sum/n)+' USD':'—',t('С бюджетом','Byudjet bilan','With budget')+' · '+n]],
+ [Search,t('Без предложений','Taklifsiz','Unmatched'),[String(gap),t('активных заявок','faol so‘rovlar','active requests')]]
+ ].map(([Icon,label,values])=><div key={label}><b><Icon size={16}/>{label}</b>{values.map(v=><span key={v}>{v}</span>)}</div>)}</div>
+}
+export function Criteria({p={},t}){
+ return <div className="ow-tags">{[p.budget&&'≤ '+p.budget+' USD',p.guests&&'👤 '+p.guests,p.stars&&p.stars+'★+',p.meal,p.flex&&t('±3 дня','±3 kun','±3 days'),p.drops&&t('Снижение цены','Narx pasayishi','Price drops')].filter(Boolean).map(v=><span key={v}>{v}</span>)}</div>
+}
+export function Funnel({load,days,lang,revision}){
+ const [data,set]=useState(null);
+ const t=(ru,uz,en)=>lang==='uz'?uz:lang==='en'?en:ru;
+ useEffect(()=>{let active=true;set(null);load('/api/telegram-search/wishes?days='+days,'admin').then(r=>{if(active)set(r)}).catch(()=>{if(active)set(false)});return ()=>{active=false}},[load,days,revision]);
+ return <section className="rounded-2xl bg-slate-950 p-5 text-white"><h3 className="font-bold">{t('Подписки на отказы · все группы','Obunalar · barcha guruhlar','Offer alerts · all groups')}</h3>
+ {data?<div className="my-3 grid grid-cols-2 gap-2 lg:grid-cols-6">{Object.entries({created:t('Заявки','So‘rovlar','Requests'),match:t('Совпадения','Mos taklif','Matches'),sent:'Telegram',view:t('Просмотры','Ko‘rish','Views'),contact:t('Контакты','Aloqa','Contacts'),booking:t('Запросы брони','Bron','Booking requests')}).map(([k,v])=><div key={k} className="rounded-xl bg-white/10 p-3 text-xs">{v}<strong className="block text-2xl text-teal-200">{data[k]||0}</strong></div>)}</div>:data===false?t('Ошибка загрузки','Xatolik','Load failed'):'…'}
+ <p className="text-xs text-slate-300">{t('Уникальные заявки, созданные за период с начала учёта. Telegram — успешные отправки. Действия на сайте учитываются при входе из подписки под тем же профилем.','Davrdagi noyob so‘rovlar. Telegram — yuborilgan xabarlar. Sayt harakatlari bir xil profil uchun.','Unique requests created in this period since tracking began. Telegram counts successful sends. Site actions require the same signed-in profile and an alert link.')}</p></section>
+}

@@ -14,6 +14,7 @@ function createRouter(analytics,{authenticateToken,requireAdmin}){
    return res.redirect(302,link.target);
   }catch{return res.status(503).send('Не удалось открыть ссылку. Попробуйте ещё раз.');}
  });
+ router.get('/wishes',authenticateToken,requireAdmin,require('../services/offerWishes').report);
  router.get('/report',authenticateToken,requireAdmin,async(req,res)=>{
   const days=Number(req.query.days||30),groupId=req.query.group?Number(req.query.group):null;
   if(![7,30,90].includes(days)||(groupId!==null&&(!Number.isSafeInteger(groupId)||groupId>=0)))return res.status(400).json({error:'Некорректный фильтр'});

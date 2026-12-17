@@ -1,5 +1,6 @@
 import {editorText,fillEditorText} from "../utils/refusalEditorCopy";
 import LinkedDatesNotice from "../components/LinkedDatesNotice";
+import {BuyerCount} from '../components/WishTools';
 import RefusalPricingEditor, {pricingErrors} from "../components/RefusalPricingEditor";
 import useEditorRecovery from "../components/useEditorRecovery";
 import EditorRecoveryNotice from "../components/EditorRecoveryNotice";
@@ -3475,6 +3476,7 @@ export default function DashboardServices({ viewMode = "create" }) {
                               <TextInput data-provider-field="expiration_at" type="datetime-local" value={details.expiration} onChange={(e) => patchDetails({ expiration: e.target.value })} />
                             </Field>
                             <Toggle checked={details.isActive} onChange={(v) => patchDetails({ isActive: v })} label={t("is_active", { defaultValue: "Актуально" })} />
+                            <div className="sm:col-span-2"><BuyerCount category={category} details={details} lang={i18n.language.slice(0,2)}/></div>
                             <div data-provider-field="surcharges" className="sm:col-span-2"><RefusalPricingEditor category={category} details={details} currency={details.currency||profile?.currency||"USD"} onChange={patchDetails}/></div>
                             <div className="sm:col-span-2"><LinkedDatesNotice category={category} details={details} expiration={details.expiration} onChange={patchDetails} onExpiration={()=>goToProviderField("expiration_at")}/></div>
                           </div>

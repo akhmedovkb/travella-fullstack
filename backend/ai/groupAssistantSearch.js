@@ -39,7 +39,7 @@ function buildSearch(filters) {
     if (!f.currency || !f.priceBasis) throw new Error('BUDGET_NEEDS_CLARIFICATION');
     where.push(`${MONEY}<=${param(f.budget)}`, `${CURRENCY}=${param(f.currency)}`, `${BASIS}=${param(f.priceBasis)}`);
   }
-  return { sql: `SELECT s.id,s.provider_id,
+  return { sql: `SELECT s.id,s.provider_id,to_jsonb(s)->'images' AS photos,coalesce(s.details->>'hotelStars',s.details->>'stars') AS stars,
     coalesce(nullif(s.details->>'directionTo',''),s.details->>'toCity') AS w_to,
     coalesce(nullif(s.details->>'directionFrom',''),s.details->>'fromCity') AS w_from,
     coalesce(nullif(s.details->>'directionCountry',''),s.details->>'country') AS w_country,

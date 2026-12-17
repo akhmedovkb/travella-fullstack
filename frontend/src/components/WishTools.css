@@ -1,0 +1,12 @@
+.ow-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr));gap:10px;margin-bottom:16px}
+.ow-stats>div{padding:16px;background:linear-gradient(135deg,#112139,#0c404c);color:white;border-radius:16px}
+.ow-stats b,.ow-tags,.ow-match-tools{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.ow-stats b{color:#92f2e5;margin-bottom:8px}
+.ow-stats span{display:block;font-size:13px;margin:5px 0;overflow-wrap:anywhere}
+.ow-tags span{background:#eef3f9;padding:4px 9px;border-radius:10px;font-size:12px;margin-top:10px}
+.ow-match-tools{justify-content:space-between;margin-top:12px;font-size:13px}
+.ow-match-tools summary,.ow-match-tools a{color:#075e59;cursor:pointer;font-weight:700;padding:10px;border-radius:12px;background:#e2faf3}
+.ow-match-tools button{display:block;margin-top:6px;border-radius:10px;background:#122539;color:white;padding:10px;overflow-wrap:anywhere}
+.ow-grid img{width:100%;height:108px;border-radius:10px;object-fit:cover}
+@media(prefers-reduced-motion:no-preference){.ow-request{animation:ow-enter .22s ease-out}.ow-grid a:hover{transform:translateY(-2px)}.ow-grid a{transition:transform .2s,box-shadow .2s}}
+@keyframes ow-enter{from{opacity:.35;transform:translateY(5px)}to{opacity:1;transform:none}}

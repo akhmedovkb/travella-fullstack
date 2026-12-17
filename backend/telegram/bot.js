@@ -4415,6 +4415,11 @@ bot.use(bookingProofSources);
 // Import booking images only in private provider chats, before legacy photo handlers.
 bot.use(require("./handlers/bookingScreenshotFlow").createBookingScreenshotFlow({
   compact:true,
+  buyerCount:async(ctx,category,details)=>{
+    const result=await pool.query('SELECT id FROM providers WHERE telegram_refused_chat_id::text=$1',[String(ctx.from.id)]);
+    if(result.rows.length!==1)return;
+    return (await require('../services/offerWishes').requests({role:'provider',id:result.rows[0].id},{preview:{category,details}})).count;
+  },
   inspectQuality:require("../ai/bookingImageQuality").createImageQualityChecker(),
   loadUpdate:require("../ai/bookingDraftUpdate").createBookingUpdateReview(pool),
   store:require("./handlers/bookingImportStore").createBookingImportStore(pool),
