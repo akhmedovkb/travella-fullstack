@@ -15,6 +15,8 @@ CREATE TABLE IF NOT EXISTS wish_matches(
 CREATE TABLE IF NOT EXISTS wish_delivery(
  chat text, service_id bigint references services ON DELETE CASCADE, primary key(chat,service_id));
 ALTER TABLE offer_wishes ADD COLUMN IF NOT EXISTS prefs jsonb NOT NULL DEFAULT '{}';
+CREATE TABLE IF NOT EXISTS wish_board_opens(provider_id bigint,open_key text,created_at timestamptz NOT NULL DEFAULT now(),PRIMARY KEY(provider_id,open_key));
+CREATE INDEX IF NOT EXISTS wish_board_time ON wish_board_opens(created_at);
 CREATE TABLE IF NOT EXISTS wish_events(wish_id bigint,service_id bigint,stage text,created_at timestamptz DEFAULT now(),PRIMARY KEY(wish_id,service_id,stage));
 ALTER TABLE wish_matches ADD COLUMN IF NOT EXISTS last_price numeric;
 ALTER TABLE wish_matches ADD COLUMN IF NOT EXISTS price_unit text;
@@ -69,9 +71,11 @@ async function deliver(db,w,s,send,proposed=false){
     proposed=proposed OR $5,last_price=$3,price_unit=$4
     FROM old WHERE wish_id=$1 AND service_id=$2 AND (($5 AND NOT proposed) OR ($6 AND (last_price IS DISTINCT FROM $3 OR price_unit IS DISTINCT FROM $4)))
     RETURNING (old_unit=$4 AND old_price>$3) AS reduced`,[...values,!!w.prefs?.drops]);
+  if(proposed&&changed.rows.length)await event(db,w.id,s.id,'proposed');
   if(!changed.rows.length||proposed||!changed.rows[0].reduced)return;
   drop=true;
  }
+ if(first&&proposed)await event(db,w.id,s.id,'proposed');
  if(first)await event(db,w.id,s.id,'match');
  const chat=await binding(db,w.owner_role,w.owner_id);
  if(!chat)return;
@@ -125,7 +129,8 @@ async function report(req,res){
   await init();
   const days=[7,30,90].includes(+req.query.days)?+req.query.days:30;
   const {rows}=await pool.query(`SELECT stage,count(DISTINCT wish_id)::int AS n FROM wish_events
-   WHERE wish_id IN (SELECT wish_id FROM wish_events WHERE stage='created' AND created_at>=now()-$1::int*interval '1 day') GROUP BY stage`,[days]);
+   WHERE wish_id IN (SELECT wish_id FROM wish_events WHERE stage='created' AND created_at>=now()-$1::int*interval '1 day') GROUP BY stage
+   UNION ALL SELECT 'board',count(*)::int FROM wish_board_opens WHERE created_at>=now()-$1::int*interval '1 day'`,[days]);
   res.json(Object.fromEntries(rows.map(r=>[r.stage,r.n])));
  }catch{res.sendStatus(500)}
 }
@@ -135,6 +140,12 @@ async function requests({role,id},body){
   await init();
   const owner=[role,id],mine='owner_role=$1 AND owner_id=$2 AND '+active;
   if(body){
+   if(body.action==='board'){
+    if(role!=='provider')reject(403);
+    if(typeof body.key!=='string'||!/^(web|tg):[a-zA-Z0-9_-]{1,64}$/.test(body.key))reject(400);
+    await pool.query('INSERT INTO wish_board_opens(provider_id,open_key) VALUES($1,$2) ON CONFLICT DO NOTHING',[id,body.key]);
+    return {ok:true};
+   }
    if(body.preview||body.propose){
     if(role!=='provider')reject(403);
     const buyers=await buyerRows(id);

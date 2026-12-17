@@ -30,6 +30,12 @@ async function call(role,id,body,status=200){
  await call('client',1,{...b,origin:''});
  await call('provider',1,b);
  await call('provider',2,b);
+ const openBoard={action:'board',key:'web:one'};
+ await call('client',1,openBoard,403);
+ await call('provider',2,{action:'board'},400);
+ await call('provider',2,openBoard);
+ await call('provider',2,openBoard);
+ await call('provider',2,{action:'board',key:'tg:22'});
  const board=await call('provider',2);
  assert.equal(board.demand[0].amount,2);
  assert.equal(board.demand[0].owner_id,undefined);
@@ -67,7 +73,7 @@ async function call(role,id,body,status=200){
  await change({grossPrice:1250});await scan(pg,send);assert.equal(calls.length,2);
  const myId=(await call('client',5)).wishes[0].id;
  for(const action of ['view','contact','booking'])await call('client',5,{action,service:12,wish:myId});
- await require('../services/offerWishes').report({query:{days:30}},{json:r=>{assert.equal(r.booking,1);assert.equal(r.contact,1);assert.equal(r.view,1);assert.ok(r.sent>0)}});
+ await require('../services/offerWishes').report({query:{days:30}},{json:r=>{assert.equal(r.board,2);assert.equal(r.proposed,2);assert.equal(r.booking,1);assert.equal(r.contact,1);assert.equal(r.view,1);assert.ok(r.sent>0)}});
  const mine=await call('client',1);
  assert.equal(mine.wishes[0].offers.length,1);
  const close=mine.wishes[0].id;
@@ -88,7 +94,7 @@ async function call(role,id,body,status=200){
  const step=input=>{
   const cb=input.startsWith('wish:');
   ctx.message=cb?undefined:{text:input};
-  ctx.callbackQuery=cb?{data:input}:undefined;
+  ctx.callbackQuery=cb?{data:input,id:'12345'}:undefined;
   return flow(ctx,()=>null);
  };
  ctx.chat.type='group';
@@ -115,6 +121,10 @@ async function call(role,id,body,status=200){
  assert.ok(!(await call('client',1)).wishes.some(w=>w.id===fromBot.id));
  await pg.exec("INSERT INTO providers VALUES(4,'555')");
  await step('wish:role:provider');
+ await step('wish:demand:0:page');
+ assert.equal((await pg.query("SELECT count(*)::int n FROM wish_board_opens")).rows[0].n,2);
+ await step('wish:demand:0');
+ assert.equal((await pg.query("SELECT count(*)::int n FROM wish_board_opens")).rows[0].n,3);
  assert.match((await step('wish:demand:0')).text,/фукуок/);
  assert.match((await step('wish:role:client')).text,/клиент/);
  await step('wish:type:refused_hotel');

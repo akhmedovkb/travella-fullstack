@@ -14,9 +14,10 @@ export default function OfferWishes({role,lang}){
  const [category,pick]=useState('refused_tour');
  const seq=useRef(0);
  const types={refused_tour:t('Тур','Tur','Tour'),refused_hotel:t('Отель','Mehmonxona','Hotel'),refused_flight:t('Авиабилет','Aviachipta','Flight')};
- const load=useCallback(async()=>{
+ const load=useCallback(async(openBoard=false)=>{
    const n=++seq.current;
-   try{const result=await apiGet(url,role);if(n===seq.current){set(result);fail('')}}
+   try{const result=await apiGet(url,role);if(n===seq.current){set(result);fail('');
+    if(openBoard===true&&role==='provider'&&crypto.randomUUID)apiPost(url,{action:'board',key:'web:'+crypto.randomUUID()},role).catch(()=>{})}}
    catch{if(n===seq.current)fail('load')}
  },[role]);
  useEffect(()=>{load();const timer=setInterval(()=>{if(!document.hidden)load()},60000);return ()=>{seq.current++;clearInterval(timer)}},[load]);
@@ -37,7 +38,7 @@ export default function OfferWishes({role,lang}){
  const field='block w-full mt-1 rounded-xl border border-slate-200 bg-white p-2.5 text-sm text-slate-950';
  return <div className="ow-panel my-4 rounded-2xl bg-gradient-to-r from-slate-950 via-slate-900 to-cyan-950 p-2 text-sm text-white">
  <div className="ow-tabs">{Object.entries(tabs).map(([k,v])=>
- <button type="button" key={k} aria-expanded={tab===k} onClick={()=>{confirmClose(null);show(tab===k?'':k);say('');load()}}
+ <button type="button" key={k} aria-expanded={tab===k} onClick={()=>{confirmClose(null);show(tab===k?'':k);say('');load(k==='market'&&tab!==k)}}
  className={'flex items-center gap-2 rounded-xl px-3 py-2.5 font-bold '+(tab===k?'bg-white text-slate-950':'text-white hover:bg-white/10')}>
  {k==='add'?<BellRing size={17} className="text-orange-400"/>:k==='market'?<Radio size={17}/>:<ClipboardList size={17}/>}{v}{k==='mine'&&count>0&&<span aria-label={t('Новые варианты','Yangi takliflar','New matches')+' '+count}>{count}</span>}<ChevronDown size={14}/></button>)}</div>
  {tab&&<div className="mt-2 rounded-xl bg-slate-50 p-2 sm:p-4 text-slate-800">

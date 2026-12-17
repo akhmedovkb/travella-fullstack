@@ -73,9 +73,11 @@ function createWishFlow(pool){
     if(action==='demand'){
      const p=Number(param)||0;
      const slice=demand.slice(p*5,p*5+5);
-     return show('📊 Что ищут · '+demand.length+'\n\n'+(slice.map((w,i)=>(i+1)+'. '+label(w)+'\nЗаявок · '+w.amount+' · Подходит услуг · '+w.supply).join('\n\n')||'Активных заявок пока нет.')+'\n\nОпубликуйте подходящий отказ. После одобрения сообщим авторам.',
+     const result=await show('📊 Что ищут · '+demand.length+'\n\n'+(slice.map((w,i)=>(i+1)+'. '+label(w)+'\nЗаявок · '+w.amount+' · Подходит услуг · '+w.supply).join('\n\n')||'Активных заявок пока нет.')+'\n\nОпубликуйте подходящий отказ. После одобрения сообщим авторам.',
      ...slice.flatMap((w,i)=>w.own.length?[[btn((i+1)+'. Предложить свой отказ','suggest:'+w.key)]]:[]),
-     ...[ [p>0&&btn('←','demand:'+(p-1)),(p+1)*5<demand.length&&btn('→','demand:'+(p+1))].filter(Boolean) ].filter(r=>r.length),back);
+     ...[ [p>0&&btn('←','demand:'+(p-1)+':page'),(p+1)*5<demand.length&&btn('→','demand:'+(p+1))].filter(Boolean) ].filter(r=>r.length),back);
+     if(param==='0'&&!page&&ctx.callbackQuery?.id)await query({action:'board',key:'tg:'+ctx.callbackQuery.id}).catch(()=>{});
+     return result;
     }
     if(action==='item'||action==='confirm'){
      const w=wishes.find(x=>String(x.id)===param);
