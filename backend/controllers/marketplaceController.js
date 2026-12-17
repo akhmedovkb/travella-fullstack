@@ -1,4 +1,5 @@
 const {validateSearchInput,searchConstraints}=require('../utils/marketplaceSearchFilters');
+const {ensureSales,matchingDeparture,applyTrip,agentAccess}=require('../utils/tourInventory');
 // backend/controllers/marketplaceController.js
 const db = require("../db");
 const pg = db?.query ? db : db?.pool;
@@ -462,8 +463,8 @@ module.exports.search = async (req, res, next) => {
     const params = [];
     let p = 1;
 
-    where.push(`(s.status IS NULL OR lower(s.status) IN ('published','active','approved'))`);
-    where.push(`COALESCE(lower(s.moderation_status), 'approved') IN ('approved','published','active')`);
+    const published=`((s.status IS NULL OR lower(s.status) IN ('published','active','approved'))
+      AND COALESCE(lower(s.moderation_status), 'approved') IN ('approved','published','active'))`;
     where.push(`s.deleted_at IS NULL`);
     if (only_active) {
       where.push(`COALESCE((s.details->>'isActive')::boolean, TRUE) = TRUE`);
@@ -508,12 +509,26 @@ module.exports.search = async (req, res, next) => {
       tr.log("fallback text filter enabled", { patterns: textPatterns.length });
     }
 
-    where.push(...searchConstraints(src,params));p=params.length+1;
+    const withTours=!cats||cats.includes('author_tour');
+    const constraints=searchConstraints(src,params);
+    let join='',projection='';
+    const viewer=getOptionalUserFromReq(req);
+    if(withTours){
+      await ensureSales(pg);
+      const agency=!!process.env.JWT_SECRET&&await agentAccess(pg,viewer);
+      join=matchingDeparture(src,params,agency,process.env.JWT_SECRET ? viewer : null);
+      where.push('('+published+' OR trip.id IS NOT NULL)');
+      projection='row_to_json(trip) AS matched_departure,';
+      const managed="(s.category='author_tour' AND COALESCE(s.details->>'authorProjectId','')<>'')";
+      where.push('((NOT '+managed+' AND '+(constraints.join(' AND ')||'TRUE')+') OR ('+managed+' AND trip.id IS NOT NULL))');
+    }else where.push(published,...constraints);
+    p=params.length+1;
     let orderBy = "s.created_at DESC, s.id DESC";
     if (sort === "oldest") orderBy="s.created_at ASC, s.id ASC";
     if (sort === "price_asc")  orderBy = `${PRICE_SQL} ASC NULLS LAST`;
     if (sort === "price_desc") orderBy = `${PRICE_SQL} DESC NULLS LAST`;
 
+    if(withTours)orderBy=orderBy.replace(PRICE_SQL,'COALESCE(trip.unit_price,'+PRICE_SQL+')');
     params.push(limit, offset);
 
     const sql = `
@@ -528,9 +543,10 @@ module.exports.search = async (req, res, next) => {
             AND (psd.service_id IS NULL OR psd.service_id = s.id)
           LIMIT 1
         ) AS provider_supports_project,
-        row_to_json(pv) AS provider
+        ${projection} row_to_json(pv) AS provider
       FROM services s
       LEFT JOIN providers pv ON pv.id = s.provider_id
+      ${join}
       ${where.length ? `WHERE ${where.join(" AND ")}` : ""}
       ORDER BY ${orderBy}
       LIMIT $${p++} OFFSET $${p++}
@@ -539,16 +555,15 @@ module.exports.search = async (req, res, next) => {
   tr.log("where", where);
   const { rows } = await tr.wrapQuery(sql, params, "services");
   
+  rows.forEach(applyTrip);
   const filteredRows = only_active
-    ? rows.filter((row) => isServiceActual(row.details, row))
+    ? rows.filter((row) => row.details?.matchedDeparture || isServiceActual(row.details, row))
     : rows;
   
   tr.log("result", {
     rows_before_actual_filter: rows.length,
     rows_after_actual_filter: filteredRows.length,
   });
-  
-  const viewer = getOptionalUserFromReq(req);
   
   const safeRows = await Promise.all(
     filteredRows.map((row) => redactMarketplaceRow(row, viewer))

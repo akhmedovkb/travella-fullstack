@@ -6,6 +6,7 @@ test('Marketplace B2B and B2C: search, card, booking, supplier inbox, sender lis
  CREATE TABLE services(id INT PRIMARY KEY,provider_id INT,title TEXT,description TEXT,category TEXT,price NUMERIC,currency TEXT,images JSONB,availability JSONB,details JSONB,status TEXT,moderation_status TEXT,expiration_at TIMESTAMPTZ,deleted_at TIMESTAMPTZ,created_at TIMESTAMPTZ DEFAULT now());
  CREATE TABLE provider_support_donations(provider_id INT,service_id INT,status TEXT);
  CREATE TABLE bookings(id SERIAL PRIMARY KEY,provider_id INT,service_id INT,client_id INT,date DATE,status TEXT,client_message TEXT,attachments JSONB,currency TEXT,requester_provider_id INT,requester_name TEXT,requester_phone TEXT,requester_email TEXT,requester_telegram TEXT,provider_price NUMERIC,provider_note TEXT,hold_until TIMESTAMPTZ,source TEXT,group_id UUID,code TEXT,rejected_by TEXT,cancelled_by TEXT,refund_status TEXT,refund_requested_at TIMESTAMPTZ,refund_reason TEXT,created_at TIMESTAMPTZ DEFAULT now(),updated_at TIMESTAMPTZ DEFAULT now());
+ CREATE TABLE topup_orders(id BIGSERIAL PRIMARY KEY,client_id BIGINT NOT NULL,status TEXT);
  CREATE TABLE booking_dates(booking_id INT,date DATE);
  INSERT INTO providers(id,name,type,email,telegram_refused_chat_id) VALUES(7,'Test buying agency','agent','agent@example.invalid',NULL),(42,'Test supplier','agent','supplier@example.invalid','42'),(99,'Unrelated supplier','agent','other@example.invalid',NULL);
  INSERT INTO clients(id,name,email) VALUES(7,'Test traveller','guest@example.invalid');

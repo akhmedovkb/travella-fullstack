@@ -1,4 +1,5 @@
 // backend/routes/marketplaceSectionsRoutes.js
+const {ensureSales,matchingDeparture,applyTrip}=require('../utils/tourInventory');
 const express = require("express");
 const router = express.Router();
 const db = require("../db");           // <-- как в profileRoutes
@@ -35,7 +36,7 @@ const EXPIRES_AT = `
   )
 `;
 const UPCOMING_TS = `
-  COALESCE(
+  COALESCE(trip.start_date::timestamptz,
     ${tsExpr("event_date")},
     ${tsExpr("eventDate")},
     ${tsExpr("dateFrom")},
@@ -110,11 +111,13 @@ function buildWhere({ category }) {
 }
 
 async function runSection({ orderBy, page, limit, category }) {
+  await ensureSales(db);
+  const join=matchingDeparture({},[]);
   const { where, params } = buildWhere({ category });
   const offset = (page - 1) * limit;
 
    // дополнительные условия для конкретных секций
-  const extra = [];
+  const extra = ["s.category IS DISTINCT FROM 'author_tour' OR COALESCE(s.details->>'authorProjectId','')='' OR trip.id IS NOT NULL"];
   if (orderBy === "new") {
     extra.push(`s.created_at >= NOW() - INTERVAL '7 days'`);
   }
@@ -125,7 +128,7 @@ async function runSection({ orderBy, page, limit, category }) {
 
   // счётчик
   const { rows: cntRows } = await q(
-    `SELECT COUNT(*)::int AS cnt FROM services s WHERE ${whereFull}`,
+    `SELECT COUNT(*)::int AS cnt FROM services s ${join} WHERE ${whereFull}`,
     params
   );
   const total = cntRows?.[0]?.cnt ?? 0;
@@ -136,15 +139,15 @@ async function runSection({ orderBy, page, limit, category }) {
   if (orderBy === "upcoming") orderSql = `${UPCOMING_TS} ASC NULLS LAST`;
 
   const dataSql = `
-    SELECT s.*
-    FROM services s
+    SELECT s.*,row_to_json(trip) AS matched_departure
+    FROM services s ${join}
     WHERE ${whereFull}
     ORDER BY ${orderSql}
     LIMIT $${params.length + 1} OFFSET $${params.length + 2}
   `;
   const { rows } = await q(dataSql, [...params, limit, offset]);
 
-  return { items: rows.map(r => ({ service: r })), total, page };
+  return { items: rows.map(r => ({ service: applyTrip(r) })), total, page };
 }
 
 // routes

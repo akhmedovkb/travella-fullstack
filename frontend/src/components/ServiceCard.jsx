@@ -935,6 +935,7 @@ const dates =
 }
 
 /* ============== the card ============== */
+import {authorTourText} from '../utils/authorTourText';
 export default function ServiceCard({
   item,
   viewerRole = null,
@@ -1229,6 +1230,10 @@ export default function ServiceCard({
     prov?.type || prov?.provider_type || prov?.category
   );
   const managedAuthorTour = isAuthorTour && !!details?.authorProjectId;
+  const trip=details?.matchedDeparture;
+  const tourLabel=authorTourText(i18n.language);
+  const tripParams=new URLSearchParams(window.location.search);
+  const tripUrl='/author-tours/'+id+(trip?'?departure='+trip.id+'&guests='+(Number(tripParams.get('guests'))||(trip.pair_only?2:1)):'');
   const showBookButton = !!providerId && (managedAuthorTour || providerLooksBookable || serviceLooksBookable);
 
   const isClientViewer = viewerRole === "client";
@@ -1965,7 +1970,7 @@ return (
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0 flex-1">
                 <h2 className="text-[15px] sm:text-[16px] font-black leading-snug text-gray-950 line-clamp-2 tracking-[-0.01em]">
-                  <a href={localized(servicePath({id, title: svc.title || title}), String(i18n.resolvedLanguage || 'ru').split('-')[0])+'?'+searchContext(window.location.search).toString()} onClick={event => event.stopPropagation()} className="hover:text-orange-600 focus-visible:underline">{title}</a>
+                  <a href={managedAuthorTour?localized(tripUrl,String(i18n.resolvedLanguage||'ru').split('-')[0]):localized(servicePath({id, title: svc.title || title}), String(i18n.resolvedLanguage || 'ru').split('-')[0])+'?'+searchContext(window.location.search).toString()} onClick={event => event.stopPropagation()} className="hover:text-orange-600 focus-visible:underline">{title}</a>
                 </h2>
 
                 {(placeText || dates) && (
@@ -2098,6 +2103,10 @@ return (
             </div>
           )}
 
+          {managedAuthorTour&&trip&&<div className="my-2 rounded-xl bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-900">
+ {trip.pair_only?tourLabel('Свободных пар','Couples available'):tourLabel('Свободных мест','Places available')} · {trip.remaining/(trip.pair_only?2:1)}
+ {trip.guaranteed_at&&<> · {tourLabel('Выезд гарантирован','Guaranteed departure')}</>}
+ </div>}
           {/* Author tour value chips */}
           {isAuthorTour && (authorFormat || authorDuration || authorPax || authorGuideLang || authorFlexibleDates || providerSupportsProject) && (
             <div className="mt-2.5 flex flex-wrap gap-1.5">
@@ -2355,13 +2364,14 @@ return (
             )}
 
             <div className="grid grid-cols-2 gap-1.5 pt-0.5">
-              {hasDetailsBlock && (
+              {(hasDetailsBlock||managedAuthorTour) && (
                 <button
                   ref={detailsBtnRef}
                   type="button"
                   className="inline-flex items-center justify-center rounded-xl border border-gray-200/70 bg-white/80 px-2.5 py-1.5 text-[12px] font-bold text-gray-500 transition hover:border-gray-300 hover:bg-white hover:text-gray-700 hover:shadow-sm"
                   onClick={(e) => {
                     e.stopPropagation();
+                    if(managedAuthorTour)return navigate(tripUrl);
                     setDetailsOpen(true);
                   }}
                 >
@@ -2375,7 +2385,9 @@ return (
                   className="w-full inline-flex items-center justify-center rounded-xl border border-orange-100 bg-white/80 px-2.5 py-1.5 text-[12px] font-bold text-orange-700 transition hover:bg-orange-50 hover:border-orange-200 hover:shadow-sm"
                   onClick={(e) => {
                     e.stopPropagation();
+                    if(managedAuthorTour&&!localStorage.getItem('clientToken')&&!localStorage.getItem('providerToken')&&!localStorage.getItem('token'))return navigate(tripUrl);
                     onBook?.(id, providerId, title, {
+                      departureId:trip?.id,
                       providerType: prov?.type || prov?.provider_type || prov?.category,
                       category: svc.category || details?.category || item?.category,
                       price: rawPrice,

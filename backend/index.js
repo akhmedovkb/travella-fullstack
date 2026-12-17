@@ -1049,6 +1049,7 @@ async function startWithOptionalSso() {
   }
   app.listen(PORT, () => {
     require('./services/offerWishes').start();
+    require('./jobs/tourBuyerNotices').start(require('./db'));
     seoPanel.startScheduler();
     console.log("[CORS] allowed:", Array.from(WHITELIST));
     console.log(`🚀 Сервер запущен на порту ${PORT}`);

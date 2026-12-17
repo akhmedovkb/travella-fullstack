@@ -88,6 +88,7 @@ const Login = lazy(() => import("./pages/Login"));
 const Dashboard = lazy(() => import("./pages/Dashboard"));
 const RefusedTours = lazy(() => import("./pages/RefusedTours"));
 const DestinationOffers = lazy(() => import("./pages/DestinationOffers"));
+const AuthorTourLanding = lazy(()=>import("./pages/AuthorTourLanding"));
 const Marketplace = lazy(() => import("./pages/Marketplace"));
 const Flights = lazy(() => import("./pages/Flights"));
 const Community = lazy(() => import("./pages/Community"));
@@ -466,6 +467,7 @@ export default function App() {
 
             {/* Алиас старого пути MARKETPLACE */}
             <Route path="/marketplace" element={<Marketplace />} />
+            <Route path="/author-tours/:serviceId" element={<AuthorTourLanding/>}/>
             <Route path="/author-tours" element={<Navigate to="/marketplace?category=author_tour" replace />} />
             <Route path="/client/tour-bookings" element={<Navigate to="/client/dashboard?tab=bookings" replace />} />
 

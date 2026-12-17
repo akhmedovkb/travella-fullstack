@@ -18,7 +18,7 @@ const Login = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const rawRedirect = new URLSearchParams(location.search).get("redirect") || "";
-  const safeRedirect = /^\/sso\/authorize\?uid=[a-zA-Z0-9_-]{8,200}&account=provider$/.test(rawRedirect) ? rawRedirect : "/dashboard";
+  const safeRedirect = /^\/author-tours\/\d+(?:\?departure=[a-f0-9-]{36}&guests=\d+)?$/i.test(rawRedirect) || /^\/sso\/authorize\?uid=[a-zA-Z0-9_-]{8,200}&account=provider$/.test(rawRedirect) ? rawRedirect : "/dashboard";
 
   const providerBotUsername = useMemo(() => {
     return String(import.meta.env.VITE_TELEGRAM_PROVIDER_BOT_USERNAME || "")

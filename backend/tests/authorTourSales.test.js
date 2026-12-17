@@ -8,6 +8,7 @@ test('departure validates explicit FX, capacity, supplier deadline and real cale
  assert.deepEqual(sales.paymentConfig({}),{payme:false});assert.throws(()=>sales.payUrl(1,100,'https://example.com',{}));
 });
 test('full HTTP tour sale: manual NET and margin, approved departure, inventory, roles, bank payment, Payme callbacks and refunds',{skip:process.env.AUTHOR_TOUR_TEST_DB!=='1'},async()=>{
+ process.env.JWT_SECRET=randomUUID();
  const {PGlite}=require('@electric-sql/pglite'),express=require('express');const db=new PGlite();
  await db.exec(`CREATE TABLE IF NOT EXISTS clients(id BIGINT PRIMARY KEY,name TEXT); CREATE TABLE providers(id BIGINT PRIMARY KEY,name TEXT,type TEXT);INSERT INTO providers VALUES(1,'TRAVELLA','agent'),(2,'Buying agency','agent'),(3,'Other agency','agent');
  CREATE TABLE services(id BIGSERIAL PRIMARY KEY,provider_id BIGINT,title TEXT,description TEXT,price NUMERIC,category TEXT,images JSONB,availability JSONB,details JSONB,status TEXT,moderation_status TEXT,submitted_at TIMESTAMPTZ,updated_at TIMESTAMPTZ,deleted_at TIMESTAMPTZ);
@@ -171,5 +172,6 @@ test('full HTTP tour sale: manual NET and margin, approved departure, inventory,
   assert.ok((await call(1,`/sales/projects/${p.id}/workspace`)).bookings.some(x=>x.id===cb.id&&x.agent_name==='Client One'));
   await call(1,`/sales/departures/${d.id}`,'PATCH',{active:false});
   assert.equal((await call(null,'/sales/public/departures')).length,0);assert.equal((await call(2,'/sales/departures')).length,0);
+  await require('./fixtures/indiaTourCheckout')({base,app,pool,db,call,clientCall,rpc,env,depInput});
  }finally{await new Promise(r=>server.close(r));await db.close();for(const[k,v]of Object.entries(oldEnv)){if(v===undefined)delete process.env[k];else process.env[k]=v;}for(const[p,entry]of saved){if(entry)require.cache[p]=entry;else delete require.cache[p];}}
 });

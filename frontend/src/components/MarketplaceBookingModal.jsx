@@ -1,7 +1,7 @@
 import {bookingDates} from '../utils/marketplaceBookingDates.mjs';
 import TravelerSelector from './TravelerSelector';
 import { useEffect, useMemo, useState } from "react";
-import { MarketplaceTourBooking } from "../pages/AuthorTourSales";
+import { MarketplaceTourBooking } from "./TourCheckout";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 
@@ -41,7 +41,7 @@ export default function MarketplaceBookingModal({ open, service, busy, onClose, 
   if(service?.category==='author_tour' && service?.authorProjectId) return createPortal(
     <div className="fixed inset-0 z-[4100] flex items-center justify-center bg-slate-950/55 p-3" role="dialog" aria-modal="true" aria-label={service.title}>
       <div className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-xl bg-white p-5"><div className="flex items-start justify-between gap-3"><h2 className="text-xl font-bold">{service.title}</h2><button type="button" disabled={busy} onClick={onClose} aria-label={t('actions.close',{defaultValue:'Закрыть'})}>×</button></div>
-      <MarketplaceTourBooking key={service.serviceId} serviceId={service.serviceId} busy={busy} onClose={onClose} onSubmit={onSubmit}/></div>
+      <MarketplaceTourBooking key={service.serviceId} service={service} busy={busy} onClose={onClose} onSubmit={onSubmit}/></div>
     </div>,document.body);
 
   const label = (key, fallback) => t(key, { defaultValue: fallback });

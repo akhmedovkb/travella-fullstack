@@ -48,6 +48,7 @@
   "/admin/refused-actual",
   "/admin/telegram-support",
   "/author-tours",
+  "/author-tours/:serviceId",
   "/ayurveda",
   "/b2b",
   "/checkup",

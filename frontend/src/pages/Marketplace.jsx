@@ -306,6 +306,7 @@ function isMarketplaceVisible(it, nowTs = Date.now()) {
   const d = parseDetails(svc);
 
   if (d.isActive === false) return false;
+  if (d.matchedDeparture) return true;
 
   const primaryDate = pickPrimaryServiceDate(svc, d);
   if (primaryDate && isMomentPassed(primaryDate)) return false;
@@ -616,6 +617,7 @@ export default function Marketplace() {
       trackActivity('seo_booking_submit',{serviceId:bookingService.serviceId,providerId:bookingService.providerId});
       tSuccess(t("marketplace.booking.created", { defaultValue: "Запрос на бронирование отправлен поставщику" }));
       setBookingService(null);
+      if(departure&&appliedFilters)search({overrides:appliedFilters});
     } catch (error) {
       tError(error?.response?.data?.message || error?.data?.message || error?.message || t("marketplace.booking.error", { defaultValue: "Не удалось создать бронирование" }));
     } finally {
@@ -684,7 +686,7 @@ export default function Marketplace() {
   const [endDate, setEndDate] = useState(()=>initialSearch.current.get('end_date')||initialSearch.current.get('stay_to')||initialSearch.current.get('service_to')||initialSearch.current.get('visit_to')||initialSearch.current.get('period_to')||'');
   const [returnFrom,setReturnFrom]=useState(()=>initialSearch.current.get('return_from')||'');
   const [returnTo,setReturnTo]=useState(()=>initialSearch.current.get('return_to')||'');
-  const [travelers,setTravelers]=useState(()=>({adults:Math.min(100,Math.max(1,Number(initialSearch.current.get('adults')||initialSearch.current.get('guests'))||1)),children:Math.max(0,Number(initialSearch.current.get('children'))||0),infants:Math.max(0,Number(initialSearch.current.get('infants'))||0)}));
+  const [travelers,setTravelers]=useState(()=>({adults:Math.min(100,Math.max(1,Number(initialSearch.current.get('adults')||initialSearch.current.get('guests'))||(category==='author_tour'?2:1))),children:Math.max(0,Number(initialSearch.current.get('children'))||0),infants:Math.max(0,Number(initialSearch.current.get('infants'))||0)}));
   const guests=travelers.adults+travelers.children+travelers.infants;
   const [companionOnly, setCompanionOnly] = useState(()=>initialSearch.current.get('companion_only')==='true');
     // подсказки поиска
@@ -1034,7 +1036,7 @@ const search = async (opts = {}) => {
  const payload=Object.fromEntries(Object.entries({...chosen,limit:24,offset:opts.more?nextOffset:0}).filter(([,v])=>v!==undefined&&v!==null&&v!==''));
  if(!opts.more){setAppliedFilters(chosen);const params=new URLSearchParams(urlParams);['q','category','start_date','end_date','return_from','return_to','stay_from','stay_to','service_from','service_to','visit_from','visit_to','period_from','period_to','guests','adults','children','infants','companion_only','sort'].forEach(k=>{params.delete(k);if(payload[k]!==undefined)params.set(k,String(payload[k]));});setUrlParams(params,{replace:true});}
  try{
-  const res=await apiPost('/api/marketplace/search',payload);
+  const res=await apiPost('/api/marketplace/search',payload,role||false);
   if(version!==searchVersion.current)return;
   let list=normalizeList(res).filter(it=>isMarketplaceVisible(it,now));
   setItems(previous=>opts.more?[...new Map([...previous,...list].map(it=>[getServiceId(it),it])).values()]:list);
@@ -1382,7 +1384,7 @@ useEffect(()=>{if(['q','category','start_date','end_date','return_from','return_
               key={option.value || "all"}
               type="button"
               aria-pressed={category === option.value}
-              onClick={() => {setCategory(option.value);setStartDate('');setEndDate('');setReturnFrom('');setReturnTo('');search({overrides:{category:option.value,start_date:undefined,end_date:undefined,return_from:undefined,return_to:undefined,stay_from:undefined,stay_to:undefined,service_from:undefined,service_to:undefined,visit_from:undefined,visit_to:undefined,period_from:undefined,period_to:undefined}});}}
+              onClick={() => {const pair=option.value==='author_tour'&&guests===1;if(pair)setTravelers({...travelers,adults:2});setCategory(option.value);setStartDate('');setEndDate('');setReturnFrom('');setReturnTo('');search({overrides:{...(pair?{guests:2,adults:2}:{}),category:option.value,start_date:undefined,end_date:undefined,return_from:undefined,return_to:undefined,stay_from:undefined,stay_to:undefined,service_from:undefined,service_to:undefined,visit_from:undefined,visit_to:undefined,period_from:undefined,period_to:undefined}});}}
               className={`min-h-10 shrink-0 rounded-lg border px-4 text-sm font-bold transition ${category === option.value ? "border-slate-950 bg-slate-950 text-white" : "border-slate-200 bg-white text-slate-700 hover:border-slate-400"}`}
             >
               {option.label}
