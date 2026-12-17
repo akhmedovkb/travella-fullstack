@@ -1,3 +1,5 @@
+import {hasVehicleOptions} from '../config/providerServiceCatalog';
+import ServiceOptions from '../components/ServiceOptions';
 import {editorText,fillEditorText} from "../utils/refusalEditorCopy";
 import LinkedDatesNotice from "../components/LinkedDatesNotice";
 import {BuyerCount} from '../components/WishTools';
@@ -118,7 +120,7 @@ const CATEGORY_META = {
   refused_tour: { label: "Отказной тур", hint: "Готовый турпакет с ограниченным сроком продажи" },
   refused_hotel: { label: "Отказной отель", hint: "Подтверждённое размещение по специальной цене" },
   refused_flight: { label: "Отказной авиабилет", hint: "Авиабилет, который нужно быстро перепродать" },
-  refused_ticket: { label: "Отказной билет", hint: "Билет на поезд, автобус или другое событие" },
+  refused_ticket: { label: "Отказной билет на поезд или автобус", hint: "Билет на поезд или автобус" },
   refused_event_ticket: { label: "Билет на мероприятие", hint: "Концерт, выставка, матч или другое событие" },
   visa_support: { label: "Визовая поддержка", hint: "Помощь с документами и оформлением визы" },
   author_tour: { label: "Авторский тур", hint: "Собственная программа тура с расписанием" },
@@ -920,9 +922,9 @@ function buildValidationIssues({ category, title, description, price, images, de
   }
 
   if (isEventTicketCategory(category)) {
-    add(hasFilled(details.eventName || title), t("validation.event_name_required", { defaultValue: "Укажите название мероприятия" }));
-    add(hasFilled(details.location), t("validation.location_required", { defaultValue: "Укажите локацию мероприятия" }));
-    add(hasFilled(details.startDate), t("validation.event_date_required", { defaultValue: "Укажите дату мероприятия" }));
+    add(hasFilled(details.eventName || title), category === "refused_ticket" ? t("ground_ticket.event_name_required") : t("validation.event_name_required", { defaultValue: "Укажите название мероприятия" }));
+    add(hasFilled(details.location), category === "refused_ticket" ? t("ground_ticket.location_required") : t("validation.location_required", { defaultValue: "Укажите локацию мероприятия" }));
+    add(hasFilled(details.startDate), category === "refused_ticket" ? t("ground_ticket.event_date_required") : t("validation.event_date_required", { defaultValue: "Укажите дату мероприятия" }));
   }
 
   if (category === "visa_support") {
@@ -1003,8 +1005,8 @@ function buildAutoDescription({ category, details, t }) {
     push("Дата обратно", details.returnDate || details.endDate);
     push("Детали рейса", normalizeFlightDetails(details.flightDetails));
   } else if (isEventTicketCategory(category)) {
-    lines.push("Отказной билет на мероприятие");
-    push("Событие", details.eventName);
+    lines.push(category==="refused_ticket"?"Отказной билет на поезд или автобус":"Отказной билет на мероприятие");
+    push(category==="refused_ticket"?"Маршрут":"Событие", details.eventName);
     push("Локация", details.location);
     push("Дата", details.startDate);
     push("Детали билета", details.ticketDetails || details.eventCategory);
@@ -2910,6 +2912,7 @@ export default function DashboardServices({ viewMode = "create" }) {
                     {!selectedService && <button type="button" onClick={() => { setCategory(""); setStep(1); }} className="mt-3 text-xs font-black text-orange-600 hover:text-orange-700">{t("marketplace_form.change_type", { defaultValue: "Изменить тип" })}</button>}
                   </div>
 
+                  <ServiceOptions transport={hasVehicleOptions(category)} value={details.service_options} currency={details.currency||profile?.currency||'USD'} onChange={service_options=>patchDetails({service_options})}/>
                   {isExtended && (
                     <nav className="rounded-lg border border-slate-200 bg-white p-2" aria-label={t("marketplace_form.creation_steps", { defaultValue: "Шаги создания услуги" })}>
                       {steps.map((item) => (
@@ -3051,7 +3054,7 @@ export default function DashboardServices({ viewMode = "create" }) {
                               {category === "refused_hotel"
                                 ? t("service_form.step_main_hotel_hint", { defaultValue: "Для отеля показываем только направление, город, отель и даты проживания." })
                                 : isEventTicketCategory(category)
-                                  ? t("service_form.step_main_event_hint", { defaultValue: "Для мероприятия показываем событие, город/локацию и дату." })
+                                  ? category === "refused_ticket" ? t("ground_ticket.step_main_event_hint") : t("service_form.step_main_event_hint", { defaultValue: "Для мероприятия показываем событие, город/локацию и дату." })
                                   : category === "refused_flight"
                                     ? t("service_form.step_main_flight_hint", { defaultValue: "Для авиабилета показываем маршрут и даты рейса." })
                                     : t("service_form.step_main_hint", { defaultValue: "Название, направление и даты" })}
@@ -3074,7 +3077,7 @@ export default function DashboardServices({ viewMode = "create" }) {
                                       : category === "refused_flight"
                                         ? t("service_form.ph_title_flight", { defaultValue: "Например: Отказной авиабилет Ташкент → Дубай" })
                                         : isEventTicketCategory(category)
-                                          ? t("service_form.ph_title_event", { defaultValue: "Например: Отказной билет на концерт" })
+                                          ? category === "refused_ticket" ? t("ground_ticket.ph_title_event") : t("service_form.ph_title_event", { defaultValue: "Например: Отказной билет на концерт" })
                                           : t("service_form.ph_title", { defaultValue: "Например: Отказной тур в Нячанг" })
                                   }
                                 />
@@ -3108,17 +3111,17 @@ export default function DashboardServices({ viewMode = "create" }) {
 
                             {isEventTicketCategory(category) && (
                               <>
-                                <Field label={t("event_name", { defaultValue: "Название события" })} hint={t("service_form.hint_event_name", { defaultValue: "Концерт, матч, выставка или другое мероприятие." })}>
-                                  <TextInput value={details.eventName} onChange={(e) => patchDetails({ eventName: e.target.value })} placeholder={t("service_form.ph_event_name", { defaultValue: "Например: Coldplay Live" })} />
+                                <Field label={category === "refused_ticket" ? t("ground_ticket.event_name") : t("event_name", { defaultValue: "Название события" })} hint={category === "refused_ticket" ? t("ground_ticket.hint_event_name") : t("service_form.hint_event_name", { defaultValue: "Концерт, матч, выставка или другое мероприятие." })}>
+                                  <TextInput value={details.eventName} onChange={(e) => patchDetails({ eventName: e.target.value })} placeholder={category === "refused_ticket" ? t("ground_ticket.ph_event_name") : t("service_form.ph_event_name", { defaultValue: "Например: Coldplay Live" })} />
                                 </Field>
-                                <Field label={t("event_category", { defaultValue: "Тип события" })}>
-                                  <TextInput value={details.eventCategory} onChange={(e) => patchDetails({ eventCategory: e.target.value })} placeholder={t("service_form.ph_event_category", { defaultValue: "Концерт / спорт / театр" })} />
+                                <Field label={category === "refused_ticket" ? t("ground_ticket.event_category") : t("event_category", { defaultValue: "Тип события" })}>
+                                  <TextInput value={details.eventCategory} onChange={(e) => patchDetails({ eventCategory: e.target.value })} placeholder={category === "refused_ticket" ? t("ground_ticket.ph_event_category") : t("service_form.ph_event_category", { defaultValue: "Концерт / спорт / театр" })} />
                                 </Field>
-                                <Field correctionGroup="dates" label={t("event_date", { defaultValue: "Дата события" })}>
+                                <Field correctionGroup="dates" label={category === "refused_ticket" ? t("ground_ticket.event_date") : t("event_date", { defaultValue: "Дата события" })}>
                                   <TextInput data-provider-field="startDate" type="date" value={details.startDate} onChange={(e) => patchDetails({ startDate: e.target.value })} />
                                 </Field>
-                                <Field label={t("location", { defaultValue: "Локация" })} hint={t("service_form.hint_event_location", { defaultValue: "Город, площадка или зал." })}>
-                                  <TextInput value={details.location} onChange={(e) => patchDetails({ location: e.target.value })} placeholder={t("service_form.ph_event_location", { defaultValue: "Например: Dubai Arena" })} />
+                                <Field label={t("location", { defaultValue: "Локация" })} hint={category === "refused_ticket" ? t("ground_ticket.hint_event_location") : t("service_form.hint_event_location", { defaultValue: "Город, площадка или зал." })}>
+                                  <TextInput value={details.location} onChange={(e) => patchDetails({ location: e.target.value })} placeholder={category === "refused_ticket" ? t("ground_ticket.ph_event_location") : t("service_form.ph_event_location", { defaultValue: "Например: Dubai Arena" })} />
                                 </Field>
                               </>
                             )}
@@ -3213,7 +3216,7 @@ export default function DashboardServices({ viewMode = "create" }) {
                               {category === "refused_hotel"
                                 ? t("service_form.step_details_hotel_hint", { defaultValue: "Номер, размещение, питание и условия отеля." })
                                 : isEventTicketCategory(category)
-                                  ? t("service_form.step_details_event_hint", { defaultValue: "Категория билета, сектор, ряд, место и важные условия." })
+                                  ? category === "refused_ticket" ? t("ground_ticket.step_details_event_hint") : t("service_form.step_details_event_hint", { defaultValue: "Категория билета, сектор, ряд, место и важные условия." })
                                   : category === "refused_flight"
                                     ? t("service_form.step_details_flight_hint", { defaultValue: "Тип рейса, детали рейса и багаж." })
                                     : t("service_form.step_details_hint", { defaultValue: "Отель, рейс, размещение" })}
@@ -3341,8 +3344,8 @@ export default function DashboardServices({ viewMode = "create" }) {
 
                             {isEventTicketCategory(category) && (
                               <>
-                                <Field label={t("ticketDetails", { defaultValue: "Детали билета" })} hint={t("service_form.hint_ticket_details", { defaultValue: "Сектор, ряд, место, категория, количество билетов." })}>
-                                  <TextArea value={details.ticketDetails} onChange={(e) => patchDetails({ ticketDetails: e.target.value })} placeholder={t("service_form.ph_ticket_details", { defaultValue: "Например: Sector A, Row 5, Seat 12–13, 2 tickets" })} />
+                                <Field label={t("ticketDetails", { defaultValue: "Детали билета" })} hint={category === "refused_ticket" ? t("ground_ticket.hint_ticket_details") : t("service_form.hint_ticket_details", { defaultValue: "Сектор, ряд, место, категория, количество билетов." })}>
+                                  <TextArea value={details.ticketDetails} onChange={(e) => patchDetails({ ticketDetails: e.target.value })} placeholder={category === "refused_ticket" ? t("ground_ticket.ph_ticket_details") : t("service_form.ph_ticket_details", { defaultValue: "Например: Sector A, Row 5, Seat 12–13, 2 tickets" })} />
                                 </Field>
                                 <Field label={t("tickets_count", { defaultValue: "Количество билетов" })} hint={t("service_form.hint_ticket_quantity", { defaultValue: "Сколько билетов можно продать клиенту." })}>
                                   <TextInput type="number" min="1" value={details.quantity || details.seats || ""} onChange={(e) => patchDetails({ quantity: e.target.value, seats: e.target.value })} placeholder="2" />

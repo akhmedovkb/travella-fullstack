@@ -1,3 +1,4 @@
+import ServiceOptions,{matchesOptions,OptionSummary} from '../components/ServiceOptions';
 // frontend/src/pages/TourBuilder.jsx
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
@@ -235,6 +236,7 @@ const providerMatchesByPaxCity = async ({
   toCity,
   pax,
   ensureServicesLoaded,
+  filters={},
   allowedCategories,
 }) => {
   if (!provider?.id) return false;
@@ -245,7 +247,7 @@ const providerMatchesByPaxCity = async ({
     // s может быть нормализованной услугой (из normalizeService), а сырые поля лежат в s.raw
     const raw = s?.raw || s;
     const category = raw?.category || s?.category;
-    if (!allowedSet.has(category)) return false;
+    if (!matchesOptions(raw,filters) || !allowedSet.has(category)) return false;
     if (fromCity || toCity) {
       if (!fitsRoute(raw, fromCity, toCity)) return false;
     } else if (!fitsCity(raw, citySlug)) return false;
@@ -1367,6 +1369,7 @@ export default function TourBuilder() {
   }, [residentType]);
 
     /* ----- cache услуг провайдеров, чтобы не бить API каждый раз ----- */
+  const [rateFilters,setRateFilters]=useState({});
   const [servicesCache, setServicesCache] = useState({});     // {providerId: Service[]}
   const [servicesLoading, setServicesLoading] = useState({}); // {providerId: bool}
   const serviceRefreshInFlight = useRef(false);
@@ -1481,11 +1484,12 @@ export default function TourBuilder() {
     return { from: "", to: "" };
   };
 
-  const pickFromCache = (providerId, categoriesArr, citySlug, pax, route = null) => {
+  const pickFromCache = (providerId, categoriesArr, citySlug, pax, route = null, filters = {}) => {
     const list = servicesCache[providerId] || [];
     if (!list.length) return null;
     // pickProviderService ожидает "сырые" услуги с details; мы сохранили их в .raw
     const rawPool = list
+      .filter(x=>matchesOptions(x.raw||x,filters))
       .map((x) => x.raw || x)
       .filter((service) => route ? fitsRoute(service, route.from, route.to) : fitsCity(service, citySlug));
     const picked = pickProviderService(rawPool, {
@@ -1808,6 +1812,7 @@ export default function TourBuilder() {
       providerMatchesByPaxCity({
         provider: p,
         kind: "guide",
+        filters:rateFilters[dateKey+'guide'],
         citySlug: day.city,
         pax,
         ensureServicesLoaded,
@@ -1846,6 +1851,7 @@ const makeTransportLoader = (dateKey, allowedCategories = TRANSPORT_ALLOWED_ARR)
       providerMatchesByPaxCity({
         provider: p,
         kind: "transport",
+        filters:rateFilters[dateKey+'transport'],
         citySlug: day.city,
         fromCity: route?.from,
         toCity: route?.to,
@@ -2922,8 +2928,10 @@ const makeTransportLoader = (dateKey, allowedCategories = TRANSPORT_ALLOWED_ARR)
                     </div>
                     <div className="p-4">
                     <label className="mb-1.5 block text-xs font-bold uppercase text-slate-500">{t("tb.ui.supplier")}</label>
+                    <ServiceOptions filter  value={rateFilters[k+'guide']} onChange={v=>setRateFilters(prev=>({...prev,[k+'guide']:v}))}/>
+                    <OptionSummary value={activeGuideService?.raw?.details?.service_options} currency={activeGuideService?.currency}/>
                     <AsyncSelect
-                        key={`guide-${k}-${activeEventService}-${activeTourType.id}-${st.city}-${lang}-${st.selectedScheduleId || "none"}-${selectedSchedule?.start_time || ""}-${selectedSchedule?.end_time || ""}`}        // ⬅️ форс-ремаунт при смене условий
+                        key={`guide-${JSON.stringify(rateFilters[k+'guide'])}-${k}-${activeEventService}-${activeTourType.id}-${st.city}-${lang}-${st.selectedScheduleId || "none"}-${selectedSchedule?.start_time || ""}-${selectedSchedule?.end_time || ""}`}        // ⬅️ форс-ремаунт при смене условий
                         isDisabled={!cityChosen}
                         cacheOptions={false}                         // ⬅️ убираем кеш для надежности
                         defaultOptions
@@ -2947,7 +2955,7 @@ const makeTransportLoader = (dateKey, allowedCategories = TRANSPORT_ALLOWED_ARR)
                           const list = await ensureServicesLoaded(guide);
                           const pax = Math.max(1, toNum(adt) + toNum(chd));
                           const citySlug = (byDay[k]?.city || "").trim();
-                          const picked = pickFromCache(guide.id, guideComponentCategories, citySlug, pax);
+                          const picked = pickFromCache(guide.id, guideComponentCategories, citySlug, pax,null,rateFilters[k+'guide']);
                           if (picked) {
                             const includesTransport = picked.category === "city_tour_guide_with_transport" || picked.raw?.details?.transport_included;
                             setByDay((p) => {
@@ -2996,7 +3004,7 @@ const makeTransportLoader = (dateKey, allowedCategories = TRANSPORT_ALLOWED_ARR)
                       }}
                     >
                       <option value="">{t('tb.pick_guide_service_ph')}</option>
-                      {(servicesCache[st.guide?.id] || [])
+                      {(servicesCache[st.guide?.id] || []).filter(s=>matchesOptions(s.raw||s,rateFilters[k+'guide']||{})||s.id===activeGuideService?.id)
                         .filter(s => {
                           const pax = Math.max(1, toNum(adt) + toNum(chd));
                           const citySlug = (byDay[k]?.city || "").trim();
@@ -3053,7 +3061,7 @@ const makeTransportLoader = (dateKey, allowedCategories = TRANSPORT_ALLOWED_ARR)
                             onClick={() => selectTransportSubtype(type.id)}
                             className={`rounded-md border px-3 py-2 text-sm font-semibold ${activeTransportSubtype === type.id ? "border-slate-950 bg-slate-950 text-white" : "border-slate-300 bg-white text-slate-700 hover:border-slate-500"}`}
                           >
-                            {t(`tb.timeline.transport_types.${type.id}`, { defaultValue: type.label })}
+                            {type.id==="driver_hire"?t("provider_services.items.driver_hire"):t(`tb.timeline.transport_types.${type.id}`, { defaultValue: type.label })}
                           </button>
                         ))}
                       </div>
@@ -3270,8 +3278,10 @@ const makeTransportLoader = (dateKey, allowedCategories = TRANSPORT_ALLOWED_ARR)
                       </div>
                     )}
                     <label className="mb-1.5 block text-xs font-bold uppercase text-slate-500">{t("tb.ui.supplier")}</label>
+                    <ServiceOptions filter transport value={rateFilters[k+'transport']} onChange={v=>setRateFilters(prev=>({...prev,[k+'transport']:v}))}/>
+                    <OptionSummary value={activeTransportService?.raw?.details?.service_options} currency={activeTransportService?.currency}/>
                     <AsyncSelect
-                        key={`transport-${k}-${activeEventService === "tour" ? "city-tour" : activeTransportSubtype}-${st.city}-${activeIntercityRoute?.from || ""}-${activeIntercityRoute?.to || ""}-${lang}-${st.selectedScheduleId || "none"}-${selectedSchedule?.start_time || ""}-${selectedSchedule?.end_time || ""}`}
+                        key={`transport-${JSON.stringify(rateFilters[k+'transport'])}-${k}-${activeEventService === "tour" ? "city-tour" : activeTransportSubtype}-${st.city}-${activeIntercityRoute?.from || ""}-${activeIntercityRoute?.to || ""}-${lang}-${st.selectedScheduleId || "none"}-${selectedSchedule?.start_time || ""}-${selectedSchedule?.end_time || ""}`}
                         isDisabled={!cityChosen || (activeEventService === "transfer" && !activeTransportSubtype) || (activeTransportSubtype === "intercity" && (!activeIntercityRoute?.from || !activeIntercityRoute?.to))}
                         cacheOptions={false}                         // ⬅️ отключаем кеш
                         defaultOptions
@@ -3296,7 +3306,7 @@ const makeTransportLoader = (dateKey, allowedCategories = TRANSPORT_ALLOWED_ARR)
                             await ensureServicesLoaded(transport); // прогреем кеш
                             const pax = Math.max(1, toNum(adt) + toNum(chd));
                             const citySlug = (byDay[k]?.city || "").trim();
-                            const picked = pickFromCache(transport.id, providerTransportCategories, citySlug, pax, activeTransportSubtype === "intercity" ? activeIntercityRoute : null);
+                            const picked = pickFromCache(transport.id, providerTransportCategories, citySlug, pax, activeTransportSubtype === "intercity" ? activeIntercityRoute : null,rateFilters[k+'transport']);
                             if (picked) {
                               setByDay((p) => {
                                 const current = p[k] || {};
@@ -3345,7 +3355,7 @@ const makeTransportLoader = (dateKey, allowedCategories = TRANSPORT_ALLOWED_ARR)
                       }}
                     >
                       <option value="">{t('tb.pick_transport_service_ph')}</option>
-                      {(servicesCache[st.transport?.id] || [])
+                      {(servicesCache[st.transport?.id] || []).filter(s=>matchesOptions(s.raw||s,rateFilters[k+'transport']||{})||s.id===activeTransportService?.id)
                         .filter(s => {
                           const pax = Math.max(1, toNum(adt) + toNum(chd));
                           const citySlug = (byDay[k]?.city || "").trim();

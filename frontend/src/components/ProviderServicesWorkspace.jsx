@@ -4,6 +4,7 @@ import SupplierTariffPreview from './SupplierTariffPreview';
 import {tariffStatus} from '../utils/supplierExperience';
 import SupplierCatalogPanel,{SupplierWorkspaceHeader} from './SupplierCatalogPanel';
 import '../styles/supplierServicesWorkspace.css';
+import ServiceOptions from './ServiceOptions';
 import SupplierTariffFields from './SupplierTariffFields';
 import AUTHOR_SUPPLIER_GROUPS from '../../../backend/config/authorTourSupplierCatalog.json';
 import {authorTourLabel} from '../utils/authorTourLabel';
@@ -16,7 +17,7 @@ import {
   unifiedProviderServiceGroups, canonicalServiceCategory,
   GUIDE_SERVICE_GROUPS,
   TRANSPORT_SERVICE_GROUPS,
-  TRANSPORT_CATEGORY_IDS,
+  TRANSPORT_CATEGORY_IDS, hasVehicleOptions,
   PROVIDER_SERVICE_LABELS as LABELS,
   findServiceGroup,
 } from "../config/providerServiceCatalog";
@@ -257,6 +258,8 @@ export default function ProviderServicesWorkspace({ providerId, providerType }) 
       normalize(details.destination_city),
       String(includesTransport(service)),
       normalize(details.vehicle_model || service.vehicle_model),
+      normalize(details.service_options?.vehicle),
+      normalize(details.service_options?.duration),
       normalize(details.pricing_mode || "fixed"),
       String(service.category||"").startsWith("author_")?normalize(details.service_name||details.author_value_name):"",
     ].join("\u001f");
@@ -339,6 +342,7 @@ export default function ProviderServicesWorkspace({ providerId, providerType }) 
 
   const detailsFrom = (current, existing = {}) => ({
     ...existing,
+    ...(current.serviceOptions ? {service_options:current.serviceOptions} : {}),
     city_slug: INTERCITY_CATEGORIES.has(current.category)
       ? String(current.originCity || "").trim() || null
       : String(current.citySlug || "").trim() || null,
@@ -445,6 +449,7 @@ export default function ProviderServicesWorkspace({ providerId, providerType }) 
     goView("rates");
     setEditingId(row.id);
     setDraft({
+      serviceOptions:details.service_options,
       catalogGroup: group?.id || "",
       category: isGuideProvider?catalogCategory(row.category,row):row.category===LEGACY_GUIDE_WITH_TRANSPORT?"city_tour_guide":row.category,
       title: row.title || "",
@@ -619,6 +624,7 @@ export default function ProviderServicesWorkspace({ providerId, providerType }) 
               <div className="mb-4 inline-flex max-w-full flex-wrap rounded-md border border-slate-300 bg-slate-50 p-1" role="group" aria-label={w("rate_type")}>
                 {[['fixed',w('per_service')],['hourly',w('per_hour')],['packages',w('packages')]].map(([key,label]) => <button key={key} type="button" onClick={() => setField("pricingMode", key)} className={`h-9 rounded px-4 text-sm font-semibold ${form.pricingMode === key ? 'bg-slate-950 text-white' : 'text-slate-600 hover:bg-white'}`}>{label}</button>)}
               </div>
+              <ServiceOptions transport={hasVehicleOptions(form.category)||form.transportIncluded} currency={form.currency} value={form.serviceOptions} onChange={v=>setField("serviceOptions",v)}/>
               <SupplierTariffFields value={form} onChange={setField} language={i18n.language}/>
               {form.pricingMode === "fixed" && <div className="grid gap-4 sm:grid-cols-2"><MoneyField currency={form.currency} label={w("price_per_service")} value={form.price} onChange={(value) => setField("price", value)} /></div>}
               {form.pricingMode === "hourly" && <div className="grid gap-4 sm:grid-cols-3"><MoneyField label={w("price_per_hour")} value={form.price} onChange={(value) => setField("price", value)} /><NumberField label={w("minimum_hours")} value={form.minimumHours} onChange={(value) => setField("minimumHours", value)} /></div>}
@@ -724,7 +730,8 @@ export default function ProviderServicesWorkspace({ providerId, providerType }) 
                     </> : <CitySelect compact label={w("service_city")} value={draft.citySlug} cities={cities} onChange={(value) => setDraft({ ...draft, citySlug: value })} placeholder={w("choose_city")} />}
                   </div>
 
-                  <SupplierTariffFields value={draft} onChange={(key,value)=>setDraft(c=>({...c,[key]:value,...(key==="taxIncluded"&&value?{vatPercent:"0"}:{})}))} language={i18n.language}/>
+                  <ServiceOptions transport={hasVehicleOptions(draft.category)||draft.transportIncluded} currency={draft.currency} value={draft.serviceOptions} onChange={v=>setDraft(c=>({...c,serviceOptions:v}))}/>
+              <SupplierTariffFields value={draft} onChange={(key,value)=>setDraft(c=>({...c,[key]:value,...(key==="taxIncluded"&&value?{vatPercent:"0"}:{})}))} language={i18n.language}/>
                   {draftIsGuide && !isGuideProvider && <TransportMode
                     compact
                     value={draft.transportIncluded}

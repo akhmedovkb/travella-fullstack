@@ -45,8 +45,8 @@ const CATEGORY_LABELS = {
   author_tour: "Авторский тур",
   refused_hotel: "Отказной отель",
   refused_flight: "Отказной авиабилет",
-  refused_ticket: "Отказной билет",
-  refused_event_ticket: "Отказной билет",
+  refused_ticket: "Отказной билет на поезд или автобус",
+  refused_event_ticket: "Отказной билет на мероприятие",
 };
 
 const CATEGORY_EMOJI = {
@@ -63,7 +63,7 @@ const CATEGORY_PRODUCT_TITLES = {
   author_tour: "АВТОРСКИЙ ТУР",
   refused_hotel: "ОТКАЗНОЙ ОТЕЛЬ",
   refused_flight: "ОТКАЗНОЙ АВИАБИЛЕТ",
-  refused_ticket: "БИЛЕТ / МЕРОПРИЯТИЕ",
+  refused_ticket: "ПОЕЗД / АВТОБУС",
   refused_event_ticket: "БИЛЕТ / МЕРОПРИЯТИЕ",
 };
 

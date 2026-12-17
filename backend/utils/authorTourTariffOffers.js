@@ -17,6 +17,6 @@ function tariffOffer(provider,service,item,project,details={},today=new Date().t
  if(!Number.isFinite(price)||price<=0)reason=reason||'price_on_request';
  const quantity=unit==='person'?pax:unit==='person_day'?pax*days:unit==='day'||unit==='vehicle_day'?days:unit==='group'?1:null;
  // Room allocation, hours and item counts cannot be inferred from group size.
- return {id:service.id,provider_id:provider.id,provider_name:provider.name,title:d.service_name||service.title||service.category,category:service.category,currency:service.currency,unit,price:Number.isFinite(price)?price:null,quantity,total:quantity&&price>0?round(quantity*price):null,valid_until:expiry,terms:d.rate_terms||'',reason,can_use:!reason,variant_id:variant?.id||null,start_date:date,end_date:end};
+ return {id:service.id,provider_id:provider.id,provider_name:provider.name,title:d.service_name||service.title||service.category,category:service.category,currency:service.currency,unit,service_options:d.service_options||null,price:Number.isFinite(price)?price:null,quantity,total:quantity&&price>0?round(quantity*price):null,valid_until:expiry,terms:d.rate_terms||'',reason,can_use:!reason,variant_id:variant?.id||null,start_date:date,end_date:end};
 }
 module.exports={tariffOffer};

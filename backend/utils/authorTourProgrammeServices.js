@@ -5,7 +5,7 @@ function serviceDefinition(category){
  const id=aliases[category]||category,entry=catalog.get(id);
  if(entry)return {...entry,id};
  if(!PROVIDER_SERVICE_CATEGORIES.includes(id))return null;
- return {id,label:id,kind:id==='hotel_room'?'hotel':TRANSPORT_SERVICE_CATEGORIES.includes(id)?'transport':'guide'};
+ return {id,label:id,kind:id==='hall_rent'?'extras':id==='hotel_room'?'hotel':TRANSPORT_SERVICE_CATEGORIES.includes(id)?'transport':'guide'};
 }
 function programmeItems(project,details={}){
  const result=[],seen=new Set();

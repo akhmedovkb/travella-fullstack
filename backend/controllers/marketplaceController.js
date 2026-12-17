@@ -7,7 +7,7 @@ const jwt = require("jsonwebtoken");
 const JWT_SECRET = process.env.JWT_SECRET || "changeme_in_env";
 const { getContactUnlockSettings } = require("../utils/contactUnlockSettings");
 const { isServiceActual } = require("../telegram/helpers/serviceActual");
-const { GUIDE_SERVICE_CATEGORIES, TRANSPORT_SERVICE_CATEGORIES } = require("../utils/providerServiceCatalog");
+const { GUIDE_SERVICE_CATEGORIES, TRANSPORT_SERVICE_CATEGORIES, getAllowedProviderServiceCategories } = require("../utils/providerServiceCatalog");
 if (!pg || typeof pg.query !== "function") {
   throw new Error("DB driver not available: expected node-postgres Pool with .query()");
 }
@@ -228,7 +228,11 @@ const PRICE_SQL = `COALESCE(
 
 const CATEGORY_ALIAS = {
   guide: GUIDE_SERVICE_CATEGORIES,
-  transport: TRANSPORT_SERVICE_CATEGORIES,
+  transport: [...new Set([...TRANSPORT_SERVICE_CATEGORIES, ...getAllowedProviderServiceCategories('transport'), ...require('../config/supplierRules.json').transportOptions])],
+  hotel: require('../config/marketplaceCategories.json').hotel,
+  media: getAllowedProviderServiceCategories('media'),
+  activity: getAllowedProviderServiceCategories('activity'),
+  restaurant: getAllowedProviderServiceCategories('restaurant'),
   refused_tour: ["refused_tour"],
   author_tour: ["author_tour"],
   refused_hotel: ["refused_hotel"],
@@ -237,7 +241,7 @@ const CATEGORY_ALIAS = {
   visa_support: ["visa_support"],
 };
 const expandCategory = (cat) =>
-  cat ? CATEGORY_ALIAS[String(cat).trim()] || [String(cat).trim()] : null;
+  cat ? (Object.hasOwn(CATEGORY_ALIAS,String(cat).trim()) ? CATEGORY_ALIAS[String(cat).trim()] : [String(cat).trim()]) : null;
 
 function splitTokens(s) {
   return String(s || "")
@@ -470,6 +474,8 @@ module.exports.search = async (req, res, next) => {
       where.push(`COALESCE((s.details->>'isActive')::boolean, TRUE) = TRUE`);
     }
 
+    where.push(...require('../utils/serviceOptions').optionsWhere(src,params));
+    p = params.length + 1;
     if (companionOnly) {
       where.push("s.category IN ('refused_tour','refused_hotel') AND s.details->'companion'->>'enabled' = 'true'");
     }

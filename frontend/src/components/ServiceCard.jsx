@@ -1,3 +1,4 @@
+import {OptionSummary} from './ServiceOptions';
 import {trackActivity} from '../utils/activityTracker';
 import {searchContext} from '../utils/marketplaceBookingDates.mjs';
 import PreliminaryTourPrice from './PreliminaryTourPrice';
@@ -1973,6 +1974,7 @@ return (
                   <a href={managedAuthorTour?localized(tripUrl,String(i18n.resolvedLanguage||'ru').split('-')[0]):localized(servicePath({id, title: svc.title || title}), String(i18n.resolvedLanguage || 'ru').split('-')[0])+'?'+searchContext(window.location.search).toString()} onClick={event => event.stopPropagation()} className="hover:text-orange-600 focus-visible:underline">{title}</a>
                 </h2>
 
+                <OptionSummary value={details.service_options} currency={svc.currency||details.currency||'USD'}/>
                 {(placeText || dates) && (
                   <div className="mt-2.5 space-y-1.5">
                     {placeText && (
@@ -2506,6 +2508,7 @@ return (
           </div>
 
           <div className="space-y-4 p-4 pb-5 sm:p-6 sm:pb-6">
+            <OptionSummary value={details.service_options} currency={svc.currency||details.currency||'USD'}/>
             <CompanionSummary category={categoryRaw} value={details.companion} />
           <GalaDinnerSummary category={categoryRaw} value={details.galaDinner} />
             {/* Decision summary */}

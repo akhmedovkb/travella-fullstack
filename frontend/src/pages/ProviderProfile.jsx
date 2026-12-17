@@ -132,7 +132,7 @@ function providerTypeKey(raw) {
   const s = String(raw).trim().toLowerCase();
   const byCode = { "1":"agent","2":"guide","3":"transport","4":"hotel" };
   if (byCode[s]) return byCode[s];
-  const direct = { restaurant: "restaurant",
+  const direct = { activity:'activity',media:'media',restaurant: "restaurant",
     agent:"agent","travel_agent":"agent","travelagent":"agent","тур агент":"agent","турагент":"agent","tour_agent":"agent",
     guide:"guide","tour_guide":"guide","tourguide":"guide","гид":"guide","экскурсовод":"guide",
     transport:"transport","transfer":"transport","car":"transport","driver":"transport","taxi":"transport","авто":"transport","транспорт":"transport","трансфер":"transport",
@@ -148,6 +148,7 @@ function providerTypeKey(raw) {
 function providerTypeLabel(raw, t) {
   const key = providerTypeKey(raw);
   if (!key) return raw || "";
+  if (key === "activity" || key === "media") return t(key+"_provider");
   const _ = tr(t);
   const fallback = { agent: "Турагент", guide: "Гид", transport: "Транспорт", hotel: "Отель", restaurant: "Заведение питания" }[key];
   return key === "restaurant" ? t("restaurant") : _(`provider.types.${key}`, fallback);

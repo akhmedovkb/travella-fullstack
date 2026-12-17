@@ -1,14 +1,13 @@
 const products = require('../config/marketplaceCategories.json');
-const { AUTHOR_SUPPLIER_SERVICES, getAllowedProviderServiceCategories } = require('./providerServiceCatalog');
+const { getAllowedProviderServiceCategories } = require('./providerServiceCatalog');
 const aliases = require('../config/providerServiceAliases.json');
 const { denyOrganizer } = require('./authorTourAccess');
 
 const catalog = new Map(Object.entries(products).map(([role, ids]) => [role, new Set(ids)]));
 catalog.set('tour_agent', catalog.get('agent'));
-catalog.set('transport', new Set(getAllowedProviderServiceCategories('transport').map(id => aliases[id] || id)));
-catalog.set('restaurant', new Set(AUTHOR_SUPPLIER_SERVICES
-  .filter(item => item.kind === 'meals' && item.label !== 'Halal питание')
-  .map(item => aliases[item.id] || item.id)));
+for (const type of ['transport','restaurant','activity','media']) {
+  catalog.set(type, new Set(getAllowedProviderServiceCategories(type).map(id => aliases[id] || id)));
+}
 
 function marketplaceAllowed(type, category) {
   return catalog.get(String(type || '').trim().toLowerCase())?.has(category) === true;

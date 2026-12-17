@@ -647,6 +647,8 @@ function providerServiceIdentity(service = {}) {
     origin: normalize(details.origin_city),
     destination: normalize(details.destination_city),
     vehicle: normalize(details.vehicle_model || service.vehicle_model),
+    vehicleType: normalize(details.service_options?.vehicle),
+    duration: normalize(details.service_options?.duration),
     pricingMode: normalize(details.pricing_mode || "fixed"),
     customName: String(service.category||"").startsWith("author_") ? normalize(details.service_name||details.author_value_name) : "",
   };
@@ -666,6 +668,8 @@ async function findProviderServiceDuplicate(providerId, service, excludeId = nul
         AND LOWER(TRIM(COALESCE(details->>'pricing_mode', 'fixed'))) = $7
         AND ($8::bigint IS NULL OR id <> $8::bigint)
         AND LOWER(TRIM(CASE WHEN category LIKE 'author_%' THEN COALESCE(details->>'service_name',details->>'author_value_name','') ELSE '' END)) = $9
+        AND COALESCE(details #>> '{service_options,vehicle}', '') = $10
+        AND COALESCE(details #>> '{service_options,duration}', '') = $11
       LIMIT 1`,
     [
       providerId,
@@ -677,6 +681,8 @@ async function findProviderServiceDuplicate(providerId, service, excludeId = nul
       identity.pricingMode,
       excludeId,
       identity.customName,
+      identity.vehicleType,
+      identity.duration,
     ]
   );
   return result.rows[0]?.id || null;
@@ -2604,7 +2610,8 @@ const TRANSPORT_CATS_PUBLIC = TRANSPORT_SERVICE_CATEGORIES;
 function catsForPublic(type) {
   const t = String(type || "").toLowerCase();
   if (t === "guide" || t === "gid") return GUIDE_CATS_PUBLIC;
-  if (t === "transport") return TRANSPORT_CATS_PUBLIC;
+  if (t === "transport") return [...new Set([...TRANSPORT_CATS_PUBLIC,...require('../utils/providerServiceCatalog').getAllowedProviderServiceCategories(t)])];
+  if (['activity','media','restaurant','hotel'].includes(t)) return require('../utils/providerServiceCatalog').getAllowedProviderServiceCategories(t);
   return [...GUIDE_CATS_PUBLIC, ...TRANSPORT_CATS_PUBLIC];
 }
 function parsePublicQuery(qs = {}) {

@@ -289,7 +289,7 @@ function providerTypeLabel(type, t = (k, o) => o?.defaultValue || k) {
     guide: t("provider_type.guide", { defaultValue: "Гид" }),
     transport: t("provider_type.transport", { defaultValue: "Транспорт" }),
     hotel: t("provider_type.hotel", { defaultValue: "Отель" }),
-    restaurant: t("restaurant"),
+    restaurant: t("restaurant"), activity: t("activity_provider"), media: t("media_provider"),
     event: t("provider_type.event", { defaultValue: "Мероприятия" }),
   };
   return map[key] || (key ? key : t("not_specified", { defaultValue: "Не указан" }));
@@ -756,7 +756,7 @@ const ProviderProfile = () => {
   const trust = getProviderTrust(profile, stats);
   const requiredProfile = profileProgress(profile);
   const verifiedPartner = profile.is_verified === true || profile.verification_status === "approved";
-  const requiresLanguages = ["guide", "transport", "agent", "tour_agent", "hotel", "restaurant"].includes(
+  const requiresLanguages = ["guide", "transport", "agent", "tour_agent", "hotel", "restaurant", "activity", "media"].includes(
     String(profile?.type || "").toLowerCase()
   );
   const hasLanguages = Array.isArray(profile?.languages) && profile.languages.some(Boolean);
@@ -1014,7 +1014,7 @@ const ProviderProfile = () => {
           <ProviderCompleteness profile={profile} stats={stats} trust={trust} onFix={key=>{setIsEditing(true);scrollToProfilePart(key);}} />
           </div>
 
-          {!isEditing && activeSection === "profile" && ['guide', 'transport', 'agent', 'tour_agent', 'hotel', 'restaurant'].includes(profile.type) && <ProfileCard title={t("service_profile_gate.fields.languages")} subtitle={t("service_profile_gate.hint")}><div id="anchor-languages" /><ProviderLanguages ref={langRef} token={token} editing={isEditing} /></ProfileCard>}
+          {!isEditing && activeSection === "profile" && ['guide', 'transport', 'agent', 'tour_agent', 'hotel', 'restaurant', 'activity', 'media'].includes(profile.type) && <ProfileCard title={t("service_profile_gate.fields.languages")} subtitle={t("service_profile_gate.hint")}><div id="anchor-languages" /><ProviderLanguages ref={langRef} token={token} editing={isEditing} /></ProfileCard>}
 
           {activeSection === "documents" && <ProfileCard title={t("certificate", { defaultValue: "Сертификаты и доверие" })} subtitle="Документы повышают доверие к профилю и услугам." action={<span className={certObjectUrl ? "rounded-full bg-emerald-50 px-3 py-1 text-xs font-black text-emerald-700 ring-1 ring-emerald-100" : "rounded-full bg-amber-50 px-3 py-1 text-xs font-black text-amber-700 ring-1 ring-amber-100"}>{certObjectUrl ? "Загружен" : "Нужен"}</span>}>
             <div id="anchor-certificate" />

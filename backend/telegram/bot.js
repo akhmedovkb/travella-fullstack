@@ -2745,6 +2745,7 @@ async function askProviderType(ctx) {
             { text: "🏨 Отель", callback_data: "provider_type:hotel" },
             { text: "🍽 Заведение питания", callback_data: "provider_type:restaurant" },
           ],
+          [{ text: "Активности", callback_data: "provider_type:activity" }, { text: "Фото и видео", callback_data: "provider_type:media" }],
           [{ text: "← Назад", callback_data: "provider_type:back" }],
         ],
       },
@@ -10057,7 +10058,7 @@ bot.action(/^role:(client|provider)$/, async (ctx) => {
   }
 });
 
-bot.action(/^provider_type:(agent|guide|transport|hotel|restaurant)$/, async (ctx) => {
+bot.action(/^provider_type:(agent|guide|transport|hotel|restaurant|activity|media)$/, async (ctx) => {
   try {
     const providerType = ctx.match[1];
     if (!ctx.session) ctx.session = {};

@@ -118,6 +118,31 @@
         "id": "author_09cfaca4b083",
         "label": "Вода / снеки",
         "kind": "meals"
+      },
+      {
+        "id": "author_banquet",
+        "label": "Банкет",
+        "kind": "meals"
+      },
+      {
+        "id": "author_romantic_dinner",
+        "label": "Романтический ужин",
+        "kind": "meals"
+      },
+      {
+        "id": "author_group_menu",
+        "label": "Групповое меню",
+        "kind": "meals"
+      },
+      {
+        "id": "author_catering",
+        "label": "Кейтеринг",
+        "kind": "meals"
+      },
+      {
+        "id": "author_private_area",
+        "label": "Аренда приватной зоны",
+        "kind": "meals"
       }
     ]
   },

@@ -1,4 +1,9 @@
 {
+  "Аренда приватной зоны": {"en":"Private area rental","uz":"Alohida hudud ijarasi"},
+  "Кейтеринг": {"en":"Catering","uz":"Keytering"},
+  "Групповое меню": {"en":"Group menu","uz":"Guruh menyusi"},
+  "Романтический ужин": {"en":"Romantic dinner","uz":"Romantik kechki ovqat"},
+  "Банкет": {"en":"Banquet","uz":"Ziyofat"},
   "🏨 Проживание": {
     "en": "Accommodation",
     "uz": "Turar joy"

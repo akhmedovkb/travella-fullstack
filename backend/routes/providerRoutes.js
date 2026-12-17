@@ -609,9 +609,10 @@ router.get("/services/:id/corrections",authenticateToken,requireProvider,async(r
   } catch(error) {res.status(500).json({message:"Не удалось загрузить замечания модератора"});}
 });
 
+const { validateServiceOptions } = require("../utils/serviceOptions");
 router.get("/services", authenticateToken, requireProvider, getServices);
-router.post("/services", authenticateToken, requireProvider, validateGalaBody, validateCompanionBody, addService);
-router.put("/services/:id", authenticateToken, requireProvider, validateGalaBody, validateCompanionBody, updateService);
+router.post("/services", authenticateToken, requireProvider, validateGalaBody, validateCompanionBody, validateServiceOptions, addService);
+router.put("/services/:id", authenticateToken, requireProvider, validateGalaBody, validateCompanionBody, validateServiceOptions, updateService);
 router.delete("/services/:id", authenticateToken, requireProvider, deleteService);
 router.post("/services/:id/restore", authenticateToken, requireProvider, restoreService);
 router.delete("/services/:id/purge", authenticateToken, requireProvider, purgeService);
@@ -624,9 +625,9 @@ router.patch("/services/:id/images", authenticateToken, requireProvider, updateS
 router.get("/:providerId(\\d+)/services/public", getProviderServicesPublic);
 
 router.get("/:providerId(\\d+)/services", authenticateToken, requireProvider, listProviderServices);
-router.post("/:providerId(\\d+)/services", authenticateToken, requireProvider, createProviderService);
-router.patch("/:providerId(\\d+)/services/:id(\\d+)", authenticateToken, requireProvider, patchProviderService);
-router.post("/:providerId(\\d+)/services/bulk", authenticateToken, requireProvider, bulkCreateProviderServices);
+router.post("/:providerId(\\d+)/services", authenticateToken, requireProvider, validateServiceOptions, createProviderService);
+router.patch("/:providerId(\\d+)/services/:id(\\d+)", authenticateToken, requireProvider, validateServiceOptions, patchProviderService);
+router.post("/:providerId(\\d+)/services/bulk", authenticateToken, requireProvider, validateServiceOptions, bulkCreateProviderServices);
 router.delete("/:providerId(\\d+)/services/:id(\\d+)", authenticateToken, requireProvider, deleteProviderService);
 
 /* -------------------- ✅ TRASH / корзина (каскадные услуги) -------------------- */

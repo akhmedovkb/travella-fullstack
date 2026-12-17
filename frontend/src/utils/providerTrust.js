@@ -73,7 +73,7 @@ export function getProviderTrust(profile = {}, stats = {}) {
     profile.social
   );
 
-  const languageRequired = ["guide", "transport", "agent", "tour_agent", "hotel", "restaurant"].includes(providerType);
+  const languageRequired = ["guide", "transport", "agent", "tour_agent", "hotel", "restaurant", "activity", "media"].includes(providerType);
   const roleCheck = roleProfileCheck(profile, providerType);
   const roleChecks = [];
   if (languageRequired) {

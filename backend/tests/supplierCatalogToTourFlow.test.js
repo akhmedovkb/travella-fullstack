@@ -13,6 +13,29 @@ test('supplier creates and updates catalogue tariffs; organiser imports, replace
   const category=AUTHOR_SUPPLIER_SERVICES.find(s=>s.label==='Входные билеты').id;
   const details={city_slug:'delhi',service_name:'Sunder Nursery',price_unit:'person',is_net:true,taxes_included:true,quote_valid_until:'2027-01-31',rate_terms:'Sunder Nursery admission; all taxes included. Cancellation 48 hours.'};
   const fee={category,title:'Sunder Nursery',price:2,currency:'USD',is_active:true,details};
+  const {tariffOffer}=require('../utils/authorTourTariffOffers');
+  const {getAllowedProviderServiceCategories}=require('../utils/providerServiceCatalog');
+  const {optionsWhere}=require('../utils/serviceOptions');
+  for (const [id,type] of [[4,'activity'],[5,'media'],[6,'restaurant'],[7,'transport']]) {
+    await db.query("INSERT INTO providers VALUES ($1,$2,$3,ARRAY['Delhi'],ARRAY['delhi'])",[id,type,type]);
+    const category=type==='restaurant'?'author_banquet':type==='transport'?'airport_to_hotel_transfer':getAllowedProviderServiceCategories(type)[0];
+    const service_options=type==='transport'?{vehicle:'minivan',duration:'half_day',extras:['sign']}:{traits:{halal:0,vegetarian:3}};
+    const payload={...fee,title:type,category,details:{...details,service_name:type,service_options}};
+    const r=await call('/providers/'+id+'/services',payload,id);
+    assert.equal(r.status,201,JSON.stringify(r.data));
+    const query=type==='transport'?{vehicle:'minivan',duration:'half_day',extras:'sign'}:{traits:'halal,vegetarian'};
+    const params=[id],filters=optionsWhere(query,params);
+    const service=(await db.query('SELECT * FROM provider_services s WHERE provider_id=$1 AND '+filters.join(' AND '),params)).rows[0];
+    assert.deepEqual(service.details.service_options,service_options);
+    const offer=tariffOffer({id,type,city_slugs:['delhi']},service,{context:{service_category:category,city:'Delhi',start_date:'2027-01-01'}},{pax:2},{},'2026-12-01');
+    assert.deepEqual(offer.service_options,service_options);
+    assert.equal(offer.price,2);
+    assert.equal((await call('/providers/'+id+'/services',payload,id)).status,409);
+    if(type==='transport'){
+      payload.details.service_options.duration='full_day';
+      assert.equal((await call('/providers/'+id+'/services',payload,id)).status,201);
+    }
+  }
   const created=await call('/providers/2/services',fee,2);assert.equal(created.status,201,JSON.stringify(created.data));const feeId=created.data.id;
   assert.equal((await call('/providers/2/services',fee,2)).status,409);
   const wrong=await call('/providers/3/services',fee,3);assert.equal(wrong.status,400);

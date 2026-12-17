@@ -1,9 +1,11 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const aliases=require('../config/providerServiceAliases.json'),groups=require('../config/authorTourSupplierCatalog.json');
-function catalog(){const module={exports:{}};let source=fs.readFileSync(require('node:path').join(__dirname,'../../frontend/src/config/providerServiceCatalog.js'),'utf8').replace(/^import .*;\r?\n/gm,'').replace(/export const /g,'const ').replace(/export function /g,'function ');source+='\nmodule.exports={canonicalServiceCategory,unifiedProviderServiceGroups,UNIFIED_PROVIDER_SERVICE_GROUPS,GUIDE_SERVICE_GROUPS,TRANSPORT_SERVICE_GROUPS,HOTEL_SERVICE_GROUPS};';vm.runInNewContext(source,{module,AUTHOR_SUPPLIER_GROUPS:groups,SERVICE_ALIASES:aliases,HOTEL_SERVICE_CATEGORIES:require("../config/hotelServiceCategories.json")});return module.exports;}
-test('one catalogue contains each canonical service exactly once and retains every old category',()=>{const c=catalog(),unified=c.unifiedProviderServiceGroups('agent'),ids=unified.flatMap(g=>g.services.map(s=>s.id));assert.equal(ids.length,new Set(ids).size);for(const old of [...groups,...c.GUIDE_SERVICE_GROUPS,...c.TRANSPORT_SERVICE_GROUPS].flatMap(g=>g.services)){const key=c.canonicalServiceCategory(old.id);assert.ok(ids.includes(key),old.id);}for(const g of unified){assert.ok(!/авторск|author tours/i.test(g.label));assert.ok(g.labels.ru&&g.labels.en&&g.labels.uz);}assert.equal(unified.filter(g=>/Транспорт/.test(g.label)).length,1);assert.equal(unified.filter(g=>/Гиды/.test(g.label)).length,1);});
-test('legacy and author-tour categories share a catalogue option without mutating original data',()=>{const before=JSON.stringify(groups),c=catalog();for(const [old,canonical] of Object.entries(aliases)){assert.equal(c.canonicalServiceCategory(old),canonical);assert.equal(c.UNIFIED_PROVIDER_SERVICE_GROUPS.filter(g=>g.services.some(s=>s.id===canonical)).length,1);}assert.equal(JSON.stringify(groups),before);});
-test('canonical options remain permitted for existing supplier account types',()=>{const c=catalog(),{isProviderServiceCategoryAllowed}=require('../utils/providerServiceCatalog');for(const type of ['agent','guide','transport','hotel','restaurant'])for(const group of c.unifiedProviderServiceGroups(type))for(const service of group.services)assert.ok(isProviderServiceCategoryAllowed(type,service.id),`${type}: ${service.id}`);});
+const rules=require('../config/supplierRules.json');
+const retired=new Set([...Object.values(rules.traits),...rules.transportOptions]);
+function catalog(){const module={exports:{}};let source=fs.readFileSync(require('node:path').join(__dirname,'../../frontend/src/config/providerServiceCatalog.js'),'utf8').replace(/^import .*;\r?\n/gm,'').replace(/export const /g,'const ').replace(/export function /g,'function ');source+='\nmodule.exports={canonicalServiceCategory,unifiedProviderServiceGroups,UNIFIED_PROVIDER_SERVICE_GROUPS,GUIDE_SERVICE_GROUPS,TRANSPORT_SERVICE_GROUPS,HOTEL_SERVICE_GROUPS};';vm.runInNewContext(source,{module,rules,AUTHOR_SUPPLIER_GROUPS:groups,SERVICE_ALIASES:aliases,HOTEL_SERVICE_CATEGORIES:require("../config/hotelServiceCategories.json")});return module.exports;}
+test('one catalogue contains each canonical service exactly once and keeps legacy options out of new offers',()=>{const c=catalog(),unified=c.unifiedProviderServiceGroups('agent'),ids=unified.flatMap(g=>g.services.map(s=>s.id));assert.equal(ids.length,new Set(ids).size);for(const old of [...groups,...c.GUIDE_SERVICE_GROUPS,...c.TRANSPORT_SERVICE_GROUPS].flatMap(g=>g.services)){const key=c.canonicalServiceCategory(old.id);assert.equal(ids.includes(key),!retired.has(key),old.id);}for(const g of unified){assert.ok(!/авторск|author tours/i.test(g.label));assert.ok(g.labels.ru&&g.labels.en&&g.labels.uz);}assert.equal(unified.filter(g=>/Транспорт/.test(g.label)).length,1);assert.equal(unified.filter(g=>/Гиды/.test(g.label)).length,1);});
+test('legacy and author-tour categories share a catalogue option without mutating original data',()=>{const before=JSON.stringify(groups),c=catalog();for(const [old,canonical] of Object.entries(aliases)){assert.equal(c.canonicalServiceCategory(old),canonical);assert.equal(c.UNIFIED_PROVIDER_SERVICE_GROUPS.filter(g=>g.services.some(s=>s.id===canonical)).length,retired.has(canonical)?0:1);}assert.equal(JSON.stringify(groups),before);});
+test('canonical options remain permitted for existing supplier account types',()=>{const c=catalog(),{isProviderServiceCategoryAllowed}=require('../utils/providerServiceCatalog');for(const type of ['agent','guide','transport','hotel','restaurant','media','activity'])for(const group of c.unifiedProviderServiceGroups(type))for(const service of group.services)assert.ok(isProviderServiceCategoryAllowed(type,service.id),`${type}: ${service.id}`);});
 test('matching recognises local-guide aliases in both old and unified services',()=>{const {serviceSupports}=require('../utils/authorTourSupplierMatching');for(const category of ['author_aae1b977b5bc','author_7f974ae1c566'])for(const value of ['Услуги гида','Локальный гид'])assert.equal(serviceSupports({category},value,'guide'),true);for(const category of ['translation','author_bcd9cc74471b'])assert.equal(serviceSupports({category},'Переводчик','guide'),true);});
 
 test('restaurant frontend exposes only the meals group',()=>{const items=catalog().unifiedProviderServiceGroups('restaurant');assert.equal(items.length,1);assert.equal(items[0].id,'catalog_meals');assert.ok(items[0].services.length>0);});
@@ -22,7 +24,7 @@ test('Marketplace and Tour Builder match for specialist roles, including all res
  const source=fs.readFileSync(require('node:path').join(__dirname,'../../frontend/src/config/marketplaceProducts.js'),'utf8')
    .replace(/^import .*;\r?\n/gm,'').replace(/export function /g,'function ');
  vm.runInNewContext(source+'\nmodule.exports=marketplaceGroups;', {module, products, unifiedProviderServiceGroups:c.unifiedProviderServiceGroups, HOTEL_SERVICE_GROUPS:c.HOTEL_SERVICE_GROUPS});
- const roles=['agent','tour_agent','hotel','transport','restaurant','guide','client','unknown'];
+ const roles=['agent','tour_agent','hotel','transport','restaurant','guide','media','activity','client','unknown'];
  const ids=role=>Array.from(module.exports(role).flatMap(g=>g.services.map(s=>s.id)));
  const all=new Set([...roles.flatMap(ids),'event_coordinator','translation','unknown','author_tour','hotel_room','refused_tour','__proto__']);
  for(const role of roles){
@@ -32,8 +34,10 @@ test('Marketplace and Tour Builder match for specialist roles, including all res
  }
  assert.deepEqual(ids('guide'),['city_tour_guide','city_tour_guide_with_transport']);
  assert.deepEqual(ids('hotel'),['hotel_room','hotel_transfer','hall_rent']);
- assert.equal(ids('transport').length,33);
- assert.equal(ids('restaurant').length,12);
+ assert.equal(ids('transport').length,19);
+ assert.equal(ids('restaurant').length,14);
+ assert.equal(ids('activity').length,18);
+ assert.equal(ids('media').length,2);
  assert.equal(ids('agent').length,7);
  assert.equal(ids('client').length,0);
 });

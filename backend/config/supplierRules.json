@@ -1,0 +1,52 @@
+{
+  "traits": {
+    "halal": "author_7c57b64b00a5",
+    "vegetarian": "author_9d3f65348b24",
+    "vegan": "author_019fe57b1bed",
+    "pets": "author_521caa2a1aa8"
+  },
+  "hotelMeals": [
+    "author_0fae622d0642",
+    "author_7f1b23d88ba7",
+    "author_ed5759d2db06"
+  ],
+  "agentTravel": [
+    "author_850788b714c4",
+    "author_08ddf1cb4044"
+  ],
+  "rides": [
+    "author_4a286d9f7d32",
+    "author_77b6ae6b29d2",
+    "author_0db122be33b4",
+    "author_1a296d01ab6d"
+  ],
+  "transportOptions": [
+    "author_cec725e46782",
+    "author_b9edd8e1df2c",
+    "group_bus",
+    "vip_transfer",
+    "hourly_driver",
+    "half_day_driver",
+    "full_day_driver",
+    "meet_with_sign",
+    "extra_waiting"
+  ],
+  "vehicles": [
+    "sedan",
+    "suv",
+    "minivan",
+    "bus",
+    "other"
+  ],
+  "durations": [
+    "trip",
+    "hour",
+    "half_day",
+    "full_day"
+  ],
+  "extras": [
+    "vip",
+    "sign",
+    "waiting"
+  ]
+}
