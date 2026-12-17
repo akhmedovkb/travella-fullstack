@@ -1,3 +1,6 @@
+import {ArrowRight, ArrowUpRight, CalendarDays, Check, Expand, X, PlaneTakeoff, Building2, Clock3, MapPin} from 'lucide-react';
+import {dateLabel} from '../../../shared/seo';
+import './ServiceDetails.css';
 import {searchContext} from '../utils/marketplaceBookingDates.mjs';
 import PreliminaryTourPrice from '../components/PreliminaryTourPrice';
 import React, { useEffect, useState } from 'react';
@@ -48,6 +51,23 @@ export function SeoNotFound() {
   const { i18n } = useTranslation(); const c = copy[i18n.resolvedLanguage] || copy.ru;
   return <main className="max-w-3xl mx-auto p-8"><h1 className="text-2xl font-bold">{c.notFound}</h1><p className="my-4">{c.notFoundHint}</p><Link to="/" className="text-orange-600 underline">{c.back}</Link></main>;
 }
+function OfferPhoto({item,lang}){
+ const dialog=React.useRef(null);
+ const [failed,setFailed]=useState(false);
+ if(!item.image||failed)return null;
+ return <div className="sv-photo">
+  <button type="button" onClick={()=>dialog.current.showModal()} aria-label={({ru:'Увеличить фото',uz:'Rasmni kattalashtirish',en:'Enlarge photo'})[lang]}>
+   <img src={item.image} alt="" aria-hidden="true" className="sv-blur"/>
+   <img src={item.image} alt={item.title} fetchPriority="high" onError={()=>setFailed(true)}/>
+   <span><Expand size={18}/></span>
+  </button>
+  <dialog ref={dialog} onClick={e=>{if(e.target===dialog.current)dialog.current.close()}}>
+   <button type="button" aria-label={({ru:'Закрыть',uz:'Yopish',en:'Close'})[lang]} onClick={()=>dialog.current.close()}><X/></button>
+   <img src={item.image} alt={item.title}/>
+  </dialog>
+ </div>;
+}
+
 export default function ServiceDetails() {
   const { idSlug } = useParams(); const id = Number(idSlug.split('-')[0]);
   const { i18n } = useTranslation(); const lang = String(i18n.resolvedLanguage || 'ru').split('-')[0]; const c = copy[lang];
@@ -73,22 +93,56 @@ export default function ServiceDetails() {
   if (state.loading) return <main className="max-w-3xl mx-auto p-8" aria-busy="true">{u.loading}</main>;
   if (state.error) return <main className="max-w-3xl mx-auto p-8"><h1 className="text-2xl font-bold">{c[state.error]}</h1><p className="my-4">{c[state.error === 'notFound' ? 'notFoundHint' : 'retry']}</p><Link to="/">{c.back}</Link></main>;
   const item = state.item;
-  const related=relatedOffers(item,items),destination=destinationKey(item),fees=supplementLines(item,lang);
-  return <main className="max-w-6xl mx-auto px-4 py-8 break-words" data-service-id={item.id} data-provider-id={item.providerId||undefined}>
-    <nav aria-label={c.marketplace} className="flex flex-wrap gap-2 text-sm mb-5"><Link to="/" className="underline">{c.back}</Link>{destination&&<><span aria-hidden="true">/</span><Link to={'/destinations/'+destination} className="underline">{destinationContent(destination,lang).name}</Link></>}</nav>
-    <article className="rounded-2xl border bg-white overflow-hidden shadow-sm">
-      {item.image&&<img src={item.image} alt={item.title} width="1200" height="675" fetchPriority="high" decoding="async" className="aspect-video w-full max-h-96 object-contain bg-[#F1F1F1]"/>}
-      <div className="p-5 sm:p-8"><p className="text-sm font-semibold text-slate-600">{categoryName(item,lang)} · #{item.id}</p><h1 className="mt-2 text-2xl sm:text-3xl font-bold leading-tight">{item.title}</h1>
-      <div className="grid lg:grid-cols-[1fr_340px] gap-8 mt-6"><div className="min-w-0"><h2 className="text-lg font-bold">{u.details}</h2><dl className="grid sm:grid-cols-[180px_1fr] gap-x-5 gap-y-3 my-5">{serviceFacts(item,lang).map(([label,value])=><React.Fragment key={label}><dt className="font-semibold text-slate-600">{label}</dt><dd className="min-w-0">{value}</dd></React.Fragment>)}</dl>
-      {item.program&&<section className="my-6"><h2 className="text-xl font-bold">{u.program}</h2><p className="mt-3 whitespace-pre-line leading-7">{item.program}</p></section>}
-      <section className="mt-6 border-t pt-6"><h2 className="text-lg font-bold">{u.terms}</h2><p className="mt-3 text-slate-600 leading-7">{u.termsHint}</p>{item.saleEnds&&<p className="mt-3"><b>{u.validUntil}:</b> {expiryText(item.saleEnds,lang)}</p>}</section>
-      </div><aside className="min-w-0"><section className="rounded-2xl bg-[#FFEAD2] p-5"><h2 className="font-semibold">{c.price}</h2><PreliminaryTourPrice details={item} category={item.category}/><p className="text-2xl font-bold mt-3">{item.price!=null?money(item.price,item.currency,lang):c.unknown}</p>{item.price!=null&&<p className="mt-2 text-sm leading-6">{priceText(item,lang).split(' · ').slice(1).join(' · ')}</p>}
-      {item.total!=null&&<p className="mt-4 border-t border-orange-200 pt-4"><span className="block text-sm">{u.total}</span><b className="block mt-1 text-xl">{priceText({...item,price:item.total,pricePeriod:'full'},lang)}</b></p>}
-      {item.category.startsWith('refused_')&&<><h3 className="font-bold mt-5">{u.fees}</h3>{fees.length?<dl className="mt-2 space-y-3 text-sm">{fees.map(([name,value],index)=><div key={index}><dt className="font-semibold">{name}</dt><dd className="mt-1">{value}</dd></div>)}</dl>:<p className="mt-2 text-sm">{item.surchargesStatus==='none'?u.noFees:u.unknownFees}</p>}</>}
-      {item.total==null&&<p className="mt-3 text-sm leading-6">{item.category.startsWith('refused_')?u.priceHint:c.contactHint}</p>}
-      <Link data-track="seo_offer_open" to={'/?opened='+item.id+'&view=details&'+searchContext(window.location.search).toString()} className="mt-5 flex justify-center rounded-xl bg-[#FF5722] text-slate-950 font-bold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#FF5722] px-5 py-3">{u.availability}</Link></section>
-      {item.providerId&&<section className="mt-4 rounded-xl border p-5"><h2 className="text-sm text-slate-600">{u.supplier}</h2><Link data-track="seo_supplier_open" to={'/profile/provider/'+item.providerId} className="mt-2 block font-bold underline underline-offset-4">{item.providerName||u.supplierProfile}</Link></section>}
-      </aside></div></div>
-    </article><PublicOfferLinks items={related} title={u.related} lang={lang}/>
+  const destination=destinationKey(item);
+  const facts=serviceFacts(item,lang);
+  const dates=facts.find(([k])=>k===c.dates)?.[1];
+  const details=facts.filter(([k,v])=>![c.origin,c.destination,c.country,c.dates].includes(k)&&v!==u.included);
+  const included=facts.filter(([,v])=>v===u.included).map(([k])=>k);
+  const gala=item.gala;
+  if(gala?.status==='included') included.push([u.gala,dateLabel(gala.date,lang)].filter(Boolean).join(' · '));
+  const fees=supplementLines({...item,gala:['mandatory','optional'].includes(gala?.status)?gala:null},lang);
+  if(gala?.date&&fees.length&&['mandatory','optional'].includes(gala.status)){
+    const row=fees[fees.length-1];
+    row[1]=row[1].replace(gala.date,dateLabel(gala.date,lang)||gala.date);
+  }
+  const route=[item.destination,item.country].filter((x,i,a)=>x&&a.indexOf(x)===i).join(', ');
+  const title=item.title;
+  const refused=item.category.startsWith('refused_');
+  const basis=item.price!=null?priceText(item,lang).split(' · ').slice(1).join(' · '):'';
+  return <main className="sv-page" data-service-id={item.id} data-provider-id={item.providerId||undefined}>
+   <nav aria-label={c.marketplace}><Link to="/">{c.back}</Link>{destination&&<> / <Link to={'/destinations/'+destination}>{destinationContent(destination,lang).name}</Link></>}</nav>
+   <article>
+    <div className="sv-hero">
+     <OfferPhoto key={item.image} item={item} lang={lang}/>
+     <div className="sv-summary">
+      <div className="sv-tag"><span>{categoryName(item,lang)}</span> #{item.id}</div>
+      <h1>{title}</h1>
+      {(item.origin||route)&&<div className="sv-route">{item.origin?<PlaneTakeoff size={19}/>:<MapPin size={19}/>}{item.origin}{item.origin&&route&&<ArrowRight size={16}/>}{route}</div>}
+      {dates&&<div className="sv-route"><CalendarDays size={19}/>{dates}</div>}
+      <section className="sv-price">
+       <h2>{c.price}</h2>
+       <PreliminaryTourPrice details={item} category={item.category}/>
+       <strong>{item.price!=null?money(item.price,item.currency,lang):c.unknown}</strong>
+       {basis&&<p>{basis}</p>}
+       {item.total!=null&&<p>{u.total} · <b>{priceText({...item,price:item.total,pricePeriod:'full'},lang)}</b></p>}
+       <Link data-track="seo_offer_open" to={'/?opened='+item.id+'&view=details&'+searchContext(window.location.search).toString()}>{u.availability}<ArrowRight size={19}/></Link>
+      </section>
+      {item.saleEnds&&<div className="sv-expiry"><Clock3 size={16}/>{u.validUntil} · {expiryText(item.saleEnds,lang)}</div>}
+     </div>
+    </div>
+    <div className="sv-body">
+     <div>
+      {!!details.length&&<section><h2>{u.details}</h2><dl>{details.map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl></section>}
+      {included.length>0&&<section><h2>{u.included}</h2><ul>{included.map(v=><li key={v}><Check size={16}/>{v}</li>)}</ul></section>}
+      {item.program&&<section><h2>{u.program}</h2><p className="whitespace-pre-line">{item.program}</p></section>}
+     </div>
+     <aside>
+      {item.providerId&&<Link className="sv-supplier" data-track="seo_supplier_open" to={'/profile/provider/'+item.providerId}><Building2/><span><small>{u.supplier}</small>{item.providerName||u.supplierProfile}</span><ArrowUpRight size={18}/></Link>}
+      {refused&&<section><h2>{u.fees}</h2>{fees.length?<dl>{fees.map(([name,value],index)=><div key={index}><dt>{name}</dt><dd>{value}</dd></div>)}</dl>:<p>{item.surchargesStatus==='none'?u.noFees:u.unknownFees}</p>}</section>}
+      <section><h2>{u.terms}</h2><p>{u.termsHint}</p>{item.total==null&&<p>{refused?u.priceHint:c.contactHint}</p>}</section>
+     </aside>
+    </div>
+   </article>
+   <PublicOfferLinks items={relatedOffers(item,items)} title={u.related} lang={lang}/>
   </main>;
 }

@@ -108,7 +108,7 @@ async function requests({role,id},body){
    const offers=links.length?await catalogue(pool):[];
    for(const w of wishes)w.offers=links.filter(l=>l.wish_id===w.id).flatMap(l=>{
     const s=offers.find(o=>o.id==l.service_id&&matches({...w,owner_role:role,owner_id:id},o));
-    return s?[{id:s.id,date:s.matched_start,seen:l.seen}]:[];
+    return s?[{id:s.id,date:s.matched_start,seen:l.seen,name:typeof s.hotel==='string'?s.hotel.trim().slice(0,120):''}]:[];
    });
   }
   const demand=role==='provider'?(await pool.query('SELECT category,destination,origin,from_day::text AS start,until_day::text AS end,count(*)::int AS amount FROM offer_wishes WHERE '+active+' AND NOT(owner_role=$1 AND owner_id=$2) GROUP BY category,destination,origin,from_day,until_day ORDER BY amount DESC,until_day',owner)).rows:[];
