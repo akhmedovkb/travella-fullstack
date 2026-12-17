@@ -99,7 +99,9 @@ async function notify(chat,s,lang){
  method:'POST',headers:{'Content-Type':'application/json'},signal:AbortSignal.timeout(8000),
  body:JSON.stringify({chat_id:chat,text:[s.drop?({ru:'📉 Цена снизилась',uz:'📉 Narx tushdi',en:'📉 Price dropped'})[lang]:'🔔 '+heading,typeof s.hotel==='string'&&s.hotel&&'🏨 '+s.hotel.slice(0,120),s.price&&'💰 '+s.price+' '+s.currency+(s.price_period==='night'?' / 🌙':s.declared_basis==='person'?' / 👤':''),s.meal&&'🍽 '+s.meal].filter(Boolean).join('\n')+'\n📍 '+displayCity(s.w_to||s.w_country||s.city)+'\n📅 '+s.matched_start.split('-').reverse().join('.'),
  reply_markup:{inline_keyboard:[[{text:open,url:'https://travella.uz/marketplace?opened='+s.id+'&wish='+s.wish}]]}})});
- if(!response.ok)throw Object.assign(new Error(),{status:response.status});
+ const result=await response.json();
+ if(!response.ok||!result.ok||String(result.result?.chat?.id)!==String(chat)||!result.result?.message_id)throw Object.assign(new Error(),{status:response.status});
+ return result.result.message_id;
 }
 let pool;
 function connect(){pool??=require('../db')}
@@ -190,4 +192,4 @@ async function handle(req,res){
   console.error('[wishes]',e.code||e.name);return res.sendStatus(500);
  }
 }
-module.exports={report,requests,today,handle,start,parse,matches,scan,schema};
+module.exports={report,requests,today,handle,start,parse,matches,scan,notify,schema};
