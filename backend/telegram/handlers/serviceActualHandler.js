@@ -1,4 +1,5 @@
 // backend/telegram/handlers/serviceActualHandler.js
+const { extendExpirationSql } = require("../../utils/extendExpiration");
 
 const db = require("../../db");
 const { tgAnswerCallbackQuery, tgSend } = require("../../utils/telegram");
@@ -215,8 +216,8 @@ if (action === "yes") {
       status = 'published',
       deleted_at = NULL,
       deleted_by = NULL,
-      expiration_at = COALESCE(expiration_at, NOW()) + interval '7 days',
-      details = $1,
+      expiration_at = ${extendExpirationSql},
+      details = jsonb_set($1::jsonb, '{expiration}', to_jsonb(${extendExpirationSql}::timestamp), true),
       updated_at = NOW()
     WHERE id = $2
     `,

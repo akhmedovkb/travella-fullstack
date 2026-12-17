@@ -1,4 +1,5 @@
 // backend/controllers/adminRefusedController.js
+const { extendExpirationSql } = require("../utils/extendExpiration");
 const db = require("../db");
 
 // Telegram send + keyboards/helpers
@@ -1288,7 +1289,7 @@ exports.extendRefusedService = async (req, res) => {
       `
       UPDATE services
          SET
-           expiration_at = COALESCE(expiration_at, NOW()) + interval '7 days',
+           expiration_at = ${extendExpirationSql},
            details = jsonb_set(
              jsonb_set(
                COALESCE(details::jsonb, '{}'::jsonb),
@@ -1298,7 +1299,7 @@ exports.extendRefusedService = async (req, res) => {
              ),
              '{expiration}',
              to_jsonb(
-               (COALESCE(expiration_at, NOW()) + interval '7 days')::timestamp
+               (${extendExpirationSql})::timestamp
              )::jsonb,
              true
            ),

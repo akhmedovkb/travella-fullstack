@@ -1,4 +1,5 @@
 // backend/utils/serviceLifecycle.js
+const { extendExpirationSql } = require("./extendExpiration");
 
 const { assertServiceSubmittable, getProofImages } = require("./serviceSubmitValidation");
 
@@ -191,12 +192,12 @@ async function applyServiceLifecycleAction(pool, { providerId, serviceId, action
                 WHEN status = 'archived' AND COALESCE(moderation_status, '') <> 'approved' THEN NULL
                 ELSE rejected_reason
               END,
-              expiration_at = COALESCE(expiration_at, NOW()) + interval '7 days',
+              expiration_at = ${extendExpirationSql},
               details = jsonb_set(
                 jsonb_set(COALESCE(details::jsonb, '{}'::jsonb),
                           '{isActive}', 'true'::jsonb, true),
                 '{expiration}',
-                to_jsonb((COALESCE(expiration_at, NOW()) + interval '7 days')::timestamp)::jsonb,
+                to_jsonb((${extendExpirationSql})::timestamp)::jsonb,
                 true
               ),
               updated_at = NOW()
