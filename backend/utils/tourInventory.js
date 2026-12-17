@@ -73,14 +73,7 @@ function matchingDeparture(src, params, agency = false, viewer = null) {
  FROM (${inventory}) i WHERE s.category='author_tour' AND ${clauses.join(' AND ')}
  ORDER BY i.start_date,i.id LIMIT 1) trip ON TRUE`;
 }
-async function agentAccess(db, user) {
-  if (user?.role !== 'provider') return false;
-  return !!(
-    await db.query("SELECT id FROM providers WHERE id=$1 AND lower(type::text) IN ('agent','tour_agent')", [
-      user.id,
-    ])
-  ).rows.length;
-}
+const { agentAccess } = require('./authorTourAccess');
 function offer(d, agent) {
   const {
     id,

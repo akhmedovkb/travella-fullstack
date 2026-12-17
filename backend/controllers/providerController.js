@@ -5,6 +5,7 @@ const {validateAuthorServiceProfile}=require('../utils/authorTourSupplierMatchin
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const pool = require("../db");
+const {agentAccess,denyOrganizer}=require('../utils/authorTourAccess');
 const { resolveCitySlugs } = require("../utils/cities");
 const { notifyModerationNew } = require("../utils/telegram");
 const { upsertFleet } = require("../utils/vehicleCatalog");
@@ -1064,6 +1065,7 @@ const changeProviderPassword = async (req, res) => {
 // ---------- Services CRUD ----------
 const addService = async (req, res) => {
   try {
+    if (String(req.body?.category).trim().toLowerCase()==='author_tour' && !(await agentAccess(pool,req.user))) return denyOrganizer(res);
     const providerId = req.user.id;
     const {
       title,
@@ -1218,6 +1220,8 @@ const updateService = async (req, res) => {
     const currentModerationStatus = String(cur.rows[0].moderation_status || "").toLowerCase();
 
     const prevSvcRow = cur.rows[0];
+    if ([prevSvcRow.category,req.body?.category].some(cat=>String(cat).trim().toLowerCase()==='author_tour') &&
+        !(await agentAccess(db,req.user))) return denyOrganizer(res);
     const prevPrices = extractPrices(prevSvcRow);
 
     // 2) Правила редактирования по статусу

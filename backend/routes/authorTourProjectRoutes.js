@@ -21,6 +21,13 @@ function createAuthorTourRouter({pool, authenticate, translate=createAuthorTourT
     if (req.user?.role!=='provider' || !Number.isSafeInteger(Number(req.user.id))) return res.status(403).json({message:'Provider account required'});
     try {await ensure();next();}catch(e){next(e);}
   });
+  const organizer = require('../utils/authorTourAccess').requireTourAgent(pool);
+  // The calculation, sourcing and card-linking endpoints can also create projects.
+  router.post(['/', '/calculation', '/sourcing-requests', '/for-service/:serviceId',
+    '/:id/marketplace-draft','/:id/costing-mode','/:id/component-items','/:id/component-items/remove',
+    '/:id/manual-quote','/:id/requests','/:id/requests/:requestId/select'], organizer);
+  router.patch('/:id', organizer);
+  router.delete('/:id/requests/:requestId', organizer);
   const run = fn => async(req,res,next)=>{try {await fn(req,res);}catch(e){next(e);}};
   const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
   router.param('id',(req,res,next,id)=>(uuid.test(id)||(id==='programme-preview'&&req.method==='POST'&&/^\/programme-preview\/(?:hotel|service)-offers$/.test(req.path)))?next():res.status(400).json({message:'Invalid project ID'}));

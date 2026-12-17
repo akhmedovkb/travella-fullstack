@@ -28,6 +28,14 @@ function SupplierQuote({row,tr,onSave,busy}) {
 }
 export default function AuthorTourProjects() {
   const {i18n}=useTranslation();const tr=authorTourText(i18n.language);const location=useLocation();
+  const [isAgent,setIsAgent]=useState(null);
+  useEffect(()=>{
+    let active=true;
+    apiGet('/api/providers/service-editor-context','provider')
+      .then(p=>{if(active)setIsAgent(['agent','tour_agent'].includes(p.type));})
+      .catch(e=>{if(active){setIsAgent(false);setError(e.message);}});
+    return ()=>{active=false;};
+  },[]);
   const [items,setItems]=useState([]),[inbox,setInbox]=useState([]),[tab,setTab]=useState(new URLSearchParams(window.location.search).has('inbox')?'inbox':'mine'),[project,setProject]=useState(null),[form,setForm]=useState(null);
   const [busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(''),[query,setQuery]=useState(''),[suppliers,setSuppliers]=useState([]);
   const [invite,setInvite]=useState({supplier_provider_id:'',supplier_name:'',component_key:'',title:'',day_number:1,period:'day',brief:''});
@@ -44,6 +52,14 @@ export default function AuthorTourProjects() {
   const calc=project?.calculation;const amount=x=>`${Number(x||0).toLocaleString(undefined,{maximumFractionDigits:2})} ${project?.currency||form?.currency||''}`;
   const dirty=project&&JSON.stringify({...form,requests:undefined,calculation:undefined})!==JSON.stringify({...project,requests:undefined,calculation:undefined});
   useAuthorTourLive('projects',async active=>{if(busy)return;const [a,b]=await Promise.all([apiGet(ROOT,'provider'),apiGet(ROOT+'/inbox','provider')]);if(active()){setItems(a);setInbox(b);}if(project&&!dirty){const stamp=await apiGet(ROOT+'/'+project.id+'/live','provider');if(!active()||Number(stamp.revision)<=Number(project.revision))return;const latest=await apiGet(ROOT+'/'+project.id,'provider');if(active()){setProject(latest);setForm(latest);}}});
+  if(isAgent===null)return <p role="status">{tr('Загрузка…','Loading…')}</p>;
+  if(!isAgent)return <main className="mx-auto max-w-5xl space-y-4 p-5">
+    <h1 className="text-2xl font-bold">{tr('Запросы мне','Requests to me')}</h1>
+    {error&&<p role="alert">{error}</p>}
+    {notice&&<p role="status">{notice}</p>}
+    {inbox.map(row=><SupplierQuote key={row.id+'-'+row.brief_revision+'-'+row.status+'-'+row.net_price} row={row} tr={tr} busy={busy} onSave={quote}/>)}
+    {!error&&!inbox.length&&<p>{tr('Запросов пока нет.','No requests yet.')}</p>}
+  </main>;
   return <main className="min-h-screen bg-[#F1F1F1] p-4 md:p-6"><div className="mx-auto max-w-6xl">
     <div className="flex flex-wrap items-center justify-between gap-3"><div><h1 className="text-2xl font-bold">{tr('Проекты авторских туров','Author tour projects')}</h1><p className="mt-2 text-sm text-gray-600">{tr('Программа, предложения поставщиков, калькуляция и публикация.','Itinerary, supplier quotes, calculation and publication.')}</p></div><Link className={secondary} to="/dashboard/services/marketplace?category=author_tour">{tr('Услуги Marketplace','Marketplace services')}</Link></div>
     <div className="my-5 flex flex-wrap gap-2"><button className={tab==='mine'?button:secondary} onClick={()=>setTab('mine')}>{tr('Мои проекты','My projects')} ({items.length})</button><button className={tab==='inbox'?button:secondary} onClick={()=>setTab('inbox')}>{tr('Запросы мне','Requests to me')} ({inbox.length})</button><button className={secondary} disabled={busy} onClick={()=>{setTab('mine');setProject(null);setForm({...blank,days:[{city:'',daytime:'',evening:''}]});setError('');setNotice('');}}>{tr('Новый проект','New project')}</button></div>

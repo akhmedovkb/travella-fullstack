@@ -2,6 +2,7 @@ const { notifyAuthorTourBooking } = require('../utils/authorTourBookingNotificat
 const express = require('express'),
   { randomUUID } = require('crypto'),
   { ensureSales, openSql, buyerKey, agentAccess, listOffers } = require('../utils/tourInventory');
+const { requireTourAgent, denyOrganizer } = require('../utils/authorTourAccess');
 const { due, recordReceipt } = require('../utils/tourPayments');
 const { line, fail, isoDate } = require('../utils/authorTourProject');
 const {
@@ -146,6 +147,7 @@ function createAuthorTourSalesRouter({ pool, authenticate, env = process.env }) 
   );
   router.post(
     '/projects/:projectId/departures',
+    requireTourAgent(pool),
     run(async (req, res) => {
       const result = await tx(async (db) => {
         const r = await db.query(
@@ -200,6 +202,7 @@ function createAuthorTourSalesRouter({ pool, authenticate, env = process.env }) 
   router.patch(
     '/departures/:id',
     run(async (req, res) => {
+      if (req.body.active === true && !(await agentAccess(pool,req.user))) return denyOrganizer(res);
       if (typeof req.body.active !== 'boolean') fail('Active flag required');
       const r = await pool.query(
         'UPDATE author_tour_departures SET active=$3 WHERE id=$1 AND owner_provider_id=$2 RETURNING id,active',
@@ -355,6 +358,9 @@ function createAuthorTourSalesRouter({ pool, authenticate, env = process.env }) 
             fail('The reservation has expired');
           if (b.snapshot.rehearsal && !['confirm', 'cancel'].includes(action))
             fail('Payment disabled for rehearsals');
+          if (owner && action === 'confirm' && !(await agentAccess(db, req.user))) {
+            throw Object.assign(new Error('Tour agent account required'), {status:403});
+          }
           if (action === 'confirm' && owner && b.status === 'requested') {
             if (reference.length < 3) fail('Supplier confirmation reference required');
             status = 'awaiting_payment';

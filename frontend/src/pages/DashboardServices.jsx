@@ -1693,7 +1693,7 @@ export default function DashboardServices({ viewMode = "create" }) {
   const [draftSavedAt,setDraftSavedAt]=useState(null);
   const [privateDraft,setPrivateDraft]=useState(null),[recoveredPrivate,setRecoveredPrivate]=useState(null);
 
-  const [category, setCategory] = useState(() => viewMode !== "manage" && new URLSearchParams(location.search).get("category") === "author_tour" ? "author_tour" : "");
+  const [requestedCategory, setCategory] = useState(() => viewMode !== "manage" && new URLSearchParams(location.search).get("category") === "author_tour" ? "author_tour" : "");
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [price, setPrice] = useState("");
@@ -1702,7 +1702,8 @@ export default function DashboardServices({ viewMode = "create" }) {
   const [authorProgramDayIndex, setAuthorProgramDayIndex] = useState(0);
   const [authorInclusionSearch, setAuthorInclusionSearch] = useState("");
 
-  const isAgent = profile?.type === "agent";
+  const isAgent = ["agent","tour_agent"].includes(profile?.type);
+  const category = requestedCategory === "author_tour" && !isAgent ? "" : requestedCategory;
   const isGuide = profile?.type === "guide";
   const isTransport = profile?.type === "transport";
   const isHotel = profile?.type === "hotel";
@@ -1797,7 +1798,7 @@ export default function DashboardServices({ viewMode = "create" }) {
 
   const categoryOptions = useMemo(() => {
     const type = profile?.type;
-    if (type === "agent") {
+    if (type === "agent" || type === "tour_agent") {
       return [
         "refused_tour",
         "refused_hotel",
@@ -1960,7 +1961,7 @@ export default function DashboardServices({ viewMode = "create" }) {
       ...d,
       proofImages: Array.isArray(d.proofImages || d.proof_images) ? (d.proofImages || d.proof_images) : [],
     };
-    const serviceIsExtended = profile?.type === "agent" && EXTENDED_AGENT_CATEGORIES.includes(service.category);
+    const serviceIsExtended = isAgent && EXTENDED_AGENT_CATEGORIES.includes(service.category);
     editBaselineRef.current = stableFingerprint(buildServiceSavePayload({
       category: service.category || "",
       title: service.title || "",
@@ -2292,7 +2293,7 @@ export default function DashboardServices({ viewMode = "create" }) {
     }
 
     const serviceDetails = asDetails(service);
-    const serviceIsExtended = profile?.type === "agent" && EXTENDED_AGENT_CATEGORIES.includes(service.category);
+    const serviceIsExtended = isAgent && EXTENDED_AGENT_CATEGORIES.includes(service.category);
     const issues = buildValidationIssues({
       category: service.category,
       title: service.title,
@@ -2586,7 +2587,7 @@ export default function DashboardServices({ viewMode = "create" }) {
                         price: service.price,
                         images: Array.isArray(service.images) ? service.images : [],
                         details: serviceDetails,
-                        isExtended: profile?.type === "agent" && EXTENDED_AGENT_CATEGORIES.includes(service.category),
+                        isExtended: isAgent && EXTENDED_AGENT_CATEGORIES.includes(service.category),
                         t,
                         requireProof: serviceRequiresProof(service.category),
                       });

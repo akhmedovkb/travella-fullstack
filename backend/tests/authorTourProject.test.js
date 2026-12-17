@@ -63,6 +63,14 @@ test('collaborative project lifecycle, role isolation, moderation and snapshot i
   }
   try{
     await call(null,'','GET',undefined,401);await call(1,'','GET',undefined,403,'client');
+    await db.exec("INSERT INTO providers(id,name,type) VALUES (5,'Hotel','hotel'),(6,'Cafe','restaurant')");
+    for(const id of [2,3,5,6]){
+      for(const route of ['', '/calculation', '/sourcing-requests', '/for-service/1']){
+        const error=await call(id,route,'POST',{...project(),type:'agent'},403);
+        assert.equal(error.code,'TOUR_AGENT_REQUIRED');
+      }
+      assert.deepEqual(await call(id,'/inbox'),[]);
+    }
     const image=`data:image/png;base64,${Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),Buffer.alloc(4096,7)]).toString('base64')}`;
     const p=await call(1,'','POST',{...project(),country:'India',images:[image]},201);
     assert.equal(p.images[0],image);const stamp=await call(1,`/${p.id}/live`);assert.deepEqual(Object.keys(stamp).sort(),['id','revision','updated_at']);await call(2,`/${p.id}/live`,'GET',undefined,404);
@@ -86,7 +94,8 @@ test('collaborative project lifecycle, role isolation, moderation and snapshot i
     await call(2,`/${p.id}/requests/${a.id}/quote`,'PATCH',q);assert.equal((await call(1,`/${p.id}`)).requests.find(r=>r.id===a.id).selected,true,'Identical supplier retry preserves organiser selection');
     await call(1,`/${p.id}/requests/${b.id}/select`,'POST',{});
     let detail=await call(1,`/${p.id}`);assert.equal(detail.requests.filter(r=>r.selected).length,1);assert.equal(detail.calculation.net,550);
-    await call(2,`/${p.id}/marketplace-draft`,'POST',{},404);
+    await call(2,`/${p.id}/marketplace-draft`,'POST',{},403);
+    await call(4,`/${p.id}/marketplace-draft`,'POST',{},404);
     const card=await call(1,`/${p.id}/marketplace-draft`,'POST',{});
     assert.equal((await call(1,'/catalog')).length,0);
     const service=(await db.query('SELECT * FROM services WHERE id=$1',[card.service_id])).rows[0];
@@ -108,7 +117,7 @@ test('collaborative project lifecycle, role isolation, moderation and snapshot i
     assert.deepEqual(preserved.requests,detail.requests,'Repricing never rewrites supplier NET, terms or selections');
     assert.equal(preserved.pax,14);
     assert.deepEqual(preserved.days,detail.days);
-    await call(2,'/calculation','POST',{...priceBody,revision:preserved.revision},400);
+    await call(4,'/calculation','POST',{...priceBody,revision:preserved.revision},400);
     await call(1,'/calculation','POST',{...priceBody,revision:preserved.revision,project:{...priceBody.project,images:['saved-service-image:99']}},400);
     await db.query("UPDATE services SET status='published',moderation_status='approved' WHERE id=$1",[card.service_id]);
     let catalog=await call(4,'/catalog');assert.equal(catalog.length,1);assert.equal(catalog[0].own_cost,undefined);
@@ -133,7 +142,7 @@ test('collaborative project lifecycle, role isolation, moderation and snapshot i
     const draft=await call(1,'/calculation','POST',draftBody);
     let savedDraft=await call(1,'/'+draftId);assert.equal(savedDraft.draft_state.step,3);assert.equal(savedDraft.draft_state.supplier_quote.net_price,1200);assert.equal(savedDraft.draft_state.supplier_quote.price_basis,'');assert.equal(savedDraft.requests.length,0);assert.equal(savedDraft.draft_state.sourcing.choices['tour:hotel:1-1:ae2b8a32b89b'].note,'Private sourcing note');assert.equal(savedDraft.publication_snapshot,null);
     const draftCard=(await db.query('SELECT * FROM services WHERE id=$1',[draft.service_id])).rows[0];assert.equal(draftCard.status,'draft');assert.equal(draftCard.details.authorDraftStep,3);assert.equal(draftCard.details.supplier_quote,undefined);assert.equal(draftCard.details.draft_state,undefined);assert.equal(draftCard.details.netPrice,0);
-    await call(2,'/calculation','POST',{...draftBody,revision:savedDraft.revision},404);
+    await call(4,'/calculation','POST',{...draftBody,revision:savedDraft.revision},404);
     const again=await call(1,'/calculation','POST',{...draftBody,revision:savedDraft.revision,service_id:draft.service_id,draft_step:4});assert.equal(again.service_id,draft.service_id);
     await call(1,'/calculation','POST',{...draftBody,revision:0},409);
     savedDraft=await call(1,'/'+draftId);

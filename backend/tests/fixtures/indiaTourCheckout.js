@@ -91,7 +91,10 @@ module.exports = async function indiaCheckout({ base, app, pool, db, call, clien
     { balance_due: year + '-01-01' },
   ])
     await call(1, url, 'POST', { ...form, ...patch }, 400);
+  await db.query("INSERT INTO providers(id,name,type) VALUES(41,'Hotel QA','hotel')");
+  await call(41, url, 'POST', {...form,type:'agent'}, 403);
   const d = await call(1, url, 'POST', form, 201);
+  await call(41, '/sales/departures/'+d.id, 'PATCH', {active:true}, 403);
   const section = async () => (await call(null, '/marketplace/sections/new?category=author_tour')).items;
   assert.equal((await section()).length, 1);
   const listing = await search();

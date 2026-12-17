@@ -5,6 +5,7 @@ const { ensureServiceModerationEvents } = require("../utils/serviceModerationEve
 const CORRECTION_PHASE_SQL = `CASE WHEN (${WAITING_SQL}) THEN 'waiting' WHEN (${RETURNED_SQL}) THEN 'returned' ELSE NULL END AS correction_phase`;
 // backend/controllers/telegramProviderController.js
 const pool = require("../db");
+const {agentAccess,denyOrganizer}=require('../utils/authorTourAccess');
 const axiosBase = require("axios");
 const { tgSend, notifyModerationNew } = require("../utils/telegram");
 const { logProviderServiceAction } = require("../utils/serviceAuditLog");
@@ -1152,6 +1153,7 @@ async function createServiceFromBot(req, res) {
         .json({ success: false, error: "PROVIDER_NOT_FOUND" });
     }
 
+    if (category === 'author_tour' && !(await agentAccess(pool,{id:providerId,role:'provider'}))) return denyOrganizer(res);
     let priceNum = null;
     if (price !== undefined && price !== null && price !== "") {
       const n = Number(price);

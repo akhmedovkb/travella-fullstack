@@ -22,7 +22,7 @@ test('hotel source, supplier allotment, calculation and reload use one shared se
       CREATE TABLE hotel_room_inventory_pools(id INT PRIMARY KEY,hotel_id INT,room_type TEXT,base_inventory INT,active BOOLEAN);
       CREATE TABLE hotel_room_inventory_overrides(pool_id INT,stay_date DATE,inventory INT,stop_sell BOOLEAN);
       CREATE TABLE hotel_supplier_inventory_allocations(id INT PRIMARY KEY,hotel_id INT,provider_id INT,pool_id INT,date_from DATE,date_to DATE,allotment INT,active BOOLEAN,updated_at TIMESTAMP DEFAULT NOW());
-      INSERT INTO providers VALUES(1,'Hotel owner','hotel',ARRAY['Delhi'],ARRAY['delhi']),(2,'India DMC','agent',ARRAY['Delhi'],ARRAY['delhi']),(3,'Wrong region','agent',ARRAY['Tashkent'],ARRAY['tashkent']);
+      INSERT INTO providers VALUES(1,'Hotel owner','hotel',ARRAY['Delhi'],ARRAY['delhi']),(2,'India DMC','agent',ARRAY['Delhi'],ARRAY['delhi']),(3,'Wrong region','agent',ARRAY['Tashkent'],ARRAY['tashkent']),(4,'Organising agency','agent',ARRAY['Delhi'],ARRAY['delhi']);
       INSERT INTO hotels(id,name,city,country,provider_id,currency,taxes)VALUES(10,'Delhi Hotel','Delhi','India',1,'USD','{"vatIncluded":true}');
       INSERT INTO hotel_offers(id,hotel_id,provider_id,currency,title,terms,is_direct,status,ownership_claim_status,valid_from,valid_to,supplier_type)VALUES
        (11,10,1,'USD','Direct','{"taxes_included":true}',true,'active','approved','2027-02-01','2027-02-28','hotel'),
@@ -66,11 +66,13 @@ test('hotel source, supplier allotment, calculation and reload use one shared se
     pool.connect=async()=>({...pool,release(){}});
     const app=express();app.use(express.json());app.use(require('../routes/authorTourProjectRoutes').createAuthorTourRouter({pool,authenticate:(req,res,next)=>{req.user={id:Number(req.headers['x-user']||1),role:'provider'};next();}}));
     const server=app.listen(0,'127.0.0.1');await new Promise(resolve=>server.once('listening',resolve));
-    const call=async(path,body,user=1)=>{const r=await fetch(`http://127.0.0.1:${server.address().port}${path}`,{method:body?'POST':'GET',headers:{'Content-Type':'application/json','x-user':String(user)},...(body?{body:JSON.stringify(body)}:{})});return {status:r.status,data:await r.json()};};
+    const call=async(path,body,user=4)=>{const r=await fetch(`http://127.0.0.1:${server.address().port}${path}`,{method:body?'POST':'GET',headers:{'Content-Type':'application/json','x-user':String(user)},...(body?{body:JSON.stringify(body)}:{})});return {status:r.status,data:await r.json()};};
     try{
       const seed={title:'India',country:'India',currency:'USD',pax:14,days:[{city:'Delhi',daytime:'Arrival'},{city:'Delhi',daytime:'City tour'},{city:'Agra',daytime:'Taj Mahal'}],included:'Отель'};
       const details={startDate:'2027-02-11',endDate:'2027-02-14'};
-      let p=(await call('/',seed)).data;
+      assert.equal((await call('/',seed,1)).status,403);
+      const created=await call('/',seed);assert.equal(created.status,201);
+      let p=created.data;assert.equal(Number(p.owner_provider_id),4);
       const plan=(await call('/request-plan',{project:seed,card_details:details})).data,hotel=plan.find(i=>i.kind==='hotel');
       const body={project:seed,card_details:details,element_key:hotel.key};
       const listed=await call(`/${p.id}/hotel-offers`,body);assert.equal(listed.status,200);assert.equal(listed.data.length,2);
