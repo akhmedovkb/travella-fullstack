@@ -415,8 +415,10 @@
     "choose_title": "Nimani taklif qilmoqchisiz?",
     "choose_hint": "Bitta xizmat turini tanlang — shakl avtomatik moslashadi.",
     "card_hint": "Shaklni ochish va narx belgilash",
+    "legacy_read_only": "Xizmat saqlangan. Siz uni faqat ko‘rishingiz mumkin.",
     "role_hint": {
-      "guide": "Shaxsan o‘tkazadigan ekskursiya yoki gid xizmatini tanlang.",
+      "guide": "Transport bilan yoki transportsiz gid xizmatini tanlang.",
+      "restaurant": "Mehmonlar uchun ovqatlanish turini tanlang.",
       "transport": "Transfer yoki transport ijarasi turini tanlang.",
       "hotel": "Bron qilish mumkin bo‘lgan mehmonxona xizmatini tanlang.",
       "agent": "Marketplace’da e’lon qilmoqchi bo‘lgan mahsulotni tanlang."

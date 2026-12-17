@@ -14,6 +14,7 @@ function database(options={}) {
  if(options.approved)state.events.push({id:8,action:'approved_clean',created_at:'2026-10-29T09:00:00Z'});
  let before;
  const db={release(){state.calls.push('RELEASE');},async query(sql,args=[]){state.calls.push(sql);
+  if(sql.startsWith('SELECT type FROM providers'))return {rows:[{type:'guide'}]};
   if(sql==='BEGIN'){before=structuredClone({service:state.service,events:state.events});return {rows:[]};}
   if(sql==='ROLLBACK'){state.service=before.service;state.events=before.events;return {rows:[]};}
   if(sql.startsWith('SELECT')&&sql.includes('FROM services')){const owned=String(args[0])===String(state.service.id) && (args.length<2 || String(args[1])===String(state.service.provider_id));return {rows:owned?[structuredClone(state.service)]:[],rowCount:owned?1:0};}
@@ -76,24 +77,38 @@ test('correction read route hides other suppliers services and requires provider
  let next=false;route.fn[1]({user:{id:5,role:'client'}},res,()=>{next=true;});assert.equal(res.statusCode,403);assert.equal(next,false);
 });
 
-function loadUpdate(pool,action="updateService",onBroadcast=()=>{}){const localRequire=id=>id==='../db'?pool:id==='../utils/refusedPriceDropBroadcast'?{extractPrices:()=>({}),isPriceDrop:()=>({any:true}),broadcastPriceDropCard:onBroadcast}:id==='../utils/serviceAuditLog'?{logProviderServiceAction:async()=>{}}:id==='../utils/providerFunnel'?{logProviderFunnelEvent:async()=>{}}:id==='../utils/providerServiceCatalog'?require('../utils/providerServiceCatalog'):id==='../utils/flightDetailsNormalizer'?require('../utils/flightDetailsNormalizer'):{};const module={exports:{}};vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../controllers/providerController.js'),'utf8'),{require:localRequire,module,console,process:{env:{JWT_SECRET:'test-only'}}});return module.exports[action];}
+function loadUpdate(pool,action="updateService",onBroadcast=()=>{}){const localRequire=id=>['../utils/marketplaceAccess','../utils/applyServiceExpiry'].includes(id)?require(id):id==='../db'?pool:id==='../utils/refusedPriceDropBroadcast'?{extractPrices:()=>({}),isPriceDrop:()=>({any:true}),broadcastPriceDropCard:onBroadcast}:id==='../utils/serviceAuditLog'?{logProviderServiceAction:async()=>{}}:id==='../utils/providerFunnel'?{logProviderFunnelEvent:async()=>{}}:id==='../utils/providerServiceCatalog'?require('../utils/providerServiceCatalog'):id==='../utils/flightDetailsNormalizer'?require('../utils/flightDetailsNormalizer'):{};const module={exports:{}};vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../controllers/providerController.js'),'utf8'),{require:localRequire,module,console,process:{env:{JWT_SECRET:'test-only'}}});return module.exports[action];}
 test('invalid provider edits roll back a rejected status reset and release the lock',async()=>{
- const calls=[];const current={...valid(),status:'rejected',moderation_status:'rejected',rejected_reason:'Уточните данные'};const db={release(){calls.push('RELEASE');},async query(sql){calls.push(sql);return {rowCount:1,rows:[current]};}};
+ const calls=[];const current={...valid(),status:'rejected',moderation_status:'rejected',rejected_reason:'Уточните данные'};const db={release(){calls.push('RELEASE');},async query(sql){calls.push(sql);if(sql.startsWith('SELECT type FROM providers'))return {rows:[{type:'guide'}]};return {rowCount:1,rows:[current]};}};
  const handler=loadUpdate({connect:async()=>db});const res={statusCode:200,status(c){this.statusCode=c;return this;},json(v){this.body=v;return this;}};
  await handler({user:{id:5},params:{id:42},body:{title:'Tour',category:'city_tour_guide',description:'Tour',price:100,details:{startDate:'2026-12-01',expiration:'2026-11-01'},images:['photo']}},res);
  assert.equal(res.statusCode,400);assert.ok(calls.some(s=>s.includes('FOR UPDATE')));assert.ok(calls.includes('ROLLBACK'));assert.ok(!calls.includes('COMMIT'));assert.equal(calls.at(-1),'RELEASE');
 });
 
 test('image-only save cannot modify a service that became pending after it was opened',async()=>{
- const calls=[];const pool={async query(sql){calls.push(sql);return sql.startsWith('SELECT')?{rowCount:1,rows:[{id:42,status:'draft',moderation_status:'draft'}]}:{rowCount:0,rows:[]};}};
+ const calls=[];const pool={async query(sql){calls.push(sql);if(sql.startsWith('SELECT type FROM providers'))return {rows:[{type:'guide'}]};return sql.startsWith('SELECT')?{rowCount:1,rows:[{id:42,category:'city_tour_guide',status:'draft',moderation_status:'draft'}]}:{rowCount:0,rows:[]};}};
  const handler=loadUpdate(pool,'updateServiceImagesOnly');const res={statusCode:200,status(c){this.statusCode=c;return this;},json(v){this.body=v;return this;}};
  await handler({user:{id:5},params:{id:42},body:{images:['photo']}},res);assert.equal(res.statusCode,409);assert.equal(res.body.code,'SERVICE_EDIT_CONFLICT');assert.ok(calls.at(-1).includes("status IS DISTINCT FROM 'pending'"));
 });
 
 test('saving a cheaper rejected offer keeps a draft and never broadcasts it to customers',async()=>{
  let broadcasts=0;const before={...valid(),status:'rejected',moderation_status:'rejected',rejected_reason:'Проверьте цену'};const draft={...before,status:'draft',moderation_status:'draft',price:90};const calls=[];
- const db={release(){},async query(sql){calls.push(sql);return {rowCount:1,rows:[sql.startsWith('SELECT')?before:draft]};}};
+ const db={release(){},async query(sql){calls.push(sql);if(sql.startsWith('SELECT type FROM providers'))return {rows:[{type:'guide'}]};return {rowCount:1,rows:[sql.startsWith('SELECT')?before:draft]};}};
  const handler=loadUpdate({connect:async()=>db},'updateService',async()=>{broadcasts++;});const res={statusCode:200,status(c){this.statusCode=c;return this;},json(v){this.body=v;return this;}};
  await handler({user:{id:5},params:{id:42},body:{title:'Tour',category:'city_tour_guide',description:'Guided tour',price:90,images:['photo'],details:{location:'Tashkent'}}},res);
  assert.equal(res.statusCode,200);assert.equal(res.body.status,'draft');assert.equal(broadcasts,0);assert.ok(calls.includes('COMMIT'));
+});
+test('Marketplace rejects a mismatched creation or category change before writing anything', async () => {
+ const f=database({status:'approved'});
+ const original=structuredClone(f.state.service);
+ const res={status(c){this.statusCode=c;return this;},json(v){this.body=v;}};
+ const req={user:{id:5,role:'provider'},params:{id:42},body:{category:'hotel_room',price:1}};
+ await loadUpdate(f.db,'addService')(req,res);
+ assert.equal(res.statusCode,403);
+ res.statusCode=200;
+ await loadUpdate(f.pool)(req,res);
+ assert.equal(res.statusCode,403);
+ assert.ok(!f.state.calls.some(q=>/^(INSERT|UPDATE|DELETE)/.test(q.trim())));
+ assert.deepEqual(f.state.service,original);
+ assert.ok(f.state.calls.includes('ROLLBACK'));
 });

@@ -25,6 +25,9 @@ test('full HTTP hotel owner -> allocation -> supplier price -> author tour survi
       INSERT INTO hotel_supplier_inventory_allocations(id,hotel_id,provider_id,pool_id,date_from,date_to,allotment,active)VALUES(1,10,2,50,'2027-02-01','2027-02-28',7,true);
     `);
  await db.exec(`
+  ALTER TABLE providers ADD COLUMN email TEXT DEFAULT 'test@example.com', ADD COLUMN phone TEXT DEFAULT '+998900000000',
+    ADD COLUMN address TEXT DEFAULT 'Test street', ADD COLUMN languages TEXT[] DEFAULT ARRAY['en'], ADD COLUMN is_admin BOOLEAN DEFAULT false;
+  INSERT INTO providers(id,name,type,is_admin) VALUES(9,'Moderator','agent',true),(10,'Guide','guide',false),(11,'Driver','transport',false),(12,'Meals','restaurant',false);
   ALTER TABLE providers ADD COLUMN telegram_web_chat_id TEXT,ADD COLUMN telegram_chat_id TEXT,ADD COLUMN tg_chat_id TEXT;
   ALTER TABLE hotel_offers ADD COLUMN rejection_reason TEXT,ADD COLUMN submitted_at TIMESTAMP,ADD COLUMN reviewed_at TIMESTAMP,ADD COLUMN reviewed_by BIGINT,ADD COLUMN last_verified_at TIMESTAMP;
   ALTER TABLE hotel_offer_rates ADD COLUMN source_rate_id INT,ADD COLUMN created_at TIMESTAMP DEFAULT NOW(),ADD COLUMN updated_at TIMESTAMP DEFAULT NOW();
@@ -49,6 +52,10 @@ test('full HTTP hotel owner -> allocation -> supplier price -> author tour survi
  const base='/api/hotels/10/offers',rate={id:100,inventory_pool_id:50,room_type:'Standard',occupancy_code:'DBL',guest_count:2,meal_plan:'BB',residency:'non_resident',date_from:'2027-02-01',date_to:'2027-02-28',amount:80,min_stay:1,refundable:true};
  const approve=async offer=>{await ok(`${base}/${offer}/submit`,'POST',{},offer===11?1:2);await ok(`${base}/${offer}/review`,'POST',{decision:'approve'},9);};
  try{
+  for(const user of [10,11,12]){
+    assert.equal((await call(base,'POST',{},user)).status,403);
+    assert.equal((await call(base+'/inventory/rooms','GET',null,user)).status,403);
+  }
   await ok(`${base}/inventory/rooms`,'PUT',{items:[{room_type:'Standard',base_inventory:20}]});
   assert.equal((await ok(`${base}/inventory/rooms`)).items[0].base_inventory,20);
   assert.equal((await call(`${base}/inventory/rooms`,'PUT',{items:[{room_type:'Standard',base_inventory:100}]},2)).status,403);

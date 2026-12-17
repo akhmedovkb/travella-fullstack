@@ -687,6 +687,9 @@ async function listHotelReadiness(req, res) {
     if (providerScoped) {
       const viewerResult = await db.query(`SELECT type FROM providers WHERE id=$1 LIMIT 1`, [Number(req.user?.id) || 0]);
       viewerProviderType = String(viewerResult.rows[0]?.type || '').toLowerCase() || null;
+      if (!isAdminLike(req.user) && !require('../utils/marketplaceAccess').managesAccommodation(viewerProviderType)) {
+        return res.status(403).json({ code: 'ACCOMMODATION_FORBIDDEN' });
+      }
       params.push(Number(req.user?.id) || 0);
       where.push(`(h.provider_id = $${params.length} OR EXISTS (
         SELECT 1 FROM hotel_offers mine

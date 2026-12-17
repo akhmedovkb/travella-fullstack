@@ -1,0 +1,20 @@
+{
+  "agent": [
+    "refused_tour",
+    "refused_hotel",
+    "refused_flight",
+    "refused_ticket",
+    "refused_event_ticket",
+    "visa_support",
+    "author_tour"
+  ],
+  "guide": [
+    "city_tour_guide",
+    "city_tour_guide_with_transport"
+  ],
+  "hotel": [
+    "hotel_room",
+    "hotel_transfer",
+    "hall_rent"
+  ]
+}

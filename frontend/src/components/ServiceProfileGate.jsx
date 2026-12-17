@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, Navigate, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { apiGet } from '../api';
 
@@ -17,6 +17,9 @@ export default function ServiceProfileGate({ children }) {
       .catch(() => { if (alive) setError(true); });
     return () => { alive = false; };
   }, [location.pathname, attempt]);
+  if (/\/(dashboard|provider)\/hotels(?:\/|$)/.test(location.pathname) && result && !result.canManageAccommodation) {
+    return <Navigate replace to="/dashboard/services/tourbuilder?view=catalog" />;
+  }
   if (result?.ready) return children;
   return <main className="mx-auto max-w-3xl px-4 py-10">
     <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">

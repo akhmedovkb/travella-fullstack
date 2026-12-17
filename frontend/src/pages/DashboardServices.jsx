@@ -32,14 +32,8 @@ import { tSuccess, tError, tWarn } from "../shared/toast";
 import { redirectToPaymeGuide } from "../utils/paymeGuide";
 import { SERVICE_FIELD_OPTIONS } from "../constants/serviceFieldOptions";
 import { getServiceUrgency } from "../utils/serviceUrgency";
-import {
-  GUIDE_CATEGORY_IDS,
-  GUIDE_SERVICE_GROUPS,
-  HOTEL_SERVICE_GROUPS,
-  TRANSPORT_CATEGORY_IDS,
-  TRANSPORT_SERVICE_GROUPS,
-  PROVIDER_SERVICE_LABELS,
-} from "../config/providerServiceCatalog";
+import { PROVIDER_SERVICE_LABELS } from "../config/providerServiceCatalog";
+import { marketplaceGroups } from "../config/marketplaceProducts";
 import {
   BadgeDollarSign,
   CalendarDays,
@@ -1706,7 +1700,7 @@ export default function DashboardServices({ viewMode = "create" }) {
   const category = requestedCategory === "author_tour" && !isAgent ? "" : requestedCategory;
   const isGuide = profile?.type === "guide";
   const isTransport = profile?.type === "transport";
-  const isHotel = profile?.type === "hotel";
+
   const isExtended = isAgent && EXTENDED_AGENT_CATEGORIES.includes(category);
 
   const availableGuideLanguages = useMemo(() => {
@@ -1796,33 +1790,19 @@ export default function DashboardServices({ viewMode = "create" }) {
     [t, category, i18n.language]
   );
 
-  const categoryOptions = useMemo(() => {
-    const type = profile?.type;
-    if (type === "agent" || type === "tour_agent") {
-      return [
-        "refused_tour",
-        "refused_hotel",
-        "refused_flight",
-        "refused_ticket",
-        "refused_event_ticket",
-        "visa_support",
-        "author_tour",
-      ];
+  const categoryGroups = useMemo(() => marketplaceGroups(profile?.type), [profile?.type]);
+  const allowedProducts = useMemo(() => new Set(categoryGroups.flatMap(g => g.services.map(s => s.id))), [categoryGroups]);
+  const productLabel = id => {
+    if (isGuide && allowedProducts.has(id)) {
+      const transport = id === "city_tour_guide_with_transport";
+      if (i18n.language.startsWith("ru")) return transport ? "Гид с транспортом" : "Гид";
+      if (i18n.language.startsWith("uz")) return transport ? "Transportli gid" : "Gid";
+      return transport ? "Guide with transport" : "Guide";
     }
-    if (type === "guide") return GUIDE_CATEGORY_IDS;
-    if (type === "transport") return TRANSPORT_CATEGORY_IDS;
-    if (type === "hotel") return ["hotel_room", "hotel_transfer", "hall_rent"];
-    return [];
-  }, [profile?.type]);
-
-  const categoryGroups = useMemo(() => {
-    if (isGuide) return GUIDE_SERVICE_GROUPS;
-    if (isTransport) return TRANSPORT_SERVICE_GROUPS;
-    if (isHotel) return HOTEL_SERVICE_GROUPS;
-    return categoryOptions.length
-      ? [{ id: "agent_products", label: "Marketplace", services: categoryOptions.map((id) => ({ id })) }]
-      : [];
-  }, [categoryOptions, isGuide, isHotel, isTransport]);
+    if (id?.startsWith("author_") && PROVIDER_SERVICE_LABELS[id]) return authorTourLabel(PROVIDER_SERVICE_LABELS[id], i18n.language);
+    return t(`provider_services.items.${id}`, {defaultValue: getCategoryMeta(id, t).label});
+  };
+  const legacyNotice = t("marketplace_create.legacy_read_only");
 
   const requestedEditorServiceId=new URLSearchParams(location.search).get("service");
   const loadAll = async () => {
@@ -1949,6 +1929,11 @@ export default function DashboardServices({ viewMode = "create" }) {
   };
 
   const loadServiceToEdit = (service, { stayOnPage = false } = {}) => {
+    if (!allowedProducts.has(service.category)) {
+      tWarn(legacyNotice);
+      if (stayOnPage) navigate("/dashboard/services/my", { replace: true });
+      return;
+    }
     if (viewMode === "manage" && !stayOnPage) {
       navigate(`/dashboard/services/marketplace?service=${service.id}`);
       return;
@@ -2578,6 +2563,7 @@ export default function DashboardServices({ viewMode = "create" }) {
                       const proofCount = serviceHasProof(service);
                       const dateText = formatServiceDateRange(d);
                       const route = getServiceRouteText(service, t("not_specified", { defaultValue: "Не указано" }));
+                      const readOnly = !allowedProducts.has(service.category);
                       const canSubmit = service.status === "draft" || service.status === "rejected" || !service.status;
                       const serviceDetails = { ...DEFAULT_DETAILS, ...d, proofImages: Array.isArray(d.proofImages || d.proof_images) ? (d.proofImages || d.proof_images) : [] };
                       const serviceSubmitIssues = buildValidationIssues({
@@ -2611,7 +2597,7 @@ export default function DashboardServices({ viewMode = "create" }) {
                             isTrashOrArchive && "opacity-75"
                           )}
                         >
-                          <button type="button" onClick={() => loadServiceToEdit(service)} className="w-full p-3 text-left">
+                          <button type="button" disabled={readOnly} onClick={() => loadServiceToEdit(service)} className="w-full p-3 text-left">
                             <div className="flex gap-3">
                               <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-2xl bg-orange-50">
                                 {service.images?.[0] ? (
@@ -2631,7 +2617,7 @@ export default function DashboardServices({ viewMode = "create" }) {
                                       {translatedTourText(service.details?.authorTranslations,"title",service.title,i18n.language) || t("not_specified", { defaultValue: "Не указано" })}
                                     </div>
                                     <div className="mt-0.5 truncate text-[10px] font-black uppercase tracking-wide text-orange-600">
-                                      {t(`category.${service.category}`, { defaultValue: service.category })}
+                                      {productLabel(service.category)}
                                     </div>
                                   </div>
                                   <span className={cx("shrink-0 rounded-full px-2 py-0.5 text-[10px] font-black ring-1", getStatusTone(service.status))}>
@@ -2687,6 +2673,7 @@ export default function DashboardServices({ viewMode = "create" }) {
                             </div>
                           </button>
 
+                          {readOnly ? <p className="border-t px-3 py-2 text-xs text-slate-600">{legacyNotice}</p> : <>
                           {service.category === "author_tour" && getServiceStatus(service) === "draft" && <button type="button" onClick={()=>loadServiceToEdit(service)} className="w-full border-t border-slate-100 bg-orange-50 px-4 py-3 text-left text-sm font-bold text-[#FF5722]">{t('author_draft.continue')}</button>}
                           {service.rejected_reason && ["draft","rejected"].includes(getServiceStatus(service)) && <div className="border-t border-amber-200 bg-amber-50 p-3 text-sm"><strong>{t("provider_corrections.card_title")}</strong><p className="mt-1 line-clamp-3 whitespace-pre-wrap break-words">{service.rejected_reason}</p><button type="button" onClick={()=>loadServiceToEdit(service)} className="mt-2 font-bold text-amber-900 underline">{t("provider_corrections.card_open")}</button></div>}
                           {isDeletedService(service) && (
@@ -2768,6 +2755,7 @@ export default function DashboardServices({ viewMode = "create" }) {
                               </button>
                             </div>
                           )}
+                          </>}
                         </article>
                       );
                     })}
@@ -2869,14 +2857,13 @@ export default function DashboardServices({ viewMode = "create" }) {
                     <section key={group.id} className="overflow-hidden rounded-lg border border-slate-200 bg-white">
                       <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50 px-4 py-3">
                         <h3 className="text-sm font-black text-slate-900">
-                          {t(`provider_services.groups.${group.id}`, { defaultValue: group.label })}
+                          {group.labels?.[i18n.language.slice(0,2)] || t(`provider_services.groups.${group.id}`, { defaultValue: group.label })}
                         </h3>
                         <span className="text-xs font-bold text-slate-400">{group.services.length}</span>
                       </div>
                       <div className="grid sm:grid-cols-2 lg:grid-cols-3">
                         {group.services.map((service, index) => {
                           const cat = service.id;
-                          const meta = getCategoryMeta(cat, t);
                           return (
                             <button
                               key={cat}
@@ -2894,7 +2881,7 @@ export default function DashboardServices({ viewMode = "create" }) {
                               </span>
                               <span className="min-w-0">
                                 <span className="block text-sm font-black leading-5 text-slate-950">
-                                  {t(`provider_services.items.${cat}`, { defaultValue: meta.label })}
+                                  {productLabel(cat)}
                                 </span>
                                 <span className="mt-1 block text-xs font-medium leading-4 text-slate-500">
                                   {t("marketplace_create.card_hint", { defaultValue: "Открыть форму и назначить цену" })}
@@ -2919,7 +2906,7 @@ export default function DashboardServices({ viewMode = "create" }) {
                 <aside className="space-y-3 lg:sticky lg:top-5">
                   <div className="rounded-lg border border-slate-200 bg-white p-4">
                     <div className="text-[11px] font-black uppercase tracking-wide text-slate-400">{t("marketplace_form.service_type", { defaultValue: "Тип услуги" })}</div>
-                    <div className="mt-2 text-sm font-black text-slate-950">{getCategoryMeta(category, t).label}</div>
+                    <div className="mt-2 text-sm font-black text-slate-950">{productLabel(category)}</div>
                     {!selectedService && <button type="button" onClick={() => { setCategory(""); setStep(1); }} className="mt-3 text-xs font-black text-orange-600 hover:text-orange-700">{t("marketplace_form.change_type", { defaultValue: "Изменить тип" })}</button>}
                   </div>
 

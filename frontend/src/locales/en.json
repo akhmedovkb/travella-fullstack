@@ -417,8 +417,10 @@
     "choose_title": "What would you like to offer?",
     "choose_hint": "Choose one service type and the form will adapt automatically.",
     "card_hint": "Open the form and set a price",
+    "legacy_read_only": "Saved service. Your role has read-only access.",
     "role_hint": {
-      "guide": "Choose a tour or guide service that you provide personally.",
+      "guide": "Choose whether your guide service includes transport.",
+      "restaurant": "Choose a meal option for guests.",
       "transport": "Choose a transfer or chauffeured vehicle service.",
       "hotel": "Choose a hotel product available for booking.",
       "agent": "Choose the product you want to publish on Marketplace."

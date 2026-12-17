@@ -12,7 +12,7 @@ import { useLocation, Navigate } from "react-router-dom";
  */
 export default function PrivateRoute({ children, role }) {
   const location = useLocation();
-  const requiresProfile = /^\/(?:ru\/|en\/|uz\/)?dashboard\/(?:services(?:\/|$)|hotels(?:\/|$))/.test(location.pathname);
+  const requiresProfile = /\/provider\/hotels\//.test(location.pathname) || /^\/(?:ru\/|en\/|uz\/)?dashboard\/(?:services(?:\/|$)|hotels(?:\/|$))/.test(location.pathname);
   const providerToken =
     localStorage.getItem("token") || localStorage.getItem("providerToken");
   const clientToken = localStorage.getItem("clientToken");

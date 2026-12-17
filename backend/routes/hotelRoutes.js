@@ -1,6 +1,7 @@
 // routes/hotelRoutes.js
 const express = require("express");
 const router = express.Router();
+const accommodationOnly = require('../utils/marketplaceAccess').requireAccommodation(require('../db'));
 
 const {
   // отели
@@ -60,7 +61,7 @@ router.get("/by-city", listHotelsByCity);   // /api/hotels/by-city?city=Samarkan
 router.post("/quote", tryAuth, quoteHotel);
 
 /* ===== МОИ ОТЕЛИ (для провайдера) — ДО динамических ===== */
-router.get("/mine", providerOnly, listMyHotels);
+router.get("/mine", providerOnly, accommodationOnly, listMyHotels);
 
 /* --- лайки инспекций (авторизация обязательна) --- */
 // ставим выше, чтобы не конфликтовало с "/:id/inspections"
@@ -91,7 +92,7 @@ router.get("/:id/brief", getHotelBrief);   // /api/hotels/:id/brief
 router.get("/:id", tryAuth, getHotel);  // ← чтобы распарсить токен и пропустить админа
 
 /* ==================== CRUD отеля (для провайдера/админа) ==================== */
-router.post("/", providerOrAdmin, createHotel);
-router.put("/:id", providerOrAdmin, updateHotel);
+router.post("/", providerOrAdmin, accommodationOnly, createHotel);
+router.put("/:id", providerOrAdmin, accommodationOnly, updateHotel);
 
 module.exports = router;

@@ -82,10 +82,12 @@ router.post("/telegram-login", loginProviderWithTelegram);
 
 router.use(require("./providerServiceEditorRoutes").createProviderServiceEditorRouter({pool,authenticate:authenticateToken,requireProvider}));
 router.get('/service-profile-readiness', authenticateToken, requireProvider, async (req,res,next) => {
- try { const result=await pool.query('SELECT name,email,phone,address,location,languages,is_admin FROM providers WHERE id=$1',[req.user.id]);
+ try { const result=await pool.query('SELECT type,name,email,phone,address,location,languages,is_admin FROM providers WHERE id=$1',[req.user.id]);
  if(!result.rows[0])return res.status(404).json({code:'provider_not_found'});
  const readiness=require('../utils/providerProfileReadiness').providerProfileReadiness(result.rows[0]);
- res.set('Cache-Control','private, no-store').json(result.rows[0].is_admin===true?{ready:true,missing:[]}:readiness);
+ const profile = result.rows[0];
+ const canManageAccommodation = profile.is_admin === true || require('../utils/marketplaceAccess').managesAccommodation(profile.type);
+ res.set('Cache-Control','private, no-store').json({...(profile.is_admin===true?{ready:true,missing:[]}:readiness),canManageAccommodation});
  }catch(error){next(error);}
 });
 router.use((req,res,next)=>{

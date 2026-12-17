@@ -119,6 +119,15 @@ async function applyServiceLifecycleAction(pool, { providerId, serviceId, action
     throw err;
   }
 
+  if (['submit', 'restore_active', 'extend7'].includes(act)) {
+    const { marketplaceAllowed } = require('./marketplaceAccess');
+    const { rows } = await pool.query('SELECT type FROM providers WHERE id=$1', [pid]);
+    if (!marketplaceAllowed(rows[0]?.type, before.category)) {
+      throw Object.assign(new Error('Эта категория недоступна для вашего типа поставщика.'),
+        { status: 403, code: 'MARKETPLACE_CATEGORY_FORBIDDEN' });
+    }
+  }
+
   let result;
 
   if (act === "submit") {

@@ -14,7 +14,7 @@ const { notifyHotelOwnershipReviewed, notifyHotelOwnershipSubmitted } = require(
 const SUPPLIER_TYPES = new Set(['hotel', 'tour_operator', 'dmc', 'agency', 'supplier']);
 const MEAL_PLANS = new Set(['RO', 'BB', 'HB', 'FB', 'AI', 'UAI']);
 const RESIDENCIES = new Set(['resident', 'non_resident', 'all']);
-const OFFER_PROVIDER_TYPES = new Set(['hotel', 'agent', 'tour_agent', 'agency', 'supplier', 'tour_operator', 'dmc']);
+const { managesAccommodation, requireAccommodation } = require('../utils/marketplaceAccess');
 
 function rolesOf(user = {}) {
   return [user.role, user.type, ...(Array.isArray(user.roles) ? user.roles : [])]
@@ -136,6 +136,7 @@ async function addOfferEvent(client, req, offerId, action, fromStatus, toStatus,
 }
 
 router.use(canUseOffers);
+router.use(requireAccommodation(db));
 router.use(require('../utils/providerProfileReadiness').createRequireServiceProfile(db));
 
 router.get('/inventory/allocations', async (req, res, next) => {
@@ -555,7 +556,7 @@ router.post('/', async (req, res, next) => {
     if (!providerResult.rowCount) return res.status(404).json({ error: 'provider_not_found' });
     const provider = providerResult.rows[0];
     const providerType = String(provider.type || '').toLowerCase();
-    if (!OFFER_PROVIDER_TYPES.has(providerType)) return res.status(400).json({ error: 'invalid_offer_provider_type' });
+    if (!managesAccommodation(providerType)) return res.status(400).json({ error: 'invalid_offer_provider_type' });
     const providerIsHotel = providerType === 'hotel';
 
     const supplierTypeRaw = String(req.body?.supplier_type || provider.type || 'supplier').toLowerCase();

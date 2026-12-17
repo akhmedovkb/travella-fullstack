@@ -5,7 +5,7 @@ const {validateAuthorServiceProfile}=require('../utils/authorTourSupplierMatchin
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const pool = require("../db");
-const {agentAccess,denyOrganizer}=require('../utils/authorTourAccess');
+const { marketplaceAllowed, categoryDenied } = require('../utils/marketplaceAccess');
 const { resolveCitySlugs } = require("../utils/cities");
 const { notifyModerationNew } = require("../utils/telegram");
 const { upsertFleet } = require("../utils/vehicleCatalog");
@@ -624,8 +624,8 @@ function normalizeProviderServicePayload(body = {}, fallbackCategory = null) {
   return { category, title, price, currency, details, vehicle_model, is_active };
 }
 
-async function getProviderType(providerId) {
-  const result = await pool.query(`SELECT type FROM providers WHERE id = $1 LIMIT 1`, [providerId]);
+async function getProviderType(providerId, db = pool) {
+  const result = await db.query(`SELECT type FROM providers WHERE id = $1 LIMIT 1`, [providerId]);
   return result.rows[0]?.type || null;
 }
 
@@ -1065,7 +1065,8 @@ const changeProviderPassword = async (req, res) => {
 // ---------- Services CRUD ----------
 const addService = async (req, res) => {
   try {
-    if (String(req.body?.category).trim().toLowerCase()==='author_tour' && !(await agentAccess(pool,req.user))) return denyOrganizer(res);
+    const requested = String(req.body?.category ?? '').trim();
+    if (!marketplaceAllowed(await getProviderType(req.user.id), requested)) return categoryDenied(res, requested);
     const providerId = req.user.id;
     const {
       title,
@@ -1220,8 +1221,10 @@ const updateService = async (req, res) => {
     const currentModerationStatus = String(cur.rows[0].moderation_status || "").toLowerCase();
 
     const prevSvcRow = cur.rows[0];
-    if ([prevSvcRow.category,req.body?.category].some(cat=>String(cat).trim().toLowerCase()==='author_tour') &&
-        !(await agentAccess(db,req.user))) return denyOrganizer(res);
+    const type = await getProviderType(providerId, db);
+    const requested = String(req.body?.category ?? prevSvcRow.category).trim();
+    if (!marketplaceAllowed(type, prevSvcRow.category)) return categoryDenied(res, prevSvcRow.category);
+    if (!marketplaceAllowed(type, requested)) return categoryDenied(res, requested);
     const prevPrices = extractPrices(prevSvcRow);
 
     // 2) Правила редактирования по статусу
@@ -1258,7 +1261,7 @@ const updateService = async (req, res) => {
       descriptionStr,
       detailsObj,
       vehicleModelStr,
-    } = normalizeServicePayload(req.body);
+    } = normalizeServicePayload({ ...req.body, category: requested });
     
     const oldDetailsObj = toPlainObject(cur.rows[0]?.details);
     
@@ -1612,7 +1615,7 @@ const updateServiceImagesOnly = async (req, res) => {
     const imagesArr = sanitizeImages(req.body.images);
 
     const cur = await pool.query(
-      `SELECT id, status, moderation_status, deleted_at
+      `SELECT id, category, status, moderation_status, deleted_at
          FROM services
         WHERE id=$1 AND provider_id=$2`,
       [serviceId, providerId]
@@ -1620,6 +1623,7 @@ const updateServiceImagesOnly = async (req, res) => {
     if (!cur.rowCount) return res.status(404).json({ message: "Услуга не найдена" });
 
     const row = cur.rows[0];
+    if (!marketplaceAllowed(await getProviderType(providerId), row.category)) return categoryDenied(res, row.category);
     const status = String(row.status || "").toLowerCase();
     const moderationStatus = String(row.moderation_status || "").toLowerCase();
 
