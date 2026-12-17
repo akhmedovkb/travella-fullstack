@@ -9705,6 +9705,12 @@ bot.start(async (ctx) => {
   try {
     let role = null;
 
+    const colleaguePriceMatch = startPayloadRaw.match(/^colleague_price_(\d+)$/);
+    if (colleaguePriceMatch) {
+      await sendRefusedTourColleaguePrice(ctx, Number(colleaguePriceMatch[1]));
+      return;
+    }
+
     if (startPayloadRaw.startsWith("pl_")) {
       const link = verifyProviderTelegramLinkPayload(startPayloadRaw);
       if (!link) {
@@ -15282,6 +15288,40 @@ async function trackTelegramBotEvent(eventName, {
   }
 }
 
+async function sendRefusedTourColleaguePrice(ctx, serviceId) {
+  if (ctx.chat?.type !== "private" || !ctx.from?.id || ctx.chat.id !== ctx.from.id) {
+    return;
+  }
+
+  const providerId = await resolveProviderIdByTelegramChatId(ctx.from.id, {
+    action: "view_refused_tour_colleague_price",
+  });
+  if (!providerId) {
+    await ctx.reply("Цена для коллег доступна только поставщикам с привязанным аккаунтом Travella.");
+    return;
+  }
+
+  const { service } = await validateServiceForTelegramUnlock(pool, serviceId);
+  if (service?.category !== "refused_tour" || !isServiceActual(service.details, service)) {
+    await ctx.reply("Отказной тур недоступен или снят с публикации.");
+    return;
+  }
+
+  const details = parseDetailsAny(service.details);
+  const price = firstNonEmptyValue(details.netPrice, details.price, service.price);
+  const amount = Number(price.replace(/\s/g, "").replace(",", "."));
+  if (!Number.isFinite(amount) || amount <= 0) {
+    await ctx.reply(`Цена для коллег по туру #R${service.id} не указана.`);
+    return;
+  }
+
+  const basis = { person: " за 1 человека", total: " за пакет", room: " за номер" }[details.priceBasis] || "";
+  await ctx.reply(
+    `🤝 Цена для коллег · отказной тур #R${service.id}\n${formatPriceWithCurrency(price)}${basis}`,
+    { protect_content: true }
+  );
+}
+
 async function validateServiceForTelegramUnlock(poolArg, serviceId) {
   const sid = Number(serviceId);
   if (!poolArg || !Number.isFinite(sid) || sid <= 0) {
@@ -15298,6 +15338,7 @@ async function validateServiceForTelegramUnlock(poolArg, serviceId) {
       s.deleted_at,
       s.title,
       s.category,
+      s.price,
       s.details
     FROM services s
     JOIN providers p ON p.id = s.provider_id
@@ -20318,6 +20359,14 @@ const data = await getOrFetchCached(
       const keyboardForMy = {
         inline_keyboard: [[{ text: "🌐 Открыть в кабинете", url: manageUrl }]],
       };
+      const replyMarkup = isMy ? keyboardForMy : keyboardForClient;
+      const botUsername = ctx.botInfo?.username || BOT_USERNAME;
+      if (svcCategory === "refused_tour" && botUsername) {
+        replyMarkup.inline_keyboard = [
+          ...replyMarkup.inline_keyboard,
+          [{ text: "Цена для коллег", url: `https://t.me/${botUsername}?start=colleague_price_${svc.id}` }],
+        ];
+      }
 
       // ✅ thumb_url: только реальный публичный https (и НЕ placeholder)
       let thumbUrl = null;
@@ -20387,7 +20436,7 @@ const data = await getOrFetchCached(
           disable_web_page_preview: true,
         },
         thumb_url: finalThumbUrl,
-        reply_markup: isMy ? keyboardForMy : keyboardForClient,
+        reply_markup: replyMarkup,
       });
     }
 
