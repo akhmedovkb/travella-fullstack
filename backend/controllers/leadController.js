@@ -454,7 +454,7 @@ async function listLeads(req, res) {
       ) pm ON TRUE
 
       ${where.length ? `WHERE ${where.join(" AND ")}` : ""}
-      ORDER BY l.created_at DESC
+      ORDER BY COALESCE(l.telegram_registration_updated_at, l.created_at) DESC NULLS LAST, l.id DESC
       LIMIT $${i}
     `;
 

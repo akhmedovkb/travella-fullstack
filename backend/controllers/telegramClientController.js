@@ -328,7 +328,8 @@ async function linkAccount(req, res) {
                    source = $4,
                    requested_role = $5,
                    telegram_username = $6,
-                   telegram_first_name = $7
+                   telegram_first_name = $7,
+                   telegram_registration_updated_at = NOW()
              WHERE id = $1
           `,
           [
@@ -371,7 +372,8 @@ async function linkAccount(req, res) {
                    name = COALESCE(NULLIF(name,''), $5),
                    phone = COALESCE(NULLIF(phone,''), $6),
                    source = COALESCE(NULLIF(source,''), $7),
-                   requested_role = COALESCE(NULLIF(requested_role,''), $8)
+                   requested_role = COALESCE(NULLIF(requested_role,''), $8),
+                   telegram_registration_updated_at = NOW()
              WHERE id = $1
           `,
           [
@@ -506,7 +508,8 @@ if (byChat?.role === "client") {
                 source=$4,
                 requested_role=$5,
                 telegram_username=$6,
-                telegram_first_name=$7
+                telegram_first_name=$7,
+                telegram_registration_updated_at = NOW()
           WHERE id=$1`,
         [pendingByChat.id, phone, displayName, source, effectiveRole, username || null, firstName || null]
       );
