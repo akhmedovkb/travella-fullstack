@@ -2,7 +2,7 @@
 
 const cron = require("node-cron");
 const { askActualReminder } = require("./askActualReminder");
-const { cleanupExpiredServicesJob } = require("./cleanupExpiredServicesJob");
+const { startExpirationWorker } = require("./cleanupExpiredServicesJob");
 const { runUnlockNudge } = require("./unlockNudgeJob");
 const { runAbandonedPaymeReminderJob } = require("./abandonedPaymeReminderJob");
 const { runRefusedFixFollowupJob } = require("./refusedFixFollowupJob");
@@ -123,20 +123,6 @@ async function maybeRunAskActualReminder() {
   }
 }
 
-async function runCleanupExpiredServicesJob() {
-  console.log(`[scheduler] cleanupExpiredServicesJob started (${TZ})`);
-
-  try {
-    const result = await cleanupExpiredServicesJob();
-    console.log(
-      `[scheduler] cleanupExpiredServicesJob finished`,
-      result || {}
-    );
-  } catch (err) {
-    console.error(`[scheduler] cleanupExpiredServicesJob failed`, err);
-  }
-}
-
 async function runRefusedFixFollowupJobSafe() {
   console.log(`[scheduler] refusedFixFollowupJob started (${TZ})`);
 
@@ -212,14 +198,7 @@ function startJobsScheduler() {
     { timezone: TZ }
   );
 
-  // Ночной cleanup expired refused -> archived
-  cron.schedule(
-    "0 3 * * *",
-    async () => {
-      await runCleanupExpiredServicesJob();
-    },
-    { timezone: TZ }
-  );
+  startExpirationWorker();
 
   // Unlock nudge каждые 10 минут
   cron.schedule(

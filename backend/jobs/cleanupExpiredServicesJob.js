@@ -1,9 +1,6 @@
 const pool = require("../db");
 
 async function cleanupExpiredServicesJob() {
-  const startedAt = new Date();
-  console.log("[job] cleanupExpiredServicesJob started at", startedAt.toISOString());
-
   try {
     const upd = await pool.query(`
       UPDATE services
@@ -26,7 +23,7 @@ async function cleanupExpiredServicesJob() {
        RETURNING id, category, status, expiration_at
     `);
 
-    console.log(
+    if (upd.rowCount) console.log(
       `[job] cleanupExpiredServicesJob finished. archived=${upd.rowCount}`
     );
 
@@ -45,6 +42,21 @@ async function cleanupExpiredServicesJob() {
   }
 }
 
+function startExpirationWorker() {
+  let busy = false;
+  async function tick() {
+    if (busy) return;
+    busy = true;
+    try { await cleanupExpiredServicesJob(); }
+    finally { busy = false; }
+  }
+  const timer = setInterval(tick, 1000);
+  timer.unref();
+  void tick();
+  return timer;
+}
+
 module.exports = {
+  startExpirationWorker,
   cleanupExpiredServicesJob,
 };

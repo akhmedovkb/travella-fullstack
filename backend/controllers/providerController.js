@@ -1,3 +1,4 @@
+const { applyServiceExpiry } = require('../utils/applyServiceExpiry');
 const {validateAuthorServiceProfile}=require('../utils/authorTourSupplierMatching');
 // backend/controllers/providerController.js
 
@@ -1095,15 +1096,10 @@ const addService = async (req, res) => {
     const startRaw =
       pickFirst(req.body, ["start_date", "startDate"]) ??
       pickFirst(normalizedDetailsObj, ["startDate", "start_date", "start_at", "begin_date"]);
-    const expireRaw =
-      pickFirst(req.body, ["expire_at", "expiration_at"]) ??
-      pickFirst(normalizedDetailsObj, [
-        "expire_at",
-        "expiration_at",
-        "valid_until",
-        "expiration",
-      ]);
-
+    const expireRaw = applyServiceExpiry(req.body, detailsObj, normalizedDetailsObj);
+    if (expireRaw && !parseDateSafe(expireRaw)) {
+      return res.status(400).json({ code: 'INVALID_EXPIRATION', message: 'Укажите корректный срок продажи' });
+    }
     const startDate = parseDateSafe(startRaw);
     const expireDate = parseDateSafe(expireRaw);
     if (!isRefused && startDate && expireDate && expireDate < startDate) {
@@ -1285,14 +1281,10 @@ const updateService = async (req, res) => {
     const startRaw =
       pickFirst(req.body, ["start_date", "startDate"]) ??
       pickFirst(normalizedDetailsObj, ["startDate", "start_date", "start_at", "begin_date"]);
-    const expireRaw =
-      pickFirst(req.body, ["expire_at", "expiration_at"]) ??
-      pickFirst(normalizedDetailsObj, [
-        "expire_at",
-        "expiration_at",
-        "valid_until",
-        "expiration",
-      ]);
+    const expireRaw = applyServiceExpiry(req.body, detailsObj, normalizedDetailsObj);
+    if (expireRaw && !parseDateSafe(expireRaw)) {
+      return res.status(400).json({ code: 'INVALID_EXPIRATION', message: 'Укажите корректный срок продажи' });
+    }
     const startDate = parseDateSafe(startRaw);
     const expireDate = parseDateSafe(expireRaw);
     if (!isRefused && startDate && expireDate && expireDate < startDate) {
