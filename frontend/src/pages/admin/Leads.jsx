@@ -301,7 +301,7 @@ export default function AdminLeads() {
         u.campaign,
         u.content,
         u.term,
-        new Date(r.created_at).toLocaleString(),
+        new Date(r.telegram_registration_updated_at || r.created_at).toLocaleString(),
 
         r.has_both_client_and_provider ? "duplicate" : "",
         r.duplicate_reason,
@@ -757,7 +757,7 @@ export default function AdminLeads() {
         <table className="min-w-[1500px] text-sm">
           <thead>
             <tr className="border-b text-left">
-              <th className="py-2 pr-4">Когда</th>
+              <th className="py-2 pr-4">Создана / обновлена</th>
               <th className="py-2 pr-4">Контакт</th>
               <th className="py-2 pr-4">Источник</th>
               <th className="py-2 pr-4">Роль</th>
@@ -789,7 +789,12 @@ export default function AdminLeads() {
                   }`}
                 >
                   <td className="py-2 pr-4 whitespace-nowrap">
-                    {new Date(r.created_at).toLocaleString()}
+                    {new Date(r.telegram_registration_updated_at || r.created_at).toLocaleString()}
+                    {r.telegram_registration_updated_at && (
+                      <div className="mt-1 text-xs text-gray-600">
+                        Создана {new Date(r.created_at).toLocaleDateString()}
+                      </div>
+                    )}
                   </td>
 
                   <td className="py-2 pr-4">
