@@ -1,3 +1,4 @@
+import {TourArt,HotelFacts} from '../components/TourVisual';
 import {ArrowRight, ArrowUpRight, CalendarDays, Check, Expand, X, PlaneTakeoff, Building2, Clock3, MapPin} from 'lucide-react';
 import {dateLabel} from '../../../shared/seo';
 import './ServiceDetails.css';
@@ -54,7 +55,7 @@ export function SeoNotFound() {
 function OfferPhoto({item,lang}){
  const dialog=React.useRef(null);
  const [failed,setFailed]=useState(false);
- if(!item.image||failed)return null;
+ if(!item.image||failed)return item.category==='refused_tour'?<div className="sv-photo"><TourArt item={item}/></div>:null;
  return <div className="sv-photo">
   <button type="button" onClick={()=>dialog.current.showModal()} aria-label={({ru:'Увеличить фото',uz:'Rasmni kattalashtirish',en:'Enlarge photo'})[lang]}>
    <img src={item.image} alt="" aria-hidden="true" className="sv-blur"/>
@@ -96,7 +97,10 @@ export default function ServiceDetails() {
   const destination=destinationKey(item);
   const facts=serviceFacts(item,lang);
   const dates=facts.find(([k])=>k===c.dates)?.[1];
-  const details=facts.filter(([k,v])=>![c.origin,c.destination,c.country,c.dates].includes(k)&&v!==u.included);
+  const tour=item.category==='refused_tour';
+  const fromTashkent=tour&&/^(ташкент|tashkent|toshkent|tas)(?:$|[ ,(/-])/i.test(item.origin||'');
+  const shown=tour?[{ru:'Отель',uz:'Mehmonxona',en:'Hotel'}[lang],c.room,c.accommodation,c.food,u.nights]:[];
+  const details=facts.filter(([k])=>!shown.includes(k)).filter(([k,v])=>![c.origin,c.destination,c.country,c.dates].includes(k)&&v!==u.included);
   const included=facts.filter(([,v])=>v===u.included).map(([k])=>k);
   const gala=item.gala;
   if(gala?.status==='included') included.push([u.gala,dateLabel(gala.date,lang)].filter(Boolean).join(' · '));
@@ -109,16 +113,18 @@ export default function ServiceDetails() {
   const title=item.title;
   const refused=item.category.startsWith('refused_');
   const basis=item.price!=null?priceText(item,lang).split(' · ').slice(1).join(' · '):'';
-  return <main className="sv-page" data-service-id={item.id} data-provider-id={item.providerId||undefined}>
-   <nav aria-label={c.marketplace}><Link to="/">{c.back}</Link>{destination&&<> / <Link to={'/destinations/'+destination}>{destinationContent(destination,lang).name}</Link></>}</nav>
+  return <main className={tour?"sv-page sv-tour":"sv-page"} data-service-id={item.id} data-provider-id={item.providerId||undefined}>
+   <nav aria-label={c.marketplace}><Link to={fromTashkent?'/otkaznye-tury-iz-tashkenta':'/'}>{fromTashkent?{ru:'Туры из Ташкента',en:'Tours from Tashkent',uz:'Toshkentdan turlar'}[lang]:c.back}</Link>{destination&&<> / <Link to={'/destinations/'+destination}>{destinationContent(destination,lang).name}</Link></>}</nav>
    <article>
     <div className="sv-hero">
      <OfferPhoto key={item.image} item={item} lang={lang}/>
      <div className="sv-summary">
       <div className="sv-tag"><span>{categoryName(item,lang)}</span> #{item.id}</div>
-      <h1>{title}</h1>
+      <h1>{tour&&item.hotel?item.hotel:title}</h1>
+      {tour&&item.hotel&&item.title!==item.hotel&&<p className="sv-original">{title}</p>}
       {(item.origin||route)&&<div className="sv-route">{item.origin?<PlaneTakeoff size={19}/>:<MapPin size={19}/>}{item.origin}{item.origin&&route&&<ArrowRight size={16}/>}{route}</div>}
       {dates&&<div className="sv-route"><CalendarDays size={19}/>{dates}</div>}
+      {tour&&<HotelFacts item={item} lang={lang}/>}
       <section className="sv-price">
        <h2>{c.price}</h2>
        <PreliminaryTourPrice details={item} category={item.category}/>
@@ -130,7 +136,7 @@ export default function ServiceDetails() {
       {item.saleEnds&&<div className="sv-expiry"><Clock3 size={16}/>{u.validUntil} · {expiryText(item.saleEnds,lang)}</div>}
      </div>
     </div>
-    <div className="sv-body">
+    <div className={tour&&!details.length&&!item.program?"sv-body sv-compact":"sv-body"}>
      <div>
       {!!details.length&&<section><h2>{u.details}</h2><dl>{details.map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl></section>}
       {included.length>0&&<section><h2>{u.included}</h2><ul>{included.map(v=><li key={v}><Check size={16}/>{v}</li>)}</ul></section>}

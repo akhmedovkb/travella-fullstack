@@ -1,3 +1,4 @@
+import {TourArt,HotelFacts} from './TourVisual';
 import {PlaneTakeoff,Send,ArrowUpRight,ArrowDownNarrowWide,ChevronDown,Bell,CalendarDays,MapPin,Flame} from 'lucide-react';
 import OfferWishes from './OfferWishes';
 import React,{useState} from 'react';
@@ -18,18 +19,33 @@ function cityLabel(city,lang) {
 
 function OfferCard({item,lang}) {
   const c=resaleCopy(lang),p=resalePrice(item,lang);
-  return <li className="resale-card">
-    <div className="resale-card__image">{item.image?<img src={item.image} alt="" loading="lazy" decoding="async" width="480" height="270"/>:<div className="rt-fallback"><PlaneTakeoff size={25}/>{item.destination}</div>}<span className="resale-card__badge">{p.complete?'✓':'ⓘ'} {p.complete?c.priceClear:c.priceCheck}</span></div>
-    <div className="resale-card__body">
-      <p className="resale-card__route">✈️ {[item.origin,item.destination].filter(Boolean).join(' → ')}</p>
-      <h3><Link to={servicePath(item)}>{item.hotel||item.title}</Link></h3>
-      <p className="resale-card__dates">📅 {item.start?[dateLabel(item.start,lang),dateLabel(item.end,lang)].filter(Boolean).join(' — '):c.datesUnknown}{p.nights?' · '+p.nights+' '+c.nights:''}</p>
-      <p className="resale-card__facts">{[p.party,item.room,item.food&&displayValue(item.food,lang,'food')].filter(Boolean).join(' · ')}</p>
-      <div className={'resale-price'+(p.complete?' is-complete':'')}><p className="resale-price__label">{p.label}</p><p className="resale-price__amount">{p.amount}</p><p className="resale-price__terms">{p.terms}</p>{p.base&&<p className="resale-price__base">{c.baseLine}: {p.base}</p>}<p className="resale-price__fees">{p.complete?'✓':'ⓘ'} {p.feeLabel}</p>{p.optional&&<p className="resale-price__base">{c.optional}</p>}</div>
-      {!!p.supplements.length&&<details className="resale-card__extras"><summary>{c.details}</summary><dl>{p.supplements.map(([k,v],i)=><div key={i}><dt>{k}</dt><dd>{v}</dd></div>)}</dl></details>}
-      <p className="resale-card__deadline">⏳ {item.saleEnds?c.sale+': '+expiryText(item.saleEnds,lang):c.noDeadline}</p>
-      {item.providerName&&<p className="resale-card__supplier">{c.supplier}: {item.providerId?<Link to={'/profile/provider/'+item.providerId}>{item.providerName}</Link>:item.providerName}</p>}
-      <Link className="resale-button resale-card__action" data-track="seo_related_open" data-service-id={item.id} to={servicePath(item)}>{c.confirm} <span aria-hidden="true">↗</span></Link>
+  const [failed,setFailed]=useState(false);
+  const to=servicePath(item);
+  const title=item.hotel||item.title;
+  const more={ru:'Смотреть тур',uz:'Turni ko‘rish',en:'View tour'}[lang];
+  return <li className="resale-card rt-trip">
+    <Link className="trip-cover" to={to} aria-label={title}>
+      {item.image&&!failed?<img src={item.image} alt="" loading="lazy" onError={()=>setFailed(true)}/>:<TourArt item={item}/>}
+      <span>#{item.id}</span>
+    </Link>
+    <div className="trip-info">
+      <p className="trip-route"><PlaneTakeoff size={16}/>{[item.origin,item.destination].filter(Boolean).join(' → ')}</p>
+      <h3><Link to={to}>{title}</Link></h3>
+      <p className="trip-when"><CalendarDays size={16}/>{item.start?[dateLabel(item.start,lang),dateLabel(item.end,lang)].filter(Boolean).join(' — '):c.datesUnknown}</p>
+      <HotelFacts item={item} lang={lang}/>
+      {p.party&&<p>{p.party}</p>}
+      <div className="trip-foot">{item.providerName&&<span>{c.supplier} · {item.providerId?<Link to={'/profile/provider/'+item.providerId}>{item.providerName}</Link>:item.providerName}</span>}
+      {item.saleEnds&&<span>{c.sale} {expiryText(item.saleEnds,lang)}</span>}</div>
+    </div>
+    <div className="trip-buy">
+      <small>{p.label}</small><strong>{p.amount}</strong>
+      <p>{!item.priceBasis&&!item.pricePeriod?{ru:'Уточните у поставщика, за кого и за какой срок указана цена',en:'Confirm who and what period the price covers',uz:'Narx kim uchun va qaysi muddatga ekanini aniqlang'}[lang]:p.terms}</p>
+      <details><summary>{p.feeLabel}</summary>
+        {p.base&&<p>{c.baseLine} · {p.base}</p>}{p.optional&&<p>{c.optional}</p>}
+        {p.supplements.map(([k,v],i)=><p key={i}>{k} · {v}</p>)}
+        {!p.supplements.length&&!p.base&&!p.optional&&<p>{c.bookingHint}</p>}
+      </details>
+      <Link data-track="seo_related_open" data-service-id={item.id} to={to}>{more}<ArrowUpRight size={17}/></Link>
     </div>
   </li>;
 }
@@ -49,7 +65,7 @@ export default function ResaleCatalogue({items:raw,state,clock,lang}) {
     <header className="rt-banner">
       <div className="rt-copy">
         <p className="rt-kicker"><PlaneTakeoff size={16}/> {u.eyebrow}</p>
-        <h1>{c.title}</h1><p>{labels[9]}</p>
+        <h1>{c.title}</h1>
         <div className="rt-actions">
           <button type="button" aria-expanded={alerts} onClick={()=>setAlerts(!alerts)}><Bell size={17}/>{labels[4]}</button>
           <a href="https://t.me/OTKAZNYX_TUROV_UZB_BOT?text=%F0%9F%94%8D%20%D0%9D%D0%B0%D0%B9%D1%82%D0%B8%20%D1%83%D1%81%D0%BB%D1%83%D0%B3%D1%83" target="_blank" rel="noopener noreferrer"><Send size={16}/>{labels[5]}</a>
@@ -61,14 +77,14 @@ export default function ResaleCatalogue({items:raw,state,clock,lang}) {
     </header>
     {alerts&&(role?<OfferWishes role={role} lang={lang} initialTab="add"/>:<div className="rt-login"><p>{labels[6]}</p><Link to="/client/login">{labels[7]}</Link><Link to="/login">{labels[8]}</Link></div>)}
     <div className="rt-tools">
-      <button aria-pressed={filters.days==='7'} onClick={()=>change({days:filters.days==='7'?'':'7',day:'',low:false})}><Flame size={17}/>{labels[0]}</button>
+      <button aria-pressed={filters.days==='7'} onClick={()=>change({days:filters.days==='7'?'':'7',day:'',low:false})}><Flame size={17}/>{{ru:'Ближайшие 7 дней',uz:'Yaqin 7 kun',en:'Next 7 days'}[lang]}</button>
       <button aria-pressed={filters.low} onClick={()=>change({low:!filters.low})}><ArrowDownNarrowWide size={17}/>{labels[1]}</button>
       <button aria-expanded={panel==='place'} onClick={()=>toggle('place')}><MapPin size={17}/>{filters.destination||labels[2]}<ChevronDown size={14}/></button>
       <button aria-expanded={panel==='date'} onClick={()=>toggle('date')}><CalendarDays size={17}/>{filters.day?dateLabel(filters.day,lang):labels[3]}<ChevronDown size={14}/></button>
     </div>
     {panel&&<div className="rt-options">{(panel==='place'?['',...destinations]:['',...dates]).map(value=><button key={value} aria-pressed={panel==='place'?filters.destination===value:filters.day===value&&!filters.days} onClick={()=>{change(panel==='place'?{destination:value}:{day:value,days:''});setPanel('')}}>{panel==='place'?value||u.allDestinations:value?dateLabel(value,lang):labels[10]}</button>)}</div>}
     <section id="resale-offers" className="resale-offers" aria-labelledby="resale-offers-title">
-      <div className="resale-section-head"><div><p className="resale-eyebrow">{filters.low?labels[1]:u.nearest}</p><h2 id="resale-offers-title">{c.offers}</h2></div><p role="status" aria-live="polite" className="resale-count">{u.count}: <strong>{items.length}</strong></p></div>
+      <div className="resale-section-head"><div><h2 id="resale-offers-title">{{ru:'Туры в продаже',uz:'Sotuvdagi turlar',en:'Available tours'}[lang]}</h2></div><p role="status" aria-live="polite" className="resale-count">{u.count}: <strong>{items.length}</strong></p></div>
       <div className="rt-meta">
         <button aria-pressed={filters.days==='30'} onClick={()=>change({days:filters.days==='30'?'':'30',day:''})}>{u.month}</button>
         <label><input type="checkbox" checked={filters.completeOnly} onChange={e=>change({completeOnly:e.target.checked})}/>{u.clearOnly}</label>
