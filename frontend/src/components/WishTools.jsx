@@ -1,6 +1,6 @@
 import React,{useState,useEffect} from 'react';
 import {apiPost} from '../api';
-import {Users,TrendingUp,Calendar,Wallet,Search} from 'lucide-react';
+import {TrendingDown,Send,MousePointerClick,ClipboardCheck,Users,TrendingUp,Calendar,Wallet,Search} from 'lucide-react';
 
 export function BuyerCount({category,details,lang}){
  const [count,set]=useState(null);
@@ -47,5 +47,21 @@ export function Funnel({load,days,lang,revision}){
  useEffect(()=>{let active=true;set(null);load('/api/telegram-search/wishes?days='+days,'admin').then(r=>{if(active)set(r)}).catch(()=>{if(active)set(false)});return ()=>{active=false}},[load,days,revision]);
  return <section className="rounded-2xl bg-slate-950 p-5 text-white"><h3 className="font-bold">{t('Подписки на отказы · все группы','Obunalar · barcha guruhlar','Offer alerts · all groups')}</h3>
  {data?<div className="my-3 grid grid-cols-2 gap-2 md:grid-cols-4 xl:grid-cols-8">{Object.entries({created:t('Заявки','So‘rovlar','Requests'),board:t('Открытия «Что ищут»','Talab bo‘limi ochilishi','Demand opens'),proposed:t('Заявки с предложением','Taklif olgan so‘rovlar','Requests with offers'),match:t('Совпадения','Mos taklif','Matches'),sent:'Telegram',view:t('Просмотры','Ko‘rish','Views'),contact:t('Контакты','Aloqa','Contacts'),booking:t('Запросы брони','Bron','Booking requests')}).map(([k,v])=><div key={k} className="rounded-xl bg-white/10 p-3 text-xs">{v}<strong className="block text-2xl text-teal-200">{data[k]||0}</strong></div>)}</div>:data===false?t('Ошибка загрузки','Xatolik','Load failed'):'…'}
- <p className="text-xs text-slate-300">{t('Открытия «Что ищут» считаем за период на сайте и в боте. Остальные показатели — уникальные заявки, созданные за период. Предложение — ручной отклик поставщика. Telegram — успешные отправки. Действия на сайте учитываются при входе из подписки под тем же профилем.','Sayt va botda bo‘lim ochilishlari. Qolganlari — davrdagi noyob so‘rovlar. Taklifni yetkazib beruvchi yuboradi. Telegram — yuborilgan xabarlar. Sayt harakatlari bir xil profil uchun.','Demand opens count website and bot visits during the period. Other metrics count unique requests created in the period. Offers are manual supplier replies. Telegram counts successful sends. Site actions require the same signed-in profile and an alert link.')}</p></section>
+ <p className="text-xs text-slate-300">{t('Открытия «Что ищут» считаем за период на сайте и в боте. Остальные показатели — уникальные заявки, созданные за период. Предложение — ручной отклик поставщика. Telegram — успешные отправки. Действия на сайте учитываются при входе из подписки под тем же профилем.','Sayt va botda bo‘lim ochilishlari. Qolganlari — davrdagi noyob so‘rovlar. Taklifni yetkazib beruvchi yuboradi. Telegram — yuborilgan xabarlar. Sayt harakatlari bir xil profil uchun.','Demand opens count website and bot visits during the period. Other metrics count unique requests created in the period. Offers are manual supplier replies. Telegram counts successful sends. Site actions require the same signed-in profile and an alert link.')}</p>
+ {data?.drops!=null&&<div className="mt-5 border-t border-white/20 pt-4" data-price-funnel="">
+  <h3 className="font-bold">{t('Снижение цены','Narx pasayishi','Price drops')}</h3>
+  <div className="my-3 grid grid-cols-2 gap-2 md:grid-cols-4">
+   {[
+    ['drops',TrendingDown,t('Снижений цены','Narx pasayishlari','Price drops')],
+    ['drop_sent',Send,t('Отправлено в Telegram','Telegramga yuborildi','Sent to Telegram')],
+    ['drop_opened',MousePointerClick,t('Перешли по ссылке','Havola ochildi','Links opened')],
+    ['drop_leads',ClipboardCheck,t('Оставили заявку','Ariza yuborildi','Requests submitted')]
+   ].map(([key,Icon,label])=><div key={key} className="rounded-xl bg-white/10 p-3">
+    <div className="flex items-center gap-2 text-xs"><Icon size={16} className="shrink-0 text-orange-300"/>{label}</div>
+    <strong data-metric={key} className="mt-2 block text-2xl text-teal-200">{data[key]??'—'}</strong>
+   </div>)}
+  </div>
+  <p className="text-xs text-slate-300">{t('Считаем новые сниженные цены по услугам из подписок. Для отправленных за период уведомлений учитываем один переход и одну заявку или запрос брони на сообщение. Нужен вход в профиль подписки.','Obunalardagi yangi pasaygan narxlar hisoblanadi. Davrda yuborilgan har bir xabar uchun obuna profilidan bitta o‘tish va bitta ariza yoki bron so‘rovi hisoblanadi.','New lower prices for subscribed offers. Each alert sent in the period counts once for opens and once for enquiries or booking requests from the subscribed account.')}</p>
+ </div>}
+ </section>
 }

@@ -1,3 +1,4 @@
+const {randomUUID}=require('node:crypto');
 const {buildSearch}=require('../ai/groupAssistantSearch');
 const {isServiceActual}=require('../telegram/helpers/serviceActual');
 const logic=require('./wishMatching');
@@ -22,6 +23,17 @@ ALTER TABLE wish_matches ADD COLUMN IF NOT EXISTS last_price numeric;
 ALTER TABLE wish_matches ADD COLUMN IF NOT EXISTS price_unit text;
 ALTER TABLE wish_matches ADD COLUMN IF NOT EXISTS proposed boolean NOT NULL DEFAULT false;
 CREATE TABLE IF NOT EXISTS wish_price_alert(chat text,service_id bigint,unit text,price numeric,PRIMARY KEY(chat,service_id,unit,price));
+CREATE TABLE IF NOT EXISTS wish_price_changes(
+ service_id bigint, unit text, price numeric, detected_at timestamptz NOT NULL DEFAULT now(),
+ PRIMARY KEY(service_id,unit,price));
+CREATE INDEX IF NOT EXISTS wish_price_changes_time ON wish_price_changes(detected_at);
+ALTER TABLE wish_price_alert ADD COLUMN IF NOT EXISTS alert_id uuid,
+ ADD COLUMN IF NOT EXISTS wish_id bigint,
+ ADD COLUMN IF NOT EXISTS sent_at timestamptz,
+ ADD COLUMN IF NOT EXISTS opened_at timestamptz,
+ ADD COLUMN IF NOT EXISTS lead_at timestamptz;
+CREATE UNIQUE INDEX IF NOT EXISTS wish_price_alert_id ON wish_price_alert(alert_id) WHERE alert_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS wish_price_alert_time ON wish_price_alert(sent_at) WHERE sent_at IS NOT NULL;
 `;
 function parse(b){
  const clean=x=>typeof x==='string'?x.trim().replace(/\s+/g,' ').toLowerCase():'';
@@ -74,16 +86,20 @@ async function deliver(db,w,s,send,proposed=false){
   if(proposed&&changed.rows.length)await event(db,w.id,s.id,'proposed');
   if(!changed.rows.length||proposed||!changed.rows[0].reduced)return;
   drop=true;
+  await db.query('INSERT INTO wish_price_changes(service_id,unit,price) VALUES($1,$2,$3) ON CONFLICT DO NOTHING',[s.id,unit,s.price]);
  }
  if(first&&proposed)await event(db,w.id,s.id,'proposed');
  if(first)await event(db,w.id,s.id,'match');
  const chat=await binding(db,w.owner_role,w.owner_id);
  if(!chat)return;
- const claim=drop?await db.query('INSERT INTO wish_price_alert SELECT $1,$2,$3,$4 FROM offer_wishes WHERE id=$5 ON CONFLICT DO NOTHING RETURNING chat',[chat,s.id,unit,s.price,w.id]):
+ const alertId=drop?randomUUID():null;
+ const claim=drop?await db.query('INSERT INTO wish_price_alert(chat,service_id,unit,price,wish_id,alert_id) SELECT $1,$2,$3,$4,id,$6 FROM offer_wishes WHERE id=$5 ON CONFLICT DO NOTHING RETURNING chat',[chat,s.id,unit,s.price,w.id,alertId]):
  await db.query('INSERT INTO wish_delivery SELECT $1,$2 FROM offer_wishes WHERE id=$3 ON CONFLICT DO NOTHING RETURNING chat',[chat,s.id,w.id]);
  if(!claim.rows.length)return;
- try{await send(chat,{...s,drop,proposed,wish:w.id},w.lang);await event(db,w.id,s.id,'sent')}
- catch(e){console.warn('[wishes] delivery failed',e.status||e.name)}
+ try{await send(chat,{...s,drop,alertId,proposed,wish:w.id},w.lang)}
+ catch(e){console.warn('[wishes] delivery failed',e.status||e.name);return}
+ if(drop)await db.query('UPDATE wish_price_alert SET sent_at=now() WHERE alert_id=$1 AND sent_at IS NULL',[alertId]);
+ await event(db,w.id,s.id,'sent');
 }
 async function scan(db,send){
  const wishes=(await db.query('SELECT '+fields+',owner_role,owner_id,lang FROM offer_wishes WHERE '+active)).rows;
@@ -102,7 +118,7 @@ async function notify(chat,s,lang){
  const response=await fetch('https://api.telegram.org/bot'+process.env.TELEGRAM_CLIENT_BOT_TOKEN+'/sendMessage',{
  method:'POST',headers:{'Content-Type':'application/json'},signal:AbortSignal.timeout(8000),
  body:JSON.stringify({chat_id:chat,text:[s.drop?({ru:'📉 Цена снизилась',uz:'📉 Narx tushdi',en:'📉 Price dropped'})[lang]:'🔔 '+heading,typeof s.hotel==='string'&&s.hotel&&'🏨 '+s.hotel.slice(0,120),s.price&&'💰 '+s.price+' '+s.currency+(s.price_period==='night'?' / 🌙':s.declared_basis==='person'?' / 👤':''),s.meal&&'🍽 '+s.meal].filter(Boolean).join('\n')+'\n📍 '+displayCity(s.w_to||s.w_country||s.city)+'\n📅 '+s.matched_start.split('-').reverse().join('.'),
- reply_markup:{inline_keyboard:[[{text:open,url:'https://travella.uz/marketplace?opened='+s.id+'&wish='+s.wish}]]}})});
+ reply_markup:{inline_keyboard:[[{text:open,url:'https://travella.uz/marketplace?opened='+s.id+'&wish='+s.wish+(s.alertId?'&drop='+s.alertId:'')}]]}})});
  const result=await response.json();
  if(!response.ok||!result.ok||String(result.result?.chat?.id)!==String(chat)||!result.result?.message_id)throw Object.assign(new Error(),{status:response.status});
  return result.result.message_id;
@@ -131,7 +147,13 @@ async function report(req,res){
   const {rows}=await pool.query(`SELECT stage,count(DISTINCT wish_id)::int AS n FROM wish_events
    WHERE wish_id IN (SELECT wish_id FROM wish_events WHERE stage='created' AND created_at>=now()-$1::int*interval '1 day') GROUP BY stage
    UNION ALL SELECT 'board',count(*)::int FROM wish_board_opens WHERE created_at>=now()-$1::int*interval '1 day'`,[days]);
-  res.json(Object.fromEntries(rows.map(r=>[r.stage,r.n])));
+  const stats=await pool.query(`SELECT
+    (SELECT count(*)::int FROM wish_price_changes WHERE detected_at>=now()-$1::int*interval '1 day') AS drops,
+    count(*)::int AS drop_sent,
+    count(opened_at)::int AS drop_opened,
+    count(lead_at)::int AS drop_leads
+    FROM wish_price_alert WHERE sent_at>=now()-$1::int*interval '1 day'`,[days]);
+  res.json({...Object.fromEntries(rows.map(r=>[r.stage,r.n])),...stats.rows[0]});
  }catch{res.sendStatus(500)}
 }
 function reject(status){throw Object.assign(new Error('Invalid wish request'),{status})}
@@ -161,10 +183,19 @@ async function requests({role,id},body){
     return {ok:true};
    }
    if(body.action){
-    if(!['view','contact','booking'].includes(body.action))reject(400);
+    if(!['view','contact','booking','lead'].includes(body.action))reject(400);
     const links=await pool.query('SELECT wish_id FROM wish_matches WHERE service_id=$3 AND wish_id=$4 AND wish_id IN (SELECT id FROM offer_wishes WHERE '+mine+')', [...owner,body.service,body.wish]);
     if(links.rows.length&&body.action==='view')await pool.query('UPDATE wish_matches SET seen=true WHERE wish_id=$1 AND service_id=$2',[body.wish,body.service]);
-    for(const row of links.rows)await event(pool,row.wish_id,body.service,body.action);
+    for(const row of links.rows){
+      await event(pool,row.wish_id,body.service,body.action==='lead'?'contact':body.action);
+      if(['view','lead','booking'].includes(body.action)&&typeof body.drop==='string'&&/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(body.drop)){
+        const lead=body.action!=='view';
+        await pool.query(`UPDATE wish_price_alert SET opened_at=coalesce(opened_at,now()),
+          lead_at=CASE WHEN $4 THEN coalesce(lead_at,now()) ELSE lead_at END
+          WHERE alert_id=$1 AND wish_id=$2 AND service_id=$3 AND sent_at IS NOT NULL
+          AND (opened_at IS NULL OR ($4 AND lead_at IS NULL))`,[body.drop,row.wish_id,body.service,lead]);
+      }
+    }
     return {ok:true};
    }
    if(body?.close){

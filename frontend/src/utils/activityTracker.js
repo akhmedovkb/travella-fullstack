@@ -158,12 +158,12 @@ function updateVisit(){
 
 export function trackActivity(eventName, extra = {}) {
   if (/^\/(?:ru\/|uz\/|en\/)?tikka(?:\/|$)/.test(window.location.pathname)) return;
-  const action=({seo_service_view:'view',seo_contact_phone:'contact',seo_contact_telegram:'contact',seo_lead_submit:'contact',seo_booking_submit:'booking'})[eventName];
+  const action=({seo_service_view:'view',seo_contact_phone:'contact',seo_contact_telegram:'contact',seo_lead_submit:'lead',seo_booking_submit:'booking'})[eventName];
   if(action&&extra.serviceId){
     const params=new URLSearchParams(window.location.search),wish=params.get('wish');
     if(/^\d+$/.test(wish)&&params.get('opened')===String(extra.serviceId)){
       const role=localStorage.getItem('clientToken')?'client':localStorage.getItem('token')||localStorage.getItem('providerToken')?'provider':null;
-      if(role)apiPost('/api/requests/wishes',{action,wish,service:extra.serviceId},role,{keepalive:true}).catch(()=>{});
+      if(role)apiPost('/api/requests/wishes',{action,wish,service:extra.serviceId,drop:params.get('drop')},role,{keepalive:true}).catch(()=>{});
     }
   }
   const internal=/^\/(?:ru\/|uz\/|en\/)?admin(?:\/|$)/.test(location.pathname);
