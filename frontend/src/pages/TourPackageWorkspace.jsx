@@ -1,3 +1,4 @@
+import RetailCommission,{previewRetail} from '../components/RetailCommission';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import axios from "axios";
 import { useTranslation } from "react-i18next";
@@ -57,6 +58,7 @@ function createForm(item) {
     client_phone: item.client_phone || "", client_email: item.client_email || "",
     start_date: dateValue(item.start_date), end_date: dateValue(item.end_date), quote_valid_until: dateValue(item.quote_valid_until),
     pax_adult: Number(item.pax_adult || 0), pax_child: Number(item.pax_child || 0),
+    commission_pct:item.meta?.retailCommissionPct??null,
     markup_type: item.markup_type === "fixed" ? "fixed" : "percent", markup_value: Number(item.markup_value || 0),
     itinerary: (Array.isArray(item.itinerary) ? item.itinerary : []).map((day, index) => ({
       ...day, day: day.day || index + 1, date: dateValue(day.date), city: day.city || "", program_text: day.program_text || "",
@@ -559,10 +561,12 @@ export default function TourPackageWorkspace() {
     setForm((current) => ({ ...current, [name]: value })); setDirty(true); setNotice("");
   };
   const setDay = (index, name, value) => setField("itinerary", form.itinerary.map((day, i) => i === index ? { ...day, [name]: value } : day));
+  const pricing=previewRetail(tourPackage?.net_total,Number(form?.pax_adult)+Number(form?.pax_child),form?.markup_value,form?.commission_pct,tourPackage?.currency);
   const grossPreview = useMemo(() => {
+    if(pricing)return pricing.saleTotal;
     const net = Number(tourPackage?.net_total || 0); const markup = Math.max(0, Number(form?.markup_value || 0));
     return form?.markup_type === "fixed" ? net + markup : net * (1 + markup / 100);
-  }, [form?.markup_type, form?.markup_value, tourPackage?.net_total]);
+  }, [form?.markup_type, form?.markup_value, tourPackage?.net_total,pricing]);
   const margin = Number(tourPackage?.gross_total || 0) - Number(tourPackage?.net_total || 0);
 
   const saveDraft = async (quiet = false) => {
@@ -943,7 +947,8 @@ export default function TourPackageWorkspace() {
         <LabeledField label={t("tb.workspace.adults")}><input type="number" min="0" value={form.pax_adult} onChange={(e) => setField("pax_adult", Math.max(0, Number(e.target.value)))} className={fieldClass} /></LabeledField>
         <LabeledField label={t("tb.workspace.children")}><input type="number" min="0" value={form.pax_child} onChange={(e) => setField("pax_child", Math.max(0, Number(e.target.value)))} className={fieldClass} /></LabeledField>
       </div>
-      <div className="mt-5 grid gap-4 sm:grid-cols-[180px_1fr_auto] sm:items-end"><LabeledField label={t("tb.workspace.markup_type")}><select value={form.markup_type} onChange={(e) => setField("markup_type", e.target.value)} className={fieldClass}><option value="percent">%</option><option value="fixed">{currency}</option></select></LabeledField><LabeledField label={t("tb.summary.markup")}><input type="number" min="0" step="0.01" value={form.markup_value} onChange={(e) => setField("markup_value", Math.max(0, Number(e.target.value)))} className={fieldClass} /></LabeledField><div className="h-11 bg-gray-950 px-4 py-1.5 text-right text-white"><div className="text-[10px] uppercase text-gray-400">GROSS</div><div className="font-bold">{money(grossPreview, currency)}</div></div></div>
+      <div className="mt-5 grid gap-4 sm:grid-cols-[180px_1fr_auto] sm:items-end"><LabeledField label={t("tb.workspace.markup_type")}><select value={form.markup_type} onChange={(e) => {setField("markup_type", e.target.value);setField("commission_pct",null)}} className={fieldClass}><option value="percent">%</option><option value="fixed">{currency}</option></select></LabeledField><LabeledField label={t("tb.summary.markup")}><input type="number" min="0" step="0.01" value={form.markup_value} onChange={(e) => setField("markup_value", Math.max(0, Number(e.target.value)))} className={fieldClass} /></LabeledField><div className="h-11 bg-gray-950 px-4 py-1.5 text-right text-white"><div className="text-[10px] uppercase text-gray-400">GROSS</div><div className="font-bold">{money(grossPreview, currency)}</div></div></div>
+      {form.markup_type==='percent'&&<RetailCommission currency={currency} rate={form.commission_pct} pricing={pricing} onChange={v=>setField('commission_pct',v)}/>}
       <div className="mt-7 border-t border-gray-200 pt-6"><div className="flex items-center justify-between gap-3"><h3 className="font-bold">{t("tb.workspace.program")}</h3><button type="button" onClick={() => setField("itinerary", [...form.itinerary, { day: form.itinerary.length + 1, date: "", city: "", program_text: "" }])} className="inline-flex h-9 items-center gap-2 border border-gray-300 bg-white px-3 text-sm font-semibold"><Plus size={16} />{t("tb.workspace.add_day")}</button></div><div className="mt-3 space-y-3">{form.itinerary.map((day, index) => <div key={`${day.day}-${index}`} className="grid gap-3 border border-gray-200 bg-white p-3 md:grid-cols-[70px_150px_180px_1fr_40px]"><div className="pt-3 text-sm font-bold">{t("tb.workspace.day", { day: index + 1 })}</div><input type="date" value={day.date || ""} onChange={(e) => setDay(index, "date", e.target.value)} className={fieldClass} /><input value={day.city || ""} onChange={(e) => setDay(index, "city", e.target.value)} placeholder={t("tb.workspace.city")} className={fieldClass} /><textarea value={day.program_text || ""} onChange={(e) => setDay(index, "program_text", e.target.value)} placeholder={t("tb.workspace.program_placeholder")} rows="3" className="min-h-20 w-full border border-gray-300 px-3 py-2 text-sm outline-none focus:border-orange-500" /><button type="button" onClick={() => setField("itinerary", form.itinerary.filter((_, i) => i !== index).map((item, i) => ({ ...item, day: i + 1 })))} title={t("common.delete")} className="inline-flex h-10 items-center justify-center text-red-600 hover:bg-red-50"><Trash2 size={17} /></button></div>)}</div></div>
       <div className="mt-6 flex flex-wrap justify-end gap-3"><button type="button" disabled={saving || !dirty} onClick={() => saveDraft(false)} className="inline-flex h-11 items-center gap-2 border border-gray-300 bg-white px-5 font-semibold disabled:opacity-50"><Save size={17} />{t("tb.workspace.save_draft")}</button><button type="button" disabled={saving} onClick={publishRevision} className="inline-flex h-11 items-center gap-2 bg-orange-600 px-5 font-semibold text-white hover:bg-orange-700 disabled:opacity-50"><Send size={17} />{t("tb.workspace.publish_revision")}</button></div>
     </section>}

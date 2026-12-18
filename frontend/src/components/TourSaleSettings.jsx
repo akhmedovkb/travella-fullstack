@@ -1,3 +1,4 @@
+import {agentNet} from '../utils/tourRetail.mjs';
 import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Programme } from './TourCheckout';
@@ -7,6 +8,7 @@ const money = (n) => Number(n).toLocaleString('ru-RU');
 
 export function SaleSettings({ f, set, tr, project }) {
   const retail = project?.publication_snapshot?.price;
+  const autoNet=project?.commission_pct!=null&&retail?agentNet(retail,Number(project.commission_pct),project.currency):null;
   return (
     <fieldset className="grid gap-4 rounded-xl bg-slate-50 p-4 text-sm font-semibold sm:grid-cols-2">
       <legend>{tr('Тарифы и набор группы', 'Pricing and group size')}</legend>
@@ -51,13 +53,14 @@ export function SaleSettings({ f, set, tr, project }) {
           max={retail}
           placeholder={retail || tr('По розничной цене', 'Same as retail')}
           className={field}
-          value={f.agent_price ?? ''}
+          readOnly={autoNet!=null}
+          value={autoNet??f.agent_price??''}
           onChange={(e) => set('agent_price', e.target.value)}
         />
         {retail > 0 && (
           <small>
             {tr('Розница', 'Retail')} {money(retail)} · {tr('Комиссия', 'Commission')}{' '}
-            {money(retail - (f.agent_price || retail))}
+            {money(retail - (autoNet??(f.agent_price || retail)))}
           </small>
         )}
       </label>

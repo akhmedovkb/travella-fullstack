@@ -169,7 +169,9 @@ function createAuthorTourSalesRouter({ pool, authenticate, env = process.env }) 
         if (Number(req.body.revision) !== p.published_revision || p.published_revision !== p.revision)
           fail('Publish the current project revision before opening sales');
         const snap = p.publication_snapshot,
-          input = departureInput(req.body, snap),
+          input = departureInput(p.commission_pct==null ? req.body : {
+            ...req.body, agent_price:require('../utils/tourRetail').agentNet(snap.price,Number(p.commission_pct),snap.currency)
+          }, snap),
           id = randomUUID();
         if (!input.bank && !paymentConfig(env).payme)
           fail('Configure Payme or provide bank payment instructions before opening sales');
@@ -239,7 +241,7 @@ function createAuthorTourSalesRouter({ pool, authenticate, env = process.env }) 
         const agency = await agentAccess(db, req.user);
         const { agent_price, agent_uzs, ...publicSnap } = d.snapshot;
         const unit = Number((agency && agent_uzs) || d.unit_uzs);
-        if (d.rehearsal_buyers && req.body.expected_unit_uzs !== undefined && req.body.expected_unit_uzs !== unit)
+        if (req.body.expected_unit_uzs !== undefined && req.body.expected_unit_uzs !== unit)
           return fail('Цена изменилась. Обновите карточку перед бронированием.');
         const tariff = agency
           ? {

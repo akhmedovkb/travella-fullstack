@@ -1,3 +1,4 @@
+import RetailCommission,{previewRetail} from '../components/RetailCommission';
 import ServiceOptions,{matchesOptions,OptionSummary} from '../components/ServiceOptions';
 // frontend/src/pages/TourBuilder.jsx
 
@@ -1287,6 +1288,7 @@ function LiveTourBuilder() {
  const [summaryCurrency, setSummaryCurrency] = useState("UZS");
   const [markupType, setMarkupType] = useState("percent");
   const [markupValue, setMarkupValue] = useState(10);
+  const [commissionPct,setCommissionPct]=useState(null);
 
   const [byDay, setByDay] = useState({});
   const [demoMode, setDemoMode] = useState(false);
@@ -2033,8 +2035,10 @@ const makeTransportLoader = (dateKey, allowedCategories = TRANSPORT_ALLOWED_ARR)
       : net * Math.max(0, Number(markupValue) || 0) / 100;
     const gross = net + markup;
     const pax = Math.max(1, toNum(adt, 0) + toNum(chd, 0));
+    const pricing=previewRetail(net,pax,markupValue,commissionPct,summaryCurrency);
+    if(pricing)return {net,pricing,markup:pricing.grossProfit,gross:pricing.saleTotal,perPax:pricing.salePerPerson};
     return { net, markup, gross, perPax: gross / pax };
-  }, [totals.net, summaryCurrency, usdRate, markupType, markupValue, adt, chd]);
+  }, [totals.net, summaryCurrency, usdRate, markupType, markupValue, commissionPct, adt, chd]);
   const builderReadiness = useMemo(() => {
     const states = Object.values(byDay);
     const hasDates = days.length > 0;
@@ -2239,6 +2243,7 @@ const makeTransportLoader = (dateKey, allowedCategories = TRANSPORT_ALLOWED_ARR)
         currency: summaryCurrency,
         net_total: commercialTotals.net,
         markup_type: markupType,
+        commission_pct: commissionPct,
         markup_value: Number(markupValue) || 0,
         pax_adult: Number(adt) || 0,
         pax_child: Number(chd) || 0,
@@ -3947,12 +3952,13 @@ const makeTransportLoader = (dateKey, allowedCategories = TRANSPORT_ALLOWED_ARR)
                 <div className="flex items-start justify-between gap-3"><span className="min-w-0 break-words text-slate-400">{t("tb.summary.markup")}</span><strong className="shrink-0 whitespace-nowrap">{commercialTotals.markup.toLocaleString(summaryCurrency === "USD" ? "en-US" : "ru-RU", { maximumFractionDigits: 2 })} {summaryCurrency}</strong></div>
               </div>
               <div className="mt-4 grid grid-cols-[minmax(0,110px)_minmax(0,1fr)] gap-2">
-                <select value={markupType} onChange={(event) => setMarkupType(event.target.value)} className="h-10 rounded border border-slate-700 bg-slate-900 px-2 text-sm text-white">
+                <select value={markupType} onChange={(event) => {setMarkupType(event.target.value);setCommissionPct(null)}} className="h-10 rounded border border-slate-700 bg-slate-900 px-2 text-sm text-white">
                   <option value="percent">%</option>
                   <option value="fixed">{summaryCurrency}</option>
                 </select>
                 <input type="number" min="0" step={markupType === "percent" ? "0.1" : "1"} value={markupValue} onChange={(event) => setMarkupValue(Math.max(0, Number(event.target.value) || 0))} aria-label={t("tb.summary.markup")} className="h-10 min-w-0 rounded border border-slate-700 bg-slate-900 px-3 text-right text-sm font-bold text-white" />
               </div>
+              {markupType==='percent'&&<RetailCommission currency={summaryCurrency} rate={commissionPct} onChange={setCommissionPct} pricing={commercialTotals.pricing}/>}
               <div className="mt-5 flex items-start justify-between gap-3 border-t border-slate-800 pt-4 text-sm">
                 <span className="min-w-0 break-words text-slate-400">{t("tb.summary.per_person")}</span>
                 <strong className="shrink-0 whitespace-nowrap">{summaryCurrency === "USD" ? commercialTotals.perPax.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : Math.round(commercialTotals.perPax).toLocaleString("ru-RU")} {summaryCurrency}</strong>

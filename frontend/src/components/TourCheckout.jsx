@@ -215,6 +215,7 @@ function BookingForm({ d, busy, initialPax, onSubmit, onClose, tr }) {
           departure: d,
           tourInput: {
             request_key: key,
+            expected_unit_uzs: Number(d.unit_uzs),
             pax,
             travelers: names.slice(0, pax).map((v) => v.trim()),
             contact: data.get('contact'),

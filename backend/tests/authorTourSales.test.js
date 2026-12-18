@@ -173,5 +173,38 @@ test('full HTTP tour sale: manual NET and margin, approved departure, inventory,
   await call(1,`/sales/departures/${d.id}`,'PATCH',{active:false});
   assert.equal((await call(null,'/sales/public/departures')).length,0);assert.equal((await call(2,'/sales/departures')).length,0);
   await require('./fixtures/indiaTourCheckout')({base,app,pool,db,call,clientCall,rpc,env,depInput});
+  // Regular Marketplace, no test-mode endpoint. Old departures and their orders are immutable.
+  const tour=await call(1,'/projects','POST',{title:'Uzbekistan margin',country:'UZ',currency:'UZS',pax:14,
+    days:[{city:'Samarkand',daytime:'Tour'}],images:['https://example.com/tour.jpg'],markup_type:'percent',markup_value:10},201);
+  const pkg=await call(1,'/projects/'+tour.id+'/manual-quote','POST',{revision:1,currency:'UZS',supplier_name:'Local DMC',component_key:'package',title:'Land',day_number:1,period:'day',net_price:60370000,price_basis:'group',terms:'Confirmed land services and cancellation policy',valid_until:'2099-01-01',confirmed:true},201);
+  await call(1,'/projects/'+tour.id+'/requests/'+pkg.id+'/select','POST',{});
+  const open=async date=>{
+    const detail=await call(1,'/projects/'+tour.id);
+    const pub=await call(1,'/projects/'+tour.id+'/marketplace-draft','POST',{});
+    await db.query("UPDATE services SET status='published',moderation_status='approved' WHERE id=$1",[pub.service_id]);
+    return call(1,'/sales/projects/'+tour.id+'/departures','POST',{...depInput,start_date:date,revision:detail.revision,agent_price:1},201);
+  };
+  const old=await open('2098-02-12');
+  const oldOrder=await clientCall(1,'/sales/departures/'+old.id+'/bookings','POST',{...input,request_key:randomUUID()},201);
+  const patch=await call(1,'/projects/'+tour.id,'PATCH',{commission_pct:7,revision:(await call(1,'/projects/'+tour.id)).revision});
+  assert.equal(+patch.commission_pct,7);
+  const reloaded=await call(1,'/projects/'+tour.id+'?compact=1');
+  assert.equal(reloaded.calculation.per_person,5100385);
+  const next=await open('2098-02-13');
+  assert.equal(+next.unit_uzs,5100385);
+  assert.equal(+next.snapshot.agent_uzs,4743358);
+  const lookup=async getter=>(await getter(2,'/sales/departures')).find(x=>x.id===next.id);
+  assert.equal((await lookup(call)).unit_uzs,4743358);
+  assert.equal((await lookup(clientCall)).unit_uzs,5100385);
+  const path='/sales/departures/'+next.id+'/bookings';
+  await call(2,path,'POST',{...input,request_key:randomUUID(),expected_unit_uzs:1},400);
+  const ag=await call(2,path,'POST',{...input,request_key:randomUUID(),expected_unit_uzs:4743358},201);
+  const cl=await clientCall(1,path,'POST',{...input,request_key:randomUUID(),expected_unit_uzs:5100385},201);
+  assert.equal(+ag.total_uzs,9486716);assert.equal(ag.snapshot.commission_uzs,714054);
+  assert.equal(+cl.total_uzs,10200770);assert.equal(cl.snapshot.commission_uzs,undefined);
+  assert.equal((await lookup(clientCall)).remaining,10);
+  const ws=await call(1,'/sales/projects/'+tour.id+'/workspace');
+  assert.equal(+ws.departures.find(x=>x.id===old.id).unit_uzs,+old.unit_uzs);
+  assert.equal(+ws.bookings.find(x=>x.id===oldOrder.id).total_uzs,+oldOrder.total_uzs);
  }finally{await new Promise(r=>server.close(r));await db.close();for(const[k,v]of Object.entries(oldEnv)){if(v===undefined)delete process.env[k];else process.env[k]=v;}for(const[p,entry]of saved){if(entry)require.cache[p]=entry;else delete require.cache[p];}}
 });

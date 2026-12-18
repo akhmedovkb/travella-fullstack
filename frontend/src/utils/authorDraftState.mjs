@@ -6,6 +6,6 @@ export function hasAuthorDraftContent(value={}){
  const keys=['directionCountry','directionFrom','directionTo','startDate','endDate','hotel','accommodationCategory','accommodation','adt','chd','inf','food','halal','transfer','visaIncluded','insuranceIncluded','earlyCheckIn','arrivalFastTrack','netPrice','grossPrice','description','proofImages','flexibleDates','duration','program','programDaysText','included','includedOtherText','notIncludedOtherText','minPax','maxPax','pax','guideLanguages','guideLanguage','meetingPoint','cancellationPolicy'];
  if(keys.some(k=>entered(d[k]))||(d.programDays||[]).some(day=>entered(day.location)||entered(day.items)))return true;
  const c=p.cost||privateDefaults.cost,q=p.primary||privateDefaults.primary;
- return entered(c.own_cost)||entered(c.reserve_cost)||String(c.markup_value??10)!=='10'||(c.markup_type&&c.markup_type!=='percent')||Object.entries(q).some(([k,v])=>!['request_id','confirmed'].includes(k)&&entered(v));
+ return c.commission_pct!=null||entered(c.own_cost)||entered(c.reserve_cost)||String(c.markup_value??10)!=='10'||(c.markup_type&&c.markup_type!=='percent')||Object.entries(q).some(([k,v])=>!['request_id','confirmed'].includes(k)&&entered(v));
 }
 export function authorDraftFingerprint(value){const p=value.privateDraft||{};const details={...value.details};delete details.authorProjectId;delete details.authorDraftStep;return JSON.stringify({...value,details,privateDraft:{cost:p.cost||privateDefaults.cost,primary:p.primary||privateDefaults.primary,sourcing:p.sourcing||null}});}

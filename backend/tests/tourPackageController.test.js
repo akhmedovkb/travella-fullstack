@@ -8,6 +8,17 @@ test("calculates percent and fixed agency markup", () => {
   assert.equal(calculateGross(-10, "percent", 15), 0);
 });
 
+test("normal builder saves protected gross on the package and preserves the rate across status changes",()=>{
+  const {normalizePackageBody}=require('../controllers/tourPackageController');
+  const body={net_total:60370000,pax_adult:14,currency:'UZS',markup_value:10,markup_type:'percent'};
+  const value=normalizePackageBody({...body,commission_pct:7});
+  assert.equal(value.grossTotal,71405390);
+  assert.equal(normalizePackageBody({...body,meta:value.meta,status:'request_sent'}).grossTotal,71405390);
+  assert.equal(normalizePackageBody({...body,meta:value.meta,commission_pct:null}).grossTotal,66407000);
+  assert.throws(()=>normalizePackageBody({...body,commission_pct:100}));
+  assert.equal(publicPackageView({...body,meta:value.meta}).meta,undefined);
+});
+
 test("builds safe full-history audit filters", () => {
   const params = ["package-id"];
   const conditions = ["event.package_id=$1::uuid"];

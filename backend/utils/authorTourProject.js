@@ -49,7 +49,12 @@ function normalizeProject(b = {}) {
   if (!Array.isArray(b.days) || b.days.length > 60) fail('Invalid itinerary');
   const days = b.days.map(d => ({ city: line(d.city,120), daytime: line(d.daytime,5000), evening: line(d.evening,5000) }));
   const images = projectImages(b.images);
-  return {component_items:normalizeComponentItems(b.component_items),title,pax,currency,country:line(b.country,100),days,images,included:line(b.included,5000),excluded:line(b.excluded,5000),
+  const commission_pct=b.commission_pct==null?null:Number(b.commission_pct);
+  if(commission_pct!==null&&(b.markup_type==='fixed'||!['number','string'].includes(typeof b.commission_pct)||
+     !String(b.commission_pct).trim()||!Number.isFinite(commission_pct)||commission_pct<0||commission_pct>=100||
+     Number(commission_pct.toFixed(2))!==commission_pct||money(b.markup_value)>1000))
+    fail('Invalid commission or percentage markup');
+  return {commission_pct,component_items:normalizeComponentItems(b.component_items),title,pax,currency,country:line(b.country,100),days,images,included:line(b.included,5000),excluded:line(b.excluded,5000),
     own_cost:money(b.own_cost),reserve_cost:money(b.reserve_cost),markup_type:b.markup_type === 'fixed' ? 'fixed' : 'percent',markup_value:money(b.markup_value)};
 }
 function normalizeQuote(b = {}, today = new Date().toISOString().slice(0,10)) {
@@ -74,9 +79,12 @@ function calculateProject(p, rows = [], today = new Date().toISOString().slice(0
   const supplier_net = money(chosen.reduce((sum,x)=>sum+Number(x.net_price||0)*(x.price_basis==='person'?Number(p.pax):1),0));
   const net = money(supplier_net+Number(p.own_cost)+Number(p.reserve_cost));
   const markup = money(p.markup_type==='fixed'?p.markup_value:net*Number(p.markup_value)/100);
-  const gross = money(net+markup);
+  const pricing=p.commission_pct==null?null:require('./tourRetail').retailPlan(net,Number(p.pax),
+    Number(p.markup_value),Number(p.commission_pct),p.currency);
+  if(p.commission_pct!=null&&!pricing)fail('Invalid protected retail price');
+  const gross = money(pricing?pricing.saleTotal:net+markup);
   const missing_details=missing.map(key=>{const item=plan.find(x=>x.key===key),row=costing.find(x=>x.component_key===key);return {key,title:item?.title||row?.title||key,day_number:item?.day_number||row?.day_number||null};});
-  return {missing_details,supplier_net,net,markup,gross,per_person:money(gross/Number(p.pax)),missing,invalid:invalid.map(x=>x.title),
+  return {missing_details,supplier_net,net,markup:pricing?pricing.grossProfit:markup,gross,...(pricing?{pricing}:{}),per_person:money(gross/Number(p.pax)),missing,invalid:invalid.map(x=>x.title),
     ready: keys.length>0 && !missing.length && !invalid.length && gross>0 && p.days.length>0 && p.days.every(d=>d.city&&(d.daytime||d.evening))};
 }
 function supplierView(row) {

@@ -1037,6 +1037,16 @@ function normalizePackageBody(body = {}) {
   const markupType = body.markup_type === "fixed" ? "fixed" : "percent";
   const netTotal = cleanMoney(body.net_total);
   const markupValue = cleanMoney(body.markup_value);
+  const meta={...(body.meta||{})};
+  const rate=body.commission_pct===undefined?meta.retailCommissionPct:body.commission_pct;
+  let pricing;
+  if(rate!=null){
+    const pax=Math.max(0,Math.trunc(Number(body.pax_adult)||0))+Math.max(0,Math.trunc(Number(body.pax_child)||0));
+    pricing=markupType==='percent'&&['number','string'].includes(typeof rate)&&String(rate).trim()&&
+      require('../utils/tourRetail').retailPlan(netTotal,pax,markupValue,Number(rate),String(body.currency||'UZS').trim().toUpperCase());
+    if(!pricing)throw Object.assign(new Error('Проверьте размер группы, наценку и ставку комиссии'),{invalidPricing:true});
+    meta.retailCommissionPct=Number(rate);
+  }else delete meta.retailCommissionPct;
   return {
     title: String(body.title || "Tour proposal").trim().slice(0, 180) || "Tour proposal",
     status: PACKAGE_STATUSES.has(body.status) ? body.status : "draft",
@@ -1044,7 +1054,7 @@ function normalizePackageBody(body = {}) {
     netTotal,
     markupType,
     markupValue,
-    grossTotal: calculateGross(netTotal, markupType, markupValue),
+    grossTotal: pricing?.saleTotal ?? calculateGross(netTotal, markupType, markupValue),
     paxAdult: Math.max(0, Math.trunc(Number(body.pax_adult) || 0)),
     paxChild: Math.max(0, Math.trunc(Number(body.pax_child) || 0)),
     startDate: body.start_date || null,
@@ -1052,7 +1062,7 @@ function normalizePackageBody(body = {}) {
     quoteValidUntil: body.quote_valid_until || null,
     route: body.route && typeof body.route === "object" ? body.route : {},
     itinerary: Array.isArray(body.itinerary) ? body.itinerary : [],
-    meta: body.meta && typeof body.meta === "object" ? body.meta : {},
+    meta,
     clientName: String(body.client_name || "").trim().slice(0, 180) || null,
     clientPhone: String(body.client_phone || "").trim().slice(0, 80) || null,
     clientEmail: String(body.client_email || "").trim().slice(0, 180) || null,
@@ -1099,6 +1109,7 @@ async function createTourPackage(req, res) {
     if (!result.rowCount) return res.status(403).json({ message: "Package belongs to another agency" });
     return res.status(201).json(result.rows[0]);
   } catch (error) {
+    if(error.invalidPricing)return res.status(400).json({message:error.message});
     console.error("createTourPackage error:", error);
     return res.status(500).json({ message: "Failed to create tour package" });
   }
@@ -1560,6 +1571,7 @@ async function updateTourPackage(req, res) {
     return res.json({ ...result.rows[0], share_token_hash: undefined, is_shared: Boolean(result.rows[0].share_token_hash), audit_event: audit.rows[0] });
   } catch (error) {
     if (client) await client.query("ROLLBACK").catch(() => {});
+    if(error.invalidPricing)return res.status(400).json({message:error.message});
     console.error("updateTourPackage error:", error);
     return res.status(500).json({ message: "Failed to update tour package" });
   } finally { client?.release(); }
@@ -2599,6 +2611,7 @@ async function getPublicTourProposal(req, res) {
 
 module.exports = {
   calculateGross,
+  normalizePackageBody,
   appendAuditFilters,
   canEditTourPackage,
   normalizePackagePayment,

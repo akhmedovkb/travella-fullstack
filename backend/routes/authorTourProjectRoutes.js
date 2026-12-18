@@ -34,7 +34,7 @@ function createAuthorTourRouter({pool, authenticate, translate=createAuthorTourT
   router.param('requestId',(req,res,next,id)=>uuid.test(id)?next():res.status(400).json({message:'Invalid request ID'}));
   const tx = async fn => {const c=await pool.connect();try{await c.query('BEGIN');const v=await fn(c);await c.query('COMMIT');return v;}catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}};
   async function owned(db,id,uid,lock=false,compact=false) {
-    const columns=compact?"id,owner_provider_id,title,country,currency,pax,days,included,excluded,own_cost,reserve_cost,markup_type,markup_value,revision,marketplace_service_id,published_revision,created_at,updated_at,sourcing_context,draft_state,component_items,'[]'::jsonb AS images,true AS images_in_service,(publication_snapshot-'images') AS publication_snapshot":"*";
+    const columns=compact?"id,owner_provider_id,title,country,currency,pax,days,included,excluded,own_cost,reserve_cost,markup_type,markup_value,commission_pct,revision,marketplace_service_id,published_revision,created_at,updated_at,sourcing_context,draft_state,component_items,'[]'::jsonb AS images,true AS images_in_service,(publication_snapshot-'images') AS publication_snapshot":"*";
     const r=await db.query(`SELECT ${columns} FROM author_tour_projects WHERE id=$1 AND owner_provider_id=$2 ${lock?'FOR UPDATE':''}`,[id,uid]);
     if(!r.rows[0]) {const e=new Error('Project not found');e.status=404;throw e;}return r.rows[0];
   }
@@ -91,9 +91,9 @@ function createAuthorTourRouter({pool, authenticate, translate=createAuthorTourT
       const context=sourceContext(req.body.card_details||{});
       const changed=current&&(current.pax!==p.pax||current.currency!==p.currency||current.country!==p.country||current.included!==p.included||current.excluded!==p.excluded||JSON.stringify(current.days)!==JSON.stringify(p.days)||(current.sourcing_context&&stable(current.sourcing_context)!==stable(context)));
       if(changed)await db.query("UPDATE author_tour_requests SET status='requested',confirmed=FALSE,selected=FALSE,brief_revision=brief_revision+1,updated_at=NOW() WHERE project_id=$1",[id]);
-      const values=[id,req.user.id,p.title,p.country,p.currency,p.pax,JSON.stringify(p.days),p.included,p.excluded,JSON.stringify(p.images),p.own_cost,p.reserve_cost,p.markup_type,p.markup_value,serviceId];
-      if(current)await db.query(`UPDATE author_tour_projects SET title=$3,country=$4,currency=$5,pax=$6,days=$7::jsonb,included=$8,excluded=$9,images=$10::jsonb,own_cost=$11,reserve_cost=$12,markup_type=$13,markup_value=$14,marketplace_service_id=$15,revision=revision+1,updated_at=NOW() WHERE id=$1 AND owner_provider_id=$2`,values);
-      else await db.query(`INSERT INTO author_tour_projects(id,owner_provider_id,title,country,currency,pax,days,included,excluded,images,own_cost,reserve_cost,markup_type,markup_value,marketplace_service_id) VALUES($1,$2,$3,$4,$5,$6,$7::jsonb,$8,$9,$10::jsonb,$11,$12,$13,$14,$15)`,values);
+      const values=[id,req.user.id,p.title,p.country,p.currency,p.pax,JSON.stringify(p.days),p.included,p.excluded,JSON.stringify(p.images),p.own_cost,p.reserve_cost,p.markup_type,p.markup_value,serviceId,req.body.project.commission_pct===undefined?current?.commission_pct??null:p.commission_pct];
+      if(current)await db.query(`UPDATE author_tour_projects SET title=$3,country=$4,currency=$5,pax=$6,days=$7::jsonb,included=$8,excluded=$9,images=$10::jsonb,own_cost=$11,reserve_cost=$12,markup_type=$13,markup_value=$14,marketplace_service_id=$15,commission_pct=$16,revision=revision+1,updated_at=NOW() WHERE id=$1 AND owner_provider_id=$2`,values);
+      else await db.query(`INSERT INTO author_tour_projects(id,owner_provider_id,title,country,currency,pax,days,included,excluded,images,own_cost,reserve_cost,markup_type,markup_value,marketplace_service_id,commission_pct) VALUES($1,$2,$3,$4,$5,$6,$7::jsonb,$8,$9,$10::jsonb,$11,$12,$13,$14,$15,$16)`,values);
       await db.query('UPDATE author_tour_projects SET sourcing_context=$2::jsonb WHERE id=$1',[id,JSON.stringify(context)]);
       for(const r of before.filter(r=>r.request_context?.source==='tour_elements'&&!byKey.has(r.component_key)))await db.query("UPDATE author_tour_requests SET selected=FALSE,confirmed=FALSE,cost_included=FALSE,request_context=request_context||'{\"obsolete\":true}'::jsonb WHERE id=$1",[r.id]);
       let created=0,updated=0,reused=0;
@@ -188,7 +188,8 @@ function createAuthorTourRouter({pool, authenticate, translate=createAuthorTourT
       if(requestSource.programDays?.some(day=>day.services.length))requestSource.legacy_quote_keys=[...new Set([...(current?.sourcing_context?.legacy_quote_keys||[]),...before.filter(r=>r.selected&&r.cost_included!==false&&r.net_price!=null&&!r.request_context?.programme_service).map(r=>r.component_key)])];
       const scopeChanged=current&&(current.pax!==input.pax||current.currency!==input.currency||current.country!==input.country||current.included!==input.included||current.excluded!==input.excluded||JSON.stringify(current.days)!==JSON.stringify(input.days)||(current.sourcing_context&&stable({...current.sourcing_context,programDays:undefined,legacy_quote_keys:undefined})!==stable({...requestSource,programDays:undefined,legacy_quote_keys:undefined})));
       const oldPackage=packageQuote(before),draftQuote=req.body.supplier_quote;
-      const unchangedDraft=draft&&current&&!scopeChanged&&['title','country','currency','included','excluded','markup_type'].every(k=>input[k]===current[k])&&['pax','own_cost','reserve_cost','markup_value'].every(k=>Number(input[k])===Number(current[k]))&&stable(input.images)===stable(current.images)&&(!draftQuote||(oldPackage&&Number(draftQuote.net_price)===Number(oldPackage.net_price)&&draftQuote.price_basis===oldPackage.price_basis&&(draftQuote.supplier_name||'')===(oldPackage.external_supplier_name||'')&&(draftQuote.terms||'')===(oldPackage.terms||'')&&(draftQuote.valid_until||'')===(isoDate(oldPackage.valid_until)||'')&&draftQuote.confirmed===oldPackage.confirmed));
+      if(current&&inputProject?.commission_pct===undefined)input.commission_pct=current.commission_pct==null?null:Number(current.commission_pct);
+      const unchangedDraft=draft&&current&&(current.commission_pct==null?null:Number(current.commission_pct))===input.commission_pct&&!scopeChanged&&['title','country','currency','included','excluded','markup_type'].every(k=>input[k]===current[k])&&['pax','own_cost','reserve_cost','markup_value'].every(k=>Number(input[k])===Number(current[k]))&&stable(input.images)===stable(current.images)&&(!draftQuote||(oldPackage&&Number(draftQuote.net_price)===Number(oldPackage.net_price)&&draftQuote.price_basis===oldPackage.price_basis&&(draftQuote.supplier_name||'')===(oldPackage.external_supplier_name||'')&&(draftQuote.terms||'')===(oldPackage.terms||'')&&(draftQuote.valid_until||'')===(isoDate(oldPackage.valid_until)||'')&&draftQuote.confirmed===oldPackage.confirmed));
       let quote=null;
       if(req.body.supplier_quote&&!draft){
         const b=req.body.supplier_quote,price=money(b.net_price),basis=b.price_basis;
@@ -204,9 +205,9 @@ function createAuthorTourRouter({pool, authenticate, translate=createAuthorTourT
         quote={existing,price,basis,date,confirmed,name,terms};
       }
       if(scopeChanged)await db.query("UPDATE author_tour_requests SET confirmed=FALSE,selected=FALSE,status='requested',brief_revision=brief_revision+1,updated_at=NOW() WHERE project_id=$1",[projectId]);
-      const values=[projectId,req.user.id,input.title,input.country,input.currency,input.pax,JSON.stringify(input.days),input.included,input.excluded,JSON.stringify(input.images),input.own_cost,input.reserve_cost,input.markup_type,input.markup_value,serviceId];
-      if(current)await db.query(`UPDATE author_tour_projects SET title=$3,country=$4,currency=$5,pax=$6,days=$7::jsonb,included=$8,excluded=$9,images=$10::jsonb,own_cost=$11,reserve_cost=$12,markup_type=$13,markup_value=$14,marketplace_service_id=$15,revision=revision+1,updated_at=NOW() WHERE id=$1 AND owner_provider_id=$2`,values);
-      else await db.query(`INSERT INTO author_tour_projects(id,owner_provider_id,title,country,currency,pax,days,included,excluded,images,own_cost,reserve_cost,markup_type,markup_value,marketplace_service_id) VALUES($1,$2,$3,$4,$5,$6,$7::jsonb,$8,$9,$10::jsonb,$11,$12,$13,$14,$15)`,values);
+      const values=[projectId,req.user.id,input.title,input.country,input.currency,input.pax,JSON.stringify(input.days),input.included,input.excluded,JSON.stringify(input.images),input.own_cost,input.reserve_cost,input.markup_type,input.markup_value,serviceId,input.commission_pct];
+      if(current)await db.query(`UPDATE author_tour_projects SET title=$3,country=$4,currency=$5,pax=$6,days=$7::jsonb,included=$8,excluded=$9,images=$10::jsonb,own_cost=$11,reserve_cost=$12,markup_type=$13,markup_value=$14,marketplace_service_id=$15,commission_pct=$16,revision=revision+1,updated_at=NOW() WHERE id=$1 AND owner_provider_id=$2`,values);
+      else await db.query(`INSERT INTO author_tour_projects(id,owner_provider_id,title,country,currency,pax,days,included,excluded,images,own_cost,reserve_cost,markup_type,markup_value,marketplace_service_id,commission_pct) VALUES($1,$2,$3,$4,$5,$6,$7::jsonb,$8,$9,$10::jsonb,$11,$12,$13,$14,$15,$16)`,values);
       await db.query('UPDATE author_tour_projects SET sourcing_context=$2::jsonb WHERE id=$1',[projectId,JSON.stringify(requestSource)]);
       if(quote){
         if(quote.existing){
@@ -265,8 +266,8 @@ function createAuthorTourRouter({pool, authenticate, translate=createAuthorTourT
         await db.query('UPDATE author_tour_projects SET marketplace_service_id=$2 WHERE id=$1',[p.id,service.id]);return {id:p.id};
       }
       const p=normalizeProject(req.body),id=randomUUID();
-      await db.query(`INSERT INTO author_tour_projects(id,owner_provider_id,title,country,currency,pax,days,included,excluded,images,own_cost,reserve_cost,markup_type,markup_value,marketplace_service_id)
-        VALUES($1,$2,$3,$4,$5,$6,$7::jsonb,$8,$9,$10::jsonb,$11,$12,$13,$14,$15)`,[id,req.user.id,p.title,p.country,p.currency,p.pax,JSON.stringify(p.days),p.included,p.excluded,JSON.stringify(p.images),p.own_cost,p.reserve_cost,p.markup_type,p.markup_value,service.id]);return {id};
+      await db.query(`INSERT INTO author_tour_projects(id,owner_provider_id,title,country,currency,pax,days,included,excluded,images,own_cost,reserve_cost,markup_type,markup_value,marketplace_service_id,commission_pct)
+        VALUES($1,$2,$3,$4,$5,$6,$7::jsonb,$8,$9,$10::jsonb,$11,$12,$13,$14,$15,$16)`,[id,req.user.id,p.title,p.country,p.currency,p.pax,JSON.stringify(p.days),p.included,p.excluded,JSON.stringify(p.images),p.own_cost,p.reserve_cost,p.markup_type,p.markup_value,service.id,p.commission_pct]);return {id};
     });res.status(201).json(result);
   }));
 
@@ -297,9 +298,9 @@ function createAuthorTourRouter({pool, authenticate, translate=createAuthorTourT
   }));
   router.post('/',run(async(req,res)=>{
     const p=normalizeProject(req.body),id=randomUUID();
-    const r=await pool.query(`INSERT INTO author_tour_projects(id,owner_provider_id,title,country,currency,pax,days,included,excluded,images,own_cost,reserve_cost,markup_type,markup_value)
-      VALUES($1,$2,$3,$4,$5,$6,$7::jsonb,$8,$9,$10::jsonb,$11,$12,$13,$14) RETURNING *`,
-      [id,req.user.id,p.title,p.country,p.currency,p.pax,JSON.stringify(p.days),p.included,p.excluded,JSON.stringify(p.images),p.own_cost,p.reserve_cost,p.markup_type,p.markup_value]);res.status(201).json(r.rows[0]);
+    const r=await pool.query(`INSERT INTO author_tour_projects(id,owner_provider_id,title,country,currency,pax,days,included,excluded,images,own_cost,reserve_cost,markup_type,markup_value,commission_pct)
+      VALUES($1,$2,$3,$4,$5,$6,$7::jsonb,$8,$9,$10::jsonb,$11,$12,$13,$14,$15) RETURNING *`,
+      [id,req.user.id,p.title,p.country,p.currency,p.pax,JSON.stringify(p.days),p.included,p.excluded,JSON.stringify(p.images),p.own_cost,p.reserve_cost,p.markup_type,p.markup_value,p.commission_pct]);res.status(201).json(r.rows[0]);
   }));
   router.post('/:id/hotel-offers',run(async(req,res)=>{
     const stored=req.params.id==='programme-preview'?{}:await owned(pool,req.params.id,req.user.id);
@@ -334,8 +335,8 @@ function createAuthorTourRouter({pool, authenticate, translate=createAuthorTourT
       if(requests.some(r=>r.day_number>p.days.length))fail('Remove affected supplier requests before removing itinerary days');
       const invalidate=current.pax!==p.pax||current.currency!==p.currency||current.country!==p.country||current.included!==p.included||current.excluded!==p.excluded||JSON.stringify(current.days)!==JSON.stringify(p.days);
       if(invalidate) await db.query(`UPDATE author_tour_requests SET confirmed=FALSE,selected=FALSE,status='requested',brief_revision=brief_revision+1,updated_at=NOW() WHERE project_id=$1`,[current.id]);
-      const r=await db.query(`UPDATE author_tour_projects SET title=$3,country=$4,currency=$5,pax=$6,days=$7::jsonb,included=$8,excluded=$9,images=$10::jsonb,own_cost=$11,reserve_cost=$12,markup_type=$13,markup_value=$14,revision=revision+1,updated_at=NOW() WHERE id=$1 AND owner_provider_id=$2 RETURNING *`,
-        [current.id,req.user.id,p.title,p.country,p.currency,p.pax,JSON.stringify(p.days),p.included,p.excluded,JSON.stringify(p.images),p.own_cost,p.reserve_cost,p.markup_type,p.markup_value]);return r.rows[0];
+      const r=await db.query(`UPDATE author_tour_projects SET title=$3,country=$4,currency=$5,pax=$6,days=$7::jsonb,included=$8,excluded=$9,images=$10::jsonb,own_cost=$11,reserve_cost=$12,markup_type=$13,markup_value=$14,commission_pct=$15,revision=revision+1,updated_at=NOW() WHERE id=$1 AND owner_provider_id=$2 RETURNING *`,
+        [current.id,req.user.id,p.title,p.country,p.currency,p.pax,JSON.stringify(p.days),p.included,p.excluded,JSON.stringify(p.images),p.own_cost,p.reserve_cost,p.markup_type,p.markup_value,p.commission_pct]);return r.rows[0];
     });res.json(result);
   }));
   router.post('/:id/component-items',run(async(req,res)=>{

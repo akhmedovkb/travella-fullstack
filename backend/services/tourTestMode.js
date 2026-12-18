@@ -62,27 +62,7 @@ async function entrySites(db) {
   return rows.map(s=>({...s,id:Number(s.id)}));
 }
 
-// Price for a full group sold entirely through agents. Integer arithmetic
-// keeps exact percentage boundaries stable, including half-som commission ties.
-function protectedPrice(cost,pax,markupPercent,commissionPercent){
-  const cents=Math.round(cost*100);
-  if(!Number.isSafeInteger(cents)||cents<0) fail('Проверьте себестоимость');
-  const target=BigInt(cents)*BigInt(10000+Math.round(markupPercent*100));
-  const rate=BigInt(Math.round(commissionPercent*100));
-  const divisor=100n*BigInt(pax)*(10000n-rate);
-  let price=(target+divisor-1n)/divisor;
-  const commission=n=>(n*rate+5000n)/10000n;
-  // Rounding the fee on each seat can otherwise eat into the promised profit.
-  const minNet=(target+1000000n*BigInt(pax)-1n)/(1000000n*BigInt(pax));
-  if(price-commission(price)<minNet)
-    price=(minNet*10000n-5000n)/(10000n-rate)+1n;
-  const salePerPerson=Number(price), saleTotal=salePerPerson*pax;
-  if(!Number.isSafeInteger(saleTotal*100)) fail('Слишком большая сумма продажи');
-  const commissionPerPerson=Number(commission(price)),agentPerPerson=salePerPerson-commissionPerPerson;
-  return {salePerPerson,saleTotal,commissionPerPerson,agentPerPerson,
-    grossProfit:(agentPerPerson*pax*100-cents)/100,directProfit:(saleTotal*100-cents)/100};
-}
-
+const {retailPlan}=require('../utils/tourRetail');
 function calculate(offers,raw={},sites=[]) {
   const {start,pax,language,days}=raw||{};
   if(typeof start!=='string') fail('Проверьте дату начала');
@@ -178,8 +158,11 @@ function calculate(offers,raw={},sites=[]) {
     Object.assign(quote,{admissions,admissionTotal,grossProfit,saleTotal,
       salePerPerson:saleTotal===null?null:Math.round(saleTotal/pax)});
   }
-  if(commissionPercent!==undefined&&total!==null)
-    Object.assign(quote,protectedPrice(total,pax,markupPercent,commissionPercent));
+  if(commissionPercent!==undefined&&total!==null){
+    const protectedQuote=retailPlan(total,pax,markupPercent,commissionPercent);
+    if(!protectedQuote)fail('Проверьте расчёт цены');
+    Object.assign(quote,protectedQuote);
+  }
   return {plan,quote};
 }
 module.exports={catalogue,entrySites,publicOffer,forBuilder,calculate,fail};
