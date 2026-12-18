@@ -2,6 +2,9 @@ const {priceForDate} = require('../utils/providerServicePricing');
 
 const cities = {tashkent:'Ташкент', samarkand:'Самарканд'};
 const vehicles = ['airport_to_hotel_transfer','driver_hire','intercity_transfer'];
+const mealSlots = new Map([
+  ['author_040210776e17','обед'], ['author_d6f4be3982b5','ужин'], ['author_romantic_dinner','ужин']
+]);
 const fail = (message,status=422) => { throw Object.assign(new Error(message), {publicStatus:status}); };
 
 // Only explicitly shared drafts. Never serialize profiles, contacts, attachments,
@@ -30,6 +33,10 @@ async function catalogue(db) {
       id:row.source+'-'+row.id, source:row.source, supplierId:Number(row.provider_id), supplier:row.supplier,
       role:row.role, category:row.category, city, to:d.destination_city || '',
       title:row.title.replace(/^\[(?:TEST|QA9UZ27)\]\s*/,''), price:Number(row.price??d.netPrice),
+      mealSlot:row.role==='restaurant'?mealSlots.get(row.category):undefined,
+      pairTables:row.role==='restaurant'&&row.category==='author_romantic_dinner'&&
+        d.price_unit==='group'&&Number(d.max_guests)===2&&Number.isSafeInteger(d.pair_tables)&&d.pair_tables>0
+        ? d.pair_tables : null,
       quota:row.category==='hotel_room'?Number(d.allotment??7):null,
       currency:row.currency||'UZS', unit:d.price_unit, terms:d.rate_terms||'', capacity:Number(d.max_guests||d.seats||0),
       languages:languages.filter(l=>!supported.length||supported.includes(l)),
@@ -62,6 +69,7 @@ function calculate(offers,raw={}) {
     let stop=city;
     const issue=msg=>errors.push('День '+(i+1)+' · '+msg);
     if(!ids.length) issue('Выберите услуги');
+    const meals=new Set();
     let hotel=false;
     for(const id of ids) {
       const o=index.get(id);
@@ -78,7 +86,16 @@ function calculate(offers,raw={}) {
       const capacity=o.capacity;
       if(!capacity || o.currency!=='UZS'||!['person','group','room_night'].includes(o.unit)||
          (d.pricing_mode&&d.pricing_mode!=='fixed')) issue(o.title+' · проверьте условия тарифа');
-      const split=room||vehicle;
+      if(o.mealSlot){
+        if(meals.has(o.mealSlot)) issue('Уже выбран '+o.mealSlot);
+        meals.add(o.mealSlot);
+      }
+      // A price for two is repeatable only if the restaurant supplied a table quota.
+      if(o.pairTables){
+        if(pax%2) issue('Тариф на двоих требует чётного числа участников');
+        if(pax>o.pairTables*2) issue('Доступно столов на двоих: '+o.pairTables);
+      }
+      const split=room||vehicle||!!o.pairTables;
       const qty=split?Math.ceil(pax/(capacity||1)):o.unit==='person'?pax:1;
       if(!split&&pax>capacity) issue(o.title+' · максимум '+capacity+' чел.');
       // This is a training quota, never book or consume live hotel stock.
@@ -88,7 +105,7 @@ function calculate(offers,raw={}) {
         issue(o.title+' · нет тарифа на '+on);
       }
       items.push({id,day:i+1,date:on,city:o.city,supplierId:o.supplierId,supplier:o.supplier,
-        title:o.title,terms:o.terms,qty,unit:room?'номер':vehicle?'авто':o.unit==='person'?'чел.':'группа',
+        title:o.title,terms:o.terms,qty,unit:o.pairTables?'стол на двоих':room?'номер':vehicle?'авто':o.unit==='person'?'чел.':'группа',
         price:rate.amount,amount:rate.amount*qty});
     }
     if(days[i+1]&&stop!==days[i+1].city) issue('Добавьте переезд до следующего города');

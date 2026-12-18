@@ -14,6 +14,24 @@ test('test quote blocks duplicates, unknown IDs, invalid regions, capacities, da
   assert.equal(quote({},{...offer,category:'driver_hire',capacity:6}).total,1800000);
   assert.equal(quote({pax:16},{...offer,category:'hotel_room',capacity:2}).total,null);
 });
+test('restaurant lunch and dinner use separate slots, with per-table pricing and capacity',()=>{
+  const lunch={...offer,role:'restaurant',category:'author_040210776e17',unit:'person',mealSlot:'обед',
+    price:150000,details:{},capacity:30};
+  const dinner={...lunch,id:'tb-2',category:'author_d6f4be3982b5',mealSlot:'ужин'};
+  const couple={...dinner,id:'tb-3',category:'author_romantic_dinner',unit:'group',price:680000,
+    capacity:2,pairTables:7,details:{rate_variants:[
+      {valid_from:'2027-01-01',valid_to:'2027-02-28',price:680000,max_guests:2},
+      {valid_from:'2027-03-01',valid_to:'2027-05-31',price:790000,max_guests:2}]}};
+  const quote=(pax,ids=['tb-1','tb-3'],start=input.start,tables=couple.pairTables)=>
+    calculate([lunch,dinner,{...couple,pairTables:tables}],{...input,pax,start,days:[{city:'tashkent',ids}]}).quote;
+  assert.equal(quote(14).total,6860000);
+  assert.deepEqual(quote(14).items.map(x=>x.qty),[14,7]);
+  assert.equal(quote(12).total,5880000);
+  assert.equal(quote(14,undefined,'2027-04-14').total,7630000);
+  for(const pax of [13,16])assert.equal(quote(pax).total,null);
+  assert.equal(quote(14,['tb-2','tb-3']).total,null);
+  assert.equal(quote(14,['tb-3'],input.start,null).total,null);
+});
 test('private accounts, catalogue, drafts, duplicate send and isolated confirmation', {skip:process.env.AUTHOR_TOUR_TEST_DB!=='1'},async t=>{
   const {PGlite}=require('@electric-sql/pglite'),express=require('express'),db=new PGlite();
   t.after(()=>db.close());

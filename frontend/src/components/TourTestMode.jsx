@@ -7,6 +7,7 @@ const cities={tashkent:'Ташкент',samarkand:'Самарканд'};
 const roles={agent:'Турагент',guide:'Гид',transport:'Транспорт',activity:'Активности',media:'Фото и видео',hotel:'Отель',restaurant:'Питание',client:'Турист'};
 const categories={city_tour_guide:'Экскурсия с гидом',hotel_room:'Проживание',airport_to_hotel_transfer:'Встреча в аэропорту',
   intercity_transfer:'Междугородний трансфер',driver_hire:'Аренда с водителем',hall_rent:'Аренда зала',
+  author_040210776e17:'Обед',author_d6f4be3982b5:'Ужин',author_romantic_dinner:'Романтический ужин',
   author_0fae622d0642:'Полупансион',author_08ddf1cb4044:'Поезд',author_e85d19cf57f3:'Фотосессия',
   author_ec4ebda78557:'Видеосъёмка',author_ea5ad9be4392:'Прогулка',author_988b9016d80a:'Конная прогулка',author_4dae11d840ac:'Йога'};
 const fmt=n=>Number(n).toLocaleString('ru-RU');
@@ -66,7 +67,7 @@ function Workspace({market,fallback}){
     {error&&<div role="alert" className="rounded-lg bg-red-50 p-3 text-red-800">{error}</div>}
     {inbox.map(r=><section key={r.agent_id} className={card}>
       <h2 className="text-lg font-semibold">Тестовая заявка · агент №{r.agent_id} · {r.pax} чел.</h2>
-      {r.items.map(x=><p key={x.day+x.id} className="my-2 text-sm">{x.date} · {x.title} · {x.qty} × {fmt(x.price)} UZS</p>)}
+      {r.items.map(x=><p key={x.day+x.id} className="my-2 text-sm">{x.date} · {x.title} · {quantityLabel(x)} × {fmt(x.price)} UZS</p>)}
       {r.confirmed?<b className="text-emerald-700">Подтверждено в тестовом режиме</b>:
         <button className={action} disabled={busy} onClick={()=>perform(async()=>{
           await post('/confirm',{agentId:r.agent_id,revision:r.revision});setData(await apiGet(endpoint,role()));
@@ -93,16 +94,26 @@ function Catalogue({offers}){
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{matches.map(o=>
       <article key={o.id} data-offer={o.id} className={card}>
         <small className="text-slate-600">{o.supplier}</small><h3 className="mt-1 font-semibold">{o.title}</h3>
-        <div className="my-2 font-bold">{fmt(o.price)} {o.currency} · до {o.capacity} чел.</div>
+        <div className="my-2 font-bold">{fmt(o.price)} {o.currency} · {capacityLabel(o)}</div>
         <details className="text-sm"><summary className="cursor-pointer text-orange-800">Тарифы и условия</summary>
           {o.seasons.map(s=><div key={s.from}>{s.from} — {s.to} · {fmt(s.price)}</div>)}<p>{o.terms}</p></details>
       </article>)}</div>
   </>;
 }
 
+function quantityLabel(x){
+  if(x.unit==='стол на двоих')return x.qty+' '+(x.qty===1?'стол':x.qty>=2&&x.qty<=4?'стола':'столов');
+  return x.qty+(x.unit==='чел.'?' чел.':'');
+}
+function capacityLabel(o){
+  return o.pairTables?'за стол на двоих · до '+o.pairTables+' столов':(o.unit==='person'?'за человека · ':'')+'до '+o.capacity+' чел.';
+}
 function limitReason(o,pax,date){
   const multiple=['driver_hire','airport_to_hotel_transfer','intercity_transfer'].includes(o.category);
-  if(o.category==='hotel_room'){
+  if(o.pairTables){
+    if(pax%2)return 'нужны полные пары';
+    if(pax>2*o.pairTables)return 'недостаточно столов';
+  }else if(o.category==='hotel_room'){
     if(Math.ceil(pax/o.capacity)>o.quota)return 'мало номеров';
   }else if(!multiple&&pax>o.capacity)return 'недостаточно мест';
   if(o.seasons.length&&!o.seasons.some(s=>(!s.from||s.from<=date)&&(!s.to||s.to>=date)))return 'нет тарифа на дату';
@@ -119,7 +130,7 @@ function Picker({offers,add,pax,date}){
     <select aria-label="Поставщик" className={field} value={supplier} disabled={!cat} onChange={e=>setSupplier(e.target.value)}>
       <option value="">Поставщик</option>{[...suppliers].map(([v,t])=><option key={v} value={v}>{t}</option>)}</select>
     {supplier&&<select aria-label="Тариф" className={field+' sm:col-span-2'} value="" onChange={e=>{if(e.target.value)add(e.target.value)}}>
-      <option value="">Выберите тариф</option>{all.filter(x=>String(x.supplierId)===supplier).map(o=><option key={o.id} value={o.id} disabled={!!limitReason(o,pax,date)}>{o.title} · до {o.capacity} чел. {limitReason(o,pax,date)}</option>)}</select>}
+      <option value="">Выберите тариф</option>{all.filter(x=>String(x.supplierId)===supplier).map(o=><option key={o.id} value={o.id} disabled={!!limitReason(o,pax,date)}>{o.title} · {capacityLabel(o)} {limitReason(o,pax,date)}</option>)}</select>}
   </div>;
 }
 
@@ -157,7 +168,8 @@ function Builder({data,setData,perform,busy}){
       {plan.days.map((d,i)=>{
         const date=new Date(plan.start+'T00:00:00Z');date.setUTCDate(date.getUTCDate()+i);
         const stop=d.ids.reduce((s,id)=>byId.get(id)?.to||s,d.city);
-        const offers=builder.filter(o=>o.city===stop&&o.inRegion&&!d.ids.includes(o.id)&&(o.role!=='guide'||o.languages.includes(plan.language)));
+        const meals=new Set(d.ids.map(id=>byId.get(id)?.mealSlot).filter(Boolean));
+        const offers=builder.filter(o=>!meals.has(o.mealSlot)&&o.city===stop&&o.inRegion&&!d.ids.includes(o.id)&&(o.role!=='guide'||o.languages.includes(plan.language)));
         return <section className={card} key={i} data-day={i+1}>
           <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-bold">День {i+1} · {isNaN(+date)?'—':date.toLocaleDateString('ru-RU',{timeZone:'UTC'})}</h3>
             <select aria-label="Город начала дня" className={field+' sm:w-auto'} value={d.city} onChange={e=>edit(i,{city:e.target.value})}>
@@ -166,7 +178,7 @@ function Builder({data,setData,perform,busy}){
             const x=quote?.items.find(x=>x.day===i+1&&x.id===id),o=byId.get(id);
             return <div key={id} data-line={id} className="mt-3 flex items-start justify-between gap-2 border-t pt-3 text-sm">
               <div><b>{o?.title||'Тариф снят'}</b><p className="text-slate-600">{o?.supplier}</p>
-                {x&&available&&<p>{x.qty} × {fmt(x.price)} · <b>{fmt(x.amount)} UZS</b></p>}
+                {x&&available&&<p>{quantityLabel(x)} × {fmt(x.price)} · <b>{fmt(x.amount)} UZS</b></p>}
                 <details><summary className="cursor-pointer text-xs text-orange-800">Условия</summary>{o?.terms}</details>
               </div>
               <button className="p-2 text-slate-600" aria-label="Убрать услугу" onClick={()=>edit(i,{ids:d.ids.filter(v=>v!==id)})}>✕</button>
