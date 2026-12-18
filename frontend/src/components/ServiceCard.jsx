@@ -633,7 +633,10 @@ function extractServiceFields(item, viewerRole, t,language="ru") {
 
   const categoryRaw = String(firstNonEmpty(svc.category, item.category, details?.category, details?.type) || "").toLowerCase();
   const isRefusedHotel = categoryRaw === "refused_hotel";
-  const priceDisplay = buildPriceDisplay({ rawPrice, details, categoryRaw });
+  // A matched departure quotes one traveller even when bookings are sold in pairs.
+  const priceDisplay = categoryRaw === "author_tour" && details?.matchedDeparture?.unit_price
+    ? { total: formatMoneyCompact(details.matchedDeparture.unit_price) }
+    : buildPriceDisplay({ rawPrice, details, categoryRaw });
   const prettyPrice = priceDisplay?.total || null;
   const isAuthorTour = categoryRaw === "author_tour";
 
@@ -1233,6 +1236,9 @@ export default function ServiceCard({
   const managedAuthorTour = isAuthorTour && !!details?.authorProjectId;
   const trip=details?.matchedDeparture;
   const tourLabel=authorTourText(i18n.language);
+  const priceHeading = managedAuthorTour && trip
+    ? tourLabel("Цена за человека", "Price per person")
+    : t("marketplace.price_package", { defaultValue: "Цена пакета" });
   const tripParams=new URLSearchParams(window.location.search);
   const tripUrl='/author-tours/'+id+(trip?'?departure='+trip.id+'&guests='+(Number(tripParams.get('guests'))||(trip.pair_only?2:1)):'');
   const showBookButton = !!providerId && (managedAuthorTour || providerLooksBookable || serviceLooksBookable);
@@ -2039,14 +2045,14 @@ return (
             )}
           </div>
 
-          <PreliminaryTourPrice details={details} category={categoryRaw}/>
+          {!(managedAuthorTour && trip) && <PreliminaryTourPrice details={details} category={categoryRaw}/> }
           {/* Price as hero block */}
           {prettyPrice && (
             <div className="mt-2.5 rounded-[1.15rem] bg-[radial-gradient(circle_at_top_left,_rgba(251,146,60,0.15),_transparent_34%),linear-gradient(135deg,#080e1a,#111827)] px-3.5 py-2.5 text-white shadow-[0_14px_30px_rgba(15,23,42,0.19)] ring-1 ring-white/10">
               <div className="flex items-end justify-between gap-3">
                 <div className="min-w-0">
                   <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-white/55">
-                    {t("marketplace.price_package", { defaultValue: "Цена пакета" })}
+                    {priceHeading}
                   </div>
                   <div className="mt-1 flex items-end gap-2">
                     <div className="truncate text-[29px] sm:text-[32px] font-black leading-none tracking-[-0.035em] drop-shadow-sm">
@@ -2056,6 +2062,11 @@ return (
                       {currency}
                     </div>
                   </div>
+                  {managedAuthorTour && trip?.pair_only && (
+                    <div className="mt-1 text-xs font-semibold text-white/85">
+                      {formatMoneyCompact(Number(trip.unit_price) * 2)} {currency} · {tourLabel("за пару", "per couple")}
+                    </div>
+                  )}
                   {priceDisplay?.totalLabel && (
                     <div className="mt-1 text-[11px] font-black text-white/70">
                       {priceDisplay.totalLabel}
@@ -2532,7 +2543,7 @@ return (
                   <div className="text-[10px] font-black uppercase tracking-[0.14em] text-white/70">
                     {isRefusedHotel
                       ? t("marketplace.hotel_price_period", { defaultValue: "Цена за номер" })
-                      : t("marketplace.price_package", { defaultValue: "Цена пакета" })}
+                      : priceHeading}
                   </div>
                   <div className="mt-1 text-2xl font-black leading-none tracking-[-0.05em]">
                     {prettyPrice}
@@ -2877,7 +2888,7 @@ return (
                   {prettyPrice && (
                     <div className="mt-3 rounded-2xl bg-white/80 px-3 py-2.5 ring-1 ring-orange-100">
                       <div className="text-[10px] font-black uppercase tracking-[0.14em] text-orange-600/70">
-                        {t("marketplace.price_package", { defaultValue: "Цена пакета" })}
+                        {priceHeading}
                       </div>
                       <div className="mt-0.5 flex items-end gap-1.5">
                         <div className="text-2xl font-black leading-none tracking-[-0.04em] text-gray-950">
