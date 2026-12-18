@@ -1,3 +1,4 @@
+const monitor=require('./seoMonitor');
 const seed = require('../data/seo-panel-seed.json');
 const { publicUrl, auditSite } = require('./seoAudit');
 const STATUSES = ['pending','accepted','already_indexed','excluded','daily_quota_exceeded','submission_error'];
@@ -28,7 +29,7 @@ function createSeoPanel(pool, { audit = auditSite, sync, oauth = require('./seoG
         id BIGSERIAL PRIMARY KEY, actor_id BIGINT, state TEXT NOT NULL DEFAULT 'running',
         result JSONB, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), finished_at TIMESTAMPTZ);
         CREATE TABLE IF NOT EXISTS seo_panel_settings (key TEXT PRIMARY KEY, value JSONB NOT NULL);
-        CREATE INDEX IF NOT EXISTS seo_panel_queue_status ON seo_panel_queue(engine,status);`);
+        CREATE INDEX IF NOT EXISTS seo_panel_queue_status ON seo_panel_queue(engine,status); ${monitor.schema}`);
       const db = await pool.connect();
       try {
         await db.query('BEGIN');
@@ -55,15 +56,15 @@ function createSeoPanel(pool, { audit = auditSite, sync, oauth = require('./seoG
     connections.google.oauth=await oauth.metadata();
     await pool.query("UPDATE seo_panel_audits SET state='failed',finished_at=NOW() WHERE state='running' AND created_at<NOW()-INTERVAL '5 minutes'");
     const [queue, history, lastAudit, settings, latestAudit, totals, observations] = await Promise.all([
-      pool.query("SELECT q.*,o.status api_status,o.reason api_reason,o.checked_at api_checked_at FROM seo_panel_queue q LEFT JOIN seo_panel_url_observations o ON o.engine=q.engine AND o.url=q.url ORDER BY CASE WHEN q.status IN ('pending','daily_quota_exceeded','submission_error') THEN 0 ELSE 1 END,q.updated_at DESC,q.id DESC LIMIT 1000"),
+      pool.query("SELECT q.*,o.status api_status,o.reason api_reason,o.checked_at api_checked_at FROM seo_panel_queue q LEFT JOIN seo_panel_url_observations o ON o.engine=q.engine AND o.url=q.url WHERE q.retired_at IS NULL ORDER BY CASE WHEN q.status IN ('pending','daily_quota_exceeded','submission_error') THEN 0 ELSE 1 END,q.updated_at DESC,q.id DESC"),
       pool.query('SELECT * FROM seo_panel_events ORDER BY id DESC LIMIT 100'),
       pool.query("SELECT * FROM seo_panel_audits WHERE state='completed' ORDER BY id DESC LIMIT 1"),
       pool.query("SELECT key,value FROM seo_panel_settings WHERE key IN ('seed_v1','google_report','yandex_report')"),
       pool.query('SELECT * FROM seo_panel_audits ORDER BY id DESC LIMIT 1'),
-      pool.query('SELECT engine,status,COUNT(*)::int count FROM seo_panel_queue GROUP BY engine,status'),
-      pool.query('SELECT engine,url,status,reason,checked_at FROM seo_panel_url_observations WHERE url IN (SELECT url FROM seo_panel_queue) ORDER BY checked_at DESC LIMIT 2000')]);
+      pool.query('SELECT engine,status,COUNT(*)::int count FROM seo_panel_queue WHERE retired_at IS NULL GROUP BY engine,status'),
+      pool.query('SELECT engine,url,status,reason,checked_at FROM seo_panel_url_observations WHERE url IN (SELECT url FROM seo_panel_queue WHERE retired_at IS NULL) ORDER BY checked_at DESC')]);
     const values = Object.fromEntries(settings.rows.map(r=>[r.key,r.value]));
-    return { queue: queue.rows, observations:observations.rows, history: history.rows, audit: lastAudit.rows[0] || null,
+    return { insights:await monitor.insights(pool),queue: queue.rows, observations:observations.rows, history: history.rows, audit: lastAudit.rows[0] || null,
       imported: { ...values.seed_v1, google: values.google_report || values.seed_v1?.google, yandex: values.yandex_report || null }, connections,
       runningAudit: latestAudit.rows[0]?.state==='running'?latestAudit.rows[0]:null,
       auditFailed: latestAudit.rows[0]?.state==='failed', totals:totals.rows,
@@ -146,7 +147,7 @@ function createSeoPanel(pool, { audit = auditSite, sync, oauth = require('./seoG
   }
   async function performAudit({id,selected}, actorId) {
     try {
-      const { rows } = await pool.query("SELECT DISTINCT url FROM seo_panel_queue ORDER BY url LIMIT 21");
+      const { rows } = await pool.query("SELECT DISTINCT url FROM seo_panel_queue WHERE retired_at IS NULL ORDER BY url LIMIT 21");
       const result = await audit(selected || rows.map(r => r.url), undefined, async progress=>{
         await pool.query("UPDATE seo_panel_audits SET result=$2::jsonb WHERE id=$1 AND state='running'",[id,JSON.stringify({progress})]);
       });

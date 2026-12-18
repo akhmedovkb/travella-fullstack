@@ -1,3 +1,4 @@
+const monitor=require('./seoMonitor');
 const {createSearchApis,SearchApiError}=require('./seoSearchApis');
 const {publicUrl}=require('./seoAudit');
 const ENGINES=['google','yandex'];
@@ -35,14 +36,14 @@ function createSeoAutoSync(pool,{apis=createSearchApis(),wait=ms=>new Promise(r=
  async function perform(job){
   const deadline=Date.now()+7*60*1000;
   try{
-   const {rows}=await pool.query(`SELECT q.url FROM (SELECT DISTINCT url FROM seo_panel_queue) q
+   const {rows}=await pool.query(`SELECT q.url FROM (SELECT DISTINCT url FROM seo_panel_queue WHERE retired_at IS NULL AND engine=$1) q
     LEFT JOIN seo_panel_url_observations o ON o.engine=$1 AND o.url=q.url
-    ORDER BY o.checked_at ASC NULLS FIRST,q.url LIMIT 100`,[job.engine]);
+    ORDER BY o.checked_at ASC NULLS FIRST,CASE WHEN q.url LIKE '%/services/%' THEN 1 ELSE 0 END,q.url LIMIT $2`,[job.engine,job.engine==='google'?100:10000]);
    const urls=rows.map(r=>r.url).filter(url=>{try{publicUrl(url);return true;}catch{return false;}});
    await pool.query('UPDATE seo_panel_sync_runs SET total=$2 WHERE id=$1',[job.id,urls.length]);
    let report,summary;
    if(job.engine==='google')summary=await apis.googleSummary();
-   else{report=await apis.yandexSummary();summary={source:report.source,scope:report.scope,summary:report.summary,performance:report.performance,period:report.period,samples:{inSearch:report.inSearch.items.length,events:report.events.items.length,truncated:report.inSearch.truncated||report.events.truncated}};}
+   else{report=await apis.yandexSummary();summary={queries:report.queries,source:report.source,scope:report.scope,summary:report.summary,performance:report.performance,period:report.period,samples:{inSearch:report.inSearch.items.length,events:report.events.items.length,truncated:report.inSearch.truncated||report.events.truncated}};}
    for(let i=0;i<urls.length;i++){
     if(Date.now()>deadline)throw new SearchApiError('provider_unavailable');
     if(job.engine==='google'){
@@ -54,8 +55,9 @@ function createSeoAutoSync(pool,{apis=createSearchApis(),wait=ms=>new Promise(r=
     }else await observation(job.engine,urls[i],apis.yandexObservation(urls[i],report));
     if(i%5===0||i===urls.length-1)await pool.query('UPDATE seo_panel_sync_runs SET progress=$2 WHERE id=$1',[job.id,i+1]);
    }
-   const statuses=await pool.query('SELECT status,COUNT(*)::int count FROM seo_panel_url_observations WHERE engine=$1 GROUP BY status',[job.engine]);
+   const statuses=await pool.query('SELECT status,COUNT(*)::int count FROM seo_panel_url_observations WHERE engine=$1 AND url IN (SELECT url FROM seo_panel_queue WHERE engine=$1 AND retired_at IS NULL) GROUP BY status',[job.engine]);
    summary={...summary,checkedAt:new Date().toISOString(),checkedThisRun:urls.length,urlStatuses:statuses.rows};
+   await monitor.record(pool,job.engine,summary);
    await pool.query(`INSERT INTO seo_panel_sync_health(engine,last_success_at,next_run_at,snapshot)
      VALUES($1,NOW(),NOW()+INTERVAL '6 hours',$2::jsonb) ON CONFLICT(engine) DO UPDATE SET
      last_success_at=NOW(),next_run_at=NOW()+INTERVAL '6 hours',last_error_code=NULL,snapshot=EXCLUDED.snapshot`,[job.engine,JSON.stringify(summary)]);
@@ -68,6 +70,7 @@ function createSeoAutoSync(pool,{apis=createSearchApis(),wait=ms=>new Promise(r=
      VALUES($1,$2,NOW()+CASE WHEN $2 IN ('quota_exceeded','daily_budget_reached') THEN INTERVAL '24 hours' ELSE INTERVAL '6 hours' END)
      ON CONFLICT(engine) DO UPDATE SET last_error_code=EXCLUDED.last_error_code,next_run_at=EXCLUDED.next_run_at`,[job.engine,code]);
    await pool.query("INSERT INTO seo_panel_events(actor_id,action,engine,meta) VALUES($1,'api_sync_failed',$2,$3::jsonb)",[job.actorId,job.engine,JSON.stringify({errorCode:code})]);
+   await monitor.incident(pool,job.engine+'-api',job.engine+' · ошибка обновления: '+code);
   }
  }
  async function start(engine,actorId=null,scheduled=false){
@@ -88,8 +91,11 @@ function createSeoAutoSync(pool,{apis=createSearchApis(),wait=ms=>new Promise(r=
   return {ok:true,jobId:id,state:'running'};
  }
  function schedule(ensurePanel){
-  if(process.env.SEO_AUTO_SYNC_ENABLED==='0'||!ENGINES.some(e=>apis.configured(e))||timer)return;
-  const tick=async()=>{try{await ensurePanel();for(const engine of ENGINES)if(apis.configured(engine))await start(engine,null,true).catch(e=>{if(!(e instanceof SearchApiError))console.error('[seo-sync] scheduler unavailable');});}catch{console.error('[seo-sync] scheduler initialization failed');}};
+  if(process.env.SEO_AUTO_SYNC_ENABLED==='0'||timer)return;
+  const tick=async()=>{try{await ensurePanel();
+   try{await monitor.refresh(pool);await monitor.incident(pool,'catalogue',null)}
+   catch{await monitor.incident(pool,'catalogue','Ошибка обновления очереди URL. Предыдущие записи сохранены.')}
+   for(const engine of ENGINES){await monitor.incident(pool,engine+'-config',apis.configured(engine)?null:engine+' · нет настроек подключения');if(apis.configured(engine))await start(engine,null,true).catch(e=>{if(!(e instanceof SearchApiError))console.error('[seo-sync] scheduler unavailable');});}}catch{console.error('[seo-sync] scheduler initialization failed');}};
   bootTimer=setTimeout(tick,10000);bootTimer.unref?.();timer=setInterval(tick,15*60*1000);timer.unref?.();
  }
  function stop(){clearTimeout(bootTimer);clearInterval(timer);timer=null;}

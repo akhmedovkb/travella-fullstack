@@ -58,8 +58,11 @@ function createSearchApis({env=process.env,request=fetch,clock=()=>Date.now(),oa
    json(base+'/searchAnalytics/query',{method:'POST',headers,body:JSON.stringify({startDate:start,endDate:end,type:'web',dataState:'final',aggregationType:'byProperty'})}),
    json(base+'/sitemaps',{headers})
   ]);
+  const week=new Date(clock()-7*86400000).toISOString().slice(0,10);
+  const queries=await json(base+'/searchAnalytics/query',{method:'POST',headers,body:JSON.stringify({startDate:week,endDate:end,type:'web',dataState:'final',dimensions:['query'],rowLimit:100})})
+   .then(r=>(r.rows||[]).filter(x=>x.keys?.[0]).map(x=>({term:x.keys[0],clicks:number(x.clicks),impressions:number(x.impressions),position:number(x.position)}))).catch(()=>null);
   const row=performance.rows?.[0];
-  return {site,source:'Google Search Console API',scope:'site_performance_and_tracked_urls',period:{start,end},
+  return {site,queries,source:'Google Search Console API',scope:'site_performance_and_tracked_urls',period:{start,end},
    performance:row?{clicks:number(row.clicks),impressions:number(row.impressions),ctr:number(row.ctr),position:number(row.position)}:null,
    sitemaps:(sitemaps.sitemap||[]).map(r=>({path:r.path,lastDownloaded:r.lastDownloaded||null,isPending:r.isPending||false,warnings:number(r.warnings),errors:number(r.errors)}))};
  }
@@ -88,7 +91,9 @@ function createSearchApis({env=process.env,request=fetch,clock=()=>Date.now(),oa
     const items=page.samples||[];out.push(...items);total=number(page.count);if(items.length<100||total!==null&&out.length>=total)break;
    }return {items:out,total,truncated:total===null||out.length<total};}
   const [inSearch,events]=await Promise.all([samples('/search-urls/in-search/samples/'),samples('/search-urls/events/samples/')]);
-  return {source:'Яндекс Вебмастер API',scope:'site_summary_and_api_samples',performance,period:dates.length?{start:dates[0],end:dates.at(-1)}:null,summary:{indexed:number(summary.searchable_pages_count),excluded:number(summary.excluded_pages_count),sqi:number(summary.sqi),problems:summary.site_problems||{}},inSearch,events};
+  const queries=await json(base+'/search-queries/popular/?order_by=TOTAL_SHOWS&query_indicator=TOTAL_SHOWS&query_indicator=TOTAL_CLICKS&query_indicator=AVG_SHOW_POSITION&limit=100',{headers})
+    .then(r=>(r.queries||[]).filter(x=>x.query_text).map(x=>({term:x.query_text,clicks:number(x.indicators?.TOTAL_CLICKS),impressions:number(x.indicators?.TOTAL_SHOWS),position:number(x.indicators?.AVG_SHOW_POSITION)}))).catch(()=>null);
+  return {queries,source:'Яндекс Вебмастер API',scope:'site_summary_and_api_samples',performance,period:dates.length?{start:dates[0],end:dates.at(-1)}:null,summary:{indexed:number(summary.searchable_pages_count),excluded:number(summary.excluded_pages_count),sqi:number(summary.sqi),problems:summary.site_problems||{}},inSearch,events};
  }
  function yandexObservation(url,report){
   const found=report.inSearch.items.find(r=>r.url===url);
