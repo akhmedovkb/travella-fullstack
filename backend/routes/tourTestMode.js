@@ -1,6 +1,11 @@
 const express = require('express');
 const {isDeepStrictEqual} = require('node:util');
-const {catalogue,publicOffer,forBuilder,calculate,fail}=require('../services/tourTestMode');
+const {catalogue,entrySites,publicOffer,forBuilder,calculate,fail}=require('../services/tourTestMode');
+
+async function pricePlan(db,plan){
+  const withTickets=Array.isArray(plan?.days)&&plan.days.some(day=>day?.siteIds?.length);
+  return calculate(await catalogue(db),plan,withTickets?await entrySites(db):[]);
+}
 
 // A separate namespace, storage and inbox. No writes to bookings, allotment,
 // billing, notification queues or live tour packages.
@@ -33,14 +38,15 @@ module.exports = function createRouter(pool,auth) {
     const replies=draft?.sent?(await pool.query(
       'SELECT supplier_id,confirmed FROM tour_test_requests WHERE agent_id=$1 AND revision=$2 ORDER BY supplier_id',
       [id,draft.revision])).rows:[];
-    res.json({member:req.member,marketplace:offers.filter(o=>o.source==='mp').map(publicOffer),
+    const sites=role==='agent'?await entrySites(pool):[];
+    res.json({member:req.member,sites,marketplace:offers.filter(o=>o.source==='mp').map(publicOffer),
       builder:offers.filter(forBuilder).map(publicOffer),draft,inbox,replies});
   }));
   router.post('/quote',agent,wrap(async(req,res)=>{
-    res.json(calculate(await catalogue(pool),req.body).quote);
+    res.json((await pricePlan(pool,req.body)).quote);
   }));
   router.post('/draft',agent,wrap(async(req,res)=>{
-    const {plan,quote}=calculate(await catalogue(pool),req.body.plan);
+    const {plan,quote}=await pricePlan(pool,req.body.plan);
     if(quote.errors.length) fail(quote.errors[0]);
     if(!isDeepStrictEqual(quote,req.body.quote)) fail('Изменились цены или условия. Обновите расчёт.',409);
     const {revision}=req.body;
@@ -49,10 +55,19 @@ module.exports = function createRouter(pool,auth) {
     const saved=revision===0
       ? await pool.query(`INSERT INTO tour_test_drafts(agent_id,revision,plan,quote)
           VALUES($1,1,$2,$3) ON CONFLICT DO NOTHING RETURNING revision`,values)
-      : await pool.query(`UPDATE tour_test_drafts SET plan=$2,quote=$3,revision=revision+1,sent=false,updated_at=now()
-          WHERE agent_id=$1 AND revision=$4 RETURNING revision`,[...values,revision]);
+      // Moving only private expenses or the selling price must not create
+      // new supplier requests or invalidate unchanged confirmations.
+      : await pool.query(`WITH saved AS (
+          UPDATE tour_test_drafts SET plan=$2,quote=$3,revision=revision+1,updated_at=now(),
+            sent=sent AND quote->'items'=$3::jsonb->'items'
+              AND plan->'pax'=$2::jsonb->'pax' AND plan->'language'=$2::jsonb->'language'
+          WHERE agent_id=$1 AND revision=$4 RETURNING agent_id,revision,sent
+        ), carried AS (
+          UPDATE tour_test_requests r SET revision=saved.revision FROM saved
+          WHERE saved.sent AND r.agent_id=saved.agent_id AND r.revision=$4
+        ) SELECT revision,sent FROM saved`,[...values,revision]);
     if(!saved.rowCount) fail('Этот маршрут уже изменён. Обновите страницу.',409);
-    res.json({...saved.rows[0],plan,quote,sent:false});
+    res.json({sent:false,...saved.rows[0],plan,quote});
   }));
   router.post('/send',agent,wrap(async(req,res)=>{
     const db=await pool.connect();
@@ -63,7 +78,7 @@ module.exports = function createRouter(pool,auth) {
         'SELECT * FROM tour_test_drafts WHERE agent_id=$1 AND revision=$2 FOR UPDATE',args);
       if(!draft) fail('Сохраните актуальную версию маршрута',409);
       if(!draft.sent) {
-        const {quote}=calculate(await catalogue(db),draft.plan);
+        const {quote}=await pricePlan(db,draft.plan);
         if(!isDeepStrictEqual(quote,draft.quote)) fail('Тарифы изменились, повторите расчёт',409);
         await db.query(`INSERT INTO tour_test_requests(agent_id,revision,supplier_id,items)
           SELECT agent_id,revision,(item->>'supplierId')::bigint,jsonb_agg(item ORDER BY n)

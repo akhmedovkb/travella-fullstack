@@ -50,7 +50,19 @@ function publicOffer({details,...offer}) {
 }
 const forBuilder = o => o.source==='tb'||o.category==='hotel_room';
 
-function calculate(offers,raw={}) {
+// Same adult price columns and weekend rule as the main Tour Builder.
+// Admissions are direct costs, never requests to a supplier.
+async function entrySites(db) {
+  const {rows}=await db.query(`
+    SELECT id, lower(trim(city)) AS city,
+      coalesce(nullif(name_ru,''),nullif(name_en,''),name_uz) AS title,
+      wk_res_adult, wk_nrs_adult, we_res_adult, we_nrs_adult
+    FROM entry_sites WHERE lower(trim(city)) IN ('tashkent','samarkand')
+      AND coalesce(currency,'UZS')='UZS' ORDER BY title,id`);
+  return rows.map(s=>({...s,id:Number(s.id)}));
+}
+
+function calculate(offers,raw={},sites=[]) {
   const {start,pax,language,days}=raw||{};
   if(typeof start!=='string') fail('Проверьте дату начала');
   const date=new Date(start+'T00:00:00Z');
@@ -58,14 +70,23 @@ function calculate(offers,raw={}) {
     !Number.isInteger(pax)||pax<1||pax>50||!['ru','uz','en'].includes(language)||
     !Array.isArray(days)||!days.length||days.length>20) fail('Проверьте даты, язык и размер группы.');
   const index=new Map(offers.filter(forBuilder).map(o=>[o.id,o]));
+  const {markupPercent=0,residentType='nrs'}=raw;
+  if(!['res','nrs'].includes(residentType)||!Number.isFinite(markupPercent)||markupPercent<0||
+     markupPercent>1000||Number(markupPercent.toFixed(2))!==markupPercent) fail('Проверьте категорию билетов и процент наценки.');
   const plan={start,pax,language,days:[]};
+  const admissions=[];
+  const siteById=new Map(sites.map(s=>[s.id,s]));
   const items=[], errors=[];
   for(const [i,day] of days.entries()) {
     if(!day||!Object.hasOwn(cities,day.city)||!Array.isArray(day.ids)||day.ids.length>20||
       new Set(day.ids).size!==day.ids.length) fail('Проверьте город и удалите повторяющиеся услуги дня.');
     const {city,ids}=day;
     const on=new Date(+date+86400000*i).toISOString().slice(0,10);
-    plan.days.push({city,ids});
+    const {siteIds=[]}=day;
+    if(!Array.isArray(siteIds)||siteIds.length>30||new Set(siteIds).size!==siteIds.length)
+      fail('Проверьте входные билеты. Один объект можно добавить один раз в день.');
+    plan.days.push(siteIds.length?{city,ids,siteIds}:{city,ids});
+    const visited=new Set([city]);
     let stop=city;
     const issue=msg=>errors.push('День '+(i+1)+' · '+msg);
     if(!ids.length) issue('Выберите услуги');
@@ -76,7 +97,7 @@ function calculate(offers,raw={}) {
       if(!o) fail('Тестовый тариф недоступен. Обновите список.');
       const d=o.details;
       if(o.city!==stop||!o.inRegion) issue(o.title+' · вне маршрута');
-      if(o.to) stop=o.to;
+      if(o.to) {stop=o.to;visited.add(stop);}
       if(o.role==='guide'&&!o.languages.includes(language)) issue(o.title+' · нужен другой язык');
       const room=o.category==='hotel_room';
       if(room && i===days.length-1) issue('Добавьте день выезда из отеля');
@@ -108,9 +129,28 @@ function calculate(offers,raw={}) {
         title:o.title,terms:o.terms,qty,unit:o.pairTables?'стол на двоих':room?'номер':vehicle?'авто':o.unit==='person'?'чел.':'группа',
         price:rate.amount,amount:rate.amount*qty});
     }
+    const kind=[0,6].includes(new Date(on).getUTCDay())?'we':'wk';
+    for(const siteId of siteIds){
+      const site=siteById.get(siteId);
+      if(!site) fail('Объект не найден в справочнике билетов.');
+      if(!visited.has(site.city)) issue(site.title+' · вне маршрута');
+      const price=Number(site[kind+'_'+residentType+'_adult']);
+      if(!Number.isFinite(price)||price<=0) issue(site.title+' · нет тарифа на '+on);
+      admissions.push({siteId,day:i+1,date:on,title:site.title,city:site.city,qty:pax,price,amount:price*pax});
+    }
     if(days[i+1]&&stop!==days[i+1].city) issue('Добавьте переезд до следующего города');
   }
-  const total=errors.length?null:items.reduce((sum,x)=>sum+x.amount,0);
-  return {plan,quote:{items,errors,total,perPerson:total===null?null:Math.round(total/pax)}};
+  const admissionTotal=admissions.reduce((sum,x)=>sum+x.amount,0);
+  const total=errors.length?null:items.reduce((sum,x)=>sum+x.amount,admissionTotal);
+  const quote={items,errors,total,perPerson:total===null?null:Math.round(total/pax)};
+  // Keep legacy drafts comparable on the server until pricing is enabled.
+  if(admissions.length||raw.markupPercent!==undefined||raw.residentType!==undefined){
+    Object.assign(plan,{markupPercent,residentType});
+    const grossProfit=total===null?null:Math.round(total*Math.round(markupPercent*100)/10000);
+    const saleTotal=total===null?null:total+grossProfit;
+    Object.assign(quote,{admissions,admissionTotal,grossProfit,saleTotal,
+      salePerPerson:saleTotal===null?null:Math.round(saleTotal/pax)});
+  }
+  return {plan,quote};
 }
-module.exports={catalogue,publicOffer,forBuilder,calculate,fail};
+module.exports={catalogue,entrySites,publicOffer,forBuilder,calculate,fail};

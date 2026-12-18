@@ -134,10 +134,34 @@ function Picker({offers,add,pax,date}){
   </div>;
 }
 
-const empty=()=>({start:'2027-02-11',language:'ru',pax:14,days:['tashkent','tashkent','tashkent','samarkand','samarkand'].map(city=>({city,ids:[]}))});
+function AdmissionPicker({sites,day,plan,date,quote,onChange,index,visited}){
+  const ids=day.siteIds||[];
+  const rates=[0,6].includes(date.getUTCDay())?'we':'wk';
+  const priceKey=rates+'_'+(plan.residentType||'nrs')+'_adult';
+  const options=sites.filter(s=>visited.has(s.city)&&!ids.includes(s.id));
+  return <div className="mt-4 border-t pt-3">
+    {ids.map(id=>{
+      const site=sites.find(s=>s.id===id);
+      const x=quote?.admissions?.find(x=>x.siteId===id&&x.day===index+1);
+      return <div key={id} data-site={id} className="mb-2 flex items-center justify-between gap-2 text-sm">
+        <div><b>{site?.title||'Билет недоступен'}</b><p className="text-slate-600">Входной билет · {cities[site?.city]}</p>
+          {x?.price>0&&<p>{x.qty} чел. × {fmt(x.price)} · <b>{fmt(x.amount)} UZS</b></p>}</div>
+        <button className="p-2 text-slate-600" aria-label="Убрать билет" onClick={()=>onChange(ids.filter(v=>v!==id))}>✕</button>
+      </div>;
+    })}
+    <select aria-label="Входные билеты" className={field} value="" onChange={e=>{if(e.target.value)onChange([...ids,Number(e.target.value)])}}>
+      <option value="">+ Входные билеты</option>
+      {options.map(s=><option key={s.id} value={s.id} disabled={!(s[priceKey]>0)}>
+        {cities[s.city]} · {s.title} · {s[priceKey]>0?fmt(s[priceKey])+' UZS':'нет цены'}
+      </option>)}
+    </select>
+  </div>;
+}
+
+const empty=()=>({markupPercent:10,residentType:'nrs',start:'2027-02-11',language:'ru',pax:14,days:['tashkent','tashkent','tashkent','samarkand','samarkand'].map(city=>({city,ids:[]}))});
 // PostgreSQL JSONB may reorder object keys. Preserve the order of days and services only.
 function routeKey(p){
-  return p&&JSON.stringify([p.start,p.language,p.pax,p.days.map(d=>[d.city,d.ids])]);
+  return p&&JSON.stringify([p.start,p.language,p.pax,p.markupPercent,p.residentType,p.days.map(d=>[d.city,d.ids,d.siteIds||[]])]);
 }
 function Builder({data,setData,perform,busy}){
   const {draft,builder,replies}=data;
@@ -151,7 +175,8 @@ function Builder({data,setData,perform,busy}){
   },[plan]);
   const quote=result?.plan===plan?result.quote:null;
   const dirty=routeKey(plan)!==routeKey(draft?.plan);
-  const changed=draft&&!dirty&&quote&&JSON.stringify(quote.items.map(x=>[x.amount,x.terms]))!==JSON.stringify(draft.quote.items.map(x=>[x.amount,x.terms]));
+  const prices=q=>JSON.stringify([q.items.map(x=>[x.amount,x.terms]),q.admissions?.map(x=>[x.siteId,x.amount,x.title]),q.saleTotal]);
+  const changed=draft&&!dirty&&quote&&prices(quote)!==prices(draft.quote);
   const edit=(i,values)=>setPlan({...plan,days:plan.days.map((d,j)=>i===j?{...d,...values}:d)});
   const available=quote?.total!=null;
   return <fieldset disabled={busy} className="grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_330px]">
@@ -164,6 +189,12 @@ function Builder({data,setData,perform,busy}){
           <label>Язык гида<select className={field} value={plan.language} onChange={e=>setPlan({...plan,language:e.target.value})}>
             <option value="ru">Русский</option><option value="uz">O‘zbekcha</option><option value="en">English</option></select></label>
         </div>
+        <label className="mt-3 block text-sm">Тариф входных билетов
+          <select className={field} value={plan.residentType||'nrs'} onChange={e=>setPlan({...plan,residentType:e.target.value})}>
+            <option value="nrs">Взрослые · нерезиденты</option>
+            <option value="res">Взрослые · резиденты</option>
+          </select>
+        </label>
       </section>
       {plan.days.map((d,i)=>{
         const date=new Date(plan.start+'T00:00:00Z');date.setUTCDate(date.getUTCDate()+i);
@@ -185,6 +216,9 @@ function Builder({data,setData,perform,busy}){
             </div>})}
           <p className="mt-4 text-xs font-semibold text-slate-500">Добавить в городе · {cities[stop]}</p>
           <Picker key={stop+':'+d.ids.join()+plan.language} pax={plan.pax} date={isNaN(+date)?'':date.toISOString().slice(0,10)} offers={offers} add={id=>edit(i,{ids:[...d.ids,id]})}/>
+          <AdmissionPicker sites={data.sites||[]} day={d} plan={plan} quote={quote} index={i} date={date}
+            visited={new Set([d.city,...d.ids.map(id=>byId.get(id)?.to).filter(Boolean)])}
+            onChange={siteIds=>edit(i,{siteIds})}/>
         </section>
       })}
       <button className={action} disabled={plan.days.length>=20} onClick={()=>setPlan({...plan,days:[...plan.days,{city:plan.days.at(-1).city,ids:[]}]})}>+ Ещё день</button>
@@ -192,13 +226,27 @@ function Builder({data,setData,perform,busy}){
     </div>
     <aside className={card+' space-y-3 text-sm lg:sticky lg:top-24'} aria-live="polite">
       <b>Тестовый расчёт · {plan.pax} чел.</b>
-      {available?<><div data-total={quote.total} className="text-2xl font-bold">{fmt(quote.total)} UZS</div><p>{fmt(quote.perPerson)} UZS на человека</p>
-        {plan.days.map((d,i)=><div key={i} className="flex justify-between"><span>День {i+1}</span><b>{fmt(quote.items.filter(x=>x.day===i+1).reduce((s,x)=>s+x.amount,0))}</b></div>)}</>:
+      <label className="block">Агентская наценка, %
+        <input className={field} type="number" min="0" max="1000" step="0.01" value={plan.markupPercent??0}
+          onChange={e=>setPlan({...plan,markupPercent:e.target.value===''?'':Number(e.target.value)})}/>
+      </label>
+      {available?<><div className="rounded-xl bg-slate-950 p-4 text-white">
+          <div className="text-xs text-orange-200">Цена продажи на человека</div>
+          <div data-sale={quote.salePerPerson??quote.perPerson} className="text-2xl font-bold">{fmt(quote.salePerPerson??quote.perPerson)} UZS</div>
+          <div className="text-xs">Группа · {fmt(quote.saleTotal??quote.total)} UZS</div>
+        </div>
+        <div className="flex justify-between"><span>Себестоимость</span><b data-total={quote.total}>{fmt(quote.total)}</b></div>
+        <div className="flex justify-between text-slate-600"><span>Из неё билеты</span><b data-fees={quote.admissionTotal||0}>{fmt(quote.admissionTotal||0)}</b></div>
+        <div className="flex justify-between"><span>Затраты на человека</span><b>{fmt(quote.perPerson)}</b></div>
+        <div className="flex justify-between font-bold text-emerald-800"><span>Валовая прибыль</span><span data-profit={quote.grossProfit||0}>{fmt(quote.grossProfit||0)}</span></div>
+        <details><summary className="cursor-pointer text-slate-600">Себестоимость по дням · UZS</summary>
+          {plan.days.map((d,i)=><div key={i} className="mt-1 flex justify-between"><span>День {i+1}</span><b>{fmt([...quote.items,...(quote.admissions||[])].filter(x=>x.day===i+1).reduce((s,x)=>s+x.amount,0))}</b></div>)}
+        </details></>:
         <div className="text-amber-900">{problem||quote?.errors.map(e=><p key={e}>{e}</p>)||'Пересчитываем…'}</div>}
       <p className="text-xs text-slate-600">Только выбранные услуги. Квота номеров учебная. Наличие машин и мест поставщики подтверждают отдельно.</p>
       {changed&&<p>Условия изменились. Сохранено ранее · {fmt(draft.quote.total)} UZS</p>}
       <button className={action+' w-full'} disabled={!available||(!dirty&&!changed)} onClick={()=>perform(async()=>{
-        const next=await post('/draft',{plan,quote,revision:draft?.revision||0});setData({...data,draft:next,replies:[]});
+        const next=await post('/draft',{plan,quote,revision:draft?.revision||0});setPlan(next.plan);setData({...data,draft:next,replies:next.sent?replies:[]});
       })}>{dirty||changed?'Сохранить маршрут':'Маршрут сохранён'}</button>
       {draft&&!dirty&&!changed&&available&&(!draft.sent?
         <button className="w-full rounded-lg bg-orange-600 p-3 font-semibold text-white" onClick={()=>perform(async()=>{
