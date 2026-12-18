@@ -271,11 +271,12 @@ function BookingForm({ d, busy, initialPax, onSubmit, onClose, tr }) {
       {valid && (
         <div aria-live="polite" className="space-y-1 rounded-xl bg-slate-100 p-4">
           <strong className="block text-lg">
-            {tr('Итого', 'Total')} · {price(total)}
+            {d.commission_uzs>0?tr('Организатору', 'Due to organizer'):tr('Итого', 'Total')} · {price(total)}
           </strong>
           {d.commission_uzs > 0 && (
             <p>
-              {tr('Комиссия', 'Commission')} · {price(d.commission_uzs * pax)}
+              {tr('Цена для туристов','Retail total')} · {price(d.retail_uzs * pax)}<br/>
+              {tr('Комиссия агента', 'Agent commission')} · {price(d.commission_uzs * pax)}
             </p>
           )}
           {d.deposit_pct < 100 && (

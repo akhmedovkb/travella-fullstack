@@ -132,10 +132,27 @@ test('private accounts, catalogue, drafts, duplicate send and isolated confirmat
     contact:'qa@example.com',accept_terms:true});
   await check('r',path,make(),400);
   await check('a',path,make(),400);
-  const request=make();
+  const terms={departure:dep,commission:4500,previous:priced.salePerPerson};
+  await check('b','commission',terms,409);
+  await check('t','commission',terms,403);
+  await check('a','commission',{...terms,commission:-1},422);
+  await check('a','commission',{...terms,commission:terms.previous},409);
+  const net=terms.previous-terms.commission;
+  assert.equal((await check('a','commission',terms)).agent_uzs,net);
+  await check('a','commission',terms,409);
+  const offer=(await check('b')).tours[0],retail=(await check('t')).tours[0];
+  assert.equal(offer.unit_uzs,net);assert.equal(offer.commission_uzs,terms.commission);
+  assert.equal(retail.unit_uzs,terms.previous);assert.ok(!('commission_uzs' in retail));
+  await check('b',path,{...make(),expected_unit_uzs:terms.previous},400);
+  const request={...make(),expected_unit_uzs:net};
   const b2b=await check('b',path,request,201);
   assert.equal((await check('b',path,request,201)).id,b2b.id);
   const b2c=await check('t',path,make(),201);
+  assert.equal(b2b.snapshot.commission_uzs,2*terms.commission);
+  assert.equal(+b2b.total_uzs+b2b.snapshot.commission_uzs,+b2c.total_uzs);
+  assert.ok(!('commission_uzs' in b2c.snapshot)&&!('agent_price' in b2c.snapshot));
+  await check('a','commission',{...terms,commission:0,previous:net});
+  assert.equal(+(await check('b','sales/bookings'))[0].total_uzs,2*net);
   assert.equal((await check('t')).tours[0].remaining,10);
   assert.equal((await check('a','sales/bookings')).length,2);
   assert.equal((await check('b','sales/bookings')).length,1);
@@ -146,7 +163,7 @@ test('private accounts, catalogue, drafts, duplicate send and isolated confirmat
   assert.equal((await check('a',filtered+'dd33aeaa-fde7-40a4-b288-3ae19e35b2af')).length,0);
   for(const [who,b] of [['b',b2b],['t',b2c]]){
     assert.equal(b.snapshot.rehearsal,true);
-    assert.equal(+b.total_uzs,2*priced.salePerPerson);
+    assert.equal(+b.total_uzs,2*(who==='b'?net:priced.salePerPerson));
     assert.equal(b.snapshot.grossProfit,undefined);
     const url='sales/bookings/'+b.id;
     await check('a',url+'/action',{action:'confirm',reference:'test'});

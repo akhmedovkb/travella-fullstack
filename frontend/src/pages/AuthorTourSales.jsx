@@ -190,6 +190,13 @@ export function BookingCard({ b, tr, busy, config, onAction, onPay }) {
           <span className="font-semibold text-[#FF5722]">{labels[b.status] || b.status}</span>
         </div>
       </div>
+      {b.snapshot.rehearsal && b.snapshot.commission_uzs>0 && (
+        <div className="rounded-lg bg-slate-50 p-3 text-sm">
+          <p>{tr('Цена для туристов','Retail total')} · {amount(b.snapshot.retail_uzs*b.pax)} UZS</p>
+          <p>{tr('Комиссия агента','Agent commission')} · {amount(b.snapshot.commission_uzs)} UZS</p>
+          <p className="font-semibold">{tr('Организатору','Due to organizer')} · {amount(b.total_uzs)} UZS</p>
+        </div>
+      )}
       {!b.snapshot.rehearsal && <PaymentSummary b={b} tr={tr} />}
       {['requested', 'awaiting_payment'].includes(b.status) && (
         <p className="text-sm">

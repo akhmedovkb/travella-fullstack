@@ -75,7 +75,7 @@ function Workspace({market,fallback}){
     {error&&<div role="alert" className="rounded-lg bg-red-50 p-3 text-red-800">{error}</div>}
     {selected&&<a className="inline-block font-semibold text-orange-800" href="?test=1">← К предложениям</a>}
     {selected&&!tour&&<p role="alert">Заезд недоступен для этого аккаунта.</p>}
-    {tour&&<TourDetails key={tour.id} {...{tour,busy,perform,reload}}/>}
+    {tour&&<TourDetails key={tour.id} {...{tour,busy,perform,reload}} cost={tour.own&&data.draft?.revision===tour.revision?data.draft.quote.total:null}/>}
     {!selected&&inbox.map(r=><section key={r.agent_id} className={card}>
       <h2 className="text-lg font-semibold">Тестовая заявка · агент №{r.agent_id} · {r.pax} чел.</h2>
       {r.items.map(x=><p key={x.day+x.id} className="my-2 text-sm">{x.date} · {x.title} · {quantityLabel(x)} × {fmt(x.price)} UZS</p>)}
@@ -98,24 +98,61 @@ function TourOverview({tour,link=false}){
       <p className="mt-1 text-sm font-medium text-emerald-800">Свободно мест · {tour.remaining} из {tour.capacity}{tour.pair_only?' · Бронирование парами':''}</p>
     </div>
     <div>
-      <p className="text-xl font-bold">{fmt(tour.unit_uzs)} UZS <span className="text-sm font-normal">за человека</span></p>
+      <p className="text-xl font-bold">{fmt(tour.own?tour.retail_uzs:tour.unit_uzs)} UZS <span className="text-sm font-normal">{tour.own?'розница':tour.retail_uzs?'NET':''} за человека</span></p>
+      {tour.commission_uzs>0&&<div className="mt-1 text-sm">
+        <p>{tour.own?'NET для агента':'Розница'} · {fmt(tour.own?tour.unit_uzs:tour.retail_uzs)} UZS</p>
+        <p className="font-semibold text-emerald-800">Комиссия агента · {fmt(tour.commission_uzs)} UZS ({fmt(100*tour.commission_uzs/tour.retail_uzs)}%)</p>
+      </div>}
       {link&&<a className={action+' mt-2 inline-block'} href={'?test=1&tour='+tour.id}>{tour.own?'Программа и заявки':'Посмотреть тур'}</a>}
     </div>
   </section>;
 }
 
-function TourDetails({tour,busy,perform,reload}){
+function AgencyTerms({tour,busy,perform,reload,cost}){
+  const retail=tour.retail_uzs;
+  const [rate,setRate]=useState(()=>String(Number((100*tour.commission_uzs/retail).toFixed(2))));
+  const commission=Math.round(retail*Math.round(Number(rate)*100)/10000);
+  const net=retail-commission;
+  const valid=rate!==''&&Number(rate)>=0&&Number(rate)<100&&net>0;
+  const profit=cost==null?null:net*tour.capacity-cost;
+  return <section className={card} data-commission={tour.commission_uzs}>
+    <h2 className="font-bold text-lg">Комиссия агента · B2B</h2>
+    <p className="mt-1 text-sm text-slate-600">Процент от розничной цены. Округляем до сума на человека. Изменения касаются только новых заявок.</p>
+    <form className="mt-4 flex flex-wrap items-end gap-3" onSubmit={e=>{
+      e.preventDefault();
+      if(!valid||busy||commission===tour.commission_uzs)return;
+      perform(async()=>{
+        await post('/commission',{departure:tour.id,previous:tour.unit_uzs,commission});
+        await reload();
+      });
+    }}>
+      <label className="text-sm font-semibold">Ставка, %
+        <input type="number" min="0" step="0.01" max="99.99" required className={field+' mt-1 block max-w-36'} value={rate} onChange={e=>setRate(e.target.value)}/>
+      </label>
+      <button className={action} disabled={busy||!valid||commission===tour.commission_uzs}>Сохранить комиссию</button>
+      {valid&&commission===tour.commission_uzs&&<span className="text-sm text-emerald-800" role="status">Ставка сохранена</span>}
+    </form>
+    {valid&&<div aria-live="polite" className="mt-4 grid gap-3 text-sm sm:grid-cols-3">
+      <p>Агенту за человека<strong className="block text-lg">{fmt(commission)} UZS</strong></p>
+      <p>Организатору за человека<strong className="block text-lg">{fmt(net)} UZS</strong></p>
+      {profit!==null&&<p className={profit<0?'text-red-700':'text-emerald-800'}>Валовая прибыль организатора при продаже всех {tour.capacity} мест через агентов<strong className="block text-lg">{fmt(profit)} UZS</strong></p>}
+    </div>}
+  </section>;
+}
+
+function TourDetails({tour,busy,perform,reload,cost}){
   const [receipt,setReceipt]=useState('');
   const [refresh,setRefresh]=useState(0);
   const submit=({departure,tourInput})=>perform(async()=>{
     if(departure.id!==tour.id||tour.own)throw Error('Проверьте выбранный заезд');
-    const b=await apiPost('/api/author-tour-sales/departures/'+tour.id+'/bookings',tourInput,role());
+    const b=await apiPost('/api/author-tour-sales/departures/'+tour.id+'/bookings',{...tourInput,expected_unit_uzs:tour.unit_uzs},role());
     setReceipt(b.id);
     setRefresh(x=>x+1);
     await reload();
   });
   return <>
     <TourOverview tour={tour}/>
+    {tour.own&&<AgencyTerms key={tour.unit_uzs} {...{tour,busy,perform,reload,cost}}/>}
     <section id="orders" className={card}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-lg font-bold">{tour.own?'Заявки на тур':'Мои заявки'}</h2>

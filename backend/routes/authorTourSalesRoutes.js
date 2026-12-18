@@ -239,6 +239,8 @@ function createAuthorTourSalesRouter({ pool, authenticate, env = process.env }) 
         const agency = await agentAccess(db, req.user);
         const { agent_price, agent_uzs, ...publicSnap } = d.snapshot;
         const unit = Number((agency && agent_uzs) || d.unit_uzs);
+        if (d.rehearsal_buyers && req.body.expected_unit_uzs !== undefined && req.body.expected_unit_uzs !== unit)
+          return fail('Цена изменилась. Обновите карточку перед бронированием.');
         const tariff = agency
           ? {
               retail_uzs: Number(d.unit_uzs),

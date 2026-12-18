@@ -47,6 +47,25 @@ module.exports = function createRouter(pool,auth) {
   router.post('/publish',agent,wrap(async(req,res)=>{
     res.json(await publish(pool,req.member,req.body.revision,pricePlan));
   }));
+  // Change only the B2B settlement for future bookings on an owned rehearsal.
+  // One atomic write shares the departure row lock with checkout.
+  router.post('/commission',agent,wrap(async(req,res)=>{
+    const {departure,commission,previous}=req.body;
+    if(typeof departure!=='string'||!/^[-a-f0-9]{36}$/i.test(departure)||
+       !Number.isSafeInteger(commission)||commission<0||!Number.isSafeInteger(previous)||previous<=0)
+      fail('Проверьте сумму комиссии в сумах');
+    const result=await pool.query(`
+      UPDATE author_tour_departures d SET snapshot=d.snapshot||jsonb_build_object(
+        'agent_uzs',d.unit_uzs-$3::numeric,'agent_price',d.unit_uzs-$3::numeric)
+      FROM tour_test_publications t
+      WHERE d.id=t.departure_id AND t.agent_id=$1 AND d.owner_provider_id=$1
+        AND d.id::text=$2 AND d.rehearsal_buyers IS NOT NULL AND d.rehearsal_until>NOW()
+        AND d.active AND d.currency='UZS' AND d.uzs_rate=1 AND d.unit_uzs>$3::numeric
+        AND COALESCE((d.snapshot->>'agent_uzs')::numeric,d.unit_uzs)=$4
+      RETURNING d.unit_uzs-$3::numeric AS agent_uzs`,[req.member.id,departure,commission,previous]);
+    if(!result.rowCount)fail('Заезд недоступен или тариф изменился. Обновите страницу и проверьте комиссию.',409);
+    res.json({agent_uzs:Number(result.rows[0].agent_uzs)});
+  }));
   router.post('/quote',agent,wrap(async(req,res)=>{
     res.json((await pricePlan(pool,req.body)).quote);
   }));
