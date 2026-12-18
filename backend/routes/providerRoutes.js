@@ -616,7 +616,15 @@ router.put("/services/:id", authenticateToken, requireProvider, validateGalaBody
 router.delete("/services/:id", authenticateToken, requireProvider, deleteService);
 router.post("/services/:id/restore", authenticateToken, requireProvider, restoreService);
 router.delete("/services/:id/purge", authenticateToken, requireProvider, purgeService);
-router.post("/services/:id/action", authenticateToken, requireProvider, serviceAction);
+async function preventTestPublication(req,res,next) {
+  if(req.path.endsWith('/action') && !['restore_active','extend7'].includes(String(req.body?.action).trim())) return next();
+  try {
+    const check=await pool.query("SELECT 1 FROM tour_test_members WHERE kind='provider' AND account_id=$1",[req.user.id]);
+    if(check.rowCount) return res.status(403).json({message:'Тестовые предложения доступны только в тестовом режиме.'});
+    next();
+  } catch(error) { next(error); }
+}
+router.post("/services/:id/action", authenticateToken, requireProvider, preventTestPublication, serviceAction);
 router.patch("/services/:id/images", authenticateToken, requireProvider, updateServiceImagesOnly);
 
 /* -------------------- PROVIDER SERVICES (каскад в профиле) -------------------- */
@@ -789,6 +797,7 @@ router.post(
   "/services/:id/submit",
   authenticateToken,
   requireProvider,
+  preventTestPublication,
   async (req, res, next) => {
     try {
       const id = Number(req.params.id);

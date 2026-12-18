@@ -540,7 +540,13 @@ function firstImageFrom(val) {
 
 /* ===================== страница ===================== */
 
+import TourTestMode from "../components/TourTestMode";
+
 export default function Marketplace() {
+  return <TourTestMode market><LiveMarketplace /></TourTestMode>;
+}
+
+function LiveMarketplace() {
   
   const { t, i18n } = useTranslation();
   

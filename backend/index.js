@@ -182,6 +182,7 @@ const hotelInspectionRoutes = require("./routes/hotelInspectionRoutes");
 app.use("/api/inspections", hotelInspectionRoutes);
 app.use("/api/hotel-inspections", hotelInspectionRoutes);
 
+app.use("/api/test-mode", require("./routes/tourTestMode")(require("./db"), require("./middleware/authenticateToken")));
 const marketplaceRoutes = require("./routes/marketplaceRoutes");
 app.use("/api/marketplace", marketplaceRoutes);
 app.use("/api/seo", require("./routes/seoRoutes"));

@@ -1,0 +1,189 @@
+import React,{useState,useEffect} from 'react';
+import {useSearchParams} from 'react-router-dom';
+import {apiGet,apiPost,getAuthHeaders} from '../api';
+
+const endpoint='/api/test-mode';
+const cities={tashkent:'Ташкент',samarkand:'Самарканд'};
+const roles={agent:'Турагент',guide:'Гид',transport:'Транспорт',activity:'Активности',media:'Фото и видео',hotel:'Отель',restaurant:'Питание',client:'Турист'};
+const categories={city_tour_guide:'Экскурсия с гидом',hotel_room:'Проживание',airport_to_hotel_transfer:'Встреча в аэропорту',
+  intercity_transfer:'Междугородний трансфер',driver_hire:'Аренда с водителем',hall_rent:'Аренда зала',
+  author_0fae622d0642:'Полупансион',author_08ddf1cb4044:'Поезд',author_e85d19cf57f3:'Фотосессия',
+  author_ec4ebda78557:'Видеосъёмка',author_ea5ad9be4392:'Прогулка',author_988b9016d80a:'Конная прогулка',author_4dae11d840ac:'Йога'};
+const fmt=n=>Number(n).toLocaleString('ru-RU');
+const field='w-full min-w-0 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900';
+const action='rounded-lg bg-slate-950 text-white font-semibold text-sm px-4 py-2.5 disabled:opacity-40 hover:bg-slate-700';
+const card='bg-white rounded-2xl border border-slate-200 p-4 sm:p-5';
+const role=()=>localStorage.getItem('clientToken')?'client':'provider';
+const session=()=>getAuthHeaders(role()).Authorization||'';
+const post=(path,body)=>apiPost(endpoint+path,body,role());
+function candidate(token){
+  // Routing hint only. Authorization and every data read happen on the server.
+  try{
+    const payload=JSON.parse(atob(token.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')));
+    return [756,1682,1683,1684,1685,1686,1708,1712,1713].includes(Number(payload.id??payload.sub));
+  }catch{return false}
+}
+
+export default function TourTestMode({children,market=false}){
+  const [params]=useSearchParams();
+  const [token,setToken]=useState(session);
+  useEffect(()=>{
+    const sync=()=>setToken(session());
+    const events=['storage','auth:changed','pageshow','focus'];
+    events.forEach(k=>window.addEventListener(k,sync));
+    return ()=>events.forEach(k=>window.removeEventListener(k,sync));
+  },[]);
+  const active=params.get('test')==='1'||(candidate(token)&&params.get('test')!=='0');
+  if(!active)return children;
+  return <Workspace key={token} market={market} fallback={params.get('test')!=='1'?children:null}/>;
+}
+
+function Workspace({market,fallback}){
+  const [data,setData]=useState(null),[error,setError]=useState(''),[busy,setBusy]=useState(false);
+  useEffect(()=>{
+    let current=true;
+    apiGet(endpoint,role(),{cache:'no-store'}).then(x=>{if(current)setData(x)}).catch(e=>{if(current)setError(e.message)});
+    return ()=>{current=false};
+  },[]);
+  async function perform(fn){
+    setBusy(true);setError('');
+    try{await fn()}catch(e){setError(e.message)}finally{setBusy(false)}
+  }
+  if(!data&&error&&fallback)return fallback;
+  if(!data)return <div className="p-10 text-center">{error?'Войдите в тестовый аккаунт для доступа к этому разделу.':'Проверяем доступ…'}</div>;
+  const {member,inbox}=data;
+  const builder=!market&&member.role==='agent';
+  return <main className="mx-auto max-w-6xl space-y-4 px-3 py-6 text-slate-900">
+    <header className="rounded-2xl bg-slate-950 p-5 text-white sm:p-7">
+      <div className="text-xs font-bold tracking-widest text-orange-300">TRAVELLA · ТЕСТОВЫЙ РЕЖИМ</div>
+      <h1 className="mt-2 text-2xl font-bold sm:text-3xl">{market?'Marketplace':'Tour Builder'} · {roles[member.role]}</h1>
+      <p className="mt-2 text-sm text-slate-300">Только для тестовых аккаунтов. Без оплаты, реального бронирования и внешних уведомлений.</p>
+      <nav className="mt-5 flex flex-wrap items-center gap-4 text-sm">
+        {['marketplace','tour-builder'].map((k,i)=><a key={k} className={(i===0)===market?'rounded-lg bg-white px-4 py-2 font-semibold text-slate-950':'text-white underline'} href={k+'?test=1'}>{i?'Tour Builder':'Marketplace'}</a>)}
+        <a href="?test=0" className="ml-auto text-slate-300 underline">Обычный режим</a>
+      </nav>
+    </header>
+    {error&&<div role="alert" className="rounded-lg bg-red-50 p-3 text-red-800">{error}</div>}
+    {inbox.map(r=><section key={r.agent_id} className={card}>
+      <h2 className="text-lg font-semibold">Тестовая заявка · агент №{r.agent_id} · {r.pax} чел.</h2>
+      {r.items.map(x=><p key={x.day+x.id} className="my-2 text-sm">{x.date} · {x.title} · {x.qty} × {fmt(x.price)} UZS</p>)}
+      {r.confirmed?<b className="text-emerald-700">Подтверждено в тестовом режиме</b>:
+        <button className={action} disabled={busy} onClick={()=>perform(async()=>{
+          await post('/confirm',{agentId:r.agent_id,revision:r.revision});setData(await apiGet(endpoint,role()));
+        })}>Подтвердить тестовую заявку</button>}
+    </section>)}
+    {builder?<Builder {...{data,setData,perform,busy}}/>:<Catalogue offers={market?data.marketplace:data.builder}/>}
+    <p className="text-xs text-slate-600">Для нового тестового предложения добавьте в начало названия [TEST] и пробел. Сохраните черновик или отключённый тариф в своём кабинете.</p>
+  </main>;
+}
+
+function Catalogue({offers}){
+  const [q,setQ]=useState(''),[city,setCity]=useState(''),[type,setType]=useState('');
+  const matches=offers.filter(o=>(!city||o.city===city)&&(!type||o.role===type)&&
+    [o.title,o.supplier,o.terms].join(' ').toLowerCase().includes(q.toLowerCase().trim()));
+  return <>
+    <section className={card+' grid gap-3 sm:grid-cols-3'}>
+      <input className={field} value={q} placeholder="Услуга или поставщик" onChange={e=>setQ(e.target.value)}/>
+      <select className={field} aria-label="Город" value={city} onChange={e=>setCity(e.target.value)}><option value="">Все города</option>
+        {Object.entries(cities).map(([v,t])=><option key={v} value={v}>{t}</option>)}</select>
+      <select className={field} aria-label="Поставщик" value={type} onChange={e=>setType(e.target.value)}><option value="">Все поставщики</option>
+        {[...new Set(offers.map(o=>o.role))].map(r=><option key={r} value={r}>{roles[r]}</option>)}</select>
+    </section>
+    <h2 className="font-semibold">Предложения · {matches.length}</h2>
+    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{matches.map(o=>
+      <article key={o.id} data-offer={o.id} className={card}>
+        <small className="text-slate-600">{o.supplier}</small><h3 className="mt-1 font-semibold">{o.title}</h3>
+        <div className="my-2 font-bold">{fmt(o.price)} {o.currency} · до {o.capacity} чел.</div>
+        <details className="text-sm"><summary className="cursor-pointer text-orange-800">Тарифы и условия</summary>
+          {o.seasons.map(s=><div key={s.from}>{s.from} — {s.to} · {fmt(s.price)}</div>)}<p>{o.terms}</p></details>
+      </article>)}</div>
+  </>;
+}
+
+function Picker({offers,add}){
+  const [cat,setCat]=useState(''),[supplier,setSupplier]=useState('');
+  const all=offers.filter(x=>x.category===cat);
+  const suppliers=new Map(all.map(x=>[String(x.supplierId),x.supplier]));
+  return <div className="mt-3 grid gap-2 sm:grid-cols-2">
+    <select aria-label="Услуга" className={field} value={cat} onChange={e=>{setCat(e.target.value);setSupplier('')}}>
+      <option value="">+ Выберите услугу</option>
+      {[...new Set(offers.map(o=>o.category))].map(c=><option key={c} value={c}>{categories[c]||all.find(o=>o.category===c)?.title||offers.find(o=>o.category===c).title}</option>)}</select>
+    <select aria-label="Поставщик" className={field} value={supplier} disabled={!cat} onChange={e=>setSupplier(e.target.value)}>
+      <option value="">Поставщик</option>{[...suppliers].map(([v,t])=><option key={v} value={v}>{t}</option>)}</select>
+    {supplier&&<select aria-label="Тариф" className={field+' sm:col-span-2'} value="" onChange={e=>{if(e.target.value)add(e.target.value)}}>
+      <option value="">Выберите тариф</option>{all.filter(x=>String(x.supplierId)===supplier).map(o=><option key={o.id} value={o.id}>{o.title} · {o.capacity} мест</option>)}</select>}
+  </div>;
+}
+
+const empty=()=>({start:'2027-02-11',language:'ru',pax:14,days:['tashkent','tashkent','tashkent','samarkand','samarkand'].map(city=>({city,ids:[]}))});
+function Builder({data,setData,perform,busy}){
+  const {draft,builder,replies}=data;
+  const [plan,setPlan]=useState(()=>draft?.plan||empty());
+  const [result,setResult]=useState(null),[problem,setProblem]=useState('');
+  const byId=new Map(builder.map(o=>[o.id,o]));
+  useEffect(()=>{
+    let live=true;setProblem('');
+    const timer=setTimeout(()=>post('/quote',plan).then(quote=>{if(live)setResult({plan,quote})}).catch(e=>{if(live)setProblem(e.message)}),240);
+    return ()=>{live=false;clearTimeout(timer)};
+  },[plan]);
+  const quote=result?.plan===plan?result.quote:null;
+  const dirty=JSON.stringify(plan)!==JSON.stringify(draft?.plan);
+  const changed=draft&&!dirty&&quote&&JSON.stringify(quote.items.map(x=>[x.amount,x.terms]))!==JSON.stringify(draft.quote.items.map(x=>[x.amount,x.terms]));
+  const edit=(i,values)=>setPlan({...plan,days:plan.days.map((d,j)=>i===j?{...d,...values}:d)});
+  const available=quote?.total!=null;
+  return <fieldset disabled={busy} className="grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_330px]">
+    <div className="min-w-0 space-y-4">
+      <section className={card}>
+        <h2 className="text-xl font-bold">{[...new Set(plan.days.map(d=>cities[d.city]))].join(' → ')}</h2>
+        <div className="mt-3 grid gap-3 text-sm sm:grid-cols-3">
+          <label>Начало<input className={field} type="date" value={plan.start} onChange={e=>setPlan({...plan,start:e.target.value})}/></label>
+          <label>Взрослые<input className={field} type="number" min="1" max="50" value={plan.pax||''} onChange={e=>setPlan({...plan,pax:Number(e.target.value)})}/></label>
+          <label>Язык гида<select className={field} value={plan.language} onChange={e=>setPlan({...plan,language:e.target.value})}>
+            <option value="ru">Русский</option><option value="uz">O‘zbekcha</option><option value="en">English</option></select></label>
+        </div>
+      </section>
+      {plan.days.map((d,i)=>{
+        const date=new Date(plan.start+'T00:00:00Z');date.setUTCDate(date.getUTCDate()+i);
+        const stop=d.ids.reduce((s,id)=>byId.get(id)?.to||s,d.city);
+        const offers=builder.filter(o=>o.city===stop&&o.inRegion&&!d.ids.includes(o.id)&&(o.role!=='guide'||o.languages.includes(plan.language)));
+        return <section className={card} key={i} data-day={i+1}>
+          <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-bold">День {i+1} · {isNaN(+date)?'—':date.toLocaleDateString('ru-RU',{timeZone:'UTC'})}</h3>
+            <select aria-label="Город начала дня" className={field+' sm:w-auto'} value={d.city} onChange={e=>edit(i,{city:e.target.value})}>
+              {Object.entries(cities).map(([k,t])=><option key={k} value={k}>{t}</option>)}</select></div>
+          {d.ids.map(id=>{
+            const x=quote?.items.find(x=>x.day===i+1&&x.id===id),o=byId.get(id);
+            return <div key={id} data-line={id} className="mt-3 flex items-start justify-between gap-2 border-t pt-3 text-sm">
+              <div><b>{o?.title||'Тариф снят'}</b><p className="text-slate-600">{o?.supplier}</p>
+                {x&&available&&<p>{x.qty} × {fmt(x.price)} · <b>{fmt(x.amount)} UZS</b></p>}
+                <details><summary className="cursor-pointer text-xs text-orange-800">Условия</summary>{o?.terms}</details>
+              </div>
+              <button className="p-2 text-slate-600" aria-label="Убрать услугу" onClick={()=>edit(i,{ids:d.ids.filter(v=>v!==id)})}>✕</button>
+            </div>})}
+          <p className="mt-4 text-xs font-semibold text-slate-500">Добавить в городе · {cities[stop]}</p>
+          <Picker key={stop+':'+d.ids.join()} offers={offers} add={id=>edit(i,{ids:[...d.ids,id]})}/>
+        </section>
+      })}
+      <button className={action} disabled={plan.days.length>=20} onClick={()=>setPlan({...plan,days:[...plan.days,{city:plan.days.at(-1).city,ids:[]}]})}>+ Ещё день</button>
+      {plan.days.length>1&&<button className="ml-4 text-sm" onClick={()=>setPlan({...plan,days:plan.days.slice(0,-1)})}>Убрать последний день</button>}
+    </div>
+    <aside className={card+' space-y-3 text-sm lg:sticky lg:top-24'} aria-live="polite">
+      <b>Тестовый расчёт · {plan.pax} чел.</b>
+      {available?<><div data-total={quote.total} className="text-2xl font-bold">{fmt(quote.total)} UZS</div><p>{fmt(quote.perPerson)} UZS на человека</p>
+        {plan.days.map((d,i)=><div key={i} className="flex justify-between"><span>День {i+1}</span><b>{fmt(quote.items.filter(x=>x.day===i+1).reduce((s,x)=>s+x.amount,0))}</b></div>)}</>:
+        <div className="text-amber-900">{problem||quote?.errors.map(e=><p key={e}>{e}</p>)||'Пересчитываем…'}</div>}
+      <p className="text-xs text-slate-600">Только выбранные услуги. Квота номеров учебная. Наличие машин и мест поставщики подтверждают отдельно.</p>
+      {changed&&<p>Условия изменились. Сохранено ранее · {fmt(draft.quote.total)} UZS</p>}
+      <button className={action+' w-full'} disabled={!available||(!dirty&&!changed)} onClick={()=>perform(async()=>{
+        const next=await post('/draft',{plan,quote,revision:draft?.revision||0});setData({...data,draft:next,replies:[]});
+      })}>{dirty||changed?'Сохранить маршрут':'Маршрут сохранён'}</button>
+      {draft&&!dirty&&!changed&&available&&(!draft.sent?
+        <button className="w-full rounded-lg bg-orange-600 p-3 font-semibold text-white" onClick={()=>perform(async()=>{
+          await post('/send',{revision:draft.revision});setData(await apiGet(endpoint,role()));
+        })}>Создать тестовые заявки</button>:
+        <div className="space-y-2 border-t pt-3"><b>Подтверждено · {replies.filter(r=>r.confirmed).length} из {replies.length}</b>
+          {replies.map(r=><p key={r.supplier_id}>{r.confirmed?'✓':'○'} {quote.items.find(x=>x.supplierId===Number(r.supplier_id))?.supplier}</p>)}
+          <button className="underline" onClick={()=>perform(async()=>setData(await apiGet(endpoint,role())))}>Обновить статусы</button></div>)}
+      {draft&&dirty&&<button onClick={()=>setPlan(draft.plan)} className="underline">Вернуть сохранённый маршрут</button>}
+    </aside>
+  </fieldset>;
+}

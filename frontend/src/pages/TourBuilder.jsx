@@ -1224,7 +1224,13 @@ const HotelOption = (props) => {
 
 /* =========================== PAGE =========================== */
 
+import TourTestMode from "../components/TourTestMode";
+
 export default function TourBuilder() {
+  return <TourTestMode><LiveTourBuilder /></TourTestMode>;
+}
+
+function LiveTourBuilder() {
   const [searchParams] = useSearchParams();
   const [isAdmin, setIsAdmin] = useState(false);
   const [bookingResult, setBookingResult] = useState(null);

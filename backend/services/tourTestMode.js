@@ -1,0 +1,98 @@
+const {priceForDate} = require('../utils/providerServicePricing');
+
+const cities = {tashkent:'Ташкент', samarkand:'Самарканд'};
+const vehicles = ['airport_to_hotel_transfer','driver_hire','intercity_transfer'];
+const fail = (message,status=422) => { throw Object.assign(new Error(message), {publicStatus:status}); };
+
+// Only explicitly shared drafts. Never serialize profiles, contacts, attachments,
+// internal notes or raw service objects into the test catalogue.
+async function catalogue(db) {
+  const {rows} = await db.query(`
+    SELECT x.*, p.id AS provider_id, p.name AS supplier, p.type AS role, p.city_slugs, p.languages AS spoken
+    FROM tour_test_members m JOIN providers p ON m.kind='provider' AND p.id=m.account_id
+      AND lower(p.email)=m.email AND p.type=m.supplier_type
+    JOIN LATERAL (
+      SELECT 'mp' AS source,id,category,title,price,details::jsonb AS details,details->>'currency' AS currency
+        FROM services WHERE provider_id=p.id AND deleted_at IS NULL AND status='draft' AND moderation_status='draft'
+          AND (details->>'qa_key' LIKE 'QA9UZ27-%' OR title LIKE '[TEST] %')
+      UNION ALL
+      SELECT 'tb',id,category,title,price,details::jsonb,currency FROM provider_services
+        WHERE provider_id=p.id AND is_active=false
+          AND (details->>'qa_key' LIKE 'QA9UZ27-%' OR title LIKE '[TEST] %')
+    ) x ON true
+    ORDER BY source,id`);
+  return rows.map(row=>{
+    const d=row.details || {};
+    const city=d.city_slug;
+    const languages=Array.isArray(d.languages)?d.languages:[];
+    const supported=Array.isArray(row.spoken)?row.spoken.map(v=>v.code||v.language||v):[];
+    return {
+      id:row.source+'-'+row.id, source:row.source, supplierId:Number(row.provider_id), supplier:row.supplier,
+      role:row.role, category:row.category, city, to:d.destination_city || '',
+      title:row.title.replace(/^\[(?:TEST|QA9UZ27)\]\s*/,''), price:Number(row.price??d.netPrice),
+      currency:row.currency||'UZS', unit:d.price_unit, terms:d.rate_terms||'', capacity:Number(d.max_guests||d.seats||0),
+      languages:languages.filter(l=>!supported.length||supported.includes(l)),
+      inRegion:Array.isArray(row.city_slugs)&&row.city_slugs.includes(city),
+      details:d,
+    };
+  });
+}
+function publicOffer({details,...offer}) {
+  return {...offer, seasons:(details.rate_variants||[]).map(v=>({from:v.valid_from,to:v.valid_to,price:v.price}))};
+}
+const forBuilder = o => o.source==='tb'||o.category==='hotel_room';
+
+function calculate(offers,raw={}) {
+  const {start,pax,language,days}=raw||{};
+  if(typeof start!=='string') fail('Проверьте дату начала');
+  const date=new Date(start+'T00:00:00Z');
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(start)||!Number.isFinite(+date)||date.toISOString().slice(0,10)!==start||
+    !Number.isInteger(pax)||pax<1||pax>50||!['ru','uz','en'].includes(language)||
+    !Array.isArray(days)||!days.length||days.length>20) fail('Проверьте даты, язык и размер группы.');
+  const index=new Map(offers.filter(forBuilder).map(o=>[o.id,o]));
+  const plan={start,pax,language,days:[]};
+  const items=[], errors=[];
+  for(const [i,day] of days.entries()) {
+    if(!day||!Object.hasOwn(cities,day.city)||!Array.isArray(day.ids)||day.ids.length>20||
+      new Set(day.ids).size!==day.ids.length) fail('Проверьте город и удалите повторяющиеся услуги дня.');
+    const {city,ids}=day;
+    const on=new Date(+date+86400000*i).toISOString().slice(0,10);
+    plan.days.push({city,ids});
+    let stop=city;
+    const issue=msg=>errors.push('День '+(i+1)+' · '+msg);
+    if(!ids.length) issue('Выберите услуги');
+    let hotel=false;
+    for(const id of ids) {
+      const o=index.get(id);
+      if(!o) fail('Тестовый тариф недоступен. Обновите список.');
+      const d=o.details;
+      if(o.city!==stop||!o.inRegion) issue(o.title+' · вне маршрута');
+      if(o.to) stop=o.to;
+      if(o.role==='guide'&&!o.languages.includes(language)) issue(o.title+' · нужен другой язык');
+      const room=o.category==='hotel_room';
+      if(room && i===days.length-1) issue('Добавьте день выезда из отеля');
+      const vehicle=vehicles.includes(o.category);
+      if(room&&hotel) issue('Уже выбран отель на эту ночь');
+      if(room) hotel=true;
+      const capacity=o.capacity;
+      if(!capacity || o.currency!=='UZS'||!['person','group','room_night'].includes(o.unit)||
+         (d.pricing_mode&&d.pricing_mode!=='fixed')) issue(o.title+' · проверьте условия тарифа');
+      const split=room||vehicle;
+      const qty=split?Math.ceil(pax/(capacity||1)):o.unit==='person'?pax:1;
+      if(!split&&pax>capacity) issue(o.title+' · максимум '+capacity+' чел.');
+      // This is a training quota, never book or consume live hotel stock.
+      if(room&&qty>Number(d.allotment??7)) issue(o.title+' · нужно '+qty+' номеров, квота '+(d.allotment??7));
+      const rate=priceForDate({price:o.price,details:d},on,split?Math.min(capacity,pax):pax);
+      if((d.rate_variants?.length&&!rate.variant)||!(rate.amount>0)||(d.quote_valid_until&&on>d.quote_valid_until)) {
+        issue(o.title+' · нет тарифа на '+on);
+      }
+      items.push({id,day:i+1,date:on,city:o.city,supplierId:o.supplierId,supplier:o.supplier,
+        title:o.title,terms:o.terms,qty,unit:room?'номер':vehicle?'авто':o.unit==='person'?'чел.':'группа',
+        price:rate.amount,amount:rate.amount*qty});
+    }
+    if(days[i+1]&&stop!==days[i+1].city) issue('Добавьте переезд до следующего города');
+  }
+  const total=errors.length?null:items.reduce((sum,x)=>sum+x.amount,0);
+  return {plan,quote:{items,errors,total,perPerson:total===null?null:Math.round(total/pax)}};
+}
+module.exports={catalogue,publicOffer,forBuilder,calculate,fail};
