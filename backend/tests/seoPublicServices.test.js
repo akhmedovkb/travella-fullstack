@@ -45,3 +45,10 @@ test('legacy explicit price units are public but guest counts never invent a uni
  assert.equal(publicService({...row,details:{...base,priceFor:'per person'}}).priceBasis,'person');
  assert.doesNotMatch(JSON.stringify(item),/4010|secret|proof/);
 });
+
+test('tour gallery and timed legs expose only structured public facts',()=>{
+ const item=publicService({...row,verified:true,stars:'4.5',reviews:'2',images:[...row.images,...row.images,'https://example.com/proof/x.jpg',{type:'proof',url:'https://example.com/private.jpg'},'https://example.com/b.jpg'],details:{...row.details,flightDetails:'HY 123 TAS 07:50 → MLE 14:10\nБагаж: 20 kg\nsecret 998901231234'}});
+ assert.deepEqual(item.photos,[...row.images,'https://example.com/b.jpg']);
+ assert.deepEqual(item.segments,[{from:'TAS',to:'MLE',depart:'07:50',arrive:'14:10',number:'HY123',kg:20}]);
+ assert.equal(item.rating,4.5);assert.equal(item.verified,true);assert.doesNotMatch(JSON.stringify(item),/secret|998901231234/);
+});

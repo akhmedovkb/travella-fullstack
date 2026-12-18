@@ -1,3 +1,5 @@
+import {resalePrice} from "../../../shared/refusedToursPresentation";
+import {TourExtras,SegmentList,tr} from '../components/TripTools';
 import {TourArt,HotelFacts} from '../components/TourVisual';
 import {ArrowRight, ArrowUpRight, CalendarDays, Check, Expand, X, PlaneTakeoff, Building2, Clock3, MapPin} from 'lucide-react';
 import {dateLabel} from '../../../shared/seo';
@@ -54,18 +56,22 @@ export function SeoNotFound() {
 }
 function OfferPhoto({item,lang}){
  const dialog=React.useRef(null);
- const [failed,setFailed]=useState(false);
- if(!item.image||failed)return item.category==='refused_tour'?<div className="sv-photo"><TourArt item={item}/></div>:null;
- return <div className="sv-photo">
+ const [bad,reject]=useState([]),[index,select]=useState(0),touch=React.useRef(null);
+ const photos=[...new Set([item.image,...(item.photos||[])])].filter(url=>url&&!bad.includes(url));
+ const src=photos[index]||photos[0],failed=!src;
+ const move=n=>select((index+n+photos.length)%photos.length);
+ const controls=photos.length>1&&<div className="tx-thumbs">{photos.map((url,i)=><button key={url} aria-label={item.title+' '+(i+1)} aria-pressed={src===url} onClick={()=>select(i)}><img src={url} alt=""/></button>)}</div>;
+ if(failed)return item.category==='refused_tour'?<div className="sv-photo"><TourArt item={item}/></div>:null;
+ return <div className="sv-photo" onTouchStart={e=>touch.current=e.touches[0].clientX} onTouchEnd={e=>{const dx=e.changedTouches[0].clientX-touch.current;if(Math.abs(dx)>45)move(dx<0?1:-1)}} onKeyDown={e=>{if(e.key==='ArrowRight')move(1);if(e.key==='ArrowLeft')move(-1)}}>
   <button type="button" onClick={()=>dialog.current.showModal()} aria-label={({ru:'Увеличить фото',uz:'Rasmni kattalashtirish',en:'Enlarge photo'})[lang]}>
-   <img src={item.image} alt="" aria-hidden="true" className="sv-blur"/>
-   <img src={item.image} alt={item.title} fetchPriority="high" onError={()=>setFailed(true)}/>
+   <img src={src} alt="" aria-hidden="true" className="sv-blur"/>
+   <img src={src} alt={item.title} fetchPriority="high" onError={()=>{reject([...bad,src]);select(0)}}/>
    <span><Expand size={18}/></span>
   </button>
-  <dialog ref={dialog} onClick={e=>{if(e.target===dialog.current)dialog.current.close()}}>
+  {controls}<dialog ref={dialog} onClick={e=>{if(e.target===dialog.current)dialog.current.close()}}>
    <button type="button" aria-label={({ru:'Закрыть',uz:'Yopish',en:'Close'})[lang]} onClick={()=>dialog.current.close()}><X/></button>
-   <img src={item.image} alt={item.title}/>
-  </dialog>
+   <img src={src} alt={item.title}/>
+  {controls}</dialog>
  </div>;
 }
 
@@ -91,13 +97,14 @@ export default function ServiceDetails() {
     if (state.item) applyHead(metadata(servicePath(state.item), lang, state.item), lang, servicePath(state.item), state.item);
     else if (state.error === 'notFound') { const meta = metadata('/services/' + id, lang); meta.title = c[state.error] + ' | Travella'; meta.indexable = false; meta.languages = []; meta.url = null; applyHead(meta, lang, '/services/' + id); }
   }, [state, lang, id, c]);
-  if (state.loading) return <main className="max-w-3xl mx-auto p-8" aria-busy="true">{u.loading}</main>;
+  if (state.loading) return <main className="max-w-3xl mx-auto p-8 tx-loading" aria-busy="true">{u.loading}</main>;
   if (state.error) return <main className="max-w-3xl mx-auto p-8"><h1 className="text-2xl font-bold">{c[state.error]}</h1><p className="my-4">{c[state.error === 'notFound' ? 'notFoundHint' : 'retry']}</p><Link to="/">{c.back}</Link></main>;
   const item = state.item;
   const destination=destinationKey(item);
   const facts=serviceFacts(item,lang);
   const dates=facts.find(([k])=>k===c.dates)?.[1];
   const tour=item.category==='refused_tour';
+  const quote=tour?resalePrice(item,lang):null;
   const fromTashkent=tour&&/^(ташкент|tashkent|toshkent|tas)(?:$|[ ,(/-])/i.test(item.origin||'');
   const shown=tour?[{ru:'Отель',uz:'Mehmonxona',en:'Hotel'}[lang],c.room,c.accommodation,c.food,u.nights]:[];
   const details=facts.filter(([k])=>!shown.includes(k)).filter(([k,v])=>![c.origin,c.destination,c.country,c.dates].includes(k)&&v!==u.included);
@@ -117,7 +124,7 @@ export default function ServiceDetails() {
    <nav aria-label={c.marketplace}><Link to={fromTashkent?'/otkaznye-tury-iz-tashkenta':'/'}>{fromTashkent?{ru:'Туры из Ташкента',en:'Tours from Tashkent',uz:'Toshkentdan turlar'}[lang]:c.back}</Link>{destination&&<> / <Link to={'/destinations/'+destination}>{destinationContent(destination,lang).name}</Link></>}</nav>
    <article>
     <div className="sv-hero">
-     <OfferPhoto key={item.image} item={item} lang={lang}/>
+     <OfferPhoto key={item.id} item={item} lang={lang}/>
      <div className="sv-summary">
       <div className="sv-tag"><span>{categoryName(item,lang)}</span> #{item.id}</div>
       <h1>{tour&&item.hotel?item.hotel:title}</h1>
@@ -129,26 +136,28 @@ export default function ServiceDetails() {
        <h2>{c.price}</h2>
        <PreliminaryTourPrice details={item} category={item.category}/>
        <strong>{item.price!=null?money(item.price,item.currency,lang):c.unknown}</strong>
-       {basis&&<p>{basis}</p>}
+       {basis&&<p>{basis}</p>}{quote?.party&&<p>{quote.party}</p>}
+       {tour&&item.priceBasis==='total'&&item.price>0&&item.adults>1&&item.children===0&&<p>{money((quote.base?item.total:item.price)/item.adults,item.currency,lang)} · {c.perPerson}</p>}
        {item.total!=null&&<p>{u.total} · <b>{priceText({...item,price:item.total,pricePeriod:'full'},lang)}</b></p>}
        <Link data-track="seo_offer_open" to={'/?opened='+item.id+'&view=details&'+searchContext(window.location.search).toString()}>{u.availability}<ArrowRight size={19}/></Link>
       </section>
       {item.saleEnds&&<div className="sv-expiry"><Clock3 size={16}/>{u.validUntil} · {expiryText(item.saleEnds,lang)}</div>}
      </div>
     </div>
-    <div className={tour&&!details.length&&!item.program?"sv-body sv-compact":"sv-body"}>
+    {tour&&<TourExtras key={item.id} item={item} lang={lang} label={u.availability} price={quote.amount} to={'/?opened='+item.id+'&view=details&'+searchContext(window.location.search).toString()}/>}
+    <div className={tour&&!item.segments?.length&&!details.length&&!item.program?"sv-body sv-compact":"sv-body"}>
      <div>
-      {!!details.length&&<section><h2>{u.details}</h2><dl>{details.map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl></section>}
+      {tour&&<SegmentList item={item} lang={lang}/>}{!!details.length&&<section><h2>{u.details}</h2><dl>{details.map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl></section>}
       {included.length>0&&<section><h2>{u.included}</h2><ul>{included.map(v=><li key={v}><Check size={16}/>{v}</li>)}</ul></section>}
       {item.program&&<section><h2>{u.program}</h2><p className="whitespace-pre-line">{item.program}</p></section>}
      </div>
      <aside>
-      {item.providerId&&<Link className="sv-supplier" data-track="seo_supplier_open" to={'/profile/provider/'+item.providerId}><Building2/><span><small>{u.supplier}</small>{item.providerName||u.supplierProfile}</span><ArrowUpRight size={18}/></Link>}
+      {item.providerId&&<Link className="sv-supplier" data-track="seo_supplier_open" to={'/profile/provider/'+item.providerId}><Building2/><span><small>{u.supplier}</small>{item.providerName||u.supplierProfile}{item.verified&&<small>✓ {tr(lang)('Проверен','Tasdiqlangan','Verified')}</small>}{item.reviews>0&&item.rating>0&&<small>★ {item.rating} · {tr(lang)('Отзывы','Sharhlar','Reviews')} ({item.reviews})</small>}</span><ArrowUpRight size={18}/></Link>}
       {refused&&<section><h2>{u.fees}</h2>{fees.length?<dl>{fees.map(([name,value],index)=><div key={index}><dt>{name}</dt><dd>{value}</dd></div>)}</dl>:<p>{item.surchargesStatus==='none'?u.noFees:u.unknownFees}</p>}</section>}
       <section><h2>{u.terms}</h2><p>{u.termsHint}</p>{item.total==null&&<p>{refused?u.priceHint:c.contactHint}</p>}</section>
      </aside>
     </div>
    </article>
-   <PublicOfferLinks items={relatedOffers(item,items)} title={u.related} lang={lang}/>
+   <PublicOfferLinks items={relatedOffers(item,items).map(i=>({...i,title:i.hotel||i.title}))} title={u.related} lang={lang}/>
   </main>;
 }

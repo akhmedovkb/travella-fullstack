@@ -1,0 +1,29 @@
+.tx-sticky{position:sticky;top:58px;z-index:9;background:#f7f9fcf7;padding:6px 0;border-radius:16px}
+.tx-sticky .rt-tools{margin:0}.tx-sticky .rt-options{max-height:32vh;overflow:auto}
+.tx-actions,.tx-tools,.tx-bar,.tx-thumbs{display:flex;gap:8px;align-items:center}
+.tx-actions button,.tx-tools button,.tx-tools a,.tx-login,.tx-bar button,.tx-bar a{display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:9px 13px;border-radius:12px;background:white;color:#183553;border:1px solid #dce5ec;font-size:14px;font-weight:600;transition:background .2s}
+.tx-actions button:first-child{padding:10px}
+.tx-tools{margin:16px 0;flex-wrap:wrap}
+.tx-actions button[aria-pressed=true],.tx-tools button:hover,.tx-tools a:hover,.tx-actions button:hover{color:#ac3905;background:#fff1e2;border-color:#ffad72}
+.tx-actions button:disabled,.tx-bar button:disabled{opacity:.65}
+.rt-trip .tx-actions{margin-bottom:10px}
+.trip-cover small{position:absolute;bottom:10px;left:10px;background:#07152ecc;color:white;padding:4px 10px;border-radius:8px}
+.tx-more{grid-column:1/-1;background:#f4f9fc;border-top:1px solid #e4eaf2}
+.tx-more summary{cursor:pointer;color:#11686e;font-weight:700;font-size:14px;padding:14px 22px}
+.tx-more .rt-trip{border-radius:0}
+.tx-bar{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);box-shadow:0 12px 32px #13254640;background:#10233c;color:white;padding:12px 18px;border-radius:20px;z-index:30;max-width:100%;width:max-content;justify-content:space-between}
+.tx-bar strong{padding-right:16px}.tx-bar>a,.tx-bar>button:first-child{background:#ff9347;border:none;color:#131f32}
+.tx-bar dialog{margin:auto;border-radius:22px;color:#12243e;padding:18px;max-width:95vw}
+.tx-bar dialog::backdrop{background:#081936aa}.tx-bar dialog>div{display:flex;gap:10px;margin-top:12px;overflow:auto}
+.tx-bar dialog a{flex:1;min-width:210px;display:grid;grid-template-rows:3fr 2fr 2fr 6fr 1fr auto auto;align-content:start;justify-content:stretch}
+.tx-bar dialog strong{font-size:20px}
+.sv-photo .tx-thumbs{position:absolute;bottom:10px;left:5%;max-width:90%;overflow:auto;background:#142636aa;padding:6px;border-radius:12px}
+.sv-photo .tx-thumbs button{position:static;flex:none;padding:0;border:2px solid transparent;border-radius:8px;overflow:hidden}
+.sv-photo .tx-thumbs button[aria-pressed=true]{border-color:#ff954f}
+.sv-photo .tx-thumbs img{width:56px;height:44px;object-fit:cover}
+.tx-legs>div{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:14px 0;border-top:1px solid #dae3eb}
+.tx-legs span{color:#007669;display:flex;align-items:center;gap:8px}.tx-legs small{width:100%}
+.sv-tour,.resale-page{padding-bottom:110px}.tx-loading{min-height:220px;border-radius:18px;background:linear-gradient(110deg,#eff3f8 25%,white 50%,#eff3f8 75%);background-size:200% 100%;animation:tx-load 1.4s infinite}
+@keyframes tx-load{to{background-position:-200% 0}}
+@media(prefers-reduced-motion:reduce){.tx-loading{animation:none}}
+@media(max-width:700px){.tx-bar{width:100%;bottom:0;border-radius:18px 18px 0 0;padding:12px 14px calc(12px + env(safe-area-inset-bottom))}.tx-bar strong{padding:0}.tx-bar>a{font-size:13px;padding:10px}.tx-sticky{top:54px}.tx-tools{gap:5px}.tx-tools button{font-size:13px;padding:10px 8px}.tx-bar dialog a{min-width:145px;padding:8px;font-size:12px;overflow-wrap:anywhere}.tx-bar dialog{padding:10px}.tx-bar dialog strong{font-size:16px}}

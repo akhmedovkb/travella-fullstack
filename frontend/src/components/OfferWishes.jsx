@@ -1,3 +1,4 @@
+import {trackActivity} from '../utils/activityTracker';
 import {DemandStats,Criteria} from './WishTools';
 import './WishTools.css';
 import {ArrowUpRight,CalendarDays,ClipboardList,Plane,Hotel,Palmtree,BellOff,Check} from 'lucide-react';
@@ -8,7 +9,7 @@ import {apiGet,apiPost} from '../api';
 
 const url='/api/requests/wishes';
 
-export default function OfferWishes({role,lang,initialTab=''}){
+export default function OfferWishes({role,lang,initialTab='',preset={}}){
  const t=(ru,uz,en)=>lang==='uz'?uz:lang==='en'?en:ru;
  const [tab,show]=useState(initialTab),[data,set]=useState(),[busy,wait]=useState(false),[error,fail]=useState(''),[note,say]=useState('');
  const [category,pick]=useState('refused_tour');
@@ -24,13 +25,13 @@ export default function OfferWishes({role,lang,initialTab=''}){
  async function save(body){
    wait(true);say('');
    try{
-    await apiPost(url,body,role);
+    await apiPost(url,body,role); if(body.drops)trackActivity('tour_price_alert',{serviceId:preset.id});
     if(body.propose)say(t('Предложение отмечено в подборке. Повторное уведомление не отправляем.','Taklif belgilandi. Qayta xabar yuborilmaydi.','Offer highlighted. No duplicate alert will be sent.'));
     else if(!body.close){say(t('Заявка активна. Проверяем предложения каждую минуту.','So‘rov faol. Har daqiqada tekshiramiz.','Request active. Checking every minute.'));show('mine')}
     await load();
    }catch(e){fail(body.propose?'proposal':e.status===409?'duplicate':'save')}finally{wait(false)}
  }
- const [any,setAny]=useState(false);
+ const [any,setAny]=useState(!!preset.any);
  const [closing,confirmClose]=useState(null);
  const date=(s,year=true)=>new Date(s+'T12:00:00Z').toLocaleDateString(lang,{day:'numeric',month:'short',...(year?{year:'numeric'}:{}),timeZone:'UTC'});
  const count=new Set(data?.wishes.flatMap(w=>w.offers.filter(o=>!o.seen).map(o=>o.id))).size;
@@ -48,9 +49,9 @@ export default function OfferWishes({role,lang,initialTab=''}){
  <p>{t('Проверим текущие и новые предложения. Поставщики увидят условия поиска без контактов. Лимит относится к цене в объявлении, которая может быть за одного туриста или за пакет.','Hozirgi va yangi takliflarni tekshiramiz. Yetkazib beruvchilar qidiruv shartlarini ko‘radi.','We check current and future offers. Suppliers see search criteria without contact details.')}</p>
  <div className="my-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
  <label>{t('Что ищете','Xizmat','Type')}<select name="category" value={category} onChange={e=>pick(e.target.value)} className={field}>{Object.entries(types).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label>
- {category!=='refused_hotel'&&<label>{t('Откуда','Qayerdan','From')}<input name="origin" maxLength={50} placeholder={t('Любой город','Istalgan shahar','Any city')} className={field}/></label>}
- <label>{t('Город или страна','Shahar yoki davlat','City or country')}<input disabled={any} required minLength={2} maxLength={50} name="destination" placeholder={t('Фукуок','Phu Quoc','Phu Quoc')} className={field}/><span className="block mt-2"><input type="checkbox" checked={any} onChange={e=>setAny(e.target.checked)}/> {t('Любое направление','Istalgan yo‘nalish','Anywhere')}</span></label>
- {['start','end'].map((k,i)=><label key={k}>{i?t('Начало до','Boshlanishi gacha','Latest start'):t('Начало с','Boshlanishi dan','Earliest start')}<input required type="date" min={data.today} name={k} className={field}/></label>)}</div>
+ {category!=='refused_hotel'&&<label>{t('Откуда','Qayerdan','From')}<input name="origin" defaultValue={preset.origin} maxLength={50} placeholder={t('Любой город','Istalgan shahar','Any city')} className={field}/></label>}
+ <label>{t('Город или страна','Shahar yoki davlat','City or country')}<input disabled={any} required minLength={2} maxLength={50} name="destination" defaultValue={preset.destination} placeholder={t('Фукуок','Phu Quoc','Phu Quoc')} className={field}/><span className="block mt-2"><input type="checkbox" checked={any} onChange={e=>setAny(e.target.checked)}/> {t('Любое направление','Istalgan yo‘nalish','Anywhere')}</span></label>
+ {['start','end'].map((k,i)=><label key={k}>{i?t('Начало до','Boshlanishi gacha','Latest start'):t('Начало с','Boshlanishi dan','Earliest start')}<input required type="date" min={data.today} name={k} defaultValue={preset[k]} className={field}/></label>)}</div>
  <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
  <label>{t('Цена в объявлении до, USD','E’lon narxi, USD gacha','Max advertised price, USD')}<input type="number" min="1" max="1000000" name="budget" placeholder="—" className={field}/></label>
  <label>{t('Всего туристов','Sayyohlar soni','Total travelers')}<input type="number" min="1" max="50" name="guests" className={field} placeholder="—"/></label>
@@ -58,7 +59,7 @@ export default function OfferWishes({role,lang,initialTab=''}){
  </div>
  <div className="mb-4 flex flex-wrap gap-4">
  <label><input type="checkbox" name="flex"/> {t('Гибкие даты ±3 дня','Sanalar ±3 kun','Flexible dates ±3 days')}</label>
- <label><input type="checkbox" name="drops"/> {t('Сообщать о снижении цены','Narx pasaysa xabar berish','Notify on price drops')}</label>
+ <label><input type="checkbox" name="drops" defaultChecked={!!preset.drops}/> {t('Сообщать о снижении цены','Narx pasaysa xabar berish','Notify on price drops')}</label>
  </div>
  <div className="flex flex-wrap items-center gap-3"><button disabled={busy} className="rounded-xl bg-orange-600 px-5 py-3 font-bold text-white">{busy?'…':t('Создать заявку','So‘rov yaratish','Create request')}</button>
  <small>{data.telegram?t('Уведомления на сайте и в Telegram','Sayt va Telegram orqali','Website and Telegram alerts'):t('Уведомления на сайте. Telegram не подключён.','Faqat saytda. Telegram ulanmagan.','Website only. Telegram not connected.')}</small></div>
