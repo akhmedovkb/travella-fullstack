@@ -100,22 +100,34 @@ function Catalogue({offers}){
   </>;
 }
 
-function Picker({offers,add}){
+function limitReason(o,pax,date){
+  const multiple=['driver_hire','airport_to_hotel_transfer','intercity_transfer'].includes(o.category);
+  if(o.category==='hotel_room'){
+    if(Math.ceil(pax/o.capacity)>o.quota)return 'мало номеров';
+  }else if(!multiple&&pax>o.capacity)return 'недостаточно мест';
+  if(o.seasons.length&&!o.seasons.some(s=>(!s.from||s.from<=date)&&(!s.to||s.to>=date)))return 'нет тарифа на дату';
+  return '';
+}
+function Picker({offers,add,pax,date}){
   const [cat,setCat]=useState(''),[supplier,setSupplier]=useState('');
   const all=offers.filter(x=>x.category===cat);
   const suppliers=new Map(all.map(x=>[String(x.supplierId),x.supplier]));
   return <div className="mt-3 grid gap-2 sm:grid-cols-2">
     <select aria-label="Услуга" className={field} value={cat} onChange={e=>{setCat(e.target.value);setSupplier('')}}>
       <option value="">+ Выберите услугу</option>
-      {[...new Set(offers.map(o=>o.category))].map(c=><option key={c} value={c}>{categories[c]||all.find(o=>o.category===c)?.title||offers.find(o=>o.category===c).title}</option>)}</select>
+      {[...new Set(offers.map(o=>o.category))].map(c=><option key={c} value={c}>{categories[c]||offers.find(o=>o.category===c).title}</option>)}</select>
     <select aria-label="Поставщик" className={field} value={supplier} disabled={!cat} onChange={e=>setSupplier(e.target.value)}>
       <option value="">Поставщик</option>{[...suppliers].map(([v,t])=><option key={v} value={v}>{t}</option>)}</select>
     {supplier&&<select aria-label="Тариф" className={field+' sm:col-span-2'} value="" onChange={e=>{if(e.target.value)add(e.target.value)}}>
-      <option value="">Выберите тариф</option>{all.filter(x=>String(x.supplierId)===supplier).map(o=><option key={o.id} value={o.id}>{o.title} · {o.capacity} мест</option>)}</select>}
+      <option value="">Выберите тариф</option>{all.filter(x=>String(x.supplierId)===supplier).map(o=><option key={o.id} value={o.id} disabled={!!limitReason(o,pax,date)}>{o.title} · до {o.capacity} чел. {limitReason(o,pax,date)}</option>)}</select>}
   </div>;
 }
 
 const empty=()=>({start:'2027-02-11',language:'ru',pax:14,days:['tashkent','tashkent','tashkent','samarkand','samarkand'].map(city=>({city,ids:[]}))});
+// PostgreSQL JSONB may reorder object keys. Preserve the order of days and services only.
+function routeKey(p){
+  return p&&JSON.stringify([p.start,p.language,p.pax,p.days.map(d=>[d.city,d.ids])]);
+}
 function Builder({data,setData,perform,busy}){
   const {draft,builder,replies}=data;
   const [plan,setPlan]=useState(()=>draft?.plan||empty());
@@ -127,7 +139,7 @@ function Builder({data,setData,perform,busy}){
     return ()=>{live=false;clearTimeout(timer)};
   },[plan]);
   const quote=result?.plan===plan?result.quote:null;
-  const dirty=JSON.stringify(plan)!==JSON.stringify(draft?.plan);
+  const dirty=routeKey(plan)!==routeKey(draft?.plan);
   const changed=draft&&!dirty&&quote&&JSON.stringify(quote.items.map(x=>[x.amount,x.terms]))!==JSON.stringify(draft.quote.items.map(x=>[x.amount,x.terms]));
   const edit=(i,values)=>setPlan({...plan,days:plan.days.map((d,j)=>i===j?{...d,...values}:d)});
   const available=quote?.total!=null;
@@ -160,7 +172,7 @@ function Builder({data,setData,perform,busy}){
               <button className="p-2 text-slate-600" aria-label="Убрать услугу" onClick={()=>edit(i,{ids:d.ids.filter(v=>v!==id)})}>✕</button>
             </div>})}
           <p className="mt-4 text-xs font-semibold text-slate-500">Добавить в городе · {cities[stop]}</p>
-          <Picker key={stop+':'+d.ids.join()} offers={offers} add={id=>edit(i,{ids:[...d.ids,id]})}/>
+          <Picker key={stop+':'+d.ids.join()+plan.language} pax={plan.pax} date={isNaN(+date)?'':date.toISOString().slice(0,10)} offers={offers} add={id=>edit(i,{ids:[...d.ids,id]})}/>
         </section>
       })}
       <button className={action} disabled={plan.days.length>=20} onClick={()=>setPlan({...plan,days:[...plan.days,{city:plan.days.at(-1).city,ids:[]}]})}>+ Ещё день</button>

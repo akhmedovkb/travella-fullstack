@@ -30,6 +30,7 @@ async function catalogue(db) {
       id:row.source+'-'+row.id, source:row.source, supplierId:Number(row.provider_id), supplier:row.supplier,
       role:row.role, category:row.category, city, to:d.destination_city || '',
       title:row.title.replace(/^\[(?:TEST|QA9UZ27)\]\s*/,''), price:Number(row.price??d.netPrice),
+      quota:row.category==='hotel_room'?Number(d.allotment??7):null,
       currency:row.currency||'UZS', unit:d.price_unit, terms:d.rate_terms||'', capacity:Number(d.max_guests||d.seats||0),
       languages:languages.filter(l=>!supported.length||supported.includes(l)),
       inRegion:Array.isArray(row.city_slugs)&&row.city_slugs.includes(city),
