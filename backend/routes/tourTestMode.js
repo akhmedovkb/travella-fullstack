@@ -1,4 +1,5 @@
 const express = require('express');
+const {publish,testDepartures}=require('../services/tourTestPublication');
 const {isDeepStrictEqual} = require('node:util');
 const {catalogue,entrySites,publicOffer,forBuilder,calculate,fail}=require('../services/tourTestMode');
 
@@ -39,8 +40,12 @@ module.exports = function createRouter(pool,auth) {
       'SELECT supplier_id,confirmed FROM tour_test_requests WHERE agent_id=$1 AND revision=$2 ORDER BY supplier_id',
       [id,draft.revision])).rows:[];
     const sites=role==='agent'?await entrySites(pool):[];
-    res.json({member:req.member,sites,marketplace:offers.filter(o=>o.source==='mp').map(publicOffer),
+    const tours=await testDepartures(pool,req.member,req.user);
+    res.json({member:req.member,tours,sites,marketplace:offers.filter(o=>o.source==='mp').map(publicOffer),
       builder:offers.filter(forBuilder).map(publicOffer),draft,inbox,replies});
+  }));
+  router.post('/publish',agent,wrap(async(req,res)=>{
+    res.json(await publish(pool,req.member,req.body.revision,pricePlan));
   }));
   router.post('/quote',agent,wrap(async(req,res)=>{
     res.json((await pricePlan(pool,req.body)).quote);

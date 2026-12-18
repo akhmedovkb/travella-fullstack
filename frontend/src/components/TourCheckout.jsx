@@ -291,7 +291,8 @@ function BookingForm({ d, busy, initialPax, onSubmit, onClose, tr }) {
         </div>
       )}
       <p className="text-slate-600">
-        {tr(
+        {d.rehearsal ? tr('Тест без оплаты. Удержание до подтверждения — 24 часа, после подтверждения — 30 минут.',
+          'Payment disabled. Test holds last 24 hours before confirmation and 30 minutes afterwards.') : tr(
           'Места удерживаются 24 часа. После подтверждения организатором у вас 30 минут на первый платёж.',
           'Places are held for 24 hours. Once confirmed you have 30 minutes for the first payment.',
         )}

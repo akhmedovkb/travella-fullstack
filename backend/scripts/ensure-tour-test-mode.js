@@ -21,6 +21,12 @@ async function ensure(db) {
       revision integer NOT NULL, supplier_id bigint NOT NULL, items jsonb NOT NULL,
       confirmed boolean NOT NULL DEFAULT false, PRIMARY KEY(agent_id, revision, supplier_id)
     );
+    CREATE TABLE IF NOT EXISTS tour_test_publications (
+      agent_id bigint NOT NULL REFERENCES tour_test_drafts(agent_id),
+      revision integer NOT NULL, start_date date NOT NULL,
+      service_id bigint NOT NULL UNIQUE, departure_id uuid NOT NULL UNIQUE,
+      PRIMARY KEY(agent_id,revision), UNIQUE(agent_id,start_date)
+    );
     INSERT INTO tour_test_members(kind,account_id,email)
       SELECT 'client',id,lower(email) FROM clients
       WHERE id=756 AND lower(email)='test.client.20261217@example.com'

@@ -2,6 +2,9 @@ import React,{useState,useEffect} from 'react';
 import {useSearchParams} from 'react-router-dom';
 import {apiGet,apiPost,getAuthHeaders} from '../api';
 
+import { Programme, OfferPanel, dateText } from './TourCheckout';
+import { MarketplaceTourOrders } from '../pages/AuthorTourSales';
+
 const endpoint='/api/test-mode';
 const cities={tashkent:'Ташкент',samarkand:'Самарканд'};
 const roles={agent:'Турагент',guide:'Гид',transport:'Транспорт',activity:'Активности',media:'Фото и видео',hotel:'Отель',restaurant:'Питание',client:'Турист'};
@@ -40,6 +43,7 @@ export default function TourTestMode({children,market=false}){
 }
 
 function Workspace({market,fallback}){
+  const [params]=useSearchParams();
   const [data,setData]=useState(null),[error,setError]=useState(''),[busy,setBusy]=useState(false);
   useEffect(()=>{
     let current=true;
@@ -53,6 +57,10 @@ function Workspace({market,fallback}){
   if(!data&&error&&fallback)return fallback;
   if(!data)return <div className="p-10 text-center">{error?'Войдите в тестовый аккаунт для доступа к этому разделу.':'Проверяем доступ…'}</div>;
   const {member,inbox}=data;
+  const selected=market&&params.get('tour');
+  const tours=data.tours||[];
+  const tour=tours.find(t=>t.id===selected);
+  const reload=async()=>setData(await apiGet(endpoint,role(),{cache:'no-store'}));
   const builder=!market&&member.role==='agent';
   return <main className="mx-auto max-w-6xl space-y-4 px-3 py-6 text-slate-900">
     <header className="rounded-2xl bg-slate-950 p-5 text-white sm:p-7">
@@ -65,7 +73,10 @@ function Workspace({market,fallback}){
       </nav>
     </header>
     {error&&<div role="alert" className="rounded-lg bg-red-50 p-3 text-red-800">{error}</div>}
-    {inbox.map(r=><section key={r.agent_id} className={card}>
+    {selected&&<a className="inline-block font-semibold text-orange-800" href="?test=1">← К предложениям</a>}
+    {selected&&!tour&&<p role="alert">Заезд недоступен для этого аккаунта.</p>}
+    {tour&&<TourDetails key={tour.id} {...{tour,busy,perform,reload}}/>}
+    {!selected&&inbox.map(r=><section key={r.agent_id} className={card}>
       <h2 className="text-lg font-semibold">Тестовая заявка · агент №{r.agent_id} · {r.pax} чел.</h2>
       {r.items.map(x=><p key={x.day+x.id} className="my-2 text-sm">{x.date} · {x.title} · {quantityLabel(x)} × {fmt(x.price)} UZS</p>)}
       {r.confirmed?<b className="text-emerald-700">Подтверждено в тестовом режиме</b>:
@@ -73,13 +84,64 @@ function Workspace({market,fallback}){
           await post('/confirm',{agentId:r.agent_id,revision:r.revision});setData(await apiGet(endpoint,role()));
         })}>Подтвердить тестовую заявку</button>}
     </section>)}
-    {builder?<Builder {...{data,setData,perform,busy}}/>:<Catalogue offers={market?data.marketplace:data.builder}/>}
-    <p className="text-xs text-slate-600">Для нового тестового предложения добавьте в начало названия [TEST] и пробел. Сохраните черновик или отключённый тариф в своём кабинете.</p>
+    {!selected&&(builder?<Builder {...{data,setData,perform,busy}}/>:<Catalogue tours={market?tours:[]} offers={market?data.marketplace:data.builder}/>)}
+    {!selected&&member.role!=='client'&&<p className="text-xs text-slate-600">Для нового тестового предложения добавьте в начало названия [TEST] и пробел. Сохраните черновик или отключённый тариф в своём кабинете.</p>}
   </main>;
 }
 
-function Catalogue({offers}){
+function TourOverview({tour,link=false}){
+  return <section data-tour={tour.id} data-remaining={tour.remaining} className={card+' flex flex-wrap items-center justify-between gap-4'}>
+    <div>
+      <p className="text-xs font-bold uppercase tracking-wide text-orange-700">Авторский тур · {tour.own?'Вы организатор':tour.organizer}</p>
+      <h2 className="my-2 text-2xl font-bold">{tour.snapshot.title}</h2>
+      <p className="text-sm">{dateText(tour.start_date,'ru')} — {dateText(tour.end_date,'ru')}</p>
+      <p className="mt-1 text-sm font-medium text-emerald-800">Свободно мест · {tour.remaining} из {tour.capacity}{tour.pair_only?' · Бронирование парами':''}</p>
+    </div>
+    <div>
+      <p className="text-xl font-bold">{fmt(tour.unit_uzs)} UZS <span className="text-sm font-normal">за человека</span></p>
+      {link&&<a className={action+' mt-2 inline-block'} href={'?test=1&tour='+tour.id}>{tour.own?'Программа и заявки':'Посмотреть тур'}</a>}
+    </div>
+  </section>;
+}
+
+function TourDetails({tour,busy,perform,reload}){
+  const [receipt,setReceipt]=useState('');
+  const [refresh,setRefresh]=useState(0);
+  const submit=({departure,tourInput})=>perform(async()=>{
+    if(departure.id!==tour.id||tour.own)throw Error('Проверьте выбранный заезд');
+    const b=await apiPost('/api/author-tour-sales/departures/'+tour.id+'/bookings',tourInput,role());
+    setReceipt(b.id);
+    setRefresh(x=>x+1);
+    await reload();
+  });
+  return <>
+    <TourOverview tour={tour}/>
+    <section id="orders" className={card}>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-lg font-bold">{tour.own?'Заявки на тур':'Мои заявки'}</h2>
+        <button className="text-sm underline" disabled={busy} onClick={()=>perform(async()=>{await reload();setRefresh(x=>x+1)})}>Обновить заявки</button>
+      </div>
+      {receipt&&<p role="status" className="mt-3 rounded-xl bg-emerald-50 p-3 text-emerald-900">Заявка отправлена организатору. Оплата отключена.</p>}
+      <MarketplaceTourOrders key={refresh} role={role()} mode={tour.own?'incoming':'outgoing'} testDeparture={tour.id} onChanged={reload}/>
+    </section>
+    <div className="grid items-start gap-5 lg:grid-cols-2">
+      <Programme snapshot={tour.snapshot}/>
+      <section className={card}>
+        {tour.own||receipt||!tour.remaining?<><h2 className="mb-3 text-lg font-bold">Условия заезда</h2>
+          <p>{tour.terms}</p>
+          {receipt&&tour.remaining>0&&<button className={action+' mt-3'} onClick={()=>setReceipt('')}>Новая заявка</button>}</>:
+          <><h2 className="mb-3 text-lg font-bold">Тестовое бронирование · {role()==='client'?'B2C':'B2B'}</h2>
+          <OfferPanel offers={{d:{...tour,rehearsal:true},rows:[tour],choose:()=>{},role:role()}} busy={busy} onSubmit={submit}/></>}
+      </section>
+    </div>
+  </>;
+}
+
+function Catalogue({offers,tours}){
   const [q,setQ]=useState(''),[city,setCity]=useState(''),[type,setType]=useState('');
+  const trips=tours.filter(t=>(!type||type==='author_tour'||type==='agent')&&
+    (!city||t.snapshot.days.some(d=>d.city.includes(cities[city])))&&
+    q.toLowerCase().trim().split(/\s+/).every(term=>[t.snapshot.title,t.organizer,t.snapshot.country].join(' ').toLowerCase().includes(term)));
   const matches=offers.filter(o=>(!city||o.city===city)&&(!type||o.role===type)&&
     [o.title,o.supplier,o.terms].join(' ').toLowerCase().includes(q.toLowerCase().trim()));
   return <>
@@ -87,10 +149,11 @@ function Catalogue({offers}){
       <input className={field} value={q} placeholder="Услуга или поставщик" onChange={e=>setQ(e.target.value)}/>
       <select className={field} aria-label="Город" value={city} onChange={e=>setCity(e.target.value)}><option value="">Все города</option>
         {Object.entries(cities).map(([v,t])=><option key={v} value={v}>{t}</option>)}</select>
-      <select className={field} aria-label="Поставщик" value={type} onChange={e=>setType(e.target.value)}><option value="">Все поставщики</option>
+      <select className={field} aria-label="Поставщик" value={type} onChange={e=>setType(e.target.value)}><option value="">Все поставщики</option>{!!tours.length&&<option value="author_tour">Авторские туры</option>}
         {[...new Set(offers.map(o=>o.role))].map(r=><option key={r} value={r}>{roles[r]}</option>)}</select>
     </section>
-    <h2 className="font-semibold">Предложения · {matches.length}</h2>
+    <h2 className="font-semibold">Предложения · {matches.length+trips.length}</h2>
+    {trips.map(t=><TourOverview key={t.id} tour={t} link/>)}
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{matches.map(o=>
       <article key={o.id} data-offer={o.id} className={card}>
         <small className="text-slate-600">{o.supplier}</small><h3 className="mt-1 font-semibold">{o.title}</h3>
@@ -179,6 +242,7 @@ function Builder({data,setData,perform,busy}){
   const changed=draft&&!dirty&&quote&&prices(quote)!==prices(draft.quote);
   const edit=(i,values)=>setPlan({...plan,days:plan.days.map((d,j)=>i===j?{...d,...values}:d)});
   const available=quote?.total!=null;
+  const published=data.tours?.find(t=>t.own&&t.revision===draft?.revision);
   return <fieldset disabled={busy} className="grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_330px]">
     <div className="min-w-0 space-y-4">
       <section className={card}>
@@ -254,7 +318,13 @@ function Builder({data,setData,perform,busy}){
         })}>Создать тестовые заявки</button>:
         <div className="space-y-2 border-t pt-3"><b>Подтверждено · {replies.filter(r=>r.confirmed).length} из {replies.length}</b>
           {replies.map(r=><p key={r.supplier_id}>{r.confirmed?'✓':'○'} {quote.items.find(x=>x.supplierId===Number(r.supplier_id))?.supplier}</p>)}
-          <button className="underline" onClick={()=>perform(async()=>setData(await apiGet(endpoint,role())))}>Обновить статусы</button></div>)}
+          <button className="underline" onClick={()=>perform(async()=>setData(await apiGet(endpoint,role())))}>Обновить статусы</button>
+          {published?<a className={action+' block text-center'} href={'marketplace?test=1&tour='+published.id}>Открыть тур в Marketplace</a>:
+            !!replies.length&&replies.every(r=>r.confirmed)&&<button className={action+' w-full'} onClick={()=>perform(async()=>{
+              const publication=await post('/publish',{revision:draft.revision});
+              window.location.assign('marketplace?test=1&tour='+publication.departure_id);
+            })}>Опубликовать в тестовом Marketplace</button>}
+        </div>)}
       {draft&&dirty&&<button onClick={()=>setPlan(draft.plan)} className="underline">Вернуть сохранённый маршрут</button>}
     </aside>
   </fieldset>;

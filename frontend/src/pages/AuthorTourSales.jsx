@@ -161,7 +161,7 @@ export function BookingCard({ b, tr, busy, config, onAction, onPay }) {
     [paidAmount, setPaidAmount] = useState('');
   const labels = {
     requested: tr('Ожидает подтверждения организатора', 'Awaiting organiser confirmation'),
-    awaiting_payment: tr('Ожидает оплаты', 'Awaiting payment'),
+    awaiting_payment: b.snapshot.rehearsal ? tr('Места подтверждены · тест', 'Places confirmed · test') : tr('Ожидает оплаты', 'Awaiting payment'),
     payment_review: tr('Перевод проверяется', 'Transfer under review'),
     paid: tr('Оплачено', 'Paid'),
     cancelled: tr('Отменено', 'Cancelled'),
@@ -174,7 +174,8 @@ export function BookingCard({ b, tr, busy, config, onAction, onPay }) {
     b.status === 'awaiting_payment' && Number(b.paid_uzs) > 0 && new Date(b.hold_until) <= new Date();
   const act = (action) => onAction(b, { action, reference, received, amount_uzs: paidAmount });
   return (
-    <article className="space-y-3 rounded-xl border bg-white p-5">
+    <article data-booking={b.id} data-status={b.status} className="space-y-3 rounded-xl border bg-white p-5">
+      {b.snapshot.rehearsal && <strong className="text-xs text-slate-600">{b.agent_id ? 'B2B' : 'B2C'} · {tr('Тестовое бронирование','Test reservation')}</strong>}
       <div className="flex flex-wrap justify-between gap-3">
         <div>
           <h2 className="text-xl font-bold">{b.snapshot.title}</h2>
@@ -189,10 +190,10 @@ export function BookingCard({ b, tr, busy, config, onAction, onPay }) {
           <span className="font-semibold text-[#FF5722]">{labels[b.status] || b.status}</span>
         </div>
       </div>
-      <PaymentSummary b={b} tr={tr} />
+      {!b.snapshot.rehearsal && <PaymentSummary b={b} tr={tr} />}
       {['requested', 'awaiting_payment'].includes(b.status) && (
         <p className="text-sm">
-          {tr('Срок удержания / оплаты', 'Hold / payment deadline')}:{' '}
+          {b.snapshot.rehearsal ? tr('Удержание до','Held until') : tr('Срок удержания / оплаты', 'Hold / payment deadline')}:{' '}
           {new Date(b.hold_until).toLocaleString()}
         </p>
       )}
@@ -307,7 +308,7 @@ export function BookingCard({ b, tr, busy, config, onAction, onPay }) {
           <div className="flex flex-wrap gap-2">
             {b.is_owner && b.status === 'requested' && (
               <button className={button} disabled={busy} onClick={() => act('confirm')}>
-                {tr('Подтвердить места и открыть оплату', 'Confirm places and open payment')}
+                {b.snapshot.rehearsal ? tr('Подтвердить места', 'Confirm places') : tr('Подтвердить места и открыть оплату', 'Confirm places and open payment')}
               </button>
             )}
             {!b.is_owner &&
@@ -372,7 +373,7 @@ export function BookingCard({ b, tr, busy, config, onAction, onPay }) {
   );
 }
 // The existing booking workspaces render these records alongside their other bookings.
-export function MarketplaceTourOrders({ role, mode }) {
+export function MarketplaceTourOrders({ role, mode, testDeparture, onChanged }) {
   const { i18n } = useTranslation(),
     tr = authorTourText(i18n.language);
   const [rows, setRows] = useState([]),
@@ -406,13 +407,15 @@ export function MarketplaceTourOrders({ role, mode }) {
     try {
       await fn();
       await refresh();
+      await onChanged?.();
     } catch (e) {
       setError(e.message);
     } finally {
       setBusy(false);
     }
   };
-  const visible = rows.filter((b) => !mode || (mode === 'incoming' ? b.is_owner : !b.is_owner));
+  const visible = rows.filter((b) => (!testDeparture || (b.snapshot.rehearsal && b.departure_id === testDeparture))
+    && (!mode || (mode === 'incoming' ? b.is_owner : !b.is_owner)));
   return (
     <div className="space-y-3 my-4">
       {error && (

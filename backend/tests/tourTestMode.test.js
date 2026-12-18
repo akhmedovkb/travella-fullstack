@@ -58,30 +58,36 @@ test('private accounts, catalogue, drafts, duplicate send and isolated confirmat
     const r=await db.query(s,params);
     return {...r,rowCount:r.rows.length||r.affectedRows};
   },connect:async()=>({...pool,release(){}})};
-  await db.exec(`CREATE TABLE clients(id int,email text);
+  await db.exec(`CREATE TABLE clients(id int PRIMARY KEY,email text,name text);
+    CREATE TABLE topup_orders(id bigserial primary key,client_id bigint NOT NULL);
     CREATE TABLE entry_sites(id int,city text,name_ru text,name_en text,name_uz text,currency text,
       wk_nrs_adult numeric,we_nrs_adult numeric,wk_res_adult numeric,we_res_adult numeric);
     INSERT INTO entry_sites VALUES(1,'Tashkent','Музей',null,null,'UZS',40000,50000,15000,15000);
-    CREATE TABLE providers(id int,email text,type text,name text,city_slugs text[],languages jsonb);
-    CREATE TABLE services(id int,provider_id int,title text,category text,price numeric,details jsonb,status text,moderation_status text,deleted_at timestamp);
+    CREATE TABLE providers(id int PRIMARY KEY,email text,type text,name text,city_slugs text[],languages jsonb);
+    CREATE TABLE services(id serial PRIMARY KEY,provider_id int,title text,category text,price numeric,details jsonb,status text,moderation_status text,deleted_at timestamp,description text,images jsonb,availability jsonb,updated_at timestamp);
     CREATE TABLE provider_services(id int,provider_id int,title text,category text,price numeric,details jsonb,is_active boolean,currency text);
     INSERT INTO providers VALUES(1682,'test.agent.20261210@example.com','agent','A','{tashkent}','["ru"]'),
       (1683,'test.guide.20261210@example.com','guide','G','{tashkent}','["ru"]'),
+      (1708,'test.agent2.20261217@example.com','agent','Buyer','{tashkent}','["ru"]'),
       (50,'real@example.com','guide','Real','{tashkent}','["ru"]');
     INSERT INTO clients VALUES (756,'test.client.20261217@example.com');`);
   await ensure(pool);await ensure(pool);
   await db.exec(`INSERT INTO provider_services VALUES
     (1,1683,'[TEST] Guide','city_tour_guide',600000,'{"city_slug":"tashkent","languages":["ru"],"max_guests":14,"price_unit":"group"}',true,'UZS'),
     (2,50,'[TEST] Real','city_tour_guide',10,'{}',true,'UZS');
-    INSERT INTO services VALUES(1,1683,'Private','guide',10,'{}','draft','draft');`);
+    INSERT INTO services VALUES(99,1683,'Private','guide',10,'{}','draft','draft');`);
   assert.deepEqual((await db.query('SELECT provider_id FROM provider_services WHERE is_active')).rows,[{provider_id:50}]);
   await assert.rejects(db.query("UPDATE services SET status='published'"));
   const app=express();app.use(express.json());
-  const people={a:[1682,'test.agent.20261210@example.com'],g:[1683,'test.guide.20261210@example.com'],
+  const people={b:[1708,'test.agent2.20261217@example.com'],a:[1682,'test.agent.20261210@example.com'],g:[1683,'test.guide.20261210@example.com'],
     r:[50,'real@example.com'],t:[756,'test.client.20261217@example.com','client'],x:[1682,'real@example.com']};
-  app.use(require('../routes/tourTestMode')(pool,(req,res,next)=>{
+  const authenticate=(req,res,next)=>{
     const [id,email,role='provider']=people[req.headers.who];req.user={id,email,role};next();
+  };
+  app.use('/sales',require('../routes/authorTourSalesRoutes').createAuthorTourSalesRouter({
+    pool,authenticate,env:{PAYME_MERCHANT_ID:'dummy',PAYME_LOGIN:'dummy',PAYME_KEY:'dummy'}
   }));
+  app.use(require('../routes/tourTestMode')(pool,authenticate));
   const server=app.listen(0,'127.0.0.1');t.after(()=>server.close());
   await new Promise(r=>server.once('listening',r));
   async function check(who,path='',body,expected=200){
@@ -92,18 +98,20 @@ test('private accounts, catalogue, drafts, duplicate send and isolated confirmat
   for(const who of ['r','x']) await check(who,'',undefined,403);
   const c=await check('t');assert.equal(c.builder.length,1);assert.equal(c.marketplace.length,0);
   await check('t','draft',{},403);
-  const quote=await check('a','quote',input);
-  const save={plan:input,quote,revision:0};
+  const base={...input,start:'2099-02-11'};
+  const quote=await check('a','quote',base);
+  const save={plan:base,quote,revision:0};
   await check('a','draft',{...save,quote:{...quote,total:1}},409);
   await check('a','draft',save);await check('a','draft',save,409);
   assert.deepEqual((await check('a')).draft.quote,quote);
   for(let i=0;i<2;i++)await check('a','send',{revision:1});
   assert.equal((await check('g')).inbox.length,1);
   assert.equal((await check('t')).inbox.length,0);
+  await check('a','publish',{revision:1},409);
   await check('a','confirm',{revision:1,agentId:1682},404);
   await check('g','confirm',{revision:1,agentId:1682});
   assert.ok((await check('a')).replies[0].confirmed);
-  const plan={...input,markupPercent:10,days:[{...input.days[0],siteIds:[1]}]};
+  const plan={...base,markupPercent:10,days:[{...input.days[0],siteIds:[1]}]};
   const priced=await check('a','quote',plan);
   assert.equal(priced.saleTotal,1276000);
   const saved=await check('a','draft',{revision:1,plan,quote:priced});
@@ -112,6 +120,38 @@ test('private accounts, catalogue, drafts, duplicate send and isolated confirmat
   const {inbox}=await check('g');
   assert.equal(inbox.length,1);assert.equal(inbox[0].revision,2);assert.ok(inbox[0].confirmed);
   assert.deepEqual(inbox[0].items,quote.items);
+  await check('t','publish',{revision:2},403);
+  const publication=await check('a','publish',{revision:2});
+  assert.deepEqual(await check('a','publish',{revision:2}),publication);
+  const dep=publication.departure_id;
+  assert.equal((await check('b')).tours[0].id,dep);
+  assert.deepEqual(await check('r','sales/public/departures'),[]);
+  assert.deepEqual(await check('r','sales/departures'),[]);
+  const path='sales/departures/'+dep+'/bookings';
+  const make=()=>({request_key:require('crypto').randomUUID(),pax:2,travelers:['Test One','Test Two'],
+    contact:'qa@example.com',accept_terms:true});
+  await check('r',path,make(),400);
+  await check('a',path,make(),400);
+  const request=make();
+  const b2b=await check('b',path,request,201);
+  assert.equal((await check('b',path,request,201)).id,b2b.id);
+  const b2c=await check('t',path,make(),201);
+  assert.equal((await check('t')).tours[0].remaining,10);
+  assert.equal((await check('a','sales/bookings')).length,2);
+  assert.equal((await check('b','sales/bookings')).length,1);
+  for(const [who,b] of [['b',b2b],['t',b2c]]){
+    assert.equal(b.snapshot.rehearsal,true);
+    assert.equal(+b.total_uzs,2*priced.salePerPerson);
+    assert.equal(b.snapshot.grossProfit,undefined);
+    const url='sales/bookings/'+b.id;
+    await check('a',url+'/action',{action:'confirm',reference:'test'});
+    await check(who,url+'/payment-order',{},400);
+    await check(who,url+'/action',{action:'bank-payment',reference:'test-bank'},400);
+    assert.equal((await check(who,'sales/bookings'))[0].status,'awaiting_payment');
+  }
+  assert.equal((await db.query('SELECT * FROM topup_orders')).rows.length,0);
+  await check('t','sales/bookings/'+b2c.id+'/action',{action:'cancel',reference:'test'});
+  assert.equal((await check('b')).tours[0].remaining,12);
   const changed={...plan,pax:12};
   const revised=await check('a','draft',{revision:2,plan:changed,quote:await check('a','quote',changed)});
   assert.equal(revised.sent,false);assert.equal((await check('g')).inbox.length,0);
