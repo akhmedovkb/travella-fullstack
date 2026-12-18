@@ -320,6 +320,14 @@ async function listLeads(req, res) {
 
     params.push(safeLimit);
 
+    const order = "COALESCE(l.telegram_registration_updated_at, l.created_at) DESC NULLS LAST, l.id DESC";
+    const filters = where.length ? `WHERE ${where.join(" AND ")}` : "";
+    const searchesMatchedProfiles = Boolean(String(q).trim());
+    // Without a profile search, select the page before looking up linked profiles.
+    const leadSource = searchesMatchedProfiles
+      ? "leads"
+      : `(SELECT l.* FROM leads l ${filters} ORDER BY ${order} LIMIT $${i})`;
+
     const sql = `
       SELECT
         l.*,
@@ -362,7 +370,7 @@ async function listLeads(req, res) {
           ELSE NULL
         END AS duplicate_reason
 
-      FROM leads l
+      FROM ${leadSource} l
 
       LEFT JOIN LATERAL (
         SELECT
@@ -453,8 +461,8 @@ async function listLeads(req, res) {
         LIMIT 1
       ) pm ON TRUE
 
-      ${where.length ? `WHERE ${where.join(" AND ")}` : ""}
-      ORDER BY COALESCE(l.telegram_registration_updated_at, l.created_at) DESC NULLS LAST, l.id DESC
+      ${searchesMatchedProfiles ? filters : ""}
+      ORDER BY ${order}
       LIMIT $${i}
     `;
 
