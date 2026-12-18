@@ -1,5 +1,5 @@
 const express = require('express');
-const {publish,testDepartures}=require('../services/tourTestPublication');
+const {publish,testDepartures,reprice}=require('../services/tourTestPublication');
 const {isDeepStrictEqual} = require('node:util');
 const {catalogue,entrySites,publicOffer,forBuilder,calculate,fail}=require('../services/tourTestMode');
 
@@ -47,6 +47,9 @@ module.exports = function createRouter(pool,auth) {
   router.post('/publish',agent,wrap(async(req,res)=>{
     res.json(await publish(pool,req.member,req.body.revision,pricePlan));
   }));
+  router.post('/reprice',agent,wrap(async(req,res)=>{
+    res.json(await reprice(pool,req.member,req.body,pricePlan));
+  }));
   // Change only the B2B settlement for future bookings on an owned rehearsal.
   // One atomic write shares the departure row lock with checkout.
   router.post('/commission',agent,wrap(async(req,res)=>{
@@ -59,6 +62,7 @@ module.exports = function createRouter(pool,auth) {
         'agent_uzs',d.unit_uzs-$3::numeric,'agent_price',d.unit_uzs-$3::numeric)
       FROM tour_test_publications t
       WHERE d.id=t.departure_id AND t.agent_id=$1 AND d.owner_provider_id=$1
+        AND NOT EXISTS(SELECT 1 FROM tour_test_drafts td WHERE td.agent_id=$1 AND td.plan ? 'commissionPercent')
         AND d.id::text=$2 AND d.rehearsal_buyers IS NOT NULL AND d.rehearsal_until>NOW()
         AND d.active AND d.currency='UZS' AND d.uzs_rate=1 AND d.unit_uzs>$3::numeric
         AND COALESCE((d.snapshot->>'agent_uzs')::numeric,d.unit_uzs)=$4

@@ -41,6 +41,15 @@ test('weekend admissions, eligibility, rounding and markup are priced on the ser
   const q=run({});
   assert.deepEqual([q.admissionTotal,q.total,q.perPerson,q.saleTotal,q.salePerPerson,q.grossProfit],
     [2450000,60370000,4312143,66407000,4743357,6037000]);
+  const auto=run({commissionPercent:7});
+  assert.deepEqual([auto.salePerPerson,auto.commissionPerPerson,auto.agentPerPerson,auto.grossProfit,
+    auto.saleTotal,auto.directProfit],[5100385,357027,4743358,6037012,71405390,11035390]);
+  for(const commissionPercent of [-1,100,7.001,'7',null])assert.throws(()=>run({commissionPercent}));
+  for(const fee of [0,0.01,5,7,12.5,50,99.99]){
+    const result=run({commissionPercent:fee});
+    assert.equal(result.commissionPerPerson,Math.round(result.salePerPerson*Math.round(fee*100)/10000));
+    assert.ok(result.grossProfit>=6037000);
+  }
   assert.equal(run({residentType:'res'}).total,null);
   const one={days:[{...tour.days[0],siteIds:[3]}]};
   assert.equal(run({...one,residentType:'res'}).admissionTotal,210000);
@@ -174,7 +183,30 @@ test('private accounts, catalogue, drafts, duplicate send and isolated confirmat
   assert.equal((await db.query('SELECT * FROM topup_orders')).rows.length,0);
   await check('t','sales/bookings/'+b2c.id+'/action',{action:'cancel',reference:'test'});
   assert.equal((await check('b')).tours[0].remaining,12);
+  const auto=await check('a','quote',{...plan,commissionPercent:7});
+  const update={departure:dep,previous:terms.previous,revision:2,markupPercent:10,commissionPercent:7,quote:auto};
+  await check('t','reprice',update,403);
+  await check('b','reprice',update,409);
+  await check('a','reprice',{...update,previous:1},409);
+  await check('a','reprice',{...update,quote:{...auto,agentPerPerson:5}},409);
+  await check('a','reprice',update);
+  await check('a','reprice',update,409);
+  await check('a','commission',{...terms,previous:auto.agentPerPerson},409);
+  const refreshed=await check('a');
+  assert.equal(refreshed.draft.revision,3);assert.ok(refreshed.replies[0].confirmed);
+  assert.equal(refreshed.tours.length,1);assert.equal(refreshed.tours[0].remaining,12);
+  assert.equal((await check('a','publish',{revision:3})).departure_id,dep);
+  assert.equal(+(await check('b','sales/bookings'))[0].total_uzs,2*net);
+  assert.equal((await check('t')).tours[0].unit_uzs,auto.salePerPerson);
+  assert.equal((await check('b')).tours[0].unit_uzs,auto.agentPerPerson);
+  await check('b',path,{...make(),expected_unit_uzs:net},400);
+  const via=await check('b',path,{...make(),expected_unit_uzs:auto.agentPerPerson},201);
+  const direct=await check('t',path,{...make(),expected_unit_uzs:auto.salePerPerson},201);
+  assert.equal(+via.total_uzs,auto.agentPerPerson*2);
+  assert.equal(+direct.total_uzs,auto.salePerPerson*2);
+  assert.equal(via.snapshot.commission_uzs+Number(via.total_uzs),+direct.total_uzs);
+  assert.equal(direct.snapshot.agent_uzs,undefined);
   const changed={...plan,pax:12};
-  const revised=await check('a','draft',{revision:2,plan:changed,quote:await check('a','quote',changed)});
+  const revised=await check('a','draft',{revision:3,plan:changed,quote:await check('a','quote',changed)});
   assert.equal(revised.sent,false);assert.equal((await check('g')).inbox.length,0);
 });

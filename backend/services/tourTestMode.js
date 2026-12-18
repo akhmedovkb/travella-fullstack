@@ -9,7 +9,7 @@ const fail = (message,status=422) => { throw Object.assign(new Error(message), {
 
 // Only explicitly shared drafts. Never serialize profiles, contacts, attachments,
 // internal notes or raw service objects into the test catalogue.
-async function catalogue(db) {
+async function catalogue(db){
   const {rows} = await db.query(`
     SELECT x.*, p.id AS provider_id, p.name AS supplier, p.type AS role, p.city_slugs, p.languages AS spoken
     FROM tour_test_members m JOIN providers p ON m.kind='provider' AND p.id=m.account_id
@@ -62,6 +62,27 @@ async function entrySites(db) {
   return rows.map(s=>({...s,id:Number(s.id)}));
 }
 
+// Price for a full group sold entirely through agents. Integer arithmetic
+// keeps exact percentage boundaries stable, including half-som commission ties.
+function protectedPrice(cost,pax,markupPercent,commissionPercent){
+  const cents=Math.round(cost*100);
+  if(!Number.isSafeInteger(cents)||cents<0) fail('Проверьте себестоимость');
+  const target=BigInt(cents)*BigInt(10000+Math.round(markupPercent*100));
+  const rate=BigInt(Math.round(commissionPercent*100));
+  const divisor=100n*BigInt(pax)*(10000n-rate);
+  let price=(target+divisor-1n)/divisor;
+  const commission=n=>(n*rate+5000n)/10000n;
+  // Rounding the fee on each seat can otherwise eat into the promised profit.
+  const minNet=(target+1000000n*BigInt(pax)-1n)/(1000000n*BigInt(pax));
+  if(price-commission(price)<minNet)
+    price=(minNet*10000n-5000n)/(10000n-rate)+1n;
+  const salePerPerson=Number(price), saleTotal=salePerPerson*pax;
+  if(!Number.isSafeInteger(saleTotal*100)) fail('Слишком большая сумма продажи');
+  const commissionPerPerson=Number(commission(price)),agentPerPerson=salePerPerson-commissionPerPerson;
+  return {salePerPerson,saleTotal,commissionPerPerson,agentPerPerson,
+    grossProfit:(agentPerPerson*pax*100-cents)/100,directProfit:(saleTotal*100-cents)/100};
+}
+
 function calculate(offers,raw={},sites=[]) {
   const {start,pax,language,days}=raw||{};
   if(typeof start!=='string') fail('Проверьте дату начала');
@@ -74,6 +95,12 @@ function calculate(offers,raw={},sites=[]) {
   if(!['res','nrs'].includes(residentType)||!Number.isFinite(markupPercent)||markupPercent<0||
      markupPercent>1000||Number(markupPercent.toFixed(2))!==markupPercent) fail('Проверьте категорию билетов и процент наценки.');
   const plan={start,pax,language,days:[]};
+  const {commissionPercent}=raw;
+  if(commissionPercent!==undefined){
+    if(!Number.isFinite(commissionPercent)||commissionPercent<0||commissionPercent>=100||
+       Number(commissionPercent.toFixed(2))!==commissionPercent)fail('Комиссия должна быть от 0 до 99,99%.');
+    plan.commissionPercent=commissionPercent;
+  }
   const admissions=[];
   const siteById=new Map(sites.map(s=>[s.id,s]));
   const items=[], errors=[];
@@ -144,13 +171,15 @@ function calculate(offers,raw={},sites=[]) {
   const total=errors.length?null:items.reduce((sum,x)=>sum+x.amount,admissionTotal);
   const quote={items,errors,total,perPerson:total===null?null:Math.round(total/pax)};
   // Keep legacy drafts comparable on the server until pricing is enabled.
-  if(admissions.length||raw.markupPercent!==undefined||raw.residentType!==undefined){
+  if(commissionPercent!==undefined||admissions.length||raw.markupPercent!==undefined||raw.residentType!==undefined){
     Object.assign(plan,{markupPercent,residentType});
     const grossProfit=total===null?null:Math.round(total*Math.round(markupPercent*100)/10000);
     const saleTotal=total===null?null:total+grossProfit;
     Object.assign(quote,{admissions,admissionTotal,grossProfit,saleTotal,
       salePerPerson:saleTotal===null?null:Math.round(saleTotal/pax)});
   }
+  if(commissionPercent!==undefined&&total!==null)
+    Object.assign(quote,protectedPrice(total,pax,markupPercent,commissionPercent));
   return {plan,quote};
 }
 module.exports={catalogue,entrySites,publicOffer,forBuilder,calculate,fail};

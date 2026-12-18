@@ -75,7 +75,7 @@ function Workspace({market,fallback}){
     {error&&<div role="alert" className="rounded-lg bg-red-50 p-3 text-red-800">{error}</div>}
     {selected&&<a className="inline-block font-semibold text-orange-800" href="?test=1">← К предложениям</a>}
     {selected&&!tour&&<p role="alert">Заезд недоступен для этого аккаунта.</p>}
-    {tour&&<TourDetails key={tour.id} {...{tour,busy,perform,reload}} cost={tour.own&&data.draft?.revision===tour.revision?data.draft.quote.total:null}/>}
+    {tour&&<TourDetails key={tour.id} {...{tour,busy,perform,reload}} draft={tour.own&&data.draft?.revision===tour.revision?data.draft:null}/>}
     {!selected&&inbox.map(r=><section key={r.agent_id} className={card}>
       <h2 className="text-lg font-semibold">Тестовая заявка · агент №{r.agent_id} · {r.pax} чел.</h2>
       {r.items.map(x=><p key={x.day+x.id} className="my-2 text-sm">{x.date} · {x.title} · {quantityLabel(x)} × {fmt(x.price)} UZS</p>)}
@@ -140,7 +140,7 @@ function AgencyTerms({tour,busy,perform,reload,cost}){
   </section>;
 }
 
-function TourDetails({tour,busy,perform,reload,cost}){
+function TourDetails({tour,busy,perform,reload,draft}){
   const [receipt,setReceipt]=useState('');
   const [refresh,setRefresh]=useState(0);
   const submit=({departure,tourInput})=>perform(async()=>{
@@ -152,7 +152,17 @@ function TourDetails({tour,busy,perform,reload,cost}){
   });
   return <>
     <TourOverview tour={tour}/>
-    {tour.own&&<AgencyTerms key={tour.unit_uzs} {...{tour,busy,perform,reload,cost}}/>}
+    {tour.own&&(draft?.plan.commissionPercent!=null?
+      <section className={card} data-commission={tour.commission_uzs}>
+        <h2 className="font-bold text-lg">Авторасчёт розничной цены</h2>
+        <p className="mt-1 text-sm">Цель · {fmt(draft.plan.markupPercent)}% от себестоимости после комиссии {fmt(draft.plan.commissionPercent)}%</p>
+        <p className="mt-3 text-sm">Валовая прибыль при продаже всех {tour.capacity} мест</p>
+        <div className="my-2 flex flex-wrap gap-4 font-semibold text-emerald-800">
+          <span>Через агентов · {fmt(draft.quote.grossProfit)} UZS</span>
+          <span>Напрямую · {fmt(draft.quote.directProfit)} UZS</span>
+        </div>
+        <a className="text-sm underline" href="tour-builder?test=1#pricing">Изменить расчёт в Tour Builder</a>
+      </section>:<AgencyTerms key={tour.unit_uzs} {...{tour,busy,perform,reload}} cost={draft?.quote.total}/> )}
     <section id="orders" className={card}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-lg font-bold">{tour.own?'Заявки на тур':'Мои заявки'}</h2>
@@ -261,7 +271,7 @@ function AdmissionPicker({sites,day,plan,date,quote,onChange,index,visited}){
 const empty=()=>({markupPercent:10,residentType:'nrs',start:'2027-02-11',language:'ru',pax:14,days:['tashkent','tashkent','tashkent','samarkand','samarkand'].map(city=>({city,ids:[]}))});
 // PostgreSQL JSONB may reorder object keys. Preserve the order of days and services only.
 function routeKey(p){
-  return p&&JSON.stringify([p.start,p.language,p.pax,p.markupPercent,p.residentType,p.days.map(d=>[d.city,d.ids,d.siteIds||[]])]);
+  return p&&JSON.stringify([p.start,p.language,p.pax,p.markupPercent,p.commissionPercent,p.residentType,p.days.map(d=>[d.city,d.ids,d.siteIds||[]])]);
 }
 function Builder({data,setData,perform,busy}){
   const {draft,builder,replies}=data;
@@ -280,6 +290,9 @@ function Builder({data,setData,perform,busy}){
   const edit=(i,values)=>setPlan({...plan,days:plan.days.map((d,j)=>i===j?{...d,...values}:d)});
   const available=quote?.total!=null;
   const published=data.tours?.find(t=>t.own&&t.revision===draft?.revision);
+  const auto=plan.commissionPercent!==undefined;
+  const reprice=published&&auto&&dirty&&routeKey({...plan,markupPercent:draft.plan.markupPercent,
+    commissionPercent:draft.plan.commissionPercent})===routeKey(draft.plan);
   return <fieldset disabled={busy} className="grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_330px]">
     <div className="min-w-0 space-y-4">
       <section className={card}>
@@ -325,12 +338,23 @@ function Builder({data,setData,perform,busy}){
       <button className={action} disabled={plan.days.length>=20} onClick={()=>setPlan({...plan,days:[...plan.days,{city:plan.days.at(-1).city,ids:[]}]})}>+ Ещё день</button>
       {plan.days.length>1&&<button className="ml-4 text-sm" onClick={()=>setPlan({...plan,days:plan.days.slice(0,-1)})}>Убрать последний день</button>}
     </div>
-    <aside className={card+' space-y-3 text-sm lg:sticky lg:top-24'} aria-live="polite">
+    <aside id="pricing" className={card+' scroll-mt-24 space-y-3 text-sm lg:sticky lg:top-24'} aria-live="polite">
       <b>Тестовый расчёт · {plan.pax} чел.</b>
-      <label className="block">Агентская наценка, %
+      <label className="flex items-start gap-2 text-sm font-semibold">
+        <input className="mt-1" type="checkbox" checked={auto} disabled={!!published&&draft.plan.commissionPercent!=null}
+          onChange={e=>setPlan({...plan,commissionPercent:e.target.checked?
+            (published?Number((100*published.commission_uzs/published.retail_uzs).toFixed(2)):7):undefined})}/>
+        Учитывать комиссию в розничной цене
+      </label>
+      <label className="block">{auto?'Прибыль от себестоимости, %':'Наценка, %'}
         <input className={field} type="number" min="0" max="1000" step="0.01" value={plan.markupPercent??0}
           onChange={e=>setPlan({...plan,markupPercent:e.target.value===''?'':Number(e.target.value)})}/>
       </label>
+      {auto&&<label className="block">Комиссия от розницы, %
+        <input className={field} type="number" min="0" max="99.99" step="0.01" value={plan.commissionPercent}
+          onChange={e=>setPlan({...plan,commissionPercent:e.target.value===''?'':Number(e.target.value)})}/>
+        <span className="text-xs text-slate-600">Одна розничная цена для обоих каналов. Расчёт на полную группу с округлением до сума.</span>
+      </label>}
       {available?<><div className="rounded-xl bg-slate-950 p-4 text-white">
           <div className="text-xs text-orange-200">Цена продажи на человека</div>
           <div data-sale={quote.salePerPerson??quote.perPerson} className="text-2xl font-bold">{fmt(quote.salePerPerson??quote.perPerson)} UZS</div>
@@ -339,16 +363,28 @@ function Builder({data,setData,perform,busy}){
         <div className="flex justify-between"><span>Себестоимость</span><b data-total={quote.total}>{fmt(quote.total)}</b></div>
         <div className="flex justify-between text-slate-600"><span>Из неё билеты</span><b data-fees={quote.admissionTotal||0}>{fmt(quote.admissionTotal||0)}</b></div>
         <div className="flex justify-between"><span>Затраты на человека</span><b>{fmt(quote.perPerson)}</b></div>
-        <div className="flex justify-between font-bold text-emerald-800"><span>Валовая прибыль</span><span data-profit={quote.grossProfit||0}>{fmt(quote.grossProfit||0)}</span></div>
+        {auto&&<>
+          <div className="flex justify-between"><span>Комиссия за человека</span><b>{fmt(quote.commissionPerPerson)}</b></div>
+          <div className="flex justify-between"><span>Организатору за человека</span><b>{fmt(quote.agentPerPerson)}</b></div>
+          <div className="flex justify-between"><span>Прибыль группы B2C</span><b>{fmt(quote.directProfit)}</b></div>
+        </>}
+        <div className="flex justify-between font-bold text-emerald-800"><span>{auto?'Прибыль группы B2B':'Валовая прибыль'}</span><span data-profit={quote.grossProfit||0}>{fmt(quote.grossProfit||0)}</span></div>
         <details><summary className="cursor-pointer text-slate-600">Себестоимость по дням · UZS</summary>
           {plan.days.map((d,i)=><div key={i} className="mt-1 flex justify-between"><span>День {i+1}</span><b>{fmt([...quote.items,...(quote.admissions||[])].filter(x=>x.day===i+1).reduce((s,x)=>s+x.amount,0))}</b></div>)}
         </details></>:
         <div className="text-amber-900">{problem||quote?.errors.map(e=><p key={e}>{e}</p>)||'Пересчитываем…'}</div>}
       <p className="text-xs text-slate-600">Только выбранные услуги. Квота номеров учебная. Наличие машин и мест поставщики подтверждают отдельно.</p>
       {changed&&<p>Условия изменились. Сохранено ранее · {fmt(draft.quote.total)} UZS</p>}
+      {reprice&&<p className="text-xs text-orange-800">Новая цена действует только для новых заявок. Подтверждения и прежние брони сохранятся.</p>}
       <button className={action+' w-full'} disabled={!available||(!dirty&&!changed)} onClick={()=>perform(async()=>{
+        if(reprice){
+          await post('/reprice',{revision:draft.revision,departure:published.id,previous:published.unit_uzs,
+            markupPercent:plan.markupPercent,commissionPercent:plan.commissionPercent,quote});
+          const updated=await apiGet(endpoint,role(),{cache:'no-store'});
+          setPlan(updated.draft.plan);setData(updated);return;
+        }
         const next=await post('/draft',{plan,quote,revision:draft?.revision||0});setPlan(next.plan);setData({...data,draft:next,replies:next.sent?replies:[]});
-      })}>{dirty||changed?'Сохранить маршрут':'Маршрут сохранён'}</button>
+      })}>{reprice?'Обновить цену в Marketplace':dirty||changed?'Сохранить маршрут':'Маршрут сохранён'}</button>
       {draft&&!dirty&&!changed&&available&&(!draft.sent?
         <button className="w-full rounded-lg bg-orange-600 p-3 font-semibold text-white" onClick={()=>perform(async()=>{
           await post('/send',{revision:draft.revision});setData(await apiGet(endpoint,role()));
