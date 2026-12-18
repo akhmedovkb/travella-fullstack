@@ -139,6 +139,11 @@ test('private accounts, catalogue, drafts, duplicate send and isolated confirmat
   assert.equal((await check('t')).tours[0].remaining,10);
   assert.equal((await check('a','sales/bookings')).length,2);
   assert.equal((await check('b','sales/bookings')).length,1);
+  const filtered='sales/bookings?departure_id=';
+  assert.equal((await check('a',filtered+dep)).length,2);
+  assert.equal((await check('b',filtered+dep)).length,1);
+  assert.equal((await check('t',filtered+dep)).length,1);
+  assert.equal((await check('a',filtered+'dd33aeaa-fde7-40a4-b288-3ae19e35b2af')).length,0);
   for(const [who,b] of [['b',b2b],['t',b2c]]){
     assert.equal(b.snapshot.rehearsal,true);
     assert.equal(+b.total_uzs,2*priced.salePerPerson);

@@ -382,7 +382,7 @@ export function MarketplaceTourOrders({ role, mode, testDeparture, onChanged }) 
     [busy, setBusy] = useState(false);
   const refresh = async () => {
     const [b, c] = await Promise.all([
-      apiGet(`${ROOT}/bookings`, role),
+      apiGet(`${ROOT}/bookings${testDeparture ? `?departure_id=${encodeURIComponent(testDeparture)}` : ''}`, role),
       apiGet(`${ROOT}/configuration`, role),
     ]);
     setRows(b);
@@ -400,7 +400,7 @@ export function MarketplaceTourOrders({ role, mode, testDeparture, onChanged }) 
       active = false;
       clearInterval(timer);
     };
-  }, [role]);
+  }, [role, testDeparture]);
   const act = async (fn) => {
     setBusy(true);
     setError('');

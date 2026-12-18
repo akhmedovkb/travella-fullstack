@@ -304,10 +304,13 @@ function createAuthorTourSalesRouter({ pool, authenticate, env = process.env }) 
   router.get(
     '/bookings',
     run(async (req, res) => {
+      const departure = req.query.departure_id;
+      if (departure !== undefined && (typeof departure !== 'string' || !uuid.test(departure)))
+        return res.status(400).json({ message: 'Invalid departure' });
       await expire(pool);
       const r = await pool.query(
-        `SELECT b.*,(SELECT guaranteed_at FROM author_tour_departures t WHERE t.id=b.departure_id) AS guaranteed_at,COALESCE(p.name,c.name) AS agent_name,o.name AS organizer_name FROM author_tour_sales_bookings b LEFT JOIN providers p ON p.id=b.agent_id LEFT JOIN clients c ON c.id=b.buyer_client_id JOIN providers o ON o.id=b.owner_provider_id WHERE ${isClient(req) ? 'b.buyer_client_id=$1' : '(b.agent_id=$1 OR b.owner_provider_id=$1)'} ORDER BY b.created_at DESC`,
-        [req.user.id],
+        `SELECT b.*,(SELECT guaranteed_at FROM author_tour_departures t WHERE t.id=b.departure_id) AS guaranteed_at,COALESCE(p.name,c.name) AS agent_name,o.name AS organizer_name FROM author_tour_sales_bookings b LEFT JOIN providers p ON p.id=b.agent_id LEFT JOIN clients c ON c.id=b.buyer_client_id JOIN providers o ON o.id=b.owner_provider_id WHERE ${isClient(req) ? 'b.buyer_client_id=$1' : '(b.agent_id=$1 OR b.owner_provider_id=$1)'}${departure ? ' AND b.departure_id=$2' : ''} ORDER BY b.created_at DESC`,
+        departure ? [req.user.id, departure] : [req.user.id],
       );
       const ids = r.rows.map((b) => b.id);
       const events = ids.length
