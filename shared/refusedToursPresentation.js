@@ -71,3 +71,17 @@ export function filterResaleTours(items,{destination='',days='',completeOnly=fal
   const end=days?new Date(Date.parse(today+'T00:00:00Z')+(Number(days)-1)*86400000).toISOString().slice(0,10):null;
   return items.filter(s=>(!destination||s.destination===destination)&&(!end||(s.start>=today&&s.start<=end))&&(!completeOnly||hasCompletePrice(s)));
 }
+
+export const shortcuts = {
+ ru: ['Вылеты за 7 дней','Сначала дешевле','По направлениям','По датам','Уведомить о турах','Подобрать в Telegram','Войдите, чтобы выбрать направление и получать уведомления о новых турах.','Войти как клиент','Войти как поставщик','Сравните цены, даты вылета и условия питания. Откройте карточку тура, чтобы уточнить наличие мест и полную стоимость у поставщика.','Все даты','Направления','Даты вылета','По возрастанию цены внутри каждой валюты. Условия цены смотрите в карточке.'],
+ uz: ['7 kun ichida','Avval arzonlari','Yo‘nalishlar','Sanalar','Tur xabarlari','Telegramda tanlash','Yo‘nalishni tanlash va yangi turlar haqida xabar olish uchun tizimga kiring.','Mijoz sifatida kirish','Yetkazib beruvchi sifatida kirish','Narxlar, uchish sanalari va ovqatlanishni solishtiring. Joylar va yakuniy narxni yetkazib beruvchidan aniqlang.','Barcha sanalar','Yo‘nalishlar','Uchish sanalari','Har bir valyuta bo‘yicha narx o‘sish tartibida. Shartlarni kartada ko‘ring.'],
+ en: ['Next 7 days','Lowest price','Destination','Dates','Get tour alerts','Find on Telegram','Sign in to choose a destination and get alerts for new tours.','Customer login','Supplier login','Compare prices, departure dates and meal plans. Open a tour to confirm availability and the full price with the supplier.','All dates','Destinations','Departure dates','Prices sorted within each currency. Check the pricing terms on each card.']
+};
+
+export function visibleTours(items, {day,low}) {
+  const rows=day?items.filter(s=>s.start===day):[...items];
+  if(!low)return rows;
+  const amount=s=>hasCompletePrice(s)?s.total:(Number.isFinite(s.price)&&s.price>0?s.price:Infinity);
+  return rows.sort((a,b)=>Number(!isFinite(amount(a)))-Number(!isFinite(amount(b))) ||
+    (a.currency||'USD').localeCompare(b.currency||'USD') || amount(a)-amount(b));
+}

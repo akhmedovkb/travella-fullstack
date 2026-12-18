@@ -3,6 +3,7 @@ import {useTranslation} from 'react-i18next';
 import ResaleCatalogue from '../components/ResaleCatalogue';
 import {REFUSED_TOURS_PATH, loadRefusedTours, selectRefusedTours} from '../../../shared/refusedTours';
 
+import {resaleSchema} from '../../../shared/seo';
 export default function RefusedTours() {
   const {i18n} = useTranslation();
   const lang = (i18n.resolvedLanguage || 'ru').split('-')[0];
@@ -37,5 +38,12 @@ export default function RefusedTours() {
     return () => {controller.abort(); clearInterval(timer);};
   }, []);
   const items = selectRefusedTours(state.items,clock);
+  useEffect(()=>{
+    const el=document.createElement('script');
+    el.type='application/ld+json';el.dataset.resale='true';
+    el.textContent=JSON.stringify(resaleSchema(selectRefusedTours(state.items,clock),lang));
+    document.head.appendChild(el);
+    return ()=>el.remove();
+  },[state.items,clock,lang]);
   return <ResaleCatalogue items={items} state={state} clock={clock} lang={lang}/>;
 }

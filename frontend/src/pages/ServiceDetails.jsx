@@ -17,13 +17,13 @@ import { copy, metadata, headTags, structuredData, languagePath, servicePath, se
 function applyHead(meta, lang, path, item = null) {
   document.title = meta.title;
   document.documentElement.lang = lang;
-  document.head.querySelectorAll('[data-travella-seo], meta[name="description"], meta[name="robots"], link[rel="canonical"], link[rel="alternate"][hreflang], meta[property^="og:"], meta[name^="twitter:"], script[type="application/ld+json"]').forEach(node => node.remove());
+  document.head.querySelectorAll('[data-travella-seo], meta[name="description"], meta[name="robots"], link[rel="canonical"], link[rel="alternate"][hreflang], meta[property^="og:"], meta[name^="twitter:"], script[type="application/ld+json"]:not([data-resale])').forEach(node => node.remove());
   const holder = document.createElement('template');
   holder.innerHTML = headTags(meta, lang, path);
   [...holder.content.children].filter(node => node.tagName !== 'TITLE').forEach(node => { node.dataset.travellaSeo = 'true'; document.head.appendChild(node); });
   const schema = document.createElement('script');
   schema.type = 'application/ld+json'; schema.dataset.travellaSeo = 'true';
-  schema.textContent = JSON.stringify(meta.url ? structuredData(meta, lang, item) : []);
+  schema.textContent = JSON.stringify(meta.url ? structuredData(meta, lang, item).filter(x=>x['@type']!=='ItemList') : []);
   document.head.appendChild(schema);
 }
 export function SeoHead() {

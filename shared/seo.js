@@ -1,6 +1,6 @@
 import {offerCopy,displayValue,stayNights,destinationPages,destinationContent,supplementLines,money,expiryText,destinationKey,travellersText} from './offerPresentation.js';
 import {REFUSED_TOURS_PATH, refusedToursContent} from './refusedTours.js';
-import {resaleCopy,resalePrice} from './refusedToursPresentation.js';
+import {resaleCopy,resalePrice,shortcuts} from './refusedToursPresentation.js';
 import { FLIGHTS_PATH, flightsContent } from './flights.js';
 import pageContent from './publicPageContent.json' with {type:'json'};
 export const SITE='https://travella.uz';
@@ -35,7 +35,23 @@ export function metadata(path,lang='ru',item=null){const c=copy[lang];let title=
  return {title:title.slice(0,150)+' | Travella',description:description.slice(0,300),url,image:item?.image||SITE+'/logo-travella-dark.png',languages,indexable:path!=='/community'||lang==='ru'};
 }
 export function headTags(meta,lang,path){return (path.startsWith('/services/')&&meta.image&&!meta.image.endsWith('/logo-travella-dark.png')?`<link rel="preload" as="image" href="${esc(meta.image)}" fetchpriority="high">`:'')+`<title>${esc(meta.title)}</title><meta name="description" content="${esc(meta.description)}"><meta name="robots" content="${meta.indexable?'index,follow':'noindex,follow'}">${meta.url?`<link rel="canonical" href="${esc(meta.url)}">`:""}`+meta.languages.map(l=>`<link rel="alternate" hreflang="${l}" href="${esc(SITE+localized(path,l))}">`).join('')+(meta.languages.length?`<link rel="alternate" hreflang="x-default" href="${esc(SITE+localized(path,'ru'))}">`:"" )+`<meta property="og:type" content="website"><meta property="og:site_name" content="Travella"><meta property="og:title" content="${esc(meta.title)}"><meta property="og:description" content="${esc(meta.description)}">${meta.url?`<meta property="og:url" content="${esc(meta.url)}">`:""}<meta property="og:image" content="${esc(meta.image)}"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${esc(meta.title)}"><meta name="twitter:description" content="${esc(meta.description)}"><meta name="twitter:image" content="${esc(meta.image)}">`;}
-export function structuredData(meta,lang,item=null){const breadcrumb={'@context':'https://schema.org','@type':'BreadcrumbList',itemListElement:[{'@type':'ListItem',position:1,name:copy[lang].marketplace,item:SITE+localized('/',lang)},...(item?[{'@type':'ListItem',position:2,name:item.title,item:meta.url}]:[])]};const data=[{'@context':'https://schema.org','@type':'Organization',name:'Travella',url:SITE,logo:SITE+'/logo-travella-dark.png'},breadcrumb];if(item)data.push({'@context':'https://schema.org','@type':'Service',name:item.title,serviceType:categoryName(item,lang),url:meta.url,...(item.country?{areaServed:item.country}:{}),...(item.image?{image:item.image}:{}),...(item.price!==null&&['USD','EUR','UZS'].includes(item.currency)?{offers:{'@type':'Offer',price:item.total??item.price,priceCurrency:item.currency,description:priceText({...item,price:item.total??item.price,pricePeriod:item.total!=null?'full':item.pricePeriod},lang),url:meta.url}}:{})});return data;}
+export function resaleSchema(items, lang) {
+ const content=refusedToursContent(lang);
+ return {'@context':'https://schema.org','@type':'ItemList',name:content.title,
+  url:SITE+localized(REFUSED_TOURS_PATH,lang),numberOfItems:items.length,
+  itemListElement:items.map((s,i)=>{
+   const p=resalePrice(s,lang),url=SITE+localized(servicePath(s),lang);
+   const price=p.complete?s.total:s.price;
+   const description=[s.origin,s.destination].filter(Boolean).join(' → ')+ ' · ' +
+    [s.start,s.end,s.hotel,s.food&&displayValue(s.food,lang,'food'),p.label,p.terms,p.feeLabel,shortcuts[lang]?.[9]].filter(Boolean).join(' · ');
+   return {'@type':'ListItem',position:i+1,item:{'@type':'TouristTrip',name:s.hotel||s.title,url,description,
+    ...(s.image?{image:s.image}:{}),
+    ...(s.destination?{itinerary:{'@type':'Place',name:s.destination}}:{}),
+    ...(price>0&&['USD','EUR','UZS'].includes(s.currency)?{offers:{'@type':'Offer',price,priceCurrency:s.currency,url,
+     ...(s.saleEnds?{availabilityEnds:s.saleEnds}:{}),description:[p.label,p.terms,p.feeLabel].join(' · ')}}:{})}};
+  })};
+}
+export function structuredData(meta,lang,item=null,items=[]){const breadcrumb={'@context':'https://schema.org','@type':'BreadcrumbList',itemListElement:[{'@type':'ListItem',position:1,name:copy[lang].marketplace,item:SITE+localized('/',lang)},...(item?[{'@type':'ListItem',position:2,name:item.title,item:meta.url}]:[])]};const data=[{'@context':'https://schema.org','@type':'Organization',name:'Travella',url:SITE,logo:SITE+'/logo-travella-dark.png'},breadcrumb];if(meta.url===SITE+localized(REFUSED_TOURS_PATH,lang)){breadcrumb.itemListElement.push({'@type':'ListItem',position:2,name:refusedToursContent(lang).title,item:meta.url});data.push(resaleSchema(items,lang));}if(item)data.push({'@context':'https://schema.org','@type':'Service',name:item.title,serviceType:categoryName(item,lang),url:meta.url,...(item.country?{areaServed:item.country}:{}),...(item.image?{image:item.image}:{}),...(item.price!==null&&['USD','EUR','UZS'].includes(item.currency)?{offers:{'@type':'Offer',price:item.total??item.price,priceCurrency:item.currency,description:priceText({...item,price:item.total??item.price,pricePeriod:item.total!=null?'full':item.pricePeriod},lang),url:meta.url}}:{})});return data;}
 export function offerLinks(items,lang,title=''){
  return (title?`<h2>${esc(title)}</h2>`:'')+'<ul>'+items.map(s=>`<li style="margin:20px 0"><a href="${esc(localized(servicePath(s),lang))}">${esc(s.title)}</a><p>${esc([s.origin,s.destination].filter(Boolean).join(' → '))}</p><p>${esc(priceText(s,lang))}</p></li>`).join('')+'</ul>';
 }
@@ -58,7 +74,7 @@ export function renderBody(meta,lang,path,item=null,items=[]){
  }else if(path===REFUSED_TOURS_PATH){
   const content=refusedToursContent(lang);
   const r=resaleCopy(lang);
-  body=`<p>${esc(r.summary)}</p><p>${esc(content.intro)}</p><p>${esc(r.nearest)}</p><h2>${esc(content.offers)}</h2>`+(items.length?'<ul>'+items.map(s=>{
+  body=`<p>${esc(content.intro)}</p><nav aria-label="${esc(shortcuts[lang][11])}">${Object.entries(destinationPages).map(([key,d])=>`<a style="display:inline-block;padding:12px" href="${localized('/destinations/'+key,lang)}">${esc(d.names[lang])}</a>`).join('')}</nav><p>${esc(r.nearest)}</p><h2>${esc(content.offers)}</h2>`+(items.length?'<ul>'+items.map(s=>{
    const p=resalePrice(s,lang);
    return `<li style="margin:24px 0"><h3><a href="${esc(localized(servicePath(s),lang))}">${esc(s.hotel||s.title)}</a></h3><dl>${serviceFacts(s,lang).map(([k,v])=>`<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl><p>${esc(p.complete?r.priceClear:r.priceCheck)}</p><p>${esc(p.label)}: <strong>${esc(p.amount)}</strong></p><p>${esc(p.terms)}</p>${p.base?`<p>${esc(r.baseLine)}: ${esc(p.base)}</p>`:''}<p>${esc(p.feeLabel)}</p>${p.optional?`<p>${esc(r.optional)}</p>`:''}${p.supplements.length?'<dl>'+p.supplements.map(([k,v])=>`<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')+'</dl>':''}<p>${esc(s.saleEnds?r.sale+': '+expiryText(s.saleEnds,lang):r.noDeadline)}</p><a href="${esc(localized(servicePath(s),lang))}">${esc(r.confirm)}</a></li>`;
   }).join('')+'</ul>':`<p>${esc(content.empty)}</p>`)+`<section id="resale-trust"><h2>${esc(r.trustTitle)}</h2><p>${esc(r.trustIntro)}</p><ol>`+r.trust.map(([title,text])=>`<li><h3>${esc(title)}</h3><p>${esc(text)}</p></li>`).join('')+`</ol><p>${esc(r.bookingHint)}</p><a href="${localized('/page/oferta',lang)}">${esc(r.terms)}</a> · <a href="${localized('/page/contacts',lang)}">${esc(r.contacts)}</a></section><h2>${esc(content.faqTitle)}</h2><dl>`+content.faq.map(([q,a])=>`<dt><h3>${esc(q)}</h3></dt><dd>${esc(a)}</dd>`).join('')+'</dl>';

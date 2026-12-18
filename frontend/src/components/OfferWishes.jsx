@@ -8,9 +8,9 @@ import {apiGet,apiPost} from '../api';
 
 const url='/api/requests/wishes';
 
-export default function OfferWishes({role,lang}){
+export default function OfferWishes({role,lang,initialTab=''}){
  const t=(ru,uz,en)=>lang==='uz'?uz:lang==='en'?en:ru;
- const [tab,show]=useState(''),[data,set]=useState(),[busy,wait]=useState(false),[error,fail]=useState(''),[note,say]=useState('');
+ const [tab,show]=useState(initialTab),[data,set]=useState(),[busy,wait]=useState(false),[error,fail]=useState(''),[note,say]=useState('');
  const [category,pick]=useState('refused_tour');
  const seq=useRef(0);
  const types={refused_tour:t('Тур','Tur','Tour'),refused_hotel:t('Отель','Mehmonxona','Hotel'),refused_flight:t('Авиабилет','Aviachipta','Flight')};
