@@ -60,11 +60,27 @@ async function catalogue(pool){
  return (await pool.query(sql,args)).rows.filter(s=>s.matched_start>=today()&&isServiceActual(s.details,s)).map(logic.enrich);
 }
 const fields="id,prefs,category,destination,origin,from_day::text AS start,until_day::text AS end";
+// Use the same private chat for access and notifications. Conflicting legacy
+// links require support; never infer ownership from the session or username.
+const providerChat=`CASE
+ WHEN NULLIF(trim(telegram_refused_chat_id::text),'') IS NOT NULL THEN trim(telegram_refused_chat_id::text)
+ WHEN NULLIF(trim(telegram_chat_id::text),'') IS NOT NULL AND NULLIF(trim(tg_chat_id::text),'') IS NOT NULL
+      AND trim(telegram_chat_id::text)<>trim(tg_chat_id::text) THEN NULL
+ ELSE COALESCE(NULLIF(trim(telegram_chat_id::text),''),NULLIF(trim(tg_chat_id::text),''))
+ END`;
+async function wishAccounts(pool,actor){
+ const chat=String(actor);
+ if(!/^[1-9]\d+$/.test(chat))return [];
+ const {rows}=await pool.query(`SELECT 'provider' AS role,id FROM providers WHERE (${providerChat})=$1
+ UNION ALL SELECT 'client',id FROM clients WHERE telegram_chat_id::text=$1`,[chat]);
+ return rows;
+}
 async function binding(pool,role,id){
- const provider=role==='provider';
- const {rows}=await pool.query(provider?'SELECT telegram_refused_chat_id AS chat FROM providers WHERE id=$1':'SELECT telegram_chat_id AS chat FROM clients WHERE id=$1',[id]);
+ const {rows}=await pool.query(role==='provider'?`SELECT ${providerChat} AS chat FROM providers WHERE id=$1`:'SELECT telegram_chat_id AS chat FROM clients WHERE id=$1',[id]);
  const chat=String(rows[0]?.chat||'');
- return /^[1-9]\d+$/.test(chat)&&process.env.TELEGRAM_CLIENT_BOT_TOKEN?chat:null;
+ if(!/^[1-9]\d+$/.test(chat)||!process.env.TELEGRAM_CLIENT_BOT_TOKEN)return null;
+ const matches=(await wishAccounts(pool,chat)).filter(a=>a.role===role);
+ return matches.length===1&&String(matches[0].id)===String(id)?chat:null;
 }
 async function event(db,wish,service,stage){
  await db.query('INSERT INTO wish_events(wish_id,service_id,stage) VALUES($1,$2,$3) ON CONFLICT DO NOTHING',[wish,service,stage]);
@@ -234,4 +250,4 @@ async function handle(req,res){
   console.error('[wishes]',e.code||e.name);return res.sendStatus(500);
  }
 }
-module.exports={report,requests,today,handle,start,parse,matches,scan,notify,schema};
+module.exports={wishAccounts,report,requests,today,handle,start,parse,matches,scan,notify,schema};

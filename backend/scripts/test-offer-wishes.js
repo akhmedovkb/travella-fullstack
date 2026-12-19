@@ -11,7 +11,7 @@ async function call(role,id,body,status=200){
 (async()=>{
  try{
  await pg.exec(`CREATE TABLE clients(id int,telegram_chat_id text);
- CREATE TABLE providers(id int,telegram_refused_chat_id text);
+ CREATE TABLE providers(id int,telegram_refused_chat_id text,telegram_chat_id text,tg_chat_id text);
  INSERT INTO clients VALUES(1,'555');
  INSERT INTO providers VALUES(1,'777'),(2,'888');
  CREATE TABLE services(id bigint primary key,provider_id int,title text,category text,details jsonb,currency text,expiration_at timestamptz,deleted_at timestamptz,status text,moderation_status text);`);
@@ -124,6 +124,20 @@ async function call(role,id,body,status=200){
   ctx.callbackQuery=cb?{data:input,id:'12345'}:undefined;
   return flow(ctx,()=>null);
  };
+ await pg.exec("INSERT INTO providers VALUES(51,NULL,'551',NULL),(52,NULL,NULL,'552'),(53,'553','554',NULL),(54,'5551',NULL,NULL),(55,'5551',NULL,NULL),(56,NULL,'556','557')");
+ for(const id of [551,552,553]){
+  ctx.from.id=ctx.chat.id=id;
+  assert.match((await step('🔔 Подписки на отказы')).text,/поставщик/);
+  assert.equal((await call('provider',id-500)).telegram,true);
+ }
+ for(const id of [554,556,557,559]){
+  ctx.from.id=ctx.chat.id=id;
+  assert.match((await step('/wishes')).text,/привязку Telegram/);
+ }
+ ctx.from.id=ctx.chat.id=5551;
+ assert.match((await step('/wishes')).text,/несколько профилей/);
+ assert.equal((await call('provider',54)).telegram,false);
+ ctx.from.id=ctx.chat.id=555;ctx.session={};
  ctx.chat.type='group';
  assert.equal(await step('/wishes'),null);
  ctx.chat.type='private';

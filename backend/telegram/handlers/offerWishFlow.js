@@ -1,4 +1,4 @@
-const {requests,today}=require('../../services/offerWishes');
+const {requests,today,wishAccounts}=require('../../services/offerWishes');
 const types={refused_tour:'🏝 Тур',refused_hotel:'🏨 Отель',refused_flight:'✈️ Авиабилет'};
 const date=d=>d.split('-').reverse().join('.');
 function label(w){
@@ -31,11 +31,19 @@ function createWishFlow(pool){
   const show=(msg,...rows)=>ctx.reply(msg,{reply_markup:{inline_keyboard:rows}});
   const restart=()=>show('Эта кнопка устарела. Откройте подписки заново.',back);
   try{
-   const {rows}=await pool.query("SELECT 'provider' AS role,id FROM providers WHERE telegram_refused_chat_id::text=$1 UNION ALL SELECT 'client',id FROM clients WHERE telegram_chat_id::text=$1",[String(ctx.from.id)]);
+   const rows=await wishAccounts(pool,ctx.from.id);
    const accounts=rows.filter(a=>rows.filter(b=>b.role===a.role).length===1);
-   if(!accounts.length)return ctx.reply('🔐 Для подписок нужен привязанный аккаунт. Откройте /start или обратитесь в поддержку.');
+   const preferred=open?ctx.session.role:(cb.startsWith('wish:role:')?cb.split(':')[2]:state?.role||ctx.session.wishRole);
+   if(rows.length&&(!accounts.length||rows.filter(a=>a.role===preferred).length>1)){
+    delete ctx.session.wish;
+    return ctx.reply('⚠️ К этому Telegram привязано несколько профилей одной роли.\nОткройте «🆘 Поддержка», чтобы уточнить привязку.');
+   }
+   if(!accounts.length){
+    delete ctx.session.wish;
+    return ctx.reply('🔐 Не удалось подтвердить привязку Telegram.\nНажмите /start для проверки аккаунта. Если снова откроется меню, выберите «🆘 Поддержка».');
+   }
    const [action,param,page]=open?['home']:cb.slice(5).split(':');
-   const user=accounts.find(a=>a.role===(action==='role'?param:(state?.role||ctx.session.wishRole)))||accounts[0];
+   const user=accounts.find(a=>a.role===(preferred||ctx.session.wishRole))||accounts[0];
    const provider=user.role==='provider';
    const reset=()=>{ctx.session.wishRole=user.role;return ctx.session.wish={...user}};
    if(['home','role'].includes(action)){
