@@ -43,3 +43,39 @@ test('persistent sync jobs keep submission ledger and historical snapshots; quot
   assert.equal(Number(job.jobId),1);
  }finally{sync.stop();await db.close();}
 });
+
+test('slow Google batch resumes oldest unchecked URLs and Yandex recovers independently',{skip:!process.env.GROUP_SQL_PGLITE_MODULE},async()=>{
+ const {PGlite}=require(process.env.GROUP_SQL_PGLITE_MODULE),db=new PGlite();const query=async(sql,args)=>sql.includes('pg_advisory_xact_lock')?{rows:[]}:sql.includes('CREATE TABLE')&&!args?(await db.exec(sql),{rows:[]}):db.query(sql,args);const pool={query,connect:async()=>({query,release(){}})};
+ let now=0, attempts=0, yAttempts=0;
+ const seen=new Set();
+ const apis={configured:()=>true,googleSummary:async()=>({source:'Google'}),
+  googleInspect:async url=>{
+   if(++attempts===1)throw new SearchApiError('provider_unavailable');
+   assert.ok(!seen.has(url));seen.add(url);
+   return {status:'indexed',reason:'OK'};
+  },
+  yandexSummary:async()=>{
+   if(++yAttempts===1)throw new SearchApiError('invalid_response');
+   return {inSearch:{items:[]},events:{items:[]},source:'Yandex'};
+  },yandexObservation:()=>({status:'unknown',reason:'unknown'})};
+ const sync=createSeoAutoSync(pool,{apis,clock:()=>now,wait:async ms=>{if(ms===350&&seen.size===3)now+=430000;}});
+ async function run(engine){
+  await sync.start(engine);
+  for(let i=0;i<300;i++){
+   await new Promise(r=>setTimeout(r,10));
+   const h=(await sync.describe())[engine];
+   if(h.state!=='running'){assert.equal(h.state,'connected',h.errorCode);return h.snapshot;}
+  }
+  throw Error('timeout');
+ }
+ try{
+  await createSeoPanel(pool,{sync}).dashboard();
+  const first=await run('google');
+  assert.equal(first.checkedThisRun,3);assert.equal(first.remaining,26);
+  await query("UPDATE seo_panel_sync_runs SET created_at=NOW()-INTERVAL '16 minutes'");
+  const second=await run('google');
+  assert.equal(second.remaining,0);assert.equal(second.checkedThisRun,26);
+  assert.equal(seen.size,29);assert.equal(attempts,30);
+  await run('yandex');assert.equal(yAttempts,2);
+ }finally{sync.stop();await db.close();}
+});
