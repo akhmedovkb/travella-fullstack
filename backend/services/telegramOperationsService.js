@@ -82,7 +82,7 @@ async function createTicket({ role, telegramId, category, message, bookingId = n
   const priority = category === "payment" ? "high" : "normal";
   const result = await db.query(
     `INSERT INTO telegram_support_tickets(actor_role,actor_id,chat_id,category,booking_id,review_id,message,priority,due_at)
-     VALUES($1,$2,$3,$4,$5,$6,$7,$8,NOW()+CASE WHEN $8='critical' THEN INTERVAL '1 hour' WHEN $8='high' THEN INTERVAL '4 hours' ELSE INTERVAL '24 hours' END) RETURNING *`,
+     VALUES($1,$2,$3,$4,$5,$6,$7,$8::varchar,NOW()+CASE WHEN $8::varchar='critical' THEN INTERVAL '1 hour' WHEN $8::varchar='high' THEN INTERVAL '4 hours' ELSE INTERVAL '24 hours' END) RETURNING *`,
     [role, actor.id, String(telegramId), category, safeBookingId, safeReviewId, clean.slice(0, 4000), priority]
   );
   const ticket = result.rows[0];
