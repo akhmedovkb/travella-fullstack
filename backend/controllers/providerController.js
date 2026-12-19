@@ -763,7 +763,7 @@ const loginProvider = async (req, res) => {
     const { email, password } = req.body || {};
     const emailNorm = String(email || "").trim().toLowerCase();
     const q = await pool.query("SELECT * FROM providers WHERE lower(email) = $1", [emailNorm]);
-    if (!q.rows.length) {
+    if (!q.rows.length || q.rows[0].account_status === "disabled") {
       return res.status(400).json({ message: "Неверный email или пароль" });
     }
     const row = q.rows[0];

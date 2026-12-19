@@ -30,6 +30,7 @@ async function readProviderFlags(id) {
 
   const val = p
     ? {
+        disabled: p.account_status === "disabled",
         is_admin: !!(p.is_admin || p.admin === true),
         is_moderator: !!(p.is_moderator || p.moderator === true),
         permissions: Array.isArray(p.permissions) ? p.permissions : [],
@@ -122,10 +123,12 @@ module.exports = async function authenticateToken(req, res, next) {
         pFlags = await readProviderFlags(id);
       } catch (dbErr) {
         console.error("auth role/flags infer error:", dbErr);
+        return res.status(503).json({ message: "Account check unavailable" });
       }
     }
 
     // Для найденного провайдера роль и привилегии берём из БД, а не из старого JWT.
+    if (pFlags?.disabled) return res.status(403).json({ message: "Account disabled" });
     if (pFlags) {
       role = "provider";
       roles = roles.filter((item) => !["admin", "moderator", "super", "root"].includes(item));

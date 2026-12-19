@@ -130,7 +130,7 @@ async function findProviderByTelegramId(telegramId) {
 }
 
 function providerLooksBlocked(row, cols) {
-  if (!row) return true;
+  if (!row || row.account_status === "disabled") return true;
 
   // Keep this permissive to avoid locking out old approved providers.
   // Only block explicit negative statuses.
