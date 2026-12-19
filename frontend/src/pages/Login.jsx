@@ -6,6 +6,9 @@ import { Link, useNavigate, useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { Eye, EyeOff } from "lucide-react";
 
+const TELEGRAM_LOGIN_STATE = "travella.providerTelegramLogin";
+const TELEGRAM_LOGIN_FIELDS = ["id", "first_name", "last_name", "username", "photo_url", "auth_date", "hash", "lang"];
+
 const Login = () => {
   const { t } = useTranslation();
 
@@ -27,7 +30,26 @@ const Login = () => {
   }, []);
 
   useEffect(() => {
-    window.onTelegramProviderLogin = async (user) => {
+    const params = new URLSearchParams(window.location.search);
+    const state = params.get("telegram_state");
+    if (!state) return;
+
+    const user = Object.fromEntries(
+      TELEGRAM_LOGIN_FIELDS.filter((key) => params.has(key)).map((key) => [key, params.get(key)])
+    );
+    const loginState = localStorage.getItem(TELEGRAM_LOGIN_STATE);
+    const cleanUrl = new URL(window.location.href);
+    cleanUrl.searchParams.delete("telegram_state");
+    for (const key of TELEGRAM_LOGIN_FIELDS) cleanUrl.searchParams.delete(key);
+    window.history.replaceState(window.history.state, "", cleanUrl);
+
+    if (state !== loginState || !user.id || !user.auth_date || !user.hash) {
+      setError(t("telegram_provider_auth.error"));
+      return;
+    }
+    localStorage.removeItem(TELEGRAM_LOGIN_STATE);
+
+    async function completeTelegramLogin() {
       try {
         setError("");
 
@@ -60,12 +82,9 @@ const Login = () => {
             })
         );
       }
-    };
-
-    return () => {
-      delete window.onTelegramProviderLogin;
-    };
-  }, [navigate, t, safeRedirect]);
+    }
+    void completeTelegramLogin();
+  }, [location.search, navigate, t, safeRedirect]);
 
   useEffect(() => {
     if (!showTelegramLogin) return;
@@ -92,7 +111,11 @@ const Login = () => {
     script.id = "telegram-provider-login";
     script.setAttribute("data-telegram-login", providerBotUsername);
     script.setAttribute("data-size", "large");
-    script.setAttribute("data-onauth", "onTelegramProviderLogin(user)");
+    const state = crypto.randomUUID();
+    localStorage.setItem(TELEGRAM_LOGIN_STATE, state);
+    const callbackUrl = new URL(window.location.href);
+    callbackUrl.searchParams.set("telegram_state", state);
+    script.setAttribute("data-auth-url", callbackUrl.href);
     script.setAttribute("data-request-access", "write");
   
     container.appendChild(script);
