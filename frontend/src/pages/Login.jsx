@@ -50,7 +50,11 @@ const Login = () => {
       } catch (err) {
         console.error("[provider telegram login] error:", err);
         setError(
-          err?.response?.data?.message ||
+          err?.response?.data?.code === "PROVIDER_TELEGRAM_NOT_LINKED"
+            ? t("telegram_provider_auth.account_mismatch", {
+                account: user.username ? `@${user.username} (ID ${user.id})` : `ID ${user.id}`,
+              })
+            : err?.response?.data?.message ||
             t("telegram_provider_auth.error", {
               defaultValue: "Telegram authorization failed",
             })

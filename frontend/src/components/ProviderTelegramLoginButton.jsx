@@ -59,9 +59,10 @@ export default function ProviderTelegramLoginButton({ className = "", compact = 
         const needsBotLink = e?.response?.data?.needs_bot_link;
         if (needsBotLink || code === "PROVIDER_TELEGRAM_NOT_LINKED") {
           setError(
-            t("login.telegram_provider_not_linked", {
-              defaultValue:
-                "Telegram is not linked to an approved provider profile yet. Open the bot and share the phone number used for moderation.",
+            t("telegram_provider_auth.account_mismatch", {
+              account: telegramUser.username
+                ? `@${telegramUser.username} (ID ${telegramUser.id})`
+                : `ID ${telegramUser.id}`,
             })
           );
           return;

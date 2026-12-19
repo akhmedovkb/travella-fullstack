@@ -3801,6 +3801,7 @@
   "direction.from": "Uchish shahri",
   "direction.to": "Kelish shahri",
   "telegram_provider_auth": {
+    "account_mismatch": "Telegram {{account}} hisobini yubordi. Unga yetkazib beruvchi profili bog‘lanmagan. Agar bu boshqa hisob bo‘lsa, Travella’ni brauzerning maxfiy oynasida oching va profilingizga bog‘langan Telegram hisobi orqali kiring.",
     "login": "Telegram orqali kirish",
     "register": "Telegram orqali ro'yxatdan o'tish / kirish",
     "error": "Telegram avtorizatsiyasida xatolik. Telegram akkauntingiz tasdiqlangan provayderga bog'langanini tekshiring.",

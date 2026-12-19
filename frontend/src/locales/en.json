@@ -3803,6 +3803,7 @@
   "direction.from": "Departure city",
   "direction.to": "Arrival city",
   "telegram_provider_auth": {
+    "account_mismatch": "Telegram returned account {{account}}. No supplier profile is linked to it. If this is a different account, open Travella in a private browser window and sign in with the Telegram account linked to your profile.",
     "login": "Login via Telegram",
     "register": "Register / login via Telegram",
     "error": "Telegram authorization failed. Please make sure your Telegram is linked to an approved provider account.",
