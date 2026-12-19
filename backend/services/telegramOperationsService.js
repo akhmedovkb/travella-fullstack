@@ -159,12 +159,15 @@ async function updateTicketStatus(ticketId, status, adminNote = null, db = pool)
   await ensureTelegramOperationsSchema(db);
   if (!["in_progress", "resolved", "closed"].includes(status)) throw new Error("invalid_status");
   const result = await db.query(
-    `UPDATE telegram_support_tickets SET status=$2,admin_note=COALESCE($3,admin_note),
-       resolved_at=CASE WHEN $2 IN ('resolved','closed') THEN NOW() ELSE NULL END,updated_at=NOW()
-     WHERE id=$1 RETURNING *`,
+    `UPDATE telegram_support_tickets SET status=$2::varchar,admin_note=COALESCE($3,admin_note),
+       resolved_at=CASE WHEN $2::varchar IN ('resolved','closed') THEN NOW() ELSE NULL END,updated_at=NOW()
+     WHERE id=$1 AND (status='open' OR (status='in_progress' AND $2::varchar IN ('resolved','closed')))
+     RETURNING *`,
     [Number(ticketId), status, adminNote]
   );
-  return result.rows[0] || null;
+  if (result.rowCount) return result.rows[0];
+  const current = await db.query("SELECT * FROM telegram_support_tickets WHERE id=$1", [ticketId]);
+  return current.rows[0] ? { ...current.rows[0], unchanged: true } : null;
 }
 
 async function addTicketMessage({ ticketId, senderRole, senderId = null, message = "", attachments = [] }, db = pool) {

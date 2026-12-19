@@ -75,7 +75,7 @@ router.post("/:id/status", async (req, res) => {
     const status = String(req.body.status || "");
     const ticket = await updateTicketStatus(req.params.id, status, req.body.note || null);
     if (!ticket) return res.status(404).json({ message: "Обращение не найдено" });
-    if (["resolved", "closed"].includes(status)) await tgSend(ticket.chat_id, `✅ Обращение #${ticket.id} решено. Если вопрос остался, создайте новое обращение.`).catch(() => {});
+    if (!ticket.unchanged && ["resolved", "closed"].includes(status)) await tgSend(ticket.chat_id, `✅ Обращение #${ticket.id} решено. Если вопрос остался, создайте новое обращение.`, {}, process.env.TELEGRAM_CLIENT_BOT_TOKEN).catch(() => {});
     res.json(ticket);
   } catch (error) { res.status(400).json({ message: error.message === "invalid_status" ? "Недопустимый статус" : "Не удалось изменить статус" }); }
 });
@@ -86,7 +86,7 @@ router.post("/:id/messages", async (req, res) => {
     if (!ticket) return res.status(404).json({ message: "Обращение не найдено" });
     const text = String(req.body.message || "").trim();
     const row = await addTicketMessage({ ticketId: ticket.id, senderRole: "admin", senderId: req.user.id || req.user.provider_id, message: text });
-    await tgSend(ticket.chat_id, `💬 <b>Ответ поддержки по обращению #${ticket.id}</b>\n\n${text.replace(/[&<>]/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[char]))}`, { parse_mode: "HTML", reply_markup: { inline_keyboard: [[{ text: "Ответить", callback_data: `support:reply:${ticket.id}` }]] } });
+    await tgSend(ticket.chat_id, `💬 <b>Ответ поддержки по обращению #${ticket.id}</b>\n\n${text.replace(/[&<>]/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[char]))}`, { parse_mode: "HTML", reply_markup: { inline_keyboard: [[{ text: "Ответить", callback_data: `support:reply:${ticket.id}` }]] } }, process.env.TELEGRAM_CLIENT_BOT_TOKEN);
     res.status(201).json(row);
   } catch (error) { res.status(400).json({ message: error.message === "empty_message" ? "Введите сообщение" : "Не удалось отправить ответ" }); }
 });

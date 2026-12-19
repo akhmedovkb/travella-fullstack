@@ -9697,6 +9697,7 @@ bot.action(/^support_admin:(progress|resolved):(\d+)$/, async (ctx) => {
   const status = ctx.match[1] === "resolved" ? "resolved" : "in_progress";
   const ticket = await updateTicketStatus(Number(ctx.match[2]), status);
   if (!ticket) return ctx.answerCbQuery("Обращение не найдено", { show_alert: true });
+  if (ticket.unchanged) return ctx.answerCbQuery(ticket.status === "in_progress" ? "Уже в работе" : "Обращение уже закрыто");
   await ctx.answerCbQuery(status === "resolved" ? "Обращение решено" : "Взято в работу").catch(() => {});
   await ctx.editMessageReplyMarkup({ inline_keyboard: status === "resolved" ? [] : [[{ text: "✅ Отметить решённым", callback_data: `support_admin:resolved:${ticket.id}` }]] }).catch(() => {});
   await bot.telegram.sendMessage(ticket.chat_id, status === "resolved" ? `✅ Обращение #${ticket.id} решено. Если вопрос остался, создайте новое обращение и укажите номер предыдущего.` : `👩‍💻 Обращение #${ticket.id} взято в работу. Мы сообщим, когда оно будет решено.`).catch(() => {});
