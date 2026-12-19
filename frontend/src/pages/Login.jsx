@@ -17,6 +17,8 @@ const Login = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [showTelegramLogin, setShowTelegramLogin] = useState(false);
+  const [botLogin, setBotLogin] = useState(null);
+  const [botLoginBusy, setBotLoginBusy] = useState(false);
 
   const navigate = useNavigate();
   const location = useLocation();
@@ -28,6 +30,47 @@ const Login = () => {
       .replace(/^@/, "")
       .trim();
   }, []);
+
+  async function startBotLogin() {
+    setBotLoginBusy(true);
+    setError("");
+    try {
+      const { data } = await axios.post(`${import.meta.env.VITE_API_BASE_URL}/api/providers/telegram-bot-login/start`);
+      setBotLogin(data);
+      setShowTelegramLogin(false);
+    } catch {
+      setError(t("telegram_provider_auth.error"));
+    } finally {
+      setBotLoginBusy(false);
+    }
+  }
+
+  async function finishBotLogin() {
+    setBotLoginBusy(true);
+    setError("");
+    try {
+      const { id, secret } = botLogin;
+      const { data, status } = await axios.post(
+        `${import.meta.env.VITE_API_BASE_URL}/api/providers/telegram-bot-login/finish`,
+        { id, secret }
+      );
+      if (status === 202) {
+        setError(t("telegram_provider_auth.bot_login_pending"));
+        return;
+      }
+      if (!data?.token || !data.provider?.id) throw new Error("Missing provider session");
+      localStorage.setItem("token", data.token);
+      localStorage.setItem("providerToken", data.token);
+      localStorage.setItem("provider", JSON.stringify(data.provider));
+      localStorage.setItem("provider_id", String(data.provider.id));
+      window.location.replace(safeRedirect);
+    } catch (err) {
+      setError(err?.response?.data?.message || t("telegram_provider_auth.error"));
+      setBotLogin(null);
+    } finally {
+      setBotLoginBusy(false);
+    }
+  }
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -197,10 +240,20 @@ const Login = () => {
           <div className="rounded-lg border border-slate-200 bg-slate-50 p-4">
             <div className="text-sm font-bold text-slate-800">{t("telegram_provider_auth.login", { defaultValue: "Login via Telegram" })}</div>
             <p className="mt-1 text-xs leading-5 text-slate-500">{t("provider_auth.telegram_hint")}</p>
-            {!showTelegramLogin ? (
+            {!botLogin && (!showTelegramLogin ? (
               <button type="button" onClick={() => setShowTelegramLogin(true)} className="mt-3 h-11 w-full rounded-lg bg-sky-500 px-4 text-sm font-bold text-white transition hover:bg-sky-600">{t("telegram_provider_auth.login", { defaultValue: "Войти через Telegram" })}</button>
             ) : (
               <div id="telegram-login-container" className="mt-3 flex justify-center" />
+            ))}
+            {botLogin ? (
+              <div className="mt-3 grid gap-3 text-sm">
+                <p>{t("telegram_provider_auth.bot_login_instructions", { code: botLogin.id.slice(0, 6).toUpperCase() })}</p>
+                <a href={`https://t.me/${botLogin.botUsername}?start=supplier_login_${botLogin.id}`} target="_blank" rel="noreferrer" className="font-bold text-sky-700 underline">{t("telegram_provider_auth.bot_login_open")}</a>
+                <button type="button" disabled={botLoginBusy} onClick={finishBotLogin} className="rounded-lg bg-sky-600 p-2 font-bold text-white">{t("telegram_provider_auth.bot_login_check")}</button>
+                <button type="button" disabled={botLoginBusy} onClick={() => setBotLogin(null)} className="text-slate-600">{t("cancel")}</button>
+              </div>
+            ) : (
+              <button type="button" disabled={botLoginBusy} onClick={startBotLogin} className="mt-3 w-full text-sm font-semibold text-sky-700 underline">{t("telegram_provider_auth.bot_login_switch")}</button>
             )}
           </div>
 

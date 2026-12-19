@@ -2295,6 +2295,12 @@ bot.use(async (ctx, next) => {
       typeof ctx.callbackQuery?.data === "string" &&
       isRegistrationCallbackData(ctx.callbackQuery.data);
 
+    // The web login endpoint independently checks the confirmed provider.
+    if (ctx.updateType === "callback_query" &&
+        /^supplier_login:[a-f0-9]{32}$/.test(ctx.callbackQuery?.data || "")) {
+      return next();
+    }
+
     const isContact =
       ctx.updateType === "message" && !!ctx.message?.contact?.phone_number;
 
@@ -9709,6 +9715,15 @@ bot.action("learning:help_search", async (ctx) => {
   await safeReply(ctx, "🔎 Напишите, что не получается. Например: «оплата», «черновик», «контакты», «отзыв» или «бронь».");
 });
 
+bot.action(/^supplier_login:([a-f0-9]{32})$/, async (ctx) => {
+  if (ctx.chat?.type !== "private" || ctx.chat.id !== ctx.from?.id) return;
+  const approved = await require("../utils/providerBotLogin").approveLogin(ctx.match[1], ctx.from.id);
+  await ctx.answerCbQuery();
+  await ctx.editMessageText(approved
+    ? "Вход подтверждён. Вернитесь в Travella и нажмите «Проверить подтверждение»."
+    : "Запрос истёк или уже подтверждён. Проверьте вход в Travella.");
+});
+
 /* ===================== /start ===================== */
 
 bot.start(async (ctx) => {
@@ -9724,6 +9739,19 @@ bot.start(async (ctx) => {
 
   try {
     let role = null;
+
+    const supplierLoginMatch = startPayloadRaw.match(/^supplier_login_([a-f0-9]{32})$/);
+    if (supplierLoginMatch) {
+      if (ctx.chat?.type !== "private" || ctx.chat.id !== ctx.from?.id) return;
+      const id = supplierLoginMatch[1];
+      await ctx.reply(
+        `Вход в кабинет Travella. Код: ${id.slice(0, 6).toUpperCase()}\n` +
+        "Подтвердите вход только если вы сами открыли Travella и видите там такой же код. " +
+        "Если вы вошли в Telegram под другим аккаунтом, сначала переключите его и заново откройте ссылку с сайта.",
+        { reply_markup: { inline_keyboard: [[{ text: "Подтвердить вход", callback_data: `supplier_login:${id}` }]] } }
+      );
+      return;
+    }
 
     const colleaguePriceMatch = startPayloadRaw.match(/^colleague_price_(\d+)$/);
     if (colleaguePriceMatch) {

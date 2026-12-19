@@ -7,6 +7,7 @@ const crypto = require("crypto");
 const jwt = require("jsonwebtoken");
 const pool = require("../db");
 const { resolveProviderByTelegramActorId } = require("../utils/providerTelegramResolver");
+const { createLogin, consumeLogin } = require("../utils/providerBotLogin");
 
 function getBotToken() {
   // Provider web-login must be verified with the same bot that rendered
@@ -193,6 +194,18 @@ async function syncTelegramFields(providerId, tg, cols) {
 async function loginProviderWithTelegram(req, res) {
   try {
     const tg = verifyTelegramLogin(req.body || {});
+    return await issueProviderTelegramSession(tg, res, true);
+  } catch (err) {
+    console.error("[provider-telegram-login] error:", err);
+    return res.status(err.status || 500).json({
+      success: false,
+      code: err.message || "SERVER_ERROR",
+      message: "Telegram login failed",
+    });
+  }
+}
+
+async function issueProviderTelegramSession(tg, res, syncProfile = false) {
     const { provider, cols } = await findProviderByTelegramId(tg.id);
 
     if (!provider) {
@@ -213,7 +226,7 @@ async function loginProviderWithTelegram(req, res) {
       });
     }
 
-    await syncTelegramFields(provider.id, tg, cols);
+    if (syncProfile) await syncTelegramFields(provider.id, tg, cols);
 
     const isAdmin = provider.is_admin === true;
     const token = jwt.sign(
@@ -234,14 +247,24 @@ async function loginProviderWithTelegram(req, res) {
       token,
       provider: buildProviderResponse(provider, cols),
     });
-  } catch (err) {
-    console.error("[provider-telegram-login] error:", err);
-    return res.status(err.status || 500).json({
-      success: false,
-      code: err.message || "SERVER_ERROR",
-      message: "Telegram login failed",
-    });
-  }
 }
 
-module.exports = { loginProviderWithTelegram, verifyTelegramLogin };
+async function startProviderBotLogin(req, res, next) {
+  try {
+    res.set("Cache-Control", "no-store");
+    const botUsername = String(process.env.TELEGRAM_BOT_USERNAME || "").trim().replace(/^@/, "");
+    if (!/^[a-z0-9_]+$/i.test(botUsername)) return res.sendStatus(503);
+    return res.json({ ...await createLogin(), botUsername });
+  } catch (error) { return next(error); }
+}
+
+async function finishProviderBotLogin(req, res, next) {
+  try {
+    res.set("Cache-Control", "no-store");
+    const id = await consumeLogin(req.body?.id, req.body?.secret);
+    if (!id) return res.sendStatus(202);
+    return await issueProviderTelegramSession({ id }, res);
+  } catch (error) { return next(error); }
+}
+
+module.exports = { loginProviderWithTelegram, verifyTelegramLogin, startProviderBotLogin, finishProviderBotLogin };

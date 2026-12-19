@@ -47,6 +47,8 @@ const {
 
 const {
   loginProviderWithTelegram,
+  startProviderBotLogin,
+  finishProviderBotLogin,
 } = require("../controllers/providerTelegramAuthController");
 
 const { notifyModerationNew } = require("../utils/telegram");
@@ -79,6 +81,8 @@ router.get("/available", availableProvidersPublic);
 router.post("/register", registerProvider);
 router.post("/login", loginProvider);
 router.post("/telegram-login", loginProviderWithTelegram);
+router.post("/telegram-bot-login/start", startProviderBotLogin);
+router.post("/telegram-bot-login/finish", finishProviderBotLogin);
 
 router.use(require("./providerServiceEditorRoutes").createProviderServiceEditorRouter({pool,authenticate:authenticateToken,requireProvider}));
 router.get('/service-profile-readiness', authenticateToken, requireProvider, async (req,res,next) => {

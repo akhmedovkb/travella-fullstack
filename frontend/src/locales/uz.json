@@ -3801,6 +3801,11 @@
   "direction.from": "Uchish shahri",
   "direction.to": "Kelish shahri",
   "telegram_provider_auth": {
+    "bot_login_switch": "Boshqa Telegram hisobi orqali kirish",
+    "bot_login_instructions": "Telegram’da kerakli hisobga o‘ting, botni oching va {{code}} kodini tasdiqlang. Kod 5 daqiqa amal qiladi.",
+    "bot_login_open": "Telegram’da botni ochish",
+    "bot_login_check": "Tasdiqni tekshirish",
+    "bot_login_pending": "Tasdiq hali olinmadi. Kod muddati tugagan bo‘lsa, qayta boshlang.",
     "account_mismatch": "Telegram {{account}} hisobini yubordi. Unga yetkazib beruvchi profili bog‘lanmagan. Agar bu boshqa hisob bo‘lsa, Travella’ni brauzerning maxfiy oynasida oching va profilingizga bog‘langan Telegram hisobi orqali kiring.",
     "login": "Telegram orqali kirish",
     "register": "Telegram orqali ro'yxatdan o'tish / kirish",
