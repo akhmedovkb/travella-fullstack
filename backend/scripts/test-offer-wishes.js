@@ -137,6 +137,18 @@ async function call(role,id,body,status=200){
  ctx.from.id=ctx.chat.id=5551;
  assert.match((await step('/wishes')).text,/несколько профилей/);
  assert.equal((await call('provider',54)).telegram,false);
+ // A direct link wins over stale records for both menu and notification routing.
+ await pg.exec("INSERT INTO providers VALUES(57,'551',NULL,NULL),(58,NULL,'552','552'),(59,'5551',NULL,NULL),(60,'5551',NULL,NULL)");
+ ctx.from.id=ctx.chat.id=551;
+ assert.match((await step('/wishes')).text,/поставщик/);
+ assert.equal(ctx.session.wish.id,57);
+ assert.equal((await call('provider',51)).telegram,false);
+ assert.equal((await call('provider',57)).telegram,true);
+ for(const chat of [552,5551]){
+  ctx.from.id=ctx.chat.id=chat;
+  assert.match((await step('/wishes')).text,/несколько профилей/);
+ }
+ for(const id of [52,58,59,60])assert.equal((await call('provider',id)).telegram,false);
  ctx.from.id=ctx.chat.id=555;ctx.session={};
  ctx.chat.type='group';
  assert.equal(await step('/wishes'),null);

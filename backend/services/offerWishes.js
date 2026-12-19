@@ -71,7 +71,12 @@ const providerChat=`CASE
 async function wishAccounts(pool,actor){
  const chat=String(actor);
  if(!/^[1-9]\d+$/.test(chat))return [];
- const {rows}=await pool.query(`SELECT 'provider' AS role,id FROM providers WHERE (${providerChat})=$1
+ const {rows}=await pool.query(`WITH direct AS (
+   SELECT id FROM providers WHERE trim(telegram_refused_chat_id::text)=$1
+ )
+ SELECT 'provider' AS role,id FROM direct
+ UNION ALL SELECT 'provider',id FROM providers
+ WHERE NOT EXISTS (SELECT 1 FROM direct) AND (${providerChat})=$1
  UNION ALL SELECT 'client',id FROM clients WHERE telegram_chat_id::text=$1`,[chat]);
  return rows;
 }
