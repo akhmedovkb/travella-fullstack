@@ -43,6 +43,10 @@ function createSeoAutoSync(pool,{apis=createSearchApis(),clock=Date.now,wait=ms=
    }
   }
  }
+ async function notify(engine,code){
+  try{await monitor.syncAlert(pool,engine,code);}
+  catch{console.error('[seo-sync] notification unavailable',engine)}
+ }
  async function perform(job){
   const deadline=clock()+7*60*1000;
   try{
@@ -89,6 +93,7 @@ function createSeoAutoSync(pool,{apis=createSearchApis(),clock=Date.now,wait=ms=
      last_success_at=NOW(),next_run_at=EXCLUDED.next_run_at,last_error_code=NULL,snapshot=EXCLUDED.snapshot`,[job.engine,JSON.stringify(summary),remaining>0]);
    await pool.query("UPDATE seo_panel_sync_runs SET state=CASE WHEN $2::boolean THEN 'partial' ELSE 'completed' END,finished_at=NOW() WHERE id=$1",[job.id,remaining>0]);
    await pool.query("INSERT INTO seo_panel_events(actor_id,action,engine,meta) VALUES($1,'api_sync_completed',$2,$3::jsonb)",[job.actorId,job.engine,JSON.stringify({source:summary.source,checked,remaining})]);
+   if(!remaining)await notify(job.engine,null);
   }catch(e){
    const code=e instanceof SearchApiError?e.code:'sync_failed';
    await pool.query("UPDATE seo_panel_sync_runs SET state='failed',error_code=$2,finished_at=NOW() WHERE id=$1",[job.id,code]);
@@ -96,7 +101,7 @@ function createSeoAutoSync(pool,{apis=createSearchApis(),clock=Date.now,wait=ms=
      VALUES($1,$2,NOW()+CASE WHEN $2 IN ('quota_exceeded','daily_budget_reached') THEN INTERVAL '24 hours' WHEN $2 IN ('provider_unavailable','invalid_response','sync_failed') THEN INTERVAL '15 minutes' ELSE INTERVAL '6 hours' END)
      ON CONFLICT(engine) DO UPDATE SET last_error_code=EXCLUDED.last_error_code,next_run_at=EXCLUDED.next_run_at`,[job.engine,code]);
    await pool.query("INSERT INTO seo_panel_events(actor_id,action,engine,meta) VALUES($1,'api_sync_failed',$2,$3::jsonb)",[job.actorId,job.engine,JSON.stringify({errorCode:code})]);
-   await monitor.incident(pool,job.engine+'-api',job.engine+' · ошибка обновления: '+code);
+   await notify(job.engine,code);
   }
  }
  async function start(engine,actorId=null,scheduled=false){
@@ -120,10 +125,15 @@ function createSeoAutoSync(pool,{apis=createSearchApis(),clock=Date.now,wait=ms=
  }
  function schedule(ensurePanel){
   if(process.env.SEO_AUTO_SYNC_ENABLED==='0'||timer)return;
-  const tick=async()=>{try{await ensurePanel();
+  const tick=async()=>{try{await ensurePanel();await ensure();
+   const stale=await pool.query("SELECT DISTINCT ON (engine) engine,state,error_code,created_at<NOW()-INTERVAL '10 minutes' AS overdue, EXISTS(SELECT 1 FROM seo_incidents i WHERE i.kind=engine||'-api' AND i.opened_at<=finished_at) AS can_close FROM seo_panel_sync_runs ORDER BY engine,id DESC");
+   for(const row of stale.rows){
+    if((row.state==='running'&&row.overdue)||row.state==='failed')await notify(row.engine,row.error_code||'interrupted');
+    else if(row.state==='completed'&&row.can_close&&apis.configured(row.engine))await notify(row.engine,null);
+   }
    try{await monitor.refresh(pool);await monitor.incident(pool,'catalogue',null)}
    catch{await monitor.incident(pool,'catalogue','Ошибка обновления очереди URL. Предыдущие записи сохранены.')}
-   for(const engine of ENGINES){await monitor.incident(pool,engine+'-config',apis.configured(engine)?null:engine+' · нет настроек подключения');if(apis.configured(engine))await start(engine,null,true).catch(e=>{if(!(e instanceof SearchApiError))console.error('[seo-sync] scheduler unavailable');});}}catch{console.error('[seo-sync] scheduler initialization failed');}};
+   for(const engine of ENGINES){if(!apis.configured(engine))await notify(engine,'missing_credentials');if(apis.configured(engine))await start(engine,null,true).catch(e=>{if(!(e instanceof SearchApiError))console.error('[seo-sync] scheduler unavailable');});}}catch{console.error('[seo-sync] scheduler initialization failed');}};
   bootTimer=setTimeout(tick,10000);bootTimer.unref?.();timer=setInterval(tick,15*60*1000);timer.unref?.();
  }
  function stop(){clearTimeout(bootTimer);clearInterval(timer);timer=null;}

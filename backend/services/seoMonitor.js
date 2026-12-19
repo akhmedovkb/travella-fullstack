@@ -4,6 +4,7 @@ const schema=`
  ALTER TABLE seo_panel_queue ADD COLUMN IF NOT EXISTS retired_at timestamptz;
  CREATE TABLE IF NOT EXISTS seo_daily(engine text,day date,metrics jsonb NOT NULL,PRIMARY KEY(engine,day));
  CREATE TABLE IF NOT EXISTS seo_incidents(kind text PRIMARY KEY,opened_at timestamptz DEFAULT now(),sent_at timestamptz);
+ ALTER TABLE seo_incidents ADD COLUMN IF NOT EXISTS delivery text, ADD COLUMN IF NOT EXISTS claimed_at timestamptz;
 `;
 const root='https://travella.uz';
 async function readMap(path){
@@ -72,6 +73,37 @@ async function incident(pool,kind,message,env=process.env,send=fetch){
   if(!r.ok||!(await r.json()).ok)throw Error('telegram');
  }catch{await pool.query('UPDATE seo_incidents SET sent_at=NULL WHERE kind=$1',[kind])}
 }
+async function syncAlert(pool,engine,code,env=process.env,send=fetch){
+ const name=engine==='google'?'Google Search Console':'Яндекс Вебмастер';
+ const kind=engine+'-api',dest=target(env);
+ const reasons={
+  provider_unavailable:'Сервис временно недоступен',invalid_response:'Сервис вернул некорректный ответ',
+  authorization_required:'Требуется повторная авторизация',access_denied:'Нет доступа к отчётам',
+  daily_budget_reached:'Исчерпан дневной лимит проверок',quota_exceeded:'Исчерпана квота API',
+  missing_credentials:'Проверьте настройки подключения',interrupted:'Проверка прервалась'
+ };
+ if(!dest)return;
+ // Claim a transition atomically across processes. Never replay an ambiguous send.
+ await pool.query("DELETE FROM seo_incidents WHERE kind=$1 AND delivery='closing' AND claimed_at<now()-interval '2 minutes'",[kind]);
+ await pool.query("UPDATE seo_incidents SET delivery=NULL,sent_at=claimed_at WHERE kind=$1 AND delivery='sending' AND claimed_at<now()-interval '2 minutes'",[kind]);
+ if(!code)await pool.query("DELETE FROM seo_incidents WHERE kind=$1 AND sent_at IS NULL AND delivery IS NULL",[kind]);
+ const claim=code
+  ?await pool.query("INSERT INTO seo_incidents(kind,delivery,claimed_at) VALUES($1,'sending',now()) ON CONFLICT(kind) DO UPDATE SET delivery='sending',claimed_at=now() WHERE seo_incidents.sent_at IS NULL AND seo_incidents.delivery IS NULL RETURNING kind",[kind])
+  :await pool.query("UPDATE seo_incidents SET delivery='closing',claimed_at=now() WHERE kind=$1 AND sent_at IS NOT NULL AND delivery IS NULL RETURNING kind",[kind]);
+ if(!claim.rows.length)return;
+ const text=(code?'⚠️ Сбой обновления · '+name+'\n'+(reasons[code]||'Не удалось обновить отчёт')+'.':'✅ Обновление восстановлено · '+name+'\nДанные успешно обновлены.')+
+  '\n🕒 '+new Date().toLocaleString('ru-RU',{timeZone:'Asia/Tashkent'})+' (Ташкент)\nhttps://travella.uz/ru/admin/operations?tab=seo';
+ let rejected=false;
+ try{
+  const response=await send('https://api.telegram.org/bot'+dest.token+'/sendMessage',{method:'POST',headers:{'content-type':'application/json'},signal:AbortSignal.timeout(9000),body:JSON.stringify({chat_id:dest.chat,text,disable_web_page_preview:true})});
+  rejected=(await response.json()).ok===false;
+ }catch{console.warn('[seo] Telegram delivery uncertain',kind)}
+ if(rejected){
+  await pool.query('UPDATE seo_incidents SET delivery=NULL WHERE kind=$1',[kind]);
+  console.warn('[seo] Telegram rejected notification',kind);
+ }else if(code)await pool.query("UPDATE seo_incidents SET sent_at=now(),delivery=NULL WHERE kind=$1 AND delivery='sending'",[kind]);
+ else await pool.query("DELETE FROM seo_incidents WHERE kind=$1 AND delivery='closing'",[kind]);
+}
 async function record(pool,engine,summary){
  const indexed=engine==='google'?summary.urlStatuses.find(s=>s.status==='indexed')?.count||0:summary.summary?.indexed;
  const metrics={...summary.performance,indexed,queries:summary.queries??null};
@@ -80,7 +112,6 @@ async function record(pool,engine,summary){
  ON CONFLICT(engine,day) DO UPDATE SET metrics=EXCLUDED.metrics`,[engine,JSON.stringify(metrics)]);
  const old=last.rows[0]?.metrics?.indexed;
  const blocked=summary.urlStatuses.find(s=>s.status==='blocked')?.count||0;
- await incident(pool,engine+'-api',null);
  await incident(pool,engine+'-queries',summary.queries===null?engine+' · не удалось получить поисковые запросы':null);
  if(engine==='google'){
   const result=await pool.query("SELECT count(*)::int n FROM seo_panel_queue q JOIN seo_panel_url_observations o USING(engine,url) WHERE q.engine='google' AND q.retired_at IS NULL AND q.url NOT LIKE '%/services/%' AND o.status='not_indexed'");
@@ -99,4 +130,4 @@ async function insights(pool){
  const sync=await pool.query("SELECT value FROM seo_panel_settings WHERE key='catalogue'");
  return {daily:daily.rows,issues:issues.rows,alerts:!!target(process.env),catalogue:sync.rows[0]?.value};
 }
-module.exports={schema,sitemap,reconcile,refresh,incident,record,insights};
+module.exports={syncAlert,schema,sitemap,reconcile,refresh,incident,record,insights};
