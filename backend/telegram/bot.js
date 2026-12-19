@@ -9556,6 +9556,19 @@ bot.action("learning:requests", async (ctx) => {
   await safeReply(ctx, "📨 Откройте раздел «Заявки» через закреплённую кнопку внизу.", getMainMenuKeyboard(role || "client"));
 });
 
+const { notifyOnce } = require("../services/supportAdminDelivery");
+async function notifySupportAdmins(ticket) {
+  try {
+    const { actor_role: role, category } = ticket;
+    const adminText = `🆘 <b>Новое обращение #${ticket.id}</b>\n${escapeHtml(ticket.actor_name || role)} · ${escapeHtml(role)}\nТема: ${escapeHtml(SUPPORT_CATEGORY_LABELS[category] || category)}${ticket.booking_id ? `\nБронь: #${ticket.booking_id}` : ""}${ticket.review_id ? `\nОтзыв: #${ticket.review_id}` : ""}\n\n${escapeHtml(ticket.message.slice(0,3500))}`;
+    const ids = String(process.env.TELEGRAM_ADMIN_CHAT_IDS || MANAGER_CHAT_ID || "").split(/[\s,;]+/).filter(Boolean);
+    await Promise.all([...new Set(ids)].map(id => notifyOnce(require("../db"), ticket.id, id, adminText,
+      (chat, text, options) => bot.telegram.sendMessage(chat, text, options))));
+  } catch (err) {
+    console.error("[support] admin notification failed", ticket.id, err.code || err.name);
+  }
+}
+
 const SUPPORT_CATEGORY_LABELS = {
   general: "Общий вопрос",
   booking: "Проблема с бронированием",
@@ -9632,8 +9645,8 @@ bot.on(["photo", "document"], async (ctx, next) => {
       return;
     }
     const category = ctx.session.supportDraft?.category || "general";
-    const ticket = await createTicket({ role, telegramId: ctx.from?.id, category, message: caption || "Вложение к обращению" });
-    await addTicketMessage({ ticketId: ticket.id, senderRole: role, senderId: actor.id, attachments: [attachment] });
+    const ticket = await createTicket({ role, telegramId: ctx.from?.id, category, sourceMessageId: ctx.message.message_id, attachments: [attachment], message: caption || "Вложение к обращению" });
+    await notifySupportAdmins(ticket);
     ctx.session.state = null; ctx.session.supportDraft = null;
     await safeReply(ctx, `✅ Обращение #${ticket.id} с вложением принято.`, { reply_markup: supportHomeKeyboard() });
   } catch (error) {
@@ -17692,6 +17705,7 @@ bot.on("text", async (ctx, next) => {
         const number = rawText.match(/(?:бронь|бронировани[ея]|отзыв|#)\s*#?(\d+)/i)?.[1];
         const category = ctx.session.supportDraft.category;
         const ticket = await createTicket({
+          sourceMessageId: ctx.message.message_id,
           role,
           telegramId: ctx.from?.id,
           category,
@@ -17701,9 +17715,7 @@ bot.on("text", async (ctx, next) => {
         });
         ctx.session.state = null;
         ctx.session.supportDraft = null;
-        const adminText = `🆘 <b>Новое обращение #${ticket.id}</b>\n${escapeHtml(ticket.actor_name || role)} · ${escapeHtml(role)}\nТема: ${escapeHtml(SUPPORT_CATEGORY_LABELS[category] || category)}${ticket.booking_id ? `\nБронь: #${ticket.booking_id}` : ""}${ticket.review_id ? `\nОтзыв: #${ticket.review_id}` : ""}\n\n${escapeHtml(ticket.message)}`;
-        const adminIds = String(process.env.TELEGRAM_ADMIN_CHAT_IDS || MANAGER_CHAT_ID || "").split(/[\s,;]+/).filter(Boolean);
-        await Promise.allSettled(adminIds.map((chatId) => bot.telegram.sendMessage(chatId, adminText, { parse_mode: "HTML", reply_markup: { inline_keyboard: [[{ text: "👩‍💻 Взять в работу", callback_data: `support_admin:progress:${ticket.id}` }, { text: "✅ Решено", callback_data: `support_admin:resolved:${ticket.id}` }]] } })));
+        await notifySupportAdmins(ticket);
         await safeReply(ctx, `✅ Обращение #${ticket.id} принято. Статус можно проверить в разделе «Мои обращения».`, { reply_markup: supportHomeKeyboard() });
         await logTelegramOperationEvent({ role, actorId: ticket.actor_id, chatId: ctx.from?.id, type: "support_ticket_created", metadata: { ticket_id: ticket.id, category } });
       } catch (error) {

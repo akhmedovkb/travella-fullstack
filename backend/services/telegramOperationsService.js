@@ -16,6 +16,13 @@ async function ensureTelegramOperationsSchema(db = pool) {
       due_at TIMESTAMPTZ NOT NULL DEFAULT (NOW()+INTERVAL '24 hours'), resolved_at TIMESTAMPTZ, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
       updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
+    ALTER TABLE telegram_support_tickets ADD COLUMN IF NOT EXISTS source_message_id BIGINT;
+    CREATE UNIQUE INDEX IF NOT EXISTS telegram_support_source ON telegram_support_tickets(chat_id,source_message_id) WHERE source_message_id IS NOT NULL;
+    CREATE TABLE IF NOT EXISTS telegram_support_admin_delivery (
+      ticket_id BIGINT REFERENCES telegram_support_tickets(id) ON DELETE CASCADE,
+      chat_id TEXT, claimed_at TIMESTAMPTZ DEFAULT now(), message_id BIGINT,
+      sent_at TIMESTAMPTZ, PRIMARY KEY(ticket_id,chat_id)
+    );
     CREATE INDEX IF NOT EXISTS idx_telegram_support_tickets_actor ON telegram_support_tickets(actor_role, actor_id, created_at DESC);
     CREATE INDEX IF NOT EXISTS idx_telegram_support_tickets_queue ON telegram_support_tickets(status, priority, created_at);
     ALTER TABLE telegram_support_tickets ADD COLUMN IF NOT EXISTS assigned_to BIGINT;
@@ -58,7 +65,7 @@ async function resolveActor(role, telegramId, db = pool) {
   return result.rows[0] || null;
 }
 
-async function createTicket({ role, telegramId, category, message, bookingId = null, reviewId = null }, db = pool) {
+async function createTicket({ role, telegramId, category, message, sourceMessageId = null, attachments = [], bookingId = null, reviewId = null }, db = pool) {
   await ensureTelegramOperationsSchema(db);
   if (!CATEGORIES.has(category)) throw new Error("invalid_category");
   const clean = String(message || "").trim();
@@ -81,12 +88,18 @@ async function createTicket({ role, telegramId, category, message, bookingId = n
   }
   const priority = category === "payment" ? "high" : "normal";
   const result = await db.query(
-    `INSERT INTO telegram_support_tickets(actor_role,actor_id,chat_id,category,booking_id,review_id,message,priority,due_at)
-     VALUES($1,$2,$3,$4,$5,$6,$7,$8::varchar,NOW()+CASE WHEN $8::varchar='critical' THEN INTERVAL '1 hour' WHEN $8::varchar='high' THEN INTERVAL '4 hours' ELSE INTERVAL '24 hours' END) RETURNING *`,
-    [role, actor.id, String(telegramId), category, safeBookingId, safeReviewId, clean.slice(0, 4000), priority]
+    `WITH created AS (INSERT INTO telegram_support_tickets(actor_role,actor_id,chat_id,category,booking_id,review_id,message,priority,due_at,source_message_id)
+     VALUES($1,$2,$3,$4,$5,$6,$7,$8::varchar,NOW()+CASE WHEN $8::varchar='critical' THEN INTERVAL '1 hour' WHEN $8::varchar='high' THEN INTERVAL '4 hours' ELSE INTERVAL '24 hours' END,$9) ON CONFLICT (chat_id,source_message_id) WHERE source_message_id IS NOT NULL DO NOTHING RETURNING *),
+      initial AS (INSERT INTO telegram_support_messages(ticket_id,sender_role,sender_id,message,attachments)
+        SELECT id,actor_role,actor_id,message,$10::jsonb FROM created) SELECT * FROM created`,
+    [role, actor.id, String(telegramId), category, safeBookingId, safeReviewId, clean.slice(0, 4000), priority, sourceMessageId, JSON.stringify(attachments)]
   );
-  const ticket = result.rows[0];
-  await db.query(`INSERT INTO telegram_support_messages(ticket_id,sender_role,sender_id,message) VALUES($1,$2,$3,$4)`, [ticket.id, role, actor.id, clean.slice(0, 4000)]);
+  let ticket = result.rows[0];
+  if (!ticket && sourceMessageId) {
+    const existing = await db.query("SELECT * FROM telegram_support_tickets WHERE chat_id=$1 AND source_message_id=$2 AND actor_role=$3 AND actor_id=$4", [String(telegramId), sourceMessageId, role, actor.id]);
+    ticket = existing.rows[0];
+  }
+  if (!ticket) throw new Error("support_ticket_missing");
   return { ...ticket, actor_name: actor.name };
 }
 
