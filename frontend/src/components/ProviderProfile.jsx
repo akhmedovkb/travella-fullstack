@@ -747,6 +747,7 @@ const ProviderProfile = () => {
   const typeLabel = providerTypeLabel(profile?.type, t);
   const fieldLabels = providerProfileLabels(profile?.type, t);
   const locations = normalizeLocationList(profile.location);
+  const canManageFleet = ["agent", "guide", "transport"].includes(profile.type);
   const locationsText = locations.join(", ");
   const heroPhoto = newPhoto || profile.photo || profile.logo || "https://placehold.co/160x160?text=Travella";
   const socialValue = profile.social || profile.telegram_username || profile.telegramUsername || "";
@@ -829,7 +830,7 @@ const ProviderProfile = () => {
           {[
             ["overview", t("provider_profile_ui.tabs.overview"), LayoutDashboard],
             ["profile", t("provider_profile_ui.tabs.profile"), UserRound],
-            ...(["guide", "transport"].includes(profile.type) ? [["fleet", t("provider_profile_ui.tabs.fleet"), CarFront]] : []),
+            ...(canManageFleet ? [["fleet", t("provider_profile_ui.tabs.fleet"), CarFront]] : []),
             ["documents", t("provider_profile_ui.tabs.documents"), FileText],
             ["reviews", t("provider_profile_ui.tabs.reviews"), Star],
           ].map(([key, label, Icon]) => (
@@ -958,7 +959,7 @@ const ProviderProfile = () => {
           </ProfileCard>
           </div>
 
-          {activeSection === "fleet" && (profile.type === "guide" || profile.type === "transport") && (
+          {activeSection === "fleet" && canManageFleet && (
             <ProfileCard
               title={t("car_fleet", { defaultValue: "Автопарк" })}
               subtitle={t("provider_profile_ui.fleet_subtitle")}
