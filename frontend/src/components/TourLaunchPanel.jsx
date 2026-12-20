@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { apiGet, apiPatch, apiPost } from '../api';
+import { InterestReceipt } from './TourInterest';
 const base = '/api/author-tour-sales';
 const field = 'w-full rounded-lg border bg-white p-2 text-sm font-normal';
 const btn = 'rounded-xl bg-slate-900 px-4 py-2 font-semibold text-white disabled:opacity-40';
@@ -285,6 +286,7 @@ export default function TourLaunchPanel({ project: p, step, dirty, reload, refre
                   }
                 </p>
                 <p className="break-words">{x.note}</p>
+                <InterestReceipt record={x.telegram} />
                 {active.includes(x) &&
                   ['contacted', 'closed']
                     .filter((v) => v !== x.status)

@@ -3,7 +3,10 @@ const { fail, line, calculateProject } = require('../utils/authorTourProject');
 const { openSql, agentAccess } = require('../utils/tourInventory');
 const { launchSettings, openInterest } = require('../utils/tourLaunch');
 const { requireTourAgent } = require('../utils/authorTourAccess');
-module.exports = function register(router, { pool, run, tx }) {
+const { notifyInterest } = require('../utils/authorTourInterestNotifications');
+const receipt = `(SELECT n.details || jsonb_build_object('status',n.status,'updated_at',n.updated_at)
+ FROM author_tour_interest_telegram n WHERE n.interest_id=i.id AND n.recipient_provider_id=d.owner_provider_id) AS telegram`;
+module.exports = function register(router, { pool, run, tx, env }) {
   const organizer = requireTourAgent(pool);
   const project = async (db, req, lock = false) => {
     const p = (
@@ -36,7 +39,7 @@ module.exports = function register(router, { pool, run, tx }) {
       ).rows;
       const requests = (
         await pool.query(
-          'SELECT i.*,d.start_date::text FROM author_tour_interest i JOIN author_tour_departures d ON i.departure_id=d.id WHERE d.project_id=$1 AND d.owner_provider_id=$2 ORDER BY i.created_at DESC',
+          `SELECT i.*,${receipt},d.start_date::text FROM author_tour_interest i JOIN author_tour_departures d ON i.departure_id=d.id WHERE d.project_id=$1 AND d.owner_provider_id=$2 ORDER BY i.created_at DESC`,
           [p.id, req.user.id],
         )
       ).rows;
@@ -87,7 +90,7 @@ module.exports = function register(router, { pool, run, tx }) {
     run(async (req, res) => {
       if (req.user.role !== 'provider') return res.sendStatus(403);
       const rows = await pool.query(
-        `SELECT i.*,d.snapshot->>'title' AS title,d.start_date::text,p.marketplace_service_id AS service_id
+        `SELECT i.*,${receipt},d.snapshot->>'title' AS title,d.start_date::text,p.marketplace_service_id AS service_id
        FROM author_tour_interest i JOIN author_tour_departures d ON d.id=i.departure_id
        JOIN author_tour_projects p ON p.id=d.project_id WHERE d.owner_provider_id=$1 AND p.owner_provider_id=$1
        AND i.status IN ('new','contacted') ORDER BY i.created_at DESC`,
@@ -143,7 +146,7 @@ module.exports = function register(router, { pool, run, tx }) {
             args,
           )
         ).rows[0];
-        if (prior) return prior;
+        if (prior) return { enquiry: prior, created: false };
         const id = randomUUID();
         const result = (
           await db.query(
@@ -160,9 +163,19 @@ module.exports = function register(router, { pool, run, tx }) {
             d.snapshot.title + ' · ' + (req.user.role === 'client' ? 'B2C' : 'B2B') + ' · ' + pax,
           ],
         );
-        return result;
+        await db.query(
+          'INSERT INTO author_tour_interest_telegram(interest_id,recipient_provider_id) VALUES($1,$2)',
+          [id, d.owner_provider_id],
+        );
+        return { enquiry: result, created: true };
       });
-      res.json(data);
+      if (data.created) {
+        // The queue row is durable. A slow bot must not hold the checkout transaction or buyer response.
+        notifyInterest(pool, data.enquiry.id, env).catch((e) =>
+          console.error('[interest notification]', data.enquiry.id, e.code || 'failed'),
+        );
+      }
+      res.json(data.enquiry);
     }),
   );
   router.post(

@@ -226,7 +226,11 @@ test('full HTTP tour sale: manual NET and margin, approved departure, inventory,
   const c1=await clientCall(1,route+'/interest','POST',{...enquiry,flight:false});
   assert.equal((await clientCall(1,route+'/interest','POST',enquiry)).id,c1.id);
   assert.equal((await call(1,launch)).requests.length,2);
-  assert.equal((await call(1,'/sales/interest/incoming')).length,2);
+  const incoming=await call(1,'/sales/interest/incoming');
+  assert.equal(incoming.length,2);
+  assert(incoming.every(x=>x.telegram?.status==='skipped'&&x.telegram.error_code==='no_linked_bot'));
+  assert.equal((await db.query('SELECT * FROM author_tour_interest_telegram')).rows.length,2);
+  assert.equal((await clientCall(1,'/sales/interest'))[0].telegram,undefined);
   assert.equal((await call(2,'/sales/interest/incoming')).length,0);
   await clientCall(1,'/sales/interest/incoming','GET',undefined,403);
   assert.equal((await getPreview()).remaining,14);

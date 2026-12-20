@@ -38,9 +38,10 @@ async function notifyAuthorTourBooking({ pool, booking, env = process.env, http 
     return finish('unconfirmed', { error_code: error.code || 'notification_error' });
   }
 }
-async function deliver(candidates, text, http, finish) {
-  let last;
+async function deliver(candidates, text, http, finish, { strictReceipt = false } = {}) {
+  let last, attempted;
   for (const c of candidates) {
+    attempted = { bot_key: c.key, bot_id: c.botId };
     let sending = false;
     try {
       const base = 'https://api.telegram.org/bot' + c.token;
@@ -60,10 +61,11 @@ async function deliver(candidates, text, http, finish) {
       return finish(
         Number.isSafeInteger(message_id) &&
           message_id > 0 &&
-          String(response.data.result?.chat?.id ?? c.chat) === c.chat
+          String(response.data.result?.chat?.id ?? (strictReceipt ? '' : c.chat)) === c.chat &&
+          (!strictReceipt || String(response.data.result?.from?.id) === c.botId)
           ? 'sent'
           : 'unconfirmed',
-        { bot_key: c.key, bot_id: c.botId, message_id: message_id || null },
+        { ...attempted, message_id: message_id || null, bot_username: response.data.result?.from?.username },
       );
     } catch (error) {
       last = safeError(
@@ -71,9 +73,9 @@ async function deliver(candidates, text, http, finish) {
         candidates.map((c) => c.token),
       );
       if (sending && !last.definitive)
-        return finish('unconfirmed', { error_code: last.code, error: last.description });
+        return finish('unconfirmed', { ...attempted, error_code: last.code, error: last.description });
     }
   }
-  return finish('failed', { error_code: last?.code, error: last?.description });
+  return finish('failed', { ...attempted, error_code: last?.code, error: last?.description });
 }
 module.exports = { notifyAuthorTourBooking, deliver };

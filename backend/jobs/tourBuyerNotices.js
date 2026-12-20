@@ -79,6 +79,8 @@ function start(pool) {
     busy = true;
     try {
       await ensureSales(pool);
+      await require('../utils/authorTourInterestNotifications').sweepInterest(pool)
+        .catch(e=>console.error('[interest queue]',e.code||'failed'));
       await sweep(pool);
     } catch (err) {
       console.error('[tour notices]', err.code || err.message);

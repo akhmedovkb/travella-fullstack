@@ -71,7 +71,7 @@ function createAuthorTourSalesRouter({ pool, authenticate, env = process.env }) 
       db.release();
     }
   };
-  require('./tourInterest')(router,{pool,run,tx});
+  require('./tourInterest')(router,{pool,run,tx,env});
   const event = (db, id, actor, name, details = {}) =>
     db.query(
       'INSERT INTO author_tour_sales_events(booking_id,actor_id,event,details) VALUES($1,$2,$3,$4::jsonb)',

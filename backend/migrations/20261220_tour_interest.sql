@@ -9,6 +9,15 @@ CREATE TABLE IF NOT EXISTS author_tour_interest (
  status TEXT NOT NULL DEFAULT 'new' CHECK(status IN ('new','contacted','closed','withdrawn')),
  created_at TIMESTAMPTZ NOT NULL DEFAULT now(), updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+-- Enqueue only on creation. Existing enquiries must never be replayed on deploy.
+CREATE TABLE IF NOT EXISTS author_tour_interest_telegram (
+ interest_id UUID PRIMARY KEY REFERENCES author_tour_interest(id) ON DELETE CASCADE,
+ recipient_provider_id BIGINT NOT NULL REFERENCES providers(id),
+ status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','sending','sent','failed','skipped','unconfirmed')),
+ details JSONB NOT NULL DEFAULT '{}',
+ created_at TIMESTAMPTZ NOT NULL DEFAULT now(), updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS tour_interest_telegram_queue ON author_tour_interest_telegram(updated_at) WHERE status IN ('pending','sending');
 CREATE UNIQUE INDEX IF NOT EXISTS tour_interest_once ON author_tour_interest(departure_id,buyer_kind,buyer_id) WHERE status IN ('new','contacted');
 CREATE UNIQUE INDEX IF NOT EXISTS tour_interest_listing ON author_tour_departures(project_id) WHERE active AND snapshot->>'mode'='interest';
 ALTER TABLE author_tour_notifications ALTER COLUMN request_id DROP NOT NULL;

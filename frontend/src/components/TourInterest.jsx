@@ -12,17 +12,74 @@ function useCopy() {
   return (ru, en, uz) => (code === 'uz' ? uz : code === 'en' ? en : ru);
 }
 const active = (x) => ['new', 'contacted'].includes(x.status);
+export function InterestReceipt({ record }) {
+  const t = useCopy();
+  if (!record) return null;
+  const { status, bot_username, bot_id, message_id, updated_at, error_code, error } = record;
+  const sent = status === 'sent';
+  const pending = status === 'pending' || status === 'sending';
+  const label = sent
+    ? t('Отправку подтвердил Telegram', 'Confirmed by Telegram', 'Telegram tasdiqladi')
+    : pending
+      ? t('Отправляем в Telegram…', 'Sending to Telegram…', 'Telegram orqali yuborilmoqda…')
+      : status === 'unconfirmed'
+        ? t('Telegram не подтвердил отправку', 'Telegram did not confirm delivery', 'Telegram tasdiqlamadi')
+        : t('В Telegram не отправлено', 'Not sent to Telegram', 'Telegram orqali yuborilmadi');
+  const reason =
+    {
+      notifications_disabled: t(
+        'Уведомления выключены',
+        'Notifications disabled',
+        'Bildirishnomalar o‘chirilgan',
+      ),
+      inactive: t('Заявка уже обработана или отозвана', 'Enquiry no longer new', 'Ariza faol emas'),
+      no_linked_bot: t('Подключите бота в профиле', 'Connect a bot in your profile', 'Profilga botni ulang'),
+    }[error_code] ||
+    error ||
+    error_code;
+  return (
+    <p
+      className={
+        'my-1 break-words text-xs ' +
+        (sent ? 'text-emerald-800' : pending ? 'text-slate-600' : 'text-amber-900')
+      }
+    >
+      {[
+        label,
+        bot_username ? '@' + bot_username : bot_id && 'Bot ' + bot_id,
+        sent && 'ID ' + message_id,
+        !sent && reason,
+        updated_at && new Date(updated_at).toLocaleString(),
+      ]
+        .filter(Boolean)
+        .join(' · ')}
+    </p>
+  );
+}
+
 export function BuyerEnquiries({ role, incoming = false }) {
   const t = useCopy(),
     [rows, setRows] = useState([]);
   useEffect(() => {
-    let live = true;
-    apiGet(root + (incoming ? '/interest/incoming' : '/interest'), role)
-      .then((xs) => {
-        if (live) setRows(xs.filter(active));
-      })
-      .catch(() => {});
+    let live = true,
+      timer,
+      attempts = 0;
+    const refresh = () =>
+      apiGet(root + (incoming ? '/interest/incoming' : '/interest'), role)
+        .then((xs) => {
+          if (!live) return;
+          setRows(xs.filter(active));
+          if (
+            incoming &&
+            attempts++ < 8 &&
+            xs.some((x) => ['pending', 'sending'].includes(x.telegram?.status))
+          )
+            timer = setTimeout(refresh, 2500);
+        })
+        .catch(() => {});
+    refresh();
     return () => {
+      clearTimeout(timer);
       live = false;
     };
   }, [role, incoming]);
@@ -36,7 +93,7 @@ export function BuyerEnquiries({ role, incoming = false }) {
         <div key={x.id} className="rounded-lg bg-white p-3 break-words">
           {incoming && (
             <b>
-              {x.buyer_kind === 'client' ? 'B2C' : 'B2B'} · {x.contact} ·{' '}
+              № {x.id.slice(0, 8)} · {x.buyer_kind === 'client' ? 'B2C' : 'B2B'} · {x.contact} ·{' '}
             </b>
           )}
           <Link
@@ -58,6 +115,7 @@ export function BuyerEnquiries({ role, incoming = false }) {
           {incoming && (
             <>
               <p>{x.note}</p>
+              <InterestReceipt record={x.telegram} />
               <Link
                 className="text-orange-700 underline"
                 to={'/dashboard/services/marketplace?service=' + x.service_id}
