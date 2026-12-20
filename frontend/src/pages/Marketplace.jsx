@@ -1,4 +1,6 @@
 import ServiceOptions,{optionParams,optionsFromParams} from '../components/ServiceOptions';
+import {hasVehicleOptions} from '../config/providerServiceCatalog';
+import {marketplaceOptionScope} from '../utils/marketplaceOptionScope.mjs';
 import TravelerSelector,{travelerSummary} from '../components/TravelerSelector';
 import {Link,useLocation,useSearchParams} from 'react-router-dom';
 import {Search,SlidersHorizontal,RotateCcw,ArrowLeft,ArrowRight} from 'lucide-react';
@@ -17,6 +19,24 @@ import MarketplaceBookingModal from "../components/MarketplaceBookingModal";
 import ServiceCard from "../components/ServiceCard";
 import { apiProviderFavorites, apiToggleProviderFavorite } from "../api/providerFavorites";
 import { tSuccess, tInfo, tError } from "../shared/toast";
+
+function filterServiceOptions(options, scope) {
+  return {
+    ...(scope.transport ? { vehicle: options.vehicle, duration: options.duration, extras: options.extras } : {}),
+    traits: Object.fromEntries(scope.traits.filter(key => Object.hasOwn(options.traits || {}, key))
+      .map(key => [key, options.traits[key]])),
+  };
+}
+
+function categorySearchFilters(filters) {
+  const scope = marketplaceOptionScope(filters.category, hasVehicleOptions);
+  const options = optionsFromParams(new URLSearchParams(filters));
+  return {
+    ...filters,
+    ...optionParams(filterServiceOptions(options, scope)),
+    companion_only: scope.companion && filters.companion_only ? true : undefined,
+  };
+}
 
 // актуальная роль из localStorage
 function getRole() {
@@ -699,8 +719,9 @@ function LiveMarketplace() {
   const [returnTo,setReturnTo]=useState(()=>initialSearch.current.get('return_to')||'');
   const [travelers,setTravelers]=useState(()=>({adults:Math.min(100,Math.max(1,Number(initialSearch.current.get('adults')||initialSearch.current.get('guests'))||(category==='author_tour'?2:1))),children:Math.max(0,Number(initialSearch.current.get('children'))||0),infants:Math.max(0,Number(initialSearch.current.get('infants'))||0)}));
   const guests=travelers.adults+travelers.children+travelers.infants;
-  const [options,setOptions]=useState(()=>optionsFromParams(initialSearch.current));
-  const [companionOnly, setCompanionOnly] = useState(()=>initialSearch.current.get('companion_only')==='true');
+  const optionScope = marketplaceOptionScope(category, hasVehicleOptions);
+  const [options,setOptions]=useState(()=>filterServiceOptions(optionsFromParams(initialSearch.current), optionScope));
+  const [companionOnly, setCompanionOnly] = useState(()=>optionScope.companion && initialSearch.current.get('companion_only')==='true');
     // подсказки поиска
   const [suggestions, setSuggestions] = useState([]);
   const [showSuggest, setShowSuggest] = useState(false);
@@ -1047,7 +1068,7 @@ function scoreItem(query, it) {
 
   /* ===================== search ===================== */
 const search = async (opts = {}) => {
- const chosen=opts.more?appliedFilters:{...filters,...opts.overrides};
+ const chosen=categorySearchFilters(opts.more ? appliedFilters : {...filters,...opts.overrides});
  if((chosen.stay_from&&chosen.stay_to&&chosen.stay_to<=chosen.stay_from)||(chosen.service_from&&chosen.service_to&&chosen.service_to<chosen.service_from)||(chosen.visit_from&&chosen.visit_to&&chosen.visit_to<chosen.visit_from)||(chosen.period_from&&chosen.period_to&&chosen.period_to<chosen.period_from)||(chosen.start_date&&chosen.end_date&&chosen.end_date<chosen.start_date)||(chosen.return_from&&chosen.return_to&&chosen.return_to<chosen.return_from)){setValidation(t('marketplace_product.invalid_dates'));return;}
  suggestVersion.current++;clearTimeout(suggestTimer.current);setValidation('');setSearchMode(true);setLoading(true);setError(null);setShowSuggest(false);
  const version=++searchVersion.current;
@@ -1226,6 +1247,27 @@ useEffect(()=>{if(['q','category','start_date','end_date','return_from','return_
   const runSearch = () => {
     search();
   };
+
+  function selectCategory(nextCategory) {
+    if (nextCategory === category) return;
+    const pair = nextCategory === 'author_tour' && guests === 1;
+    if (pair) setTravelers({...travelers, adults: 2});
+    setCategory(nextCategory);
+    setStartDate('');
+    setEndDate('');
+    setReturnFrom('');
+    setReturnTo('');
+    setOptions({});
+    setCompanionOnly(false);
+    search({overrides: {
+      ...(pair ? {guests: 2, adults: 2} : {}),
+      category: nextCategory || undefined,
+      start_date: undefined, end_date: undefined, return_from: undefined, return_to: undefined,
+      stay_from: undefined, stay_to: undefined, service_from: undefined, service_to: undefined,
+      visit_from: undefined, visit_to: undefined, period_from: undefined, period_to: undefined,
+      ...optionParams({}), companion_only: undefined,
+    }});
+  }
 
         // ====== Рендер открытой после оплаты услуги ======
   const renderOpenedServiceBlock = () => {
@@ -1415,7 +1457,7 @@ useEffect(()=>{if(['q','category','start_date','end_date','return_from','return_
               key={option.value || "all"}
               type="button"
               aria-pressed={category === option.value}
-              onClick={() => {const pair=option.value==='author_tour'&&guests===1;if(pair)setTravelers({...travelers,adults:2});setCategory(option.value);setStartDate('');setEndDate('');setReturnFrom('');setReturnTo('');search({overrides:{...(pair?{guests:2,adults:2}:{}),category:option.value,start_date:undefined,end_date:undefined,return_from:undefined,return_to:undefined,stay_from:undefined,stay_to:undefined,service_from:undefined,service_to:undefined,visit_from:undefined,visit_to:undefined,period_from:undefined,period_to:undefined}});}}
+              onClick={() => selectCategory(option.value)}
               className={`min-h-10 shrink-0 rounded-lg border px-4 text-sm font-bold transition ${category === option.value ? "border-slate-950 bg-slate-950 text-white" : "border-slate-200 bg-white text-slate-700 hover:border-slate-400"}`}
             >
               {option.label}
@@ -1541,8 +1583,12 @@ useEffect(()=>{if(['q','category','start_date','end_date','return_from','return_
         </button>
         </div>
         <div className="mp-search-controls">
-          <ServiceOptions filter transport value={options} onChange={v=>{setOptions(v);search({overrides:optionParams(v)});}}/>
-          <label className="mp-companion"><input type="checkbox" checked={companionOnly} onChange={event => {setCompanionOnly(event.target.checked);search({overrides:{companion_only:event.target.checked}});}} />{t("marketplace.companion_only", { defaultValue: "👥 Ищут попутчика" })}</label>
+          {(optionScope.transport || optionScope.traits.length > 0) && (
+            <ServiceOptions key={category} filter transport={optionScope.transport} visibleTraits={optionScope.traits}
+              filterLabel={optionScope.transport ? 'transport_filters' : 'service_filters'}
+              value={options} onChange={v=>{setOptions(v);search({overrides:optionParams(v)});}}/>
+          )}
+          {optionScope.companion && <label className="mp-companion"><input type="checkbox" checked={companionOnly} onChange={event => {setCompanionOnly(event.target.checked);search({overrides:{companion_only:event.target.checked}});}} />{t("marketplace.companion_only", { defaultValue: "Ищут попутчика" })}</label>}
           <button type="button" onClick={resetSearch} className="mp-reset"><RotateCcw size={15} aria-hidden="true"/>{t('marketplace_product.reset')}</button>
         </div>
         {dateMode==='service'&&<p className="mt-3 text-xs text-slate-500">{t('marketplace_ranges.service_hint')}</p>}

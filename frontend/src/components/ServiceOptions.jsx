@@ -37,7 +37,7 @@ export function OptionSummary({value,currency=''}) {
     {Object.values(value.traits || {}).some(x=>x>0)&&<span className="w-full text-slate-600">{t('service_options.fee_note')}</span>}
   </div>;
 }
-export default function ServiceOptions({value,onChange,transport=false,filter=false,currency=''}) {
+export default function ServiceOptions({value,onChange,transport=false,filter=false,currency='',visibleTraits=traitKeys,filterLabel='filters'}) {
   const {t}=useTranslation();
   const name = k=>t('service_options.'+k);
   const opt=value || {}, traits=opt.traits || {}, extras=opt.extras || [];
@@ -49,7 +49,7 @@ export default function ServiceOptions({value,onChange,transport=false,filter=fa
     set('traits',copy);
   };
   return <details className="my-3 min-w-0 rounded-xl border border-slate-200 bg-white p-3 text-sm text-slate-800">
-    <summary className="cursor-pointer font-semibold">{name(filter?'filters':'conditions')}{items.length?' · '+items.join(' · '):''}</summary>
+    <summary className="cursor-pointer font-semibold">{name(filter?filterLabel:'conditions')}{items.length?' · '+items.join(' · '):''}</summary>
     {transport&&<>
       <div className="my-3 grid gap-3 sm:grid-cols-2">
         {['vehicle','duration'].map(key=><label key={key}>{name(key)}
@@ -64,7 +64,7 @@ export default function ServiceOptions({value,onChange,transport=false,filter=fa
       </label>)}</div>
     </>}
     {!filter&&<p className="mt-3 text-xs text-slate-600">{name('fee_hint')}</p>}
-    <div className="mt-3 flex flex-wrap gap-3">{traitKeys.map(k=>{
+    <div className="mt-3 flex flex-wrap gap-3">{visibleTraits.map(k=>{
       const checked=Object.hasOwn(traits,k);
       return <div className="flex flex-wrap items-center gap-2" key={k}>
         <label><input type="checkbox" checked={checked} onChange={()=>toggle(k)}/> {name(k)}</label>

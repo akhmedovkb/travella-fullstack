@@ -31,6 +31,8 @@
   "activity_provider": "Организатор активностей",
   "media_provider": "Фото и видео",
   "service_options": {
+    "transport_filters": "Параметры транспорта",
+    "service_filters": "Условия услуги",
     "activity": "Активности",
     "media": "Фото и видео",
     "hotel": "Услуги отелей",

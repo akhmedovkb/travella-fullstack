@@ -31,6 +31,8 @@
   "activity_provider": "Faoliyatlar tashkilotchisi",
   "media_provider": "Foto va video",
   "service_options": {
+    "transport_filters": "Transport parametrlari",
+    "service_filters": "Xizmat shartlari",
     "activity": "Faoliyatlar",
     "media": "Foto va video",
     "hotel": "Mehmonxona xizmatlari",

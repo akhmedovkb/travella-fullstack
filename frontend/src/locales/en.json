@@ -31,6 +31,8 @@
   "activity_provider": "Activity provider",
   "media_provider": "Photo and video",
   "service_options": {
+    "transport_filters": "Transport options",
+    "service_filters": "Service requirements",
     "activity": "Activities",
     "media": "Photo and video",
     "hotel": "Hotel services",

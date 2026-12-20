@@ -428,3 +428,52 @@
 }
 
 .mp-offer-horizontal .mp-offer-actions a:is([href^="tel:"], [href*="t.me/"]) { min-height: 44px; }
+
+.mp-offer-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.mp-offer-facts li {
+  border-radius: 8px;
+  background: #f1f1f1;
+  padding: 5px 8px;
+  color: #3f3935;
+  font-size: .8125rem;
+}
+
+.mp-offer-horizontal .mp-offer-contact-links,
+.mp-offer-card-buttons {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 100px), 1fr));
+  gap: 8px;
+}
+
+.mp-offer-card-buttons { margin-top: 8px; }
+.mp-offer-card-buttons:empty { display: none; }
+.mp-offer-card-buttons > .guest-availability { grid-column: 1 / -1; }
+
+.mp-offer-horizontal .mp-offer-contact-links a,
+.mp-offer-card-buttons > .mp-offer-details {
+  border: 1px solid #d9d0ca;
+  background: #fff;
+  color: #3a3029;
+  box-shadow: none;
+}
+
+.mp-offer-horizontal .mp-offer-contact-links a:hover,
+.mp-offer-card-buttons > .mp-offer-details:hover { background: #f1f1f1; }
+
+.mp-offer-card-buttons > button {
+  min-height: 44px;
+  font-size: .8125rem;
+}
+
+.mp-offer-card-buttons > .mp-offer-book {
+  border-color: #ff5722;
+  background: #ff5722;
+  color: #21140e;
+}
+
+.mp-offer-card-buttons > .mp-offer-book:hover { background: #ffad7a; }

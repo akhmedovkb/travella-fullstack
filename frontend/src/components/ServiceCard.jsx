@@ -3,6 +3,10 @@ import {trackActivity} from '../utils/activityTracker';
 import {bookingKind, searchContext} from '../utils/marketplaceBookingDates.mjs';
 import PreliminaryTourPrice from './PreliminaryTourPrice';
 import {localizedTourDetails,translatedTourText} from '../utils/authorTourContent';
+import publicPriceBasis from '../../../backend/utils/publicPriceBasis.json';
+import { resaleCopy } from '../../../shared/refusedToursPresentation';
+import { displayValue } from '../../../shared/offerPresentation';
+import { CalendarDays, MapPin, PlaneTakeoff, Phone, Send } from 'lucide-react';
 import { localized, servicePath } from "../../../shared/seo";
 import { CompanionSummary } from "./Companion";
 import { GalaDinnerSummary } from "./GalaDinner";
@@ -1305,6 +1309,10 @@ export default function ServiceCard({
 const [detailsOpen, setDetailsOpen] = useState(false);
   const openCardBooking = () => {
     setDetailsOpen(false);
+    if (horizontal && !viewerRole) {
+      setShowLoginModal(true);
+      return;
+    }
     onBook?.(id, providerId, title, {
       departureId: trip?.id,
       providerType: prov?.type || prov?.provider_type || prov?.category,
@@ -1807,6 +1815,21 @@ async function openUnlockIntro() {
   }
 }
   
+const cardLang = (i18n.resolvedLanguage || 'ru').split('-')[0];
+const compactPackage = horizontal && isResalePackage;
+const declaredUnit = String(details.priceBasis ?? details.priceFor ?? details.pricePer ?? '').trim().toLowerCase();
+const compactPricing = resaleCopy(cardLang);
+const priceBasisLabel = Object.hasOwn(publicPriceBasis, declaredUnit)
+  ? compactPricing.basis[publicPriceBasis[declaredUnit]]
+  : '';
+const compactPriceTerms = [
+  priceBasisLabel || compactPricing.missingBasis,
+  Object.hasOwn(compactPricing.period, details.pricePeriod) ? compactPricing.period[details.pricePeriod] : null,
+].filter(Boolean).join(' · ');
+const compactFacts = compactPackage ? [
+  details.roomCategory || details.accommodationCategory,
+  details.food || details.meal ? displayValue(details.food || details.meal, cardLang, 'food') : '',
+].filter(value => typeof value === 'string' && value.trim()) : [];
 const useGuestAvailability = (horizontal || contactOnly) && categoryRaw === 'refused_tour' && !viewerRole && !localStorage.getItem('clientToken');
 const priceBlock = <>
   {!(managedAuthorTour && trip) && <PreliminaryTourPrice details={details} category={categoryRaw}/> }
@@ -1831,9 +1854,9 @@ const priceBlock = <>
               {formatMoneyCompact(Number(trip.unit_price) * 2)} {currency} · {tourLabel("за пару", "per couple")}
             </div>
           )}
-          {priceDisplay?.totalLabel && (
+          {(compactPackage || priceDisplay?.totalLabel) && (
             <div className="mt-1 text-[11px] font-black text-white/70">
-              {priceDisplay.totalLabel}
+              {compactPackage ? compactPriceTerms : priceDisplay.totalLabel}
             </div>
           )}
           {priceDisplay?.note && (
@@ -1841,7 +1864,7 @@ const priceBlock = <>
               {priceDisplay.note}
             </div>
           )}
-          {priceDisplay?.perUnit && (
+          {!compactPackage && priceDisplay?.perUnit && (
             <div className="mt-1 inline-flex rounded-full bg-white/10 px-2 py-1 text-[11px] font-black text-emerald-100 ring-1 ring-white/15">
               {priceDisplay.perLabel}: {priceDisplay.perUnit} {currency}
             </div>
@@ -2049,7 +2072,7 @@ return (
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0 flex-1">
                 <h2 className="text-[15px] sm:text-[16px] font-black leading-snug text-gray-950 line-clamp-2 tracking-[-0.01em]">
-                  <a href={managedAuthorTour?localized(tripUrl,String(i18n.resolvedLanguage||'ru').split('-')[0]):localized(servicePath({id, title: svc.title || title}), String(i18n.resolvedLanguage || 'ru').split('-')[0])+'?'+searchContext(window.location.search).toString()} onClick={event => event.stopPropagation()} className="hover:text-orange-600 focus-visible:underline">{title}</a>
+                  <a href={managedAuthorTour?localized(tripUrl,String(i18n.resolvedLanguage||'ru').split('-')[0]):localized(servicePath({id, title: svc.title || title}), String(i18n.resolvedLanguage || 'ru').split('-')[0])+'?'+searchContext(window.location.search).toString()} onClick={event => event.stopPropagation()} className="hover:text-orange-600 focus-visible:underline">{compactPackage ? hotel || title : title}</a>
                 </h2>
 
                 <OptionSummary value={details.service_options} currency={svc.currency||details.currency||'USD'}/>
@@ -2057,13 +2080,13 @@ return (
                   <div className="mt-2.5 space-y-1.5">
                     {placeText && (
                       <div className="flex items-center gap-1.5 text-[12px] font-bold leading-4 text-gray-700 line-clamp-1">
-                        <span className="text-gray-400">{direction ? "✈️" : "📍"}</span>
+                        {horizontal ? (direction ? <PlaneTakeoff size={15} aria-hidden="true"/> : <MapPin size={15} aria-hidden="true"/>) : <span className="text-gray-400">{direction ? "✈️" : "📍"}</span>}
                         <span className="truncate">{placeText}</span>
                       </div>
                     )}
                     {dates && (
                       <div className="inline-flex max-w-full items-center gap-1.5 rounded-xl bg-gray-950/5 px-2.5 py-1.5 text-[12px] font-black leading-4 text-gray-900 ring-1 ring-gray-200/70">
-                        <span className="text-gray-500">🗓</span>
+                        {horizontal ? <CalendarDays size={15} aria-hidden="true"/> : <span className="text-gray-500">🗓</span>}
                         <span className="truncate">{dates}</span>
                       </div>
                     )}
@@ -2078,7 +2101,8 @@ return (
               )}
             </div>
 
-            {(viewsCount > 0 || watchingNow > 0 || unlocksCount > 0) && (
+            {compactFacts.length > 0 && <ul className="mp-offer-facts">{compactFacts.map((fact, index) => <li key={index}>{fact}</li>)}</ul>}
+            {!horizontal && (viewsCount > 0 || watchingNow > 0 || unlocksCount > 0) && (
               <div className="flex flex-wrap items-center gap-1.5 text-[10px] sm:text-[11px] text-gray-500">
                 {viewsCount > 0 && (
                   <span
@@ -2182,7 +2206,7 @@ return (
           )}
 
           {/* Proof signal: compact materials row */}
-          {hasProof && (
+          {hasProof && (!horizontal || canViewProof) && (
             <button
               type="button"
               onClick={(e) => {
@@ -2284,7 +2308,7 @@ return (
                   )}
 
                   {unlocked ? (
-                    <div className="grid grid-cols-2 gap-1.5 pt-0.5">
+                    <div className="mp-offer-contact-links grid grid-cols-2 gap-1.5 pt-0.5">
                       {supplierPhone && (
                         <a
                           data-service-id={id} data-provider-id={providerId} href={normalizePhoneHref(supplierPhone)}
@@ -2299,7 +2323,7 @@ return (
                           className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-2.5 py-2 text-[12px] font-black text-white shadow-sm transition active:scale-[0.98] hover:bg-emerald-700"
                           title={supplierPhone}
                         >
-                          <span>📞</span>
+                          {horizontal ? <Phone size={15} aria-hidden="true"/> : <span>📞</span>}
                           <span>{t("marketplace.call", { defaultValue: "Позвонить" })}</span>
                         </a>
                       )}
@@ -2323,7 +2347,7 @@ return (
                             t("common.telegram", { defaultValue: "Telegram" })
                           }
                         >
-                          <svg
+                          {horizontal ? <Send size={15} aria-hidden="true"/> : <svg
                             xmlns="http://www.w3.org/2000/svg"
                             viewBox="0 0 24 24"
                             width="16"
@@ -2336,7 +2360,7 @@ return (
                               fill="#229ED9"
                               d="M17.52 7.18 6.98 11.25c-.72.29-.71.69-.13.87l2.7.84 6.24-3.94c.29-.18.56-.08.34.12l-5.05 4.56-.19 2.67c.28 0 .41-.13.56-.28l1.31-1.27 2.73 2.02c.5.28.86.14.98-.46l1.8-8.5c.17-.73-.28-1.06-.82-.7Z"
                             />
-                          </svg>
+                          </svg>}
                           <span>{t("common.telegram", { defaultValue: "Telegram" })}</span>
                         </a>
                       )}
@@ -2354,7 +2378,7 @@ return (
                 </div>
               )}
 
-            {!unlocked && !isProviderViewer && !isAdminViewer && (
+            {!horizontal && !unlocked && !isProviderViewer && !isAdminViewer && (
               <div className="rounded-2xl bg-gradient-to-br from-orange-50/80 via-amber-50/55 to-white px-3 py-1.5 text-[11px] leading-4 text-orange-800 ring-1 ring-orange-100/70 shadow-[0_8px_18px_rgba(251,146,60,0.07)]">
                 <div className="flex items-start gap-2">
                   <span className="mt-0.5">🔒</span>
@@ -2396,20 +2420,20 @@ return (
                   )}
                 </button>
 
-                <p className="mt-1 text-center text-[10px] font-medium leading-4 text-gray-400/85">
+                {!horizontal && <p className="mt-1 text-center text-[10px] font-medium leading-4 text-gray-400/85">
                   {t("marketplace.unlock_contacts_cta_hint", {
                     defaultValue: "После открытия вы сможете связаться с ним напрямую",
                   })}
-                </p>
+                </p>}
               </>
             )}
 
-            <div className={contactOnly || useGuestAvailability ? "grid gap-2 pt-2" : "grid grid-cols-2 gap-1.5 pt-0.5"}>
+            <div className={horizontal ? "mp-offer-card-buttons" : contactOnly || useGuestAvailability ? "grid gap-2 pt-2" : "grid grid-cols-2 gap-1.5 pt-0.5"}>
               {!contactOnly && (hasDetailsBlock||managedAuthorTour) && (
                 <button
                   ref={detailsBtnRef}
                   type="button"
-                  className="inline-flex items-center justify-center rounded-xl border border-gray-200/70 bg-white/80 px-2.5 py-1.5 text-[12px] font-bold text-gray-500 transition hover:border-gray-300 hover:bg-white hover:text-gray-700 hover:shadow-sm"
+                  className="mp-offer-details inline-flex items-center justify-center rounded-xl border border-gray-200/70 bg-white/80 px-2.5 py-1.5 text-[12px] font-bold text-gray-500 transition hover:border-gray-300 hover:bg-white hover:text-gray-700 hover:shadow-sm"
                   onClick={(e) => {
                     e.stopPropagation();
                     if(managedAuthorTour)return navigate(tripUrl);
@@ -2425,7 +2449,7 @@ return (
               ) : showBookButton ? (
                 <button
                   type="button"
-                  className="w-full inline-flex items-center justify-center rounded-xl border border-orange-100 bg-white/80 px-2.5 py-1.5 text-[12px] font-bold text-orange-700 transition hover:bg-orange-50 hover:border-orange-200 hover:shadow-sm"
+                  className="mp-offer-book w-full inline-flex items-center justify-center rounded-xl border border-orange-100 bg-white/80 px-2.5 py-1.5 text-[12px] font-bold text-orange-700 transition hover:bg-orange-50 hover:border-orange-200 hover:shadow-sm"
                   onClick={(e) => {
                     e.stopPropagation();
                     if(managedAuthorTour&&trip?.mode==='interest')return navigate(tripUrl);
@@ -2435,7 +2459,7 @@ return (
                 >
                   {trip?.mode==='interest'?tourLabel('Оставить заявку','Enquire'):t("actions.book", { defaultValue: "Бронировать" })}
                 </button>
-              ) : (
+              ) : horizontal && canShowUnlockButton ? null : (
                 <button
                   type="button"
                   onClick={(e) => {
@@ -2460,6 +2484,7 @@ return (
                   className={[
                     "w-full rounded-xl border px-2.5 py-1.5 text-[12px] font-bold transition hover:shadow-sm",
                     contactOnly ? "mp-tour-contact-action" : "",
+                    horizontal && isResalePackage ? "mp-offer-book" : "",
                     !unlocked && !isProviderViewer && !isAdminViewer
                       ? "border-orange-200 bg-orange-50/70 text-orange-700 hover:bg-orange-100/70 hover:border-orange-300"
                       : "border-orange-100 bg-white/80 text-orange-700 hover:bg-orange-50 hover:border-orange-200",
@@ -2484,7 +2509,7 @@ return (
                       </span>
                     </span>
                   ) : (
-                    contactOnly && isResalePackage
+                    (contactOnly || horizontal) && isResalePackage
                       ? t("public_resale.enquire", { defaultValue: "Уточнить наличие" })
                       : t("actions.quick_request", { defaultValue: "Быстрый запрос" })
                   )}

@@ -1,0 +1,16 @@
+{
+  "person": "person",
+  "per_person": "person",
+  "per person": "person",
+  "за человека": "person",
+  "за 1 человека": "person",
+  "total": "total",
+  "tour": "total",
+  "package": "total",
+  "за пакет": "total",
+  "за всё предложение": "total",
+  "room": "room",
+  "per_room": "room",
+  "per room": "room",
+  "за номер": "room"
+}
