@@ -1351,29 +1351,6 @@ useEffect(()=>{if(['q','category','start_date','end_date','return_from','return_
 
     return (
       <div aria-busy={data.loading}>
-        {data.total > SECTION_LIMIT && (
-          <div className="mb-3 flex flex-wrap items-center justify-end gap-2">
-            <button
-              className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg border bg-white hover:bg-slate-50 disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#b83a18]"
-              onClick={() => loadSection(key, data.page - 1)}
-              disabled={data.page <= 1 || data.loading}
-              aria-label={t("pagination.prev") || "Предыдущая"}
-            >
-              «
-            </button>
-            <span className="text-sm tabular-nums text-gray-600" aria-live="polite">
-              {data.page} / {Math.max(1, Math.ceil(data.total / SECTION_LIMIT))}
-            </span>
-            <button
-              className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg border bg-white hover:bg-slate-50 disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#b83a18]"
-              onClick={() => loadSection(key, data.page + 1)}
-              disabled={data.page >= Math.ceil(data.total / SECTION_LIMIT) || data.loading}
-              aria-label={t("pagination.next") || "Следующая"}
-            >
-              »
-            </button>
-          </div>
-        )}
         {data.loading && (
           <div role="status" className="text-gray-500">{t("common.loading") || "Загрузка…"}</div>
         )}
@@ -1623,9 +1600,15 @@ useEffect(()=>{if(['q','category','start_date','end_date','return_from','return_
       ) : (
         <MarketplaceSections
           label={t("marketplace.sections.label")}
+          previousLabel={t("pagination.prev")}
+          nextLabel={t("pagination.next")}
           tabs={SECTIONS.map(({ key, labelKey, fallback }) => ({
             key,
             title: t(labelKey, { defaultValue: fallback }),
+            page: sec[key].page,
+            pages: Math.ceil(sec[key].total / SECTION_LIMIT),
+            loading: sec[key].loading,
+            goToPage: (page) => loadSection(key, page),
           }))}
           renderPanel={renderSectionBlock}
         />
