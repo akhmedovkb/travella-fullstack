@@ -1807,44 +1807,57 @@ export default function DashboardServices({ viewMode = "create" }) {
   const legacyNotice = t("marketplace_create.legacy_read_only");
 
   const requestedEditorServiceId=new URLSearchParams(location.search).get("service");
-  const loadServicePages = async () => {
-    const services = [];
-    let before = null;
-    do {
-      const { data } = await api.get("/api/providers/services", {
-        params: { limit: 5, before },
-        timeout: 30000,
-      });
-      if (Array.isArray(data)) return { data };
-      services.push(...data.items);
-      before = data.nextBefore;
-    } while (before);
-    return { data: services };
-  };
+  const [loadingOlderServices, setLoadingOlderServices] = useState(false);
+  const serviceLoadRef = useRef(null);
+  const loadServicePage = (before, signal) => api.get("/api/providers/services", {
+    params: { limit: 5, before },
+    timeout: 30000,
+    signal,
+  });
   const loadAll = async () => {
+    serviceLoadRef.current?.abort();
+    const controller = new AbortController();
+    serviceLoadRef.current = controller;
     try {
-      setLoading(true);setLoadError(null);
+      setLoading(true);setLoadError(null);setLoadingOlderServices(false);
       const requestedId=new URLSearchParams(location.search).get("service");
       const startedAt=Date.now();
       const [profileRes, servicesRes] = await Promise.all([
         api.get("/api/providers/service-editor-context",{timeout:15000}),
-        viewMode==="manage"?loadServicePages():requestedId?api.get("/api/providers/services/"+encodeURIComponent(requestedId),{timeout:20000}).then(r=>({data:[r.data]})):Promise.resolve({data:[]}),
+        viewMode==="manage"?loadServicePage(null, controller.signal):requestedId?api.get("/api/providers/services/"+encodeURIComponent(requestedId),{timeout:20000}).then(r=>({data:[r.data]})):Promise.resolve({data:[]}),
       ]);
+      if (controller.signal.aborted) return;
       setProfile(profileRes.data || {});
-      const loadedServices = Array.isArray(servicesRes.data) ? servicesRes.data : [];
+      const loadedServices = Array.isArray(servicesRes.data) ? servicesRes.data : servicesRes.data.items;
       setServices(loadedServices);
+      let before = servicesRes.data.nextBefore;
+      if (before) {
+        setLoadingOlderServices(true);
+        setLoading(false);
+        while (before) {
+          const { data } = await loadServicePage(before, controller.signal);
+          if (controller.signal.aborted) return;
+          setServices(current => [...current, ...data.items]);
+          before = data.nextBefore;
+        }
+      }
       console.debug('[service-editor] initial data ready', {service:requestedId||'new',ms:Date.now()-startedAt});
     } catch (err) {
+      if (controller.signal.aborted) return;
       console.error(err);setLoadError(err);
       tError(t("services_load_error", { defaultValue: "Не удалось загрузить услуги" }));
     } finally {
-      setLoading(false);
+      if (!controller.signal.aborted) {
+        setLoading(false);
+        setLoadingOlderServices(false);
+      }
     }
   };
 
   useEffect(() => {
     if(viewMode!=="manage"&&requestedEditorServiceId&&String(selectedService?.id)===requestedEditorServiceId)return;
     loadAll();
+    return () => serviceLoadRef.current?.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [viewMode,requestedEditorServiceId]);
 
@@ -2461,7 +2474,8 @@ export default function DashboardServices({ viewMode = "create" }) {
     return <div className="rounded-3xl bg-white p-6 text-sm font-semibold text-slate-500 shadow-sm">{t("loading", { defaultValue: "Загрузка…" })}</div>;
   }
 
-  if(loadError)return <div role="alert" className="rounded-2xl border bg-white p-6"><p>{t("services_load_error",{defaultValue:"Не удалось загрузить услуги"})}</p><button type="button" className="mt-3 rounded-lg bg-[#FF5722] px-4 py-2 font-bold text-white" onClick={loadAll}>{t("retry",{defaultValue:"Повторить"})}</button></div>;
+  const loadErrorNotice = loadError && <div role="alert" className="rounded-2xl border bg-white p-6"><p>{t("services_load_error",{defaultValue:"Не удалось загрузить услуги"})}</p><button type="button" className="mt-3 rounded-lg bg-[#FF5722] px-4 py-2 font-bold text-white" onClick={loadAll}>{t("retry",{defaultValue:"Повторить"})}</button></div>;
+  if(loadError && (viewMode !== "manage" || !services.length))return loadErrorNotice;
   if (!profile?.id) return null;
 
   return (
@@ -2511,6 +2525,8 @@ export default function DashboardServices({ viewMode = "create" }) {
         </div>
 
         <div className={viewMode === "manage" ? "bg-white" : "bg-slate-50/70"}>
+          {loadErrorNotice}
+          {loadingOlderServices && <p role="status" className="px-4 pt-3 text-sm text-slate-500">{t("service_list.loading_older", { defaultValue: "Загружаем остальные услуги…" })}</p>}
           {viewMode === "manage" && (
           <aside className="border-b border-slate-200 bg-white lg:border-b-0 lg:border-r">
             <div className="border-b border-slate-100 bg-white p-4">
