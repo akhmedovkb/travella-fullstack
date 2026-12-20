@@ -39,7 +39,7 @@ function buildSearch(filters) {
     if (!f.currency || !f.priceBasis) throw new Error('BUDGET_NEEDS_CLARIFICATION');
     where.push(`${MONEY}<=${param(f.budget)}`, `${CURRENCY}=${param(f.currency)}`, `${BASIS}=${param(f.priceBasis)}`);
   }
-  return { sql: `SELECT s.id,s.provider_id,to_jsonb(s)->'images' AS photos,coalesce(s.details->>'hotelStars',s.details->>'stars') AS stars,
+  return { sql: `SELECT s.id,to_jsonb(s)->'provider_id' AS provider_id,to_jsonb(s)->'images' AS photos,coalesce(s.details->>'hotelStars',s.details->>'stars') AS stars,
     coalesce(nullif(s.details->>'directionTo',''),s.details->>'toCity') AS w_to,
     coalesce(nullif(s.details->>'directionFrom',''),s.details->>'fromCity') AS w_from,
     coalesce(nullif(s.details->>'directionCountry',''),s.details->>'country') AS w_country,
@@ -57,6 +57,7 @@ async function searchGroupOffers(pool, filters) {
   const { sql, args } = buildSearch(filters);
   const result = await pool.query(sql, args);
   return result.rows.filter(row => isServiceActual(row.details, row)).map(row => ({
+    adults: row.adults == null ? null : Number(row.adults), children: Number(row.children||0), infants: Number(row.infants||0),
     id: Number(row.id), title: clean(row.title), category: row.category,
     origin: clean(row.origin, 60), destination: clean(row.destination || row.country, 60), hotel: clean(row.hotel),food:clean(row.food,30),accommodation:clean(row.accommodation,60),roomCategory:clean(row.room_category,100),
     start: clean(row.matched_start || row.details?.startDate || row.details?.checkInDate || row.details?.departureFlightDate, 10),

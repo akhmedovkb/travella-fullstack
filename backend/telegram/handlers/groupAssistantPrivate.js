@@ -8,6 +8,7 @@ const { randomBytes } = require('node:crypto');
 
 function createPrivateGroupAssistant({ pool, env=process.env, store=createGroupAssistantStore(pool), handoffs=createGroupAssistantHandoffs(pool), search:searchSource=filters=>searchGroupOffers(pool,filters), now=Date.now, groupPreview=true, analytics=null, ...options }={}) {
   const search=async filters=>chronologicalOffers(await searchSource(filters));
+  const automatic=options.autoTours && require('./groupTourAuto').createTourAuto({pool,store,search,now,inbox:options.tourInbox});
   const origins=new Map(),previewBusy=new Set(),catalogues=new Map(),catalogueBusy=new Set();
   const previewModel=options.model||createGroupAssistantModel({env});
   const groupId=id=>Number(id)>0 ? origins.get(String(id))?.origin?.groupId : id;
@@ -109,6 +110,10 @@ function createPrivateGroupAssistant({ pool, env=process.env, store=createGroupA
       }
       const command=String(ctx.message?.text||'').match(/^\/(travella_on|travella_off|travella_auto_on|travella_auto_off)(?:@[a-z0-9_]+)?(?:\s|$)/i);
       if(command&&addressed(ctx))return core(ctx,next);
+      if(automatic && (!addressed(ctx)||ctx.message?.reply_to_message?.from?.id===ctx.botInfo?.id)){
+        try{if(await automatic.group(ctx))return;}catch{console.warn('[group-tour] automatic response unavailable');return;}
+        if(!addressed(ctx))return;
+      }
       if(addressed(ctx)){
         if(!await store.enabled(ctx.chat.id))return ctx.reply('Помощник выключен. Администратор может включить его командой /travella_on.');
         const text=stripAssistantName(ctx.message?.text).replace(/^\/(ask|travella_help)(?:@[a-z0-9_]+)?\s*/i,'').replace(new RegExp(`@${username(ctx)}\\b`,'gi'),'').trim();
@@ -117,6 +122,7 @@ function createPrivateGroupAssistant({ pool, env=process.env, store=createGroupA
       return core(ctx,next); // Only local auto detection; invitations are deep links.
     }
     if(type!=='private'||String(ctx.chat.id)!==String(ctx.from?.id))return next();
+    if(automatic && await automatic.direct(ctx))return;
     const id=String(ctx.from.id),text=String(ctx.message?.text||''),data=String(ctx.callbackQuery?.data||'');
     for(const [key,value] of origins)if(value.expires<=now())origins.delete(key);
     const pick=text.match(/^\/start(?:@[a-z0-9_]+)?\s+pick_([a-f0-9]{48})\s*$/i);
@@ -145,7 +151,8 @@ function createPrivateGroupAssistant({ pool, env=process.env, store=createGroupA
     ctx.__travellaAssistantPrivate={origin:entry.origin,isCurrent:()=>origins.get(id)===entry,onClose:()=>{if(origins.get(id)===entry)origins.delete(id);}};
     return core(ctx,next);
   };
-  middleware.initialize=async()=>{await handoffs.initialize?.();await core.initialize();};
+  middleware.initialize=async()=>{await handoffs.initialize?.();await core.initialize();if(automatic)await automatic.initialize();};
+  if(automatic)middleware.checkAlerts=automatic.tick;
   return middleware;
 }
 module.exports={createPrivateGroupAssistant};

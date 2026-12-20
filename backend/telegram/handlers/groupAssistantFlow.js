@@ -297,11 +297,10 @@ function createGroupAssistantFlow({ pool, env = process.env, model = createGroup
       if (command === 'travella_help') return reply(ctx, `Я помогаю искать предложения Travella и отвечаю на вопросы по платформе.\n\nВключить в этой группе: /travella_on@${username}\nОтключить: /travella_off@${username}\n\nОбращайтесь по @${username} или /ask@${username}. Например: «таш дубай декабр до 1000 USD за человека». Уточнения можно писать ответом на моё сообщение. Автоподбор обычных запросов: /travella_auto_on@${username} (администратор). Отключить автоподбор: /travella_auto_off@${username}. Документы и личные данные отправляйте только в личный чат.`);
       if (['travella_auto_on', 'travella_auto_off'].includes(command)) {
         if (!await admin(ctx)) return reply(ctx, 'Автоподбор включает и отключает администратор группы.');
-        if (command === 'travella_auto_on' && !model.ready()) return reply(ctx, 'Подключение к ИИ сейчас недоступно.');
         await store.setAuto(ctx.chat.id, ctx.from.id, command === 'travella_auto_on');
         for (const id of autoEntries.keys()) if (id.startsWith(`${ctx.chat.id}:`)) autoEntries.delete(id);
         for (const [id, value] of sessions) if (id.startsWith(`${ctx.chat.id}:`) && value.autoEntry) sessions.delete(id);
-        return reply(ctx, command === 'travella_auto_on' ? '✅ Автоподбор включён. Замечаю запросы на туры и предлагаю кнопку «Подобрать варианты?». Уточнения собираю только от автора. Передаю текст его запроса ИИ только после нажатия.\n\nЧтобы видеть обычные сообщения, бот должен быть администратором группы либо иметь выключенный Group Privacy у BotFather. Права удаления сообщений и блокировки участников не нужны.' : 'Автоподбор отключён. Поиск по команде /ask остаётся доступен.');
+        return reply(ctx, command === 'travella_auto_on' ? '✅ Автоподбор включён. Отвечаю на запросы об отказных турах прямо в группе. Обрабатываю их локально. Для уведомлений о новых предложениях нужно согласие в личном чате. Боту нужен доступ к обычным сообщениям группы.' : 'Автоподбор отключён. Поиск по команде /ask остаётся доступен.');
       }
       if (['travella_on', 'travella_off'].includes(command)) {
         if (!await admin(ctx)) return reply(ctx, 'Включить или отключить помощника может администратор группы.');

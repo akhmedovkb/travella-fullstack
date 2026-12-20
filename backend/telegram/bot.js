@@ -2206,7 +2206,7 @@ bot.use(async (ctx, next) => {
 });
 
 // Group assistance is read-only and must run before private sessions and draft restoration.
-const groupAssistant = require("./handlers/groupAssistantPrivate").createPrivateGroupAssistant({ pool,
+const groupAssistant = require("./handlers/groupAssistantPrivate").createPrivateGroupAssistant({ pool, autoTours:true,
   analytics:require('../services/telegramSearchAnalytics').createTelegramSearchAnalytics(pool),
   resolveOfferContacts:require('../ai/groupAssistantContacts').createAssistantContactResolver({
     resolveAudience:resolveContactButtonAudience,
@@ -2216,6 +2216,10 @@ const groupAssistant = require("./handlers/groupAssistantPrivate").createPrivate
   onContacts:async(ctx,id)=>{const audience=await resolveContactButtonAudience(ctx);return audience.privileged?sendPrivilegedProviderContacts(ctx,id,audience):doUnlockFlow(ctx,id);},
 });
 bot.use(groupAssistant);
+if(process.env.NODE_ENV!=='test' && process.env.DISABLE_REMINDER_SCHEDULER!=='1'){
+  const timer=setInterval(()=>groupAssistant.checkAlerts(bot.telegram).catch(()=>console.warn('[group-tour] scheduler unavailable')),60000);
+  timer.unref();
+}
 groupAssistant.initialize().then(() => console.info("[group-assistant] storage and public search ready")).catch(() => console.warn("[group-assistant] storage/search initialization unavailable"));
 console.info("[group-assistant] mode loaded", { aiConfigured: Boolean(process.env.OPENAI_API_KEY) && process.env.TELEGRAM_GROUP_AI_ENABLED !== "false" });
 
