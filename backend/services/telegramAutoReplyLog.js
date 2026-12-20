@@ -83,4 +83,4 @@ function createAutoReplyLog(pool) {
   return { initialize, record, skipped, purge, report };
 }
 
-module.exports = { createAutoReplyLog };
+module.exports = { createAutoReplyLog, clean };

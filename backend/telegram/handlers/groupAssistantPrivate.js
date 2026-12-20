@@ -5,6 +5,7 @@ const { searchGroupOffers } = require('../../ai/groupAssistantSearch');
 const {createGroupAssistantModel}=require('../../ai/groupAssistantModel');
 const {groupCatalogueView,chronologicalOffers}=require('../../ai/groupAssistantCatalogue');
 const { randomBytes } = require('node:crypto');
+const { outcome } = require('../../services/telegramGroupIncoming');
 
 function createPrivateGroupAssistant({ pool, env=process.env, store=createGroupAssistantStore(pool), handoffs=createGroupAssistantHandoffs(pool), search:searchSource=filters=>searchGroupOffers(pool,filters), now=Date.now, groupPreview=true, analytics=null, ...options }={}) {
   const search=async filters=>chronologicalOffers(await searchSource(filters));
@@ -111,10 +112,11 @@ function createPrivateGroupAssistant({ pool, env=process.env, store=createGroupA
       const command=String(ctx.message?.text||'').match(/^\/(travella_on|travella_off|travella_auto_on|travella_auto_off)(?:@[a-z0-9_]+)?(?:\s|$)/i);
       if(command&&addressed(ctx))return core(ctx,next);
       if(automatic && (!addressed(ctx)||ctx.message?.reply_to_message?.from?.id===ctx.botInfo?.id)){
-        try{if(await automatic.group(ctx))return;}catch{console.warn('[group-tour] automatic response unavailable');return;}
+        try{if(await automatic.group(ctx))return;}catch{outcome(ctx,'handler_error','error');console.warn('[group-tour] automatic response unavailable');return;}
         if(!addressed(ctx))return;
       }
       if(addressed(ctx)){
+        outcome(ctx,'addressed');
         if(!await store.enabled(ctx.chat.id))return ctx.reply('Помощник выключен. Администратор может включить его командой /travella_on.');
         const text=stripAssistantName(ctx.message?.text).replace(/^\/(ask|travella_help)(?:@[a-z0-9_]+)?\s*/i,'').replace(new RegExp(`@${username(ctx)}\\b`,'gi'),'').trim();
         return groupPreview&&text?preview(ctx,text):entryLink(ctx,text);

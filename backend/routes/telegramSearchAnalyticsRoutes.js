@@ -2,7 +2,7 @@ const express=require('express');
 const {randomBytes}=require('node:crypto');
 const {safeTarget}=require('../services/telegramSearchAnalytics');
 const robot=req=>/bot|crawler|spider|preview|prefetch|headless/i.test(req.get('user-agent')||'')||/prefetch/i.test(req.get('purpose')||req.get('sec-purpose')||'');
-function createRouter(analytics,{authenticateToken,requireAdmin,replyLog}){
+function createRouter(analytics,{authenticateToken,requireAdmin,replyLog,incomingLog}){
  const router=express.Router();router.use((_req,res,next)=>{res.set({'Cache-Control':'no-store','X-Robots-Tag':'noindex, nofollow','Referrer-Policy':'no-referrer'});next();});
  router.get('/go/:token',async(req,res)=>{
   try{const link=await analytics.resolve(req.params.token);if(!link||!safeTarget(link.target))return res.status(404).send('Ссылка не найдена. Откройте новую подборку в боте.');
@@ -16,10 +16,12 @@ function createRouter(analytics,{authenticateToken,requireAdmin,replyLog}){
  });
  // authenticateToken resolves provider flags. The journal requires a full administrator,
  // unlike analytics reports which can also be read by moderators.
- if(replyLog)router.get('/auto-replies',authenticateToken,(req,res,next)=>{
+ const journalAdmin = (req,res,next)=>{
    if(req.user?.is_admin!==true || req.user.role==='client')return res.sendStatus(403);
    next();
- },requireAdmin,replyLog.report);
+ };
+ if(replyLog)router.get('/auto-replies',authenticateToken,journalAdmin,requireAdmin,replyLog.report);
+ if(incomingLog)router.get('/group-incoming',authenticateToken,journalAdmin,requireAdmin,incomingLog.report);
  router.get('/wishes',authenticateToken,requireAdmin,require('../services/offerWishes').report);
  router.get('/report',authenticateToken,requireAdmin,async(req,res)=>{
   const days=Number(req.query.days||30),groupId=req.query.group?Number(req.query.group):null;

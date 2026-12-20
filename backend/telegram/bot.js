@@ -2148,6 +2148,8 @@ async function rehydrateAuthSessionIfNeeded(ctx) {
 /* ===================== INIT BOT ===================== */
 
 const bot = new Telegraf(BOT_TOKEN);
+const { createGroupIncoming, deliveryError } = require('../services/telegramGroupIncoming');
+const groupIncoming = createGroupIncoming(pool);
 // ============================================================
 // HARDENING: бот не должен падать из-за ошибок Telegram API
 // ============================================================
@@ -2175,12 +2177,14 @@ bot.use(async (ctx, next) => {
         // если это Promise — гасим ошибки отправки
         if (p && typeof p.then === "function" && typeof p.catch === "function") {
           return p.catch((err) => {
+            if (name === 'ctx.reply') deliveryError(ctx, err);
             logTgErr(`[tg-bot] ${name} failed`, err);
             return null;
           });
         }
         return p;
       } catch (err) {
+        if (name === 'ctx.reply') deliveryError(ctx, err);
         logTgErr(`[tg-bot] ${name} threw`, err);
         return null;
       }
@@ -2215,7 +2219,13 @@ const groupAssistant = require("./handlers/groupAssistantPrivate").createPrivate
   }),
   onContacts:async(ctx,id)=>{const audience=await resolveContactButtonAudience(ctx);return audience.privileged?sendPrivilegedProviderContacts(ctx,id,audience):doUnlockFlow(ctx,id);},
 });
+bot.use(groupIncoming.middleware);
 bot.use(groupAssistant);
+if (process.env.NODE_ENV !== 'test') {
+  const purgeIncoming = () => groupIncoming.purge().catch(() => console.warn('[group-incoming] cleanup unavailable'));
+  purgeIncoming();
+  setInterval(purgeIncoming, 3600000).unref();
+}
 if(process.env.NODE_ENV!=='test' && process.env.DISABLE_REMINDER_SCHEDULER!=='1'){
   const timer=setInterval(()=>groupAssistant.checkAlerts(bot.telegram).catch(()=>console.warn('[group-tour] scheduler unavailable')),60000);
   timer.unref();

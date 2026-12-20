@@ -189,6 +189,7 @@ app.use("/api/seo", require("./routes/seoRoutes"));
 app.use('/api/telegram-search',require('./routes/telegramSearchAnalyticsRoutes').createRouter(
  require('./services/telegramSearchAnalytics').createTelegramSearchAnalytics(require('./db')),
  {authenticateToken:require('./middleware/authenticateToken'),requireAdmin:require('./middleware/requireAdmin'),
+  incomingLog:require('./services/telegramGroupIncoming').createGroupIncoming(require('./db')),
   replyLog:require('./services/telegramAutoReplyLog').createAutoReplyLog(require('./db'))}
 ));
 

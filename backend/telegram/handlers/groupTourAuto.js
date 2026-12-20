@@ -1,5 +1,6 @@
 const { inspectRequest, todayAt } = require('../../ai/groupTourText');
 const { reviewQuestion } = require('../../ai/groupQuestionReview');
+const { outcome } = require('../../services/telegramGroupIncoming');
 const { words, summary, clarification, find, cards } = require('../../ai/groupTourView');
 const { createTourInbox } = require('../../ai/groupTourInbox');
 const { createAutoReplyLog } = require('../../services/telegramAutoReplyLog');
@@ -41,13 +42,17 @@ function createTourAuto({ pool, store, search, now = Date.now, inbox = createTou
     if (!parsed && !prev && reply?.from?.id && reply.from.id === ctx.botInfo?.id) return false;
     const decision = parsed || reviewQuestion(text);
     if (!decision) return !!prev;
-    if (!(await active(group))) return !!prev;
+    if (!(await active(group))) {
+      outcome(ctx, 'auto_off');
+      return !!prev;
+    }
     const { query } = decision;
     const context = {
       group, title: ctx.chat.title, message: msg.message_id, parent: prev && reply.message_id,
       language: query?.lang || decision.lang, question: text,
     };
     async function skip(reason) {
+      outcome(ctx, reason, reason === 'inbox_error' ? 'error' : 'skipped', context.language);
       await log.skipped(context, reason).catch(logFailure);
       return true;
     }
@@ -63,7 +68,10 @@ function createTourAuto({ pool, store, search, now = Date.now, inbox = createTou
     }
     if (claim?.reason) return skip(claim.reason);
     const token = claim?.token;
-    if (!token) return true;
+    if (!token) {
+      outcome(ctx, 'duplicate');
+      return true;
+    }
     const w = words(query.lang),
       ask = clarification(query);
     const opts = {
@@ -98,7 +106,11 @@ function createTourAuto({ pool, store, search, now = Date.now, inbox = createTou
         view = { text: w.error, buttons: [] };
       }
     }
-    if (!(await active(group))) return true;
+    if (!(await active(group))) {
+      outcome(ctx, 'auto_off');
+      return true;
+    }
+    outcome(ctx, 'no_receipt', 'processing', context.language);
     const entry = { ...context, answer: view.text, kind, matches: result };
     await log.record(entry, 'pending').catch(logFailure);
     let sent;
