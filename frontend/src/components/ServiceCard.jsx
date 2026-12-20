@@ -11,6 +11,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import GuestAvailabilityRequest from './GuestAvailabilityRequest';
+import ServicePhotoPlaceholder from './ServicePhotoPlaceholder';
 import { useTranslation } from "react-i18next";
 import { apiGet, apiPost } from "../api";
 import { tSuccess } from "../shared/toast";
@@ -1087,6 +1088,7 @@ export default function ServiceCard({
   ]);
 
   /* изображения услуги */
+  const [failedImageUrls, setFailedImageUrls] = useState([]);
   const images = collectImages(
     svc.images,
     details?.images,
@@ -1108,7 +1110,7 @@ export default function ServiceCard({
     details?.imageUrl,
     svc.image_url,
     item?.image_url
-  );
+  ).filter(url => !failedImageUrls.includes(url));
 
   /* proof-изображения отдельно */
   const proofImages = collectImages(
@@ -1123,27 +1125,29 @@ export default function ServiceCard({
   const canViewProof = hasProof && (isProviderViewer || isAdminViewer || unlocked);
   const showProofBadgeOnly = hasProof && !canViewProof;
 
-  const [idx, setIdx] = useState(0);
+  const [photoIndex, setIdx] = useState(0);
+  const idx = Math.min(photoIndex, Math.max(0, images.length - 1));
+  const activeImage = images[idx];
   const [selectedProofImage, setSelectedProofImage] = useState(null);
 
   useEffect(() => {
     setIdx(0);
+    setFailedImageUrls([]);
   }, [id]);
-  useEffect(() => {
-    if (idx >= images.length) setIdx(0);
-  }, [images.length]);
 
-  const go = (n) => {
-    if (!images.length) return;
-    setIdx((p) => (p + n + images.length) % images.length);
+  const go = (step) => {
+    if (images.length) setIdx((idx + step + images.length) % images.length);
   };
   const prev = () => go(-1);
-  const next = () => go(+1);
+  const next = () => go(1);
 
   const onImgError = () => {
-    if (!images.length) return;
-    setIdx((p) => (p + 1) % images.length);
+    if (!activeImage) return;
+    setFailedImageUrls(previous => previous.includes(activeImage) ? previous : [...previous, activeImage]);
+    setIdx(idx);
   };
+  const photoPlaceholder = <ServicePhotoPlaceholder category={categoryRaw}
+    label={t('public_resale.no_photo', { defaultValue: 'Фото пока нет' })}/>;
 
   // свайп
   const touch = useRef({ x: 0, y: 0, active: false });
@@ -1883,8 +1887,8 @@ return (
           {images.length ? (
             <>
               <img
-                key={images[idx]}
-                src={images[idx]}
+                key={activeImage}
+                src={activeImage}
                 alt={title || t("marketplace.no_image")}
                 className="w-full h-full object-cover saturate-[1.04] contrast-[1.02] transition-transform duration-700 ease-out group-hover:scale-[1.045]"
                 onError={onImgError}
@@ -1954,13 +1958,7 @@ return (
                 </div>
               )}
             </>
-          ) : (
-            <div className="w-full h-full flex items-center justify-center text-gray-400">
-              <span className="text-sm">
-                {t("marketplace.no_image") || "Нет изображения"}
-              </span>
-            </div>
-          )}
+          ) : photoPlaceholder}
 
           {/* top overlay: таймер + бейдж + избранное */}
           <div className="absolute top-2 left-2 right-2 z-20 flex items-center justify-between pointer-events-none">
@@ -2507,22 +2505,13 @@ return (
           <div className="relative h-56 overflow-hidden bg-gradient-to-br from-slate-100 via-orange-50 to-amber-50 sm:h-64">
             {images.length ? (
               <img
-                src={images[idx]}
+                src={activeImage}
                 alt={title || t("marketplace.no_image", { defaultValue: "Нет изображения" })}
                 className="h-full w-full object-cover saturate-[1.08] contrast-[1.03]"
                 onError={onImgError}
                 draggable={false}
               />
-            ) : (
-              <div className="flex h-full w-full flex-col items-center justify-center gap-3 text-slate-400">
-                <div className="flex h-16 w-16 items-center justify-center rounded-3xl bg-white/80 text-3xl shadow-sm ring-1 ring-slate-200/70">
-                  🏝️
-                </div>
-                <div className="text-sm font-black text-slate-500">
-                  {t("marketplace.photo_coming_soon", { defaultValue: "Фото появится позже" })}
-                </div>
-              </div>
-            )}
+            ) : photoPlaceholder}
             <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-slate-950/20 to-transparent" />
             <div className="absolute bottom-0 left-0 right-0 p-5 text-white sm:p-6">
               <div className="mb-2 flex flex-wrap items-center gap-2">

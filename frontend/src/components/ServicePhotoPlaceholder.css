@@ -1,0 +1,32 @@
+.service-photo-placeholder {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 9px;
+  padding: 16px;
+  background: radial-gradient(circle at 22% 20%, #fff 0%, transparent 52%), linear-gradient(145deg, #ffead2, #f1f1f1);
+  color: #592e1e;
+  text-align: center;
+}
+
+.service-photo-placeholder-icon {
+  display: grid;
+  width: 64px;
+  height: 64px;
+  place-items: center;
+  border: 1px solid #ffad7a;
+  border-radius: 20px;
+  background: #fff;
+  color: #a73c1c;
+}
+
+.service-photo-placeholder-icon svg { width: 34px; height: 34px; }
+.service-photo-placeholder-label { font-size: .8125rem; font-weight: 700; }
+@media (max-width: 540px) {
+  .service-photo-placeholder { gap: 4px; padding-block: 21px 6px; }
+  .service-photo-placeholder-icon { width: 42px; height: 42px; border-radius: 13px; }
+  .service-photo-placeholder-icon svg { width: 25px; height: 25px; }
+  .service-photo-placeholder-label { font-size: .75rem; }
+}

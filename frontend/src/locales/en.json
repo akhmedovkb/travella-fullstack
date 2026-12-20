@@ -1,5 +1,6 @@
 {
   "public_resale": {
+    "no_photo": "No photo available",
     "supplier_price": "Supplier price",
     "enquire": "Check availability",
     "request_title": "Enquiry to supplier",
