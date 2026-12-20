@@ -2,9 +2,9 @@ import {Actions,Compare,useSaved,tr,day} from './TripTools';
 import {TourArt,HotelFacts} from './TourVisual';
 import {PlaneTakeoff,Send,ArrowRight,ArrowUpRight,ArrowDownNarrowWide,ChevronDown,Bell,CalendarDays,MapPin,Flame} from 'lucide-react';
 import OfferWishes from './OfferWishes';
-import React,{useState} from 'react';
-import {Link} from 'react-router-dom';
-import {refusedToursContent} from '../../../shared/refusedTours';
+import React,{useEffect,useRef,useState} from 'react';
+import {Link,useLocation} from 'react-router-dom';
+import {REFUSED_TOURS_PATH, refusedToursContent} from '../../../shared/refusedTours';
 import {resaleCopy,resalePrice,filterResaleTours,shortcuts,visibleTours} from '../../../shared/refusedToursPresentation';
 import {dateLabel,servicePath} from '../../../shared/seo';
 import {displayValue,expiryText,destinationPages} from '../../../shared/offerPresentation';
@@ -25,8 +25,9 @@ function OfferCard({item,lang,saved,compare,clock,photo,extra}) {
   const title=item.hotel||item.title;
   const t=tr(lang),delta=(Date.parse(item.start)-Date.parse(day(clock)))/86400000;
   const soon=delta===0?t('Вылет сегодня','Bugun','Today'):delta===1?t('Вылет завтра','Ertaga','Tomorrow'):delta>1&&delta<=7?t('Через '+delta+' дн.',delta+' kundan so‘ng','In '+delta+' days'):'';
-  const more={ru:'Смотреть тур',uz:'Turni ko‘rish',en:'View tour'}[lang];
-  return <li className="resale-card rt-trip">
+  const contacts=t('Наличие и контакты','Mavjudlik va kontaktlar','Availability and contacts');
+  const cardId=`tour-${item.id}`;
+  return <li className="resale-card rt-trip" id={cardId} tabIndex={-1}>
     <Link className="trip-cover" to={to} aria-label={title}>
       {(item.image||photo)&&!failed?<img src={item.image||photo} alt="" loading="lazy" onError={()=>setFailed(true)}/>:<TourArt item={item}/>}
       <span>{soon||'#'+item.id}</span>{!item.image&&photo&&!failed&&<small>{t('Фото из другого тура','Boshqa turdan surat','Photo from another tour')}</small>}
@@ -49,12 +50,22 @@ function OfferCard({item,lang,saved,compare,clock,photo,extra}) {
         {p.supplements.map(([k,v],i)=><p key={i}>{k} · {v}</p>)}
         {!p.supplements.length&&!p.base&&!p.optional&&<p>{c.bookingHint}</p>}
       </details>
-      <Link data-track="seo_related_open" data-service-id={item.id} to={to}>{more}<ArrowRight size={17} aria-hidden="true"/></Link>
+      <Link data-track="seo_offer_open" data-service-id={item.id} to={`/?opened=${item.id}&view=contacts`} state={{returnTo:`${REFUSED_TOURS_PATH}#${cardId}`}}>{contacts}<ArrowRight size={17} aria-hidden="true"/></Link>
     </div>
     {extra}
   </li>;
 }
 export default function ResaleCatalogue({items:raw,state,clock,lang}) {
+  const {hash}=useLocation();
+  const restoredCard=useRef('');
+  useEffect(()=>{
+    if (!/^#tour-\d+$/.test(hash) || restoredCard.current===hash) return;
+    const card=document.getElementById(hash.slice(1));
+    if (!card) return;
+    restoredCard.current=hash;
+    card.focus({preventScroll:true});
+    card.scrollIntoView({block:'center'});
+  },[hash,raw]);
   const c=refusedToursContent(lang),u=resaleCopy(lang);
   const all=raw.map(s=>({...s,destination:cityLabel(s.destination,lang)}));
   const labels=shortcuts[lang]||shortcuts.ru;

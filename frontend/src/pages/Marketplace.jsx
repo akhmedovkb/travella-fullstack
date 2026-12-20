@@ -733,6 +733,7 @@ function LiveMarketplace() {
   const openedUnlockSuccess = openedParams.get("unlock") === "success";
   const contactView = Boolean(openedServiceId) && openedParams.get("view") === "contacts";
   const contactReturn = useLocation().state?.returnTo;
+  const contactReturnIsTour = contactReturn?.startsWith('/services/');
   const contactCopy = tr(i18n.language.slice(0,2));
   useEffect(() => { if (contactView) window.scrollTo(0, 0); }, [contactView, openedServiceId]);
   const [openedService, setOpenedService] = useState(null);
@@ -1234,7 +1235,7 @@ useEffect(()=>{if(['q','category','start_date','end_date','return_from','return_
       <section className={contactView ? "mp-tour-contacts" : "mb-6 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 shadow-sm"}>
         {contactView ? (
           <header className="mp-tour-contacts-heading">
-            <Link to={contactReturn || '/otkaznye-tury-iz-tashkenta'}><ArrowLeft size={17} aria-hidden="true"/>{contactReturn ? contactCopy('Назад к туру','Turga qaytish','Back to the tour') : contactCopy('К списку туров','Turlar ro‘yxati','All tours')}</Link>
+            <Link to={contactReturn || '/otkaznye-tury-iz-tashkenta'}><ArrowLeft size={17} aria-hidden="true"/>{contactReturnIsTour ? contactCopy('Назад к туру','Turga qaytish','Back to the tour') : contactCopy('К списку туров','Turlar ro‘yxati','All tours')}</Link>
             <h1>{contactCopy('Наличие и контакты','Mavjudlik va kontaktlar','Availability and contacts')}</h1>
           </header>
         ) : (
