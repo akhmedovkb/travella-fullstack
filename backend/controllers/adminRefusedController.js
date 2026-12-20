@@ -804,7 +804,9 @@ async function publishRefusedServiceToPublicChannel(id, actor = {}, options = {}
     `
       UPDATE services
       SET details = $2::jsonb,
-          status = CASE WHEN LOWER(COALESCE(status,'')) IN ('draft','pending','rejected') THEN 'published' ELSE status END,
+          status = 'published',
+          moderation_status = 'approved',
+          approved_at = COALESCE(approved_at, NOW()),
           published_at = COALESCE(published_at, NOW()),
           updated_at = NOW()
       WHERE id = $1
