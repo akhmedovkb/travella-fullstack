@@ -35,6 +35,16 @@ function publicService(row){
 }
 const eligible="deleted_at IS NULL AND LOWER(status) IN ('published','active','approved') AND LOWER(COALESCE(moderation_status,'')) IN ('published','active','approved')";
 function createSeoPublicServices(pool){return {
+ async tashkentRefusedTours(){
+  const {rows}=await pool.query(`SELECT id,title,category,details,status,moderation_status,expiration_at,currency
+    FROM services WHERE ${eligible} AND category='refused_tour'
+    AND (expiration_at IS NULL OR expiration_at > NOW())`);
+  const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Tashkent',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+  return rows.map(publicService).filter(item=>item
+    && /^(?:ташкент|tashkent|toshkent|tas)(?:$|[\s,(/-])/i.test(item.origin)
+    && (!item.start || item.start>=today))
+    .sort((a,b)=>(a.start||'9999').localeCompare(b.start||'9999')||b.id-a.id);
+ },
  async one(id){if(!Number.isSafeInteger(id)||id<=0)return null;const r=await pool.query(`SELECT id,title,category,images,details,status,moderation_status,expiration_at,updated_at,currency,provider_id,(SELECT name FROM providers WHERE providers.id=services.provider_id) AS provider_name,(SELECT to_jsonb(p)->'is_verified' FROM providers p WHERE p.id=services.provider_id) AS verified,(SELECT ROUND(AVG(rating)::numeric,1) FROM reviews WHERE provider_id=services.provider_id) AS stars,(SELECT COUNT(*) FROM reviews WHERE provider_id=services.provider_id) AS reviews FROM services WHERE id=$1 AND ${eligible}`,[id]);return publicService(r.rows[0]);},
  async list({after=0,before=2147483647,limit=500}={}){const size=Math.min(1000,Math.max(1,Number(limit)||500));const r=await pool.query(`SELECT id,title,category,images,details,status,moderation_status,expiration_at,updated_at,currency,provider_id,(SELECT name FROM providers WHERE providers.id=services.provider_id) AS provider_name FROM services WHERE ${eligible} AND id>$1 AND id<$2 ORDER BY id LIMIT $3`,[after,before,size]);const max=await pool.query(`SELECT COALESCE(MAX(id),0) AS id FROM services WHERE ${eligible}`);return {items:r.rows.map(publicService).filter(Boolean),nextCursor:r.rows.length===size?Number(r.rows.at(-1).id):null,maxId:Number(max.rows[0]?.id||0)};}
  ,async provider(id){

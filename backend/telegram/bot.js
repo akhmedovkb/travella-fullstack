@@ -9773,6 +9773,13 @@ bot.start(async (ctx) => {
     const thread = startPayloadRaw.match(/^thread_(\d+)$/);
     if (thread && ctx.chat?.type === "private" && ctx.chat.id === ctx.from?.id) return openRequestThread(ctx, Number(thread[1]));
 
+    if (startPayloadRaw === "refused_tashkent") {
+      if (ctx.chat?.type === "private" && ctx.chat.id === ctx.from?.id) {
+        await sendTashkentRefusedTours(ctx);
+      }
+      return;
+    }
+
     const supplierLoginMatch = startPayloadRaw.match(/^supplier_login_([a-f0-9]{32})$/);
     if (supplierLoginMatch) {
       if (ctx.chat?.type !== "private" || ctx.chat.id !== ctx.from?.id) return;
@@ -10344,6 +10351,29 @@ function buildHotOfferMiniCardForBot(service, idx) {
   if (expire) lines.push(`⏳ Актуально до: ${escapeHtml(expire)}`);
 
   return lines.join("\n");
+}
+
+async function sendTashkentRefusedTours(ctx) {
+  const { createSeoPublicServices } = require("../utils/seoPublicServices");
+  const tours = await createSeoPublicServices(pool).tashkentRefusedTours();
+  const username = ctx.botInfo?.username || BOT_USERNAME;
+  const offers = tours.slice(0, 8);
+  const heading = "<b>Отказные туры из Ташкента</b>";
+  const entries = offers.map((tour, index) => {
+    const title = escapeHtml(tour.hotel || tour.title || `Тур #R${tour.id}`);
+    const route = escapeHtml([tour.destination, tour.start].filter(Boolean).join(" · "));
+    const price = tour.price ? ` · ${escapeHtml(String(tour.price) + " " + tour.currency)}` : "";
+    return `${index + 1}. <a href="https://t.me/${username}?start=refused_${tour.id}">${title}</a>` +
+      (route || price ? `\n${route}${price}` : "");
+  });
+  await ctx.reply(`${heading}\n\n${entries.join("\n\n") || "Сейчас актуальных предложений нет."}`, {
+    parse_mode: "HTML",
+    disable_web_page_preview: true,
+    reply_markup: { inline_keyboard: [[{
+      text: "Все предложения на Travella",
+      url: `${SITE_URL}/ru/otkaznye-tury-iz-tashkenta`,
+    }]] },
+  });
 }
 
 async function sendClientHotOffersPreview(ctx, limit = 3) {

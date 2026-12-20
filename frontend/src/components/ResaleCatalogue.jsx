@@ -83,7 +83,7 @@ export default function ResaleCatalogue({items:raw,state,clock,lang}) {
         <h1>{c.title}</h1>
         <div className="rt-actions">
           <button type="button" aria-expanded={alerts} onClick={()=>setAlerts(!alerts)}><Bell size={17}/>{labels[4]}</button>
-          <a href="https://t.me/OTKAZNYX_TUROV_UZB_BOT?text=%F0%9F%94%8D%20%D0%9D%D0%B0%D0%B9%D1%82%D0%B8%20%D1%83%D1%81%D0%BB%D1%83%D0%B3%D1%83" target="_blank" rel="noopener noreferrer"><Send size={16}/>{labels[5]}</a>
+          <a href="https://t.me/OTKAZNYX_TUROV_UZB_BOT?start=refused_tashkent" target="_blank" rel="noopener noreferrer"><Send size={16}/>{labels[5]}</a>
         </div>
       </div>
       <nav aria-label={labels[11]} className="rt-links">

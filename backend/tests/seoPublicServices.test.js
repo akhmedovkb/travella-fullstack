@@ -4,6 +4,17 @@ test('only approved current public offers',()=>{assert.ok(publicService(row));fo
 test('public field whitelist never includes colleague price, contacts or proof',()=>{const item=publicService(row);assert.equal(item.price,4180);assert.equal(item.hotel,'Hotel');for(const secret of ['4010','secret','private','netPrice','proof'])assert.ok(!JSON.stringify(item).includes(secret));assert.equal(publicService({...row,details:{netPrice:900}}).price,null);});
 test('pagination advances past filtered rows',async()=>{const pool={query:async(sql)=>sql.includes('MAX(id)')?{rows:[{id:125}]}:{rows:[{...row,id:124,status:'draft'},{...row,id:125}]}};const result=await createSeoPublicServices(pool).list({limit:2});assert.equal(result.nextCursor,125);assert.equal(result.items.length,1);});
 
+test('Telegram selection lists only current public package tours departing from Tashkent',async()=>{
+ const tour=(id,origin,startDate)=>({...row,id,details:{...row.details,directionFrom:origin,startDate}});
+ const pool={query:async sql=>{
+  assert.match(sql,/category='refused_tour'/);
+  return {rows:[tour(1,'Ташкент','2099-11-03'),tour(2,'TAS','2099-11-01'),tour(3,'Самарканд','2099-11-01'),tour(4,'Toshkent','2000-01-01'),{...tour(5,'Tashkent','2099-11-01'),moderation_status:'pending'}]};
+ }};
+ const tours=await createSeoPublicServices(pool).tashkentRefusedTours();
+ assert.deepEqual(tours.map(item=>item.id),[2,1]);
+ assert.doesNotMatch(JSON.stringify(tours),/4010|netPrice/);
+});
+
 test('provider SEO data contains identity and approved offers, never contacts or drafts',async()=>{
  const pool={query:async sql=>sql.startsWith('SELECT id,name')?{rows:[{id:53,name:'Different Supplier',type:'guide',location:{city:'Tashkent'},languages:[{code:'en'}],phone:'PRIVATE_PHONE',email:'PRIVATE_EMAIL',social:'PRIVATE_SOCIAL'}]}:{rows:[row,{...row,id:124,status:'draft'}]}};
  const item=await createSeoPublicServices(pool).provider(53);
