@@ -20,7 +20,7 @@ export default function MarketplaceSections({ tabs, label, renderPanel }) {
 
   return (
     <section className="mb-8 min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white">
-      <div role="tablist" aria-label={label} className="grid grid-cols-3 gap-1 border-b border-slate-200 bg-[#F1F1F1] p-1.5 sm:flex sm:gap-2">
+      <div role="tablist" aria-label={label} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_minmax(0,1fr)] gap-1 border-b border-slate-200 bg-[#F1F1F1] p-1.5 sm:flex sm:gap-2">
         {tabs.map(({ key, title }, index) => (
           <button
             key={key}
