@@ -9913,16 +9913,9 @@ bot.start(async (ctx) => {
     // Provider identity is resolved from the same canonical fields as service actions.
     role = await ensureProviderRole(ctx, { fresh: true });
 
-    // client проверяем ТОЛЬКО если провайдера нет
-    if (!role) {
-      try {
-        const resClient = await axios.get(`/api/telegram/profile/client/${actorId}`);
-        if (resClient.data && resClient.data.success) role = "client";
-      } catch (e) {
-        if (e?.response?.status !== 404) {
-          console.log("[tg-bot] profile client error:", e?.response?.data || e.message || e);
-        }
-      }
+    // Resolve the client from the same database the bot uses for contact access.
+    if (!role && await getClientRowByChatId(pool, actorId)) {
+      role = "client";
     }
 
     if (role) {
