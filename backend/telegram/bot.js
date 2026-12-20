@@ -2306,6 +2306,12 @@ bot.use(async (ctx, next) => {
       return next();
     }
 
+    // Public, read-only search from the welcome message is available before linking.
+    if (chatType === "private" && ctx.chat.id === ctx.from?.id &&
+        ctx.callbackQuery?.data === "browse:tashkent_refused") {
+      return next();
+    }
+
     // ✅ FIX: если одобрили через сайт — обновим pending/linked из БД
     await rehydrateAuthSessionIfNeeded(ctx);
 
