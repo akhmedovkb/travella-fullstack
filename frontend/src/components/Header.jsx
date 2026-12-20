@@ -531,31 +531,31 @@ export default function Header() {
         if (event.target.closest("a")) closeNavigationMenus();
       }}
     >
-      <div className="mx-auto max-w-7xl px-2 sm:px-3">
-        <div className="relative z-10 flex min-h-14 items-center justify-between gap-2 py-1.5">
-          <div className="flex min-w-0 items-center gap-2">
+      <div className="mx-auto max-w-[88rem] px-2 sm:px-3">
+        <div className="relative z-10 flex min-h-14 items-center justify-between gap-2 py-1.5 xl:flex-wrap">
+          <div className="flex min-w-0 items-center gap-2 xl:min-w-max">
             <button
               type="button"
               onClick={() => setMobileOpen((v) => !v)}
-              className="relative z-20 inline-flex h-9 w-9 items-center justify-center rounded-full border border-white/30 bg-white/5 text-white transition hover:bg-white/10 focus:outline-none focus:ring-2 focus:ring-orange-400 xl:hidden"
+              className="relative z-20 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/30 bg-white/5 text-white transition hover:bg-white/10 focus:outline-none focus:ring-2 focus:ring-orange-400 xl:hidden"
               aria-label="Menu"
             >
               {mobileOpen ? <IconClose /> : <IconBurger />}
             </button>
               <Link
                 to="/"
-                className="mr-0 flex shrink-0 items-center transition-all sm:mr-4 duration-200 hover:opacity-90"
+                className="flex min-w-0 items-center transition-all sm:mr-2 min-[1400px]:mr-4 duration-200 hover:opacity-90"
                 aria-label="Travella Home"
               >
                 <img
                   src="/logo-travella-dark.png"
                   alt="Travella"
-                  className="h-8 w-auto object-contain sm:h-11"
+                  className="h-8 w-auto min-w-0 object-contain sm:h-10 min-[1400px]:h-11"
                   loading="eager"
                 />
               </Link>
 
-              <nav className="hidden min-w-0 items-center gap-1 lg:gap-2 xl:flex">
+              <nav className="hidden shrink-0 items-center xl:flex">
               
                 <div className="relative" ref={productsRef}>
                   <MenuButton
@@ -626,7 +626,7 @@ export default function Header() {
               </nav>
           </div>
 
-          <div className="hidden min-w-0 flex-1 items-center justify-end gap-1 xl:flex">
+          <div className="hidden min-w-max flex-1 items-center justify-end gap-1 xl:flex">
             {role === "provider" && (
               <>
                 <NavItemDark to="/dashboard/profile" label={t("nav.profile", "Профиль")} icon={<IconProfile />} />
@@ -865,7 +865,7 @@ export default function Header() {
             )}
           </div>
 
-          <div className="flex items-center gap-2 xl:hidden">
+          <div className="flex shrink-0 items-center gap-2 xl:hidden">
             {role === "client" && (
               <Link to="/client/balance" className="rounded-full bg-white/10 px-2.5 py-1 text-xs font-semibold text-white">
                 {balanceLoading ? "…" : formatHeaderBalance(clientBalance, i18n.language)}
@@ -1032,9 +1032,11 @@ export default function Header() {
 
 /* ---------- Subcomponents ---------- */
 
+const desktopItemClass = "inline-flex shrink-0 items-center gap-1 rounded-full px-1.5 py-1.5 text-sm whitespace-nowrap transition-colors min-[1400px]:gap-2 min-[1400px]:px-2.5";
+
 function navPillClass(isActive) {
   return [
-    "relative inline-flex shrink-0 items-center gap-2 rounded-full px-2.5 py-1.5 text-sm whitespace-nowrap transition-colors",
+    "relative", desktopItemClass,
     isActive
       ? "bg-white/10 text-white font-semibold after:absolute after:-bottom-1 after:left-3 after:right-3 after:h-[2px] after:rounded-full after:bg-orange-400 after:content-['']"
       : "text-white/80 hover:bg-white/10 hover:text-white",
@@ -1064,7 +1066,7 @@ function MenuButton({ active, open, icon, label, onClick }) {
       type="button"
       onClick={onClick}
       className={[
-        "inline-flex shrink-0 items-center gap-2 rounded-full px-2.5 py-1.5 text-sm whitespace-nowrap transition-colors",
+        desktopItemClass,
         active ? "bg-white/10 text-white font-semibold" : "text-white/80 hover:bg-white/10 hover:text-white",
       ].join(" ")}
     >
