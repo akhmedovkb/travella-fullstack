@@ -48,12 +48,12 @@ export default function Footer() {
 
             <div className="flex items-center gap-3">
               <a
-                href="https://t.me/travellauzb"
+                href="https://t.me/bazaotkazturuzb"
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-neutral-900/70 hover:bg-neutral-800 transition"
-                aria-label="Telegram"
-                title="Telegram"
+                className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-neutral-900/70 transition hover:bg-neutral-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FF5722]"
+                aria-label="Telegram @bazaotkazturuzb"
+                title="Telegram @bazaotkazturuzb"
               >
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
                   <path d="M22 3L2 11l6.5 2.2L11 21l3.2-5.3L20 8.5 8.7 13.2" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/>
@@ -128,15 +128,19 @@ export default function Footer() {
             ))}
           </div>
         </nav>
-        {/* payments */}
-        <div className="mt-10 flex flex-wrap items-center justify-center gap-6 opacity-90">
-          <img src="/payments/visa-mastercard.png" alt="Visa / MasterCard" loading="lazy" className="h-9 sm:h-10 object-contain" />
-          <img src="/payments/uzcard.jpg" alt="Uzcard" loading="lazy" className="h-9 sm:h-10 object-contain" />
-          <img src="/payments/humo.png" alt="HUMO" loading="lazy" className="h-9 sm:h-10 object-contain" />
-        </div>
-
-        <div className="mt-8 text-center text-xs text-neutral-500">
-          © {new Date().getFullYear()} Travella
+        <div className="mt-8 flex flex-col items-center gap-4 border-t border-neutral-800 pt-5 sm:flex-row sm:justify-between">
+          <small className="text-xs text-neutral-400">© {new Date().getFullYear()} Travella</small>
+          <ul className="flex flex-wrap justify-center gap-2">
+            <li className="relative h-10 w-28 overflow-hidden rounded-lg bg-white">
+              <img src="/payments/visa-mastercard.png" alt="Mastercard, Visa" loading="lazy" className="absolute left-1/2 top-1/2 w-[138px] max-w-none -translate-x-1/2 -translate-y-1/2" />
+            </li>
+            <li className="relative h-10 w-16 overflow-hidden rounded-lg bg-white">
+              <img src="/payments/uzcard.jpg" alt="UZCARD" loading="lazy" className="absolute inset-0 m-auto h-9 w-auto [mask-image:radial-gradient(ellipse_closest-side,#000_88%,transparent_100%)]" />
+            </li>
+            <li className="relative h-10 w-16 overflow-hidden rounded-lg bg-white">
+              <img src="/payments/humo.png" alt="HUMO" loading="lazy" className="absolute left-1/2 top-1/2 w-[62px] max-w-none -translate-x-1/2 -translate-y-1/2" />
+            </li>
+          </ul>
         </div>
       </div>
     </footer>
