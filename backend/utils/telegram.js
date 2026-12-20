@@ -588,7 +588,7 @@ async function getRequestActors(requestId) {
 }
 
 /* ================== BOOKINGS ================== */
-async function notifyNewRequest({ booking }) {
+async function notifyNewRequest({ booking, recordRetry }) {
   try {
     const a = await getBookingActors(booking);
     if (!a?.provider?.id) return false;
@@ -603,7 +603,7 @@ async function notifyNewRequest({ booking }) {
     lines.push("");
     lines.push(`🔗 Открыть: ${urlProvider("bookings")}`);
 
-    return await sendBookingNotification(a, lines.join('\n'), axios);
+    return await sendBookingNotification(a, lines.join('\n'), axios, recordRetry);
   } catch (e) {
     console.error("[tg] notifyNewRequest failed:", e?.response?.data || e?.message || e);
   }

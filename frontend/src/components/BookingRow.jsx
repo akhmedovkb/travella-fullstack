@@ -419,7 +419,7 @@ const profileHref = useMemo(() => {
         ) : null}
       </div>
 
-      <BookingTelegramJournal entries={booking.telegram_journal} />
+      <BookingTelegramJournal key={booking.id} entries={booking.telegram_journal} booking={booking} role="provider" />
       <div className="grid gap-x-8 gap-y-4 border-t border-gray-100 pt-4 sm:grid-cols-2 xl:grid-cols-[1.2fr,1fr,0.8fr,1.35fr]">
         <div className="min-w-0">
           <div className="mb-1.5 text-xs font-medium text-gray-400">

@@ -2,10 +2,10 @@ const { deliver } = require('./authorTourBookingNotifications');
 const { botCandidates, isRefused } = require('./notificationBot');
 const { isNotificationEnabled, logEvent } = require('../services/telegramOperationsService');
 
-const states = ['accepted', 'failed', 'skipped', 'unconfirmed'];
+const states = ['accepted', 'failed', 'skipped', 'unconfirmed', 'pending'];
 const reasons = ['not_linked', 'disabled', 'unavailable', 'blocked', 'rate_limit', 'rejected', 'no_receipt'];
 
-async function sendBookingNotification(a, text, http) {
+async function sendBookingNotification(a, text, http, recordRetry) {
   const bot = isRefused(a.serviceCategory) ? 'refused' : 'main';
   const finish = async (status, result = {}) => {
     const accepted = status === 'sent';
@@ -20,7 +20,8 @@ async function sendBookingNotification(a, text, http) {
     console.info(`[booking-notification] booking=${a.id} bot=${bot} status=${state} message_id=${metadata.message_id || '-'}`);
     // A journal outage must never trigger another send.
     try {
-      await logEvent({ role: 'provider', actorId: a.provider.id,
+      if (recordRetry) await recordRetry({ ...metadata, resend:true });
+      else await logEvent({ role: 'provider', actorId: a.provider.id,
         type: 'booking_notification_' + state, metadata });
     } catch (err) {
       console.error('[booking-notification] journal unavailable', a.id, err.code || 'internal');
@@ -47,12 +48,12 @@ async function withBookingJournal(db, rows) {
   const groups = new Map();
   try {
     const { rows: events } = await db.query(
-      `SELECT actor_id, created_at, metadata, event_type
+      `SELECT id, actor_id, created_at, metadata, event_type
        FROM telegram_bot_events
        WHERE actor_role='provider' AND event_type=ANY($1::text[])
          AND metadata->>'booking_id'=ANY($2::text[])
          AND actor_id=ANY($3::bigint[])
-       ORDER BY created_at DESC, id DESC`,
+       ORDER BY id DESC`,
       [states.map(s => 'booking_notification_' + s), rows.map(r => String(r.id)),
         [...new Set(rows.map(r => r.provider_id))]]
     );
@@ -63,7 +64,7 @@ async function withBookingJournal(db, rows) {
       if (!groups.has(key)) groups.set(key, []);
       const confirmed = m.status === 'accepted' && Number.isSafeInteger(m.message_id) && m.message_id > 0;
       groups.get(key).push({
-        created_at: event.created_at,
+        id: event.id, created_at: event.created_at,
         status: m.status === 'accepted' && !confirmed ? 'unconfirmed' : m.status,
         bot: ['main', 'refused'].includes(m.bot) ? m.bot : null,
         bot_username: /^[a-zA-Z0-9_]{5,32}$/.test(m.bot_username || '') ? m.bot_username : null,

@@ -2233,7 +2233,20 @@ const requestBookingRefund = async (req, res) => {
   }
 };
 
+const retryBookingTelegram = require('../utils/bookingTelegramRetry').retryHandler({
+  pool,
+  async send({ booking, retryId }) {
+    await tg.notifyNewRequest({ booking, recordRetry: metadata => pool.query(
+      "UPDATE telegram_bot_events SET event_type=$2, metadata=$3, created_at=NOW() WHERE id=$1 AND event_type='booking_notification_pending'",
+      [retryId, 'booking_notification_' + metadata.status, JSON.stringify(metadata)]
+    ) });
+    const [updated] = await withBookingJournal(pool, [booking]);
+    return updated.telegram_journal;
+  },
+});
+
 module.exports = {
+  retryBookingTelegram,
   createBooking,
   getProviderBookings,
   getProviderOutgoingBookings,

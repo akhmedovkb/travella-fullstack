@@ -5,6 +5,7 @@ const router = express.Router();
 const authenticateToken = require("../middleware/authenticateToken");
 const {
   createBooking,
+  retryBookingTelegram,
   getProviderBookings,
   getProviderOutgoingBookings,
   getMyBookings,
@@ -48,6 +49,7 @@ function requireClient(req, res, next) {
 
 // Создать заявку (клиент/провайдер с токеном)
 router.post("/", authenticateToken, createBooking);
+router.post("/:id(\\d+)/telegram/retry", authenticateToken, retryBookingTelegram);
 
 // Списки
 router.get("/provider", authenticateToken, requireProvider, getProviderBookings);                 // входящие (мои услуги)

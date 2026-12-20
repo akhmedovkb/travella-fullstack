@@ -19,6 +19,7 @@ test('Marketplace B2B and B2C: search, card, booking, supplier inbox, sender lis
  const tgPath=require.resolve('../utils/telegram');saved.set(tgPath,require.cache[tgPath]);delete require.cache[tgPath];const tg=require('../utils/telegram');const notifications=[];const notify=tg.notifyNewRequest;tg.notifyNewRequest=args=>{const promise=notify(args);notifications.push(promise);return promise;};
  const booking=require('../controllers/bookingController'),market=require('../controllers/marketplaceController');
  const app=express();app.use(express.json());app.use((req,res,next)=>{const actor=req.headers['x-actor'];req.user=/^supplier-/.test(actor)?{id:Number(actor.slice(9)),role:'provider'}:actor==='supplier'?{id:42,role:'provider'}:actor==='other'?{id:99,role:'provider'}:actor==='guest'?{id:7,role:'client'}:{id:7,role:'provider'};next();});
+ app.post('/book/:id/telegram/retry',booking.retryBookingTelegram);
  app.post('/search',market.search);app.get('/card/:id',market.getById);app.post('/book',booking.createBooking);app.get('/inbox',booking.getProviderBookings);app.get('/outbox',booking.getProviderOutgoingBookings);app.get('/my',booking.getMyBookings);
  const server=app.listen(0,'127.0.0.1');await new Promise(r=>server.once('listening',r));const call=async(actor,route,body)=>{const r=await fetch(`http://127.0.0.1:${server.address().port}${route}`,{method:body?'POST':'GET',headers:{'Content-Type':'application/json','x-actor':actor},body:body?JSON.stringify(body):undefined});return {status:r.status,data:await r.json()};};
  try{
@@ -119,6 +120,36 @@ test('Marketplace B2B and B2C: search, card, booking, supplier inbox, sender lis
    assert.ok(receiptLogs.includes(`[booking-notification] booking=${bookingId} bot=main status=accepted message_id=${9+index}`));
  }
  assert.ok(notices.every(r=>r.url.includes('100:test-main')&&!r.payload.text.includes('Выезд:')));
+ // An unlinked supplier connects the bot after a first, skipped notification.
+ const retry=(who,id,attempt_id)=>call(who,'/book/'+id+'/telegram/retry',{attempt_id});
+ const before=sent.length;
+ await db.exec('UPDATE providers SET telegram_chat_id=NULL WHERE id=46');
+ const failed=await call('agent','/book',ride);
+ await Promise.all(notifications);
+ const id=failed.data.id;
+ const latest=async who=>(await call(who,who==='agent'?'/outbox':'/inbox')).data.find(b=>b.id===id).telegram_journal;
+ const [initial]=await latest('agent');
+ assert.equal(initial.status,'skipped');
+ assert.equal((await retry('other',id,initial.id)).status,404);
+ assert.equal((await retry('guest',id,initial.id)).status,404,'same numeric ID in another role');
+ assert.equal((await retry('agent',id,'invalid')).status,409);
+ assert.equal(sent.length,before);
+ await db.exec("UPDATE providers SET telegram_chat_id='46' WHERE id=46");
+ const snapshot=async()=> (await db.query('SELECT * FROM bookings ORDER BY id')).rows;
+ const original=await snapshot();
+ const ok=await retry('supplier-46',id,initial.id);
+ assert.equal(ok.status,200,JSON.stringify(ok.data));
+ assert.equal(ok.data.entries.length,2);
+ const [receipt]=ok.data.entries;
+ assert.equal(receipt.status,'accepted');
+ assert.equal(receipt.resend,true);
+ assert.equal(receipt.message_id,before+1);
+ assert.equal((await retry('agent',id,initial.id)).status,409);
+ assert.equal((await retry('agent',id,receipt.id)).status,409);
+ assert.equal(sent.length,before+1);
+ assert.deepEqual(await snapshot(),original);
+ assert.deepEqual(await latest('agent'),ok.data.entries);
+ assert.deepEqual(await latest('supplier-46'),ok.data.entries);
  }finally{console.info=originalInfo;}
  }finally{await new Promise(r=>server.close(r));await db.close();for(const [p,v]of saved){if(v)require.cache[p]=v;else delete require.cache[p];}if(oldMain===undefined)delete process.env.TELEGRAM_BOT_TOKEN;else process.env.TELEGRAM_BOT_TOKEN=oldMain;if(oldClient===undefined)delete process.env.TELEGRAM_CLIENT_BOT_TOKEN;else process.env.TELEGRAM_CLIENT_BOT_TOKEN=oldClient;}
 });

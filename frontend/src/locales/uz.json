@@ -180,6 +180,11 @@
     "nudge_later": "Keyinroq"
   },
   "booking_journal": {
+    "retry": "Qayta yuborish",
+    "sending": "Yuborilmoqda…",
+    "retry_hint": "Faqat yetkazib beruvchiga xabar yuboriladi. Yangi bron yaratilmaydi.",
+    "refresh": "Oxirgi yuborish holatini tekshirish uchun sahifani yangilang.",
+    "slow_down": "Bir daqiqada bir marta qayta yuborish mumkin. Bir daqiqadan so‘ng sahifani yangilang.",
     "title": "Telegram jurnali",
     "hint": "Yangi buyurtma haqida yetkazib beruvchiga xabar. Telegram o‘qilganlik holatini ko‘rsatmaydi.",
     "accepted": "Telegram yuborilganini tasdiqladi",

@@ -156,7 +156,7 @@ export function DepartureForm({ projects, tr, busy, onCreate, projectId, initial
     </form>
   );
 }
-export function BookingCard({ b, tr, busy, config, onAction, onPay }) {
+export function BookingCard({ b, tr, busy, config, onAction, onPay, role = "provider" }) {
   const [reference, setReference] = useState(''),
     [received, setReceived] = useState(false),
     [paidAmount, setPaidAmount] = useState('');
@@ -198,15 +198,7 @@ export function BookingCard({ b, tr, busy, config, onAction, onPay }) {
           <p className="font-semibold">{tr('Организатору','Due to organizer')} · {amount(b.total_uzs)} UZS</p>
         </div>
       )}
-      {!b.snapshot.rehearsal && <BookingTelegramJournal entries={b.events
-        .filter(e => e.event === 'telegram_claimed')
-        .reverse()
-        .map(({created_at, details: d}) => ({
-          created_at, bot: d?.bot_key || 'main', bot_username: d?.bot_username,
-          status: d?.status === 'sent' ? (d.message_id ? 'accepted' : 'unconfirmed') : d?.status || 'pending',
-          message_id: d?.status === 'sent' ? d.message_id : null,
-          reason: d?.status === 'skipped' ? 'not_linked' : d?.status === 'failed' ? 'unavailable' : null,
-        }))} />}
+      {!b.snapshot.rehearsal && <BookingTelegramJournal key={b.id} booking={b} role={role} tour entries={b.events} />}
       {!b.snapshot.rehearsal && <PaymentSummary b={b} tr={tr} />}
       {['requested', 'awaiting_payment'].includes(b.status) && (
         <p className="text-sm">
@@ -372,7 +364,7 @@ export function BookingCard({ b, tr, busy, config, onAction, onPay }) {
             {new Date(e.created_at).toLocaleString()} ·{' '}
             {e.event.startsWith('notice:')
               ? e.details.message + ' · Telegram ' + e.details.status
-              : e.event === 'telegram_claimed'
+              : ['telegram_claimed', 'telegram_retry'].includes(e.event)
                 ? {
                     sent: tr('Telegram: отправлено', 'Telegram: sent'),
                     failed: tr('Telegram: ошибка отправки', 'Telegram: failed'),
@@ -442,6 +434,7 @@ export function MarketplaceTourOrders({ role, mode, testDeparture, onChanged }) 
       )}
       {visible.map((b) => (
         <BookingCard
+          role={role}
           key={`${b.id}-${b.status}`}
           b={b}
           tr={tr}

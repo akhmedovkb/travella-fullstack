@@ -181,6 +181,11 @@
     "nudge_later": "Later"
   },
   "booking_journal": {
+    "retry": "Resend",
+    "sending": "Sending…",
+    "retry_hint": "Only the supplier notification will be sent. No new booking will be created.",
+    "refresh": "Refresh the page to check the latest delivery attempt.",
+    "slow_down": "Only one resend per minute is allowed. Refresh in a minute.",
     "title": "Telegram log",
     "hint": "New booking notification to the supplier. Telegram does not report read status.",
     "accepted": "Sending confirmed by Telegram",

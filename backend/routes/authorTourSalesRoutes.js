@@ -112,7 +112,7 @@ function createAuthorTourSalesRouter({ pool, authenticate, env = process.env }) 
         events = ids.length
           ? (
               await pool.query(
-                'SELECT booking_id,actor_id,event,details,created_at FROM author_tour_sales_events WHERE booking_id=ANY($1::uuid[]) ORDER BY id',
+                'SELECT id,booking_id,actor_id,event,details,created_at FROM author_tour_sales_events WHERE booking_id=ANY($1::uuid[]) ORDER BY id',
                 [ids],
               )
             ).rows
@@ -314,6 +314,17 @@ function createAuthorTourSalesRouter({ pool, authenticate, env = process.env }) 
       res.status(201).json(result);
     }),
   );
+  router.post('/bookings/:id/telegram/retry', require('../utils/bookingTelegramRetry').retryHandler({
+    pool, tour:true,
+    async send({ booking, retryId }) {
+      await notifyAuthorTourBooking({ pool, booking, env, retryId });
+      const { rows } = await pool.query(
+        "SELECT id,event,details,created_at FROM author_tour_sales_events WHERE booking_id=$1 AND event IN ('telegram_claimed','telegram_retry') ORDER BY id",
+        [booking.id],
+      );
+      return rows;
+    },
+  }));
   router.get(
     '/bookings',
     run(async (req, res) => {
@@ -329,7 +340,7 @@ function createAuthorTourSalesRouter({ pool, authenticate, env = process.env }) 
       const events = ids.length
         ? (
             await pool.query(
-              'SELECT booking_id,actor_id,event,details,created_at FROM author_tour_sales_events WHERE booking_id=ANY($1::uuid[]) ORDER BY id',
+              'SELECT id,booking_id,actor_id,event,details,created_at FROM author_tour_sales_events WHERE booking_id=ANY($1::uuid[]) ORDER BY id',
               [ids],
             )
           ).rows

@@ -2,8 +2,8 @@ const axios = require('axios');
 const { botCandidates, safeError } = require('./requestTelegramDelivery');
 const escape = (value) =>
   String(value ?? '').replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
-async function notifyAuthorTourBooking({ pool, booking, env = process.env, http = axios }) {
-  const claim = await pool.query(
+async function notifyAuthorTourBooking({ pool, booking, env = process.env, http = axios, retryId }) {
+  const claim = retryId ? { rowCount:1, rows:[{id:retryId}] } : await pool.query(
     "INSERT INTO author_tour_sales_events(booking_id,event,details) VALUES($1,'telegram_claimed','{}') ON CONFLICT DO NOTHING RETURNING id",
     [booking.id],
   );
@@ -11,7 +11,7 @@ async function notifyAuthorTourBooking({ pool, booking, env = process.env, http 
   const finish = async (status, details = {}) => {
     await pool.query('UPDATE author_tour_sales_events SET event=$2,details=$3::jsonb WHERE id=$1', [
       claim.rows[0].id,
-      'telegram_claimed',
+      retryId ? 'telegram_retry' : 'telegram_claimed',
       JSON.stringify({ status, ...details }),
     ]);
     return { status, ...details };
@@ -25,6 +25,8 @@ async function notifyAuthorTourBooking({ pool, booking, env = process.env, http 
       ).rows[0]?.profile || {};
     const candidates = botCandidates(provider, 'author_tour', env);
     if (!candidates.length) return finish('skipped', { error_code: 'no_linked_bot' });
+    if (retryId && !await require('../services/telegramOperationsService').isNotificationEnabled(candidates[0].chat, 'request_updates'))
+      return finish('skipped', { error_code: 'disabled' });
     const text = [
       `<b>Новая бронь авторского тура</b>`,
       `№ ${escape(booking.id)}`,
@@ -33,7 +35,7 @@ async function notifyAuthorTourBooking({ pool, booking, env = process.env, http 
       booking.buyer_client_id ? 'Заказчик: клиент' : 'Заказчик: турагент',
       `Открыть: ${String(env.SITE_PUBLIC_URL || 'https://travella.uz').replace(/\/+$/, '')}/dashboard/bookings?tab=incoming`,
     ].join('\n');
-    return await deliver(candidates, text, http, finish);
+    return await deliver(candidates, text, http, finish, { strictReceipt: Boolean(retryId) });
   } catch (error) {
     return finish('unconfirmed', { error_code: error.code || 'notification_error' });
   }
