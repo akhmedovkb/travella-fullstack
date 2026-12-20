@@ -61,12 +61,12 @@ export default function Footer() {
               </a>
 
               <a
-                href="https://instagram.com/travella.uz"
+                href="https://www.instagram.com/bazaotkazturuzb/"
                 target="_blank"
                 rel="noreferrer"
                 className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-neutral-900/70 hover:bg-neutral-800 transition"
-                aria-label="Instagram"
-                title="Instagram"
+                aria-label="Instagram @bazaotkazturuzb"
+                title="Instagram @bazaotkazturuzb"
               >
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
                   <rect x="3" y="3" width="18" height="18" rx="5" stroke="currentColor" strokeWidth="1.8"/>
