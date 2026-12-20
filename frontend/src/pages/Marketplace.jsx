@@ -1405,10 +1405,14 @@ useEffect(()=>{if(['q','category','start_date','end_date','return_from','return_
         </div>
       </section>
 
-      <div className="mp-search-panel"><div className="mp-search-heading"><Search size={18}/><h2>{t("marketplace_product.search_title")}</h2><span>{t("marketplace_travelers.hint")}</span></div>
-        <div className="mp-search-grid grid grid-cols-1 gap-3">
-          <div className="relative">
-          <span className="mp-field-label">{t("marketplace_product.destination")}</span><input
+      <section className="mp-search-panel" aria-labelledby="marketplace-search-heading">
+        <h2 id="marketplace-search-heading" className="mp-search-heading">{t("marketplace_product.search_title")}</h2>
+        <div className={`mp-search-grid${dateMode === "travel" ? " mp-search-grid-travel" : ""}`}>
+          <div className="mp-destination">
+          <label htmlFor="marketplace-destination" className="mp-field-label">{t("marketplace_product.destination")}</label>
+          <div className="mp-destination-input">
+          <Search size={18} aria-hidden="true"/>
+          <input id="marketplace-destination"
             role="combobox" aria-autocomplete="list" aria-expanded={showSuggest&&suggestions.length>0} aria-controls="marketplace-suggestions" aria-activedescendant={showSuggest&&activeSuggestion>=0?'mp-suggestion-'+activeSuggestion:undefined} aria-label={t('marketplace.search_placeholder')}
             ref={inputRef}
             value={q}
@@ -1469,13 +1473,13 @@ useEffect(()=>{if(['q','category','start_date','end_date','return_from','return_
               }, 250);
             }}
           placeholder={t("marketplace.search_placeholder") || "Поиск по услугам, странам, городам…"}
-          className="h-12 w-full rounded-lg border border-slate-300 px-4 text-sm outline-none transition focus:border-orange-500 focus:ring-2 focus:ring-orange-100"
                     onFocus={() => suggestions.length && setShowSuggest(true)}
             onBlur={() => setTimeout(() => setShowSuggest(false), 120)}
           />
+          </div>
           {/* выпадающий список подсказок */}
           {showSuggest && suggestions.length > 0 && (
-            <ul id="marketplace-suggestions" role="listbox" className="absolute left-0 right-0 top-full z-20 max-h-72 overflow-auto rounded-lg border bg-white shadow-lg">
+            <ul id="marketplace-suggestions" role="listbox" className="mp-suggestions">
               {suggestions.map((sug, i) => (
                 <li
                   id={`mp-suggestion-${i}`} role="option" aria-selected={activeSuggestion===i}
@@ -1508,21 +1512,22 @@ useEffect(()=>{if(['q','category','start_date','end_date','return_from','return_
           <TravelerSelector value={travelers} onChange={setTravelers}/>
 
         <button
+          type="button"
           onClick={runSearch}
-          className="mp-find h-12 rounded-lg bg-slate-950 px-6 text-sm font-black text-white transition hover:bg-orange-600 disabled:opacity-60"
+          className="mp-find"
           disabled={loading}
         >
           {t("common.find") || "Найти"}
+          <ArrowRight size={17} aria-hidden="true"/>
         </button>
         </div>
-        <ServiceOptions filter transport value={options} onChange={v=>{setOptions(v);search({overrides:optionParams(v)});}}/>
-        {dateMode==='service'&&<p className="mt-3 text-xs text-slate-500">{t('marketplace_ranges.service_hint')}</p>}
-        <label className="mt-3 flex w-fit max-w-full items-center gap-2 text-sm font-semibold text-slate-700"><input type="checkbox" checked={companionOnly} onChange={event => {setCompanionOnly(event.target.checked);search({overrides:{companion_only:event.target.checked}});}} className="h-4 w-4 accent-orange-600" />{t("marketplace.companion_only", { defaultValue: "👥 Ищут попутчика" })}</label>
-        <div className="mt-3 flex items-center justify-between gap-3 border-t border-slate-100 pt-3">
-          <p className="text-xs font-medium text-slate-500">{t("marketplace.search_hint", { defaultValue: "Укажите направление или выберите категорию — подходящие варианты появятся ниже." })}</p>
-          <button type="button" onClick={resetSearch} className="mp-reset"><RotateCcw size={14}/>{t('marketplace_product.reset')}</button>
+        <div className="mp-search-controls">
+          <ServiceOptions filter transport value={options} onChange={v=>{setOptions(v);search({overrides:optionParams(v)});}}/>
+          <label className="mp-companion"><input type="checkbox" checked={companionOnly} onChange={event => {setCompanionOnly(event.target.checked);search({overrides:{companion_only:event.target.checked}});}} />{t("marketplace.companion_only", { defaultValue: "👥 Ищут попутчика" })}</label>
+          <button type="button" onClick={resetSearch} className="mp-reset"><RotateCcw size={15} aria-hidden="true"/>{t('marketplace_product.reset')}</button>
         </div>
-      </div>
+        {dateMode==='service'&&<p className="mt-3 text-xs text-slate-500">{t('marketplace_ranges.service_hint')}</p>}
+      </section>
 
       {searchMode&&appliedFilters&&<div className="mp-applied" aria-label={t('marketplace_product.applied')}><SlidersHorizontal size={16}/>{[appliedFilters.q,quickCategories.find(c=>c.value===appliedFilters.category)?.label,(appliedFilters.stay_from||appliedFilters.stay_to)&&t('marketplace_ranges.stay')+': '+(appliedFilters.stay_from||'…')+' — '+(appliedFilters.stay_to||'…'),(appliedFilters.service_from||appliedFilters.service_to||appliedFilters.visit_from||appliedFilters.visit_to||appliedFilters.period_from||appliedFilters.period_to)&&t('marketplace_ranges.'+(appliedFilters.visit_from||appliedFilters.visit_to?'visit':appliedFilters.period_from||appliedFilters.period_to?'period':'service'))+': '+(appliedFilters.service_from||appliedFilters.visit_from||appliedFilters.period_from||'…')+' — '+(appliedFilters.service_to||appliedFilters.visit_to||appliedFilters.period_to||'…'),(appliedFilters.start_date||appliedFilters.end_date)&&t('marketplace_ranges.departure')+': '+(appliedFilters.start_date||'…')+' — '+(appliedFilters.end_date||'…'),(appliedFilters.return_from||appliedFilters.return_to)&&t('marketplace_ranges.return')+': '+(appliedFilters.return_from||'…')+' — '+(appliedFilters.return_to||'…'),travelerSummary(t,{adults:appliedFilters.adults||1,children:appliedFilters.children||0,infants:appliedFilters.infants||0})].filter(Boolean).map((value,index)=><span key={index}>{value}</span>)}<p>{t('marketplace_product.availability')}</p></div>}
       {searchMode&&appliedFilters&&Object.keys(filters).some(key=>String(filters[key]||'')!==String(appliedFilters[key]||''))&&<p className="mb-4 rounded-lg border border-orange-100 bg-orange-50 px-4 py-3 text-sm text-orange-800" role="status">{t('marketplace_product.filters_changed')}</p>}
