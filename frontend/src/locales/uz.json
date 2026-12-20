@@ -1,4 +1,14 @@
 {
+  "public_resale": {
+    "supplier_price": "Yetkazib beruvchi narxi",
+    "enquire": "Mavjudligini so‘rash",
+    "request_title": "Yetkazib beruvchiga so‘rov",
+    "send_request": "So‘rov yuborish",
+    "booking_sent": "So‘rov yetkazib beruvchiga yuborildi",
+    "booking_wait": "Yetkazib beruvchi javobini «Bronlar» bo‘limida kuting.",
+    "view_bookings": "Bronlarga o‘tish",
+    "booking_hint": "Avval yetkazib beruvchi so‘rovni tasdiqlaydi. Holat va to‘lov usullari bronlar bo‘limida ko‘rinadi."
+  },
   "ground_ticket": {
     "step_main_event_hint": "Yo‘nalish, jo‘nash joyi va sanasini kiriting.",
     "ph_title_event": "Toshkent — Samarqand poyezdi",

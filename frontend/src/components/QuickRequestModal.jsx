@@ -1,14 +1,17 @@
 // frontend/src/components/QuickRequestModal.jsx
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 
 export default function QuickRequestModal({ open, onClose, onSubmit, serviceTitle, busy:externalBusy = false }) {
   const { t } = useTranslation();
+  const titleId = useId();
+  const noteId = useId();
   const noteRef = useRef(null);
   const boxRef = useRef(null);
   const submitting=useRef(false);
   const [sending,setSending]=useState(false);
+  const [error,setError]=useState(null);
   const busy=externalBusy||sending;
 
   const tt = (k, def) => {
@@ -18,6 +21,7 @@ export default function QuickRequestModal({ open, onClose, onSubmit, serviceTitl
 
   useEffect(() => {
     if (open) {
+      setError(null);
       // Небольшая задержка, чтобы портал успел смонтироваться
       const id = setTimeout(() => noteRef.current?.focus(), 40);
       return () => clearTimeout(id);
@@ -41,8 +45,12 @@ export default function QuickRequestModal({ open, onClose, onSubmit, serviceTitl
   const handleSubmit = async () => {
     if (busy||submitting.current) return;
     submitting.current=true;setSending(true);
-    try { await onSubmit?.(noteRef.current?.value?.trim()||undefined); }
-    finally { submitting.current=false;setSending(false); }
+    setError(null);
+    try {
+      const result = await onSubmit?.(noteRef.current?.value?.trim() || undefined);
+      if (result?.error) setError(result.error);
+    } finally { submitting.current = false; setSending(false); }
+
   };
 
   const handleBackdropClick = () => {
@@ -55,7 +63,7 @@ export default function QuickRequestModal({ open, onClose, onSubmit, serviceTitl
       onKeyDown={handleKeyDown}
       aria-modal="true"
       role="dialog"
-      aria-labelledby="qr-title"
+      aria-labelledby={titleId}
     >
       {/* backdrop */}
       <div
@@ -66,20 +74,20 @@ export default function QuickRequestModal({ open, onClose, onSubmit, serviceTitl
       {/* modal */}
       <div
         ref={boxRef}
-        className="relative mx-3 w-full max-w-md rounded-2xl bg-white shadow-2xl border p-5"
+        className="relative mx-3 max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-2xl border bg-white p-5 shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <div id="qr-title" className="text-lg font-semibold mb-3">
-          {tt("actions.quick_request", "Quick request")}
-        </div>
+        <h2 id={titleId} className="mb-2 text-xl font-bold">
+          {tt("public_resale.request_title", "Запрос поставщику")}
+        </h2>
 
         {serviceTitle&&<p className="mb-3 text-sm text-gray-500">{serviceTitle}</p>}
-        <label className="block text-sm text-gray-600 mb-1" htmlFor="quick-note">
+        <label className="block text-sm text-gray-600 mb-1" htmlFor={noteId}>
           {tt("common.note_optional", "Request note (optional):")}
         </label>
 
         <textarea
-          id="quick-note"
+          id={noteId}
           ref={noteRef}
           rows={4}
           maxLength={2000}
@@ -88,7 +96,8 @@ export default function QuickRequestModal({ open, onClose, onSubmit, serviceTitl
           disabled={busy}
         />
 
-        <div className="mt-4 flex gap-2 justify-end">
+        {error && <p role="alert" className="mt-2 text-sm text-red-700">{error}</p>}
+        <div className="mt-4 flex flex-wrap justify-end gap-2">
           <button
             type="button"
             onClick={onClose}
@@ -101,17 +110,13 @@ export default function QuickRequestModal({ open, onClose, onSubmit, serviceTitl
             type="button"
             onClick={handleSubmit}
             disabled={busy}
-            className="px-3 py-2 rounded-xl bg-orange-600 hover:bg-orange-700 text-white font-semibold disabled:opacity-60"
+            className="px-3 py-2 rounded-xl min-h-11 bg-[#ff5722] text-[#21140e] hover:bg-[#ffad7a] font-bold disabled:opacity-60"
             aria-busy={busy ? "true" : "false"}
           >
-            {busy ? tt("common.sending", "Отправка...") : tt("actions.send", "SEND")}
+            {busy ? tt("common.sending", "Отправка...") : tt("public_resale.send_request", "Отправить запрос")}
           </button>
         </div>
 
-        {/* Подсказки по хоткеям */}
-        <div className="mt-3 text-xs text-gray-400">
-          Esc — {tt("actions.cancel", "Cancel")} • Ctrl/Cmd+Enter — {tt("actions.send", "SEND")}
-        </div>
       </div>
     </div>,
     document.body

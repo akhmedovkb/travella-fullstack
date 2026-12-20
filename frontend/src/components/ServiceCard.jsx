@@ -10,6 +10,7 @@ import { GalaDinnerSummary } from "./GalaDinner";
 import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
+import GuestAvailabilityRequest from './GuestAvailabilityRequest';
 import { useTranslation } from "react-i18next";
 import { apiGet, apiPost } from "../api";
 import { tSuccess } from "../shared/toast";
@@ -953,6 +954,7 @@ export default function ServiceCard({
   now = Date.now(),
   className = "",
   contactOnly = false,
+  horizontal = false,
 }) {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
@@ -1240,10 +1242,12 @@ export default function ServiceCard({
   const tourLabel=authorTourText(i18n.language);
   const priceHeading = managedAuthorTour && trip
     ? trip.mode==='interest'?tourLabel('Ориентир на человека','Estimate per traveler'):tourLabel("Цена за человека", "Price per person")
+    : categoryRaw === "refused_tour" ? t("public_resale.supplier_price", { defaultValue: "Цена поставщика" })
     : t("marketplace.price_package", { defaultValue: "Цена пакета" });
   const tripParams=new URLSearchParams(window.location.search);
   const tripUrl='/author-tours/'+id+(trip?'?departure='+trip.id+'&guests='+(Number(tripParams.get('guests'))||(trip.pair_only?2:1)):'');
-  const showBookButton = !!providerId && (managedAuthorTour || providerLooksBookable || serviceLooksBookable);
+  const isResalePackage = categoryRaw === 'refused_tour';
+  const showBookButton = !!providerId && !isResalePackage && (managedAuthorTour || providerLooksBookable || serviceLooksBookable);
 
   const isClientViewer = viewerRole === "client";
   const hasUnlockTarget = Boolean(providerId && id);
@@ -1799,6 +1803,57 @@ async function openUnlockIntro() {
   }
 }
   
+const useGuestAvailability = (horizontal || contactOnly) && categoryRaw === 'refused_tour' && !viewerRole && !localStorage.getItem('clientToken');
+const priceBlock = <>
+  {!(managedAuthorTour && trip) && <PreliminaryTourPrice details={details} category={categoryRaw}/> }
+  {/* Price as hero block */}
+  {prettyPrice && (
+    <div className="mp-offer-price mt-2.5 rounded-[1.15rem] bg-[radial-gradient(circle_at_top_left,_rgba(251,146,60,0.15),_transparent_34%),linear-gradient(135deg,#080e1a,#111827)] px-3.5 py-2.5 text-white shadow-[0_14px_30px_rgba(15,23,42,0.19)] ring-1 ring-white/10">
+      <div className="mp-offer-price-inner flex items-end justify-between gap-3">
+        <div className="min-w-0">
+          <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-white/55">
+            {priceHeading}
+          </div>
+          <div className="mp-offer-amount mt-1 flex items-end gap-2">
+            <div className="mp-offer-number truncate text-[29px] sm:text-[32px] font-black leading-none tracking-[-0.035em] drop-shadow-sm">
+              {prettyPrice}
+            </div>
+            <div className="mb-1 text-[12px] font-bold text-orange-300">
+              {currency}
+            </div>
+          </div>
+          {managedAuthorTour && trip?.pair_only && (
+            <div className="mt-1 text-xs font-semibold text-white/85">
+              {formatMoneyCompact(Number(trip.unit_price) * 2)} {currency} · {tourLabel("за пару", "per couple")}
+            </div>
+          )}
+          {priceDisplay?.totalLabel && (
+            <div className="mt-1 text-[11px] font-black text-white/70">
+              {priceDisplay.totalLabel}
+            </div>
+          )}
+          {priceDisplay?.note && (
+            <div className="mt-1 text-[11px] font-black text-white/70">
+              {priceDisplay.note}
+            </div>
+          )}
+          {priceDisplay?.perUnit && (
+            <div className="mt-1 inline-flex rounded-full bg-white/10 px-2 py-1 text-[11px] font-black text-emerald-100 ring-1 ring-white/15">
+              {priceDisplay.perLabel}: {priceDisplay.perUnit} {currency}
+            </div>
+          )}
+        </div>
+
+        {!horizontal && !isExpired && expireAt && (
+          <div className="shrink-0 rounded-full bg-orange-400/15 px-2.5 py-1 text-[11px] font-bold text-orange-200 ring-1 ring-orange-300/20">
+            {t("marketplace.hurry_up", { defaultValue: "Успейте" })}
+          </div>
+        )}
+      </div>
+    </div>
+  )}
+</>;
+
 return (
     <>
       <div
@@ -1814,13 +1869,14 @@ return (
             ? "bg-gray-50 border-gray-200 opacity-95"
             : "bg-white border-gray-100/90 hover:border-orange-100",
           highlighted ? "ring-2 ring-orange-400 shadow-[0_0_0_6px_rgba(251,146,60,0.16),0_24px_60px_rgba(249,115,22,0.30)] animate-[pulse_1.8s_ease-in-out_2]" : "",
+          horizontal && !contactOnly ? "mp-offer-horizontal" : "",
           className,
         ].join(" ")}
         >
         {!contactOnly && <>
         {/* IMAGES */}
         <div
-          className="h-44 sm:h-48 bg-gray-100 relative select-none overflow-hidden"
+          className="mp-offer-media h-44 sm:h-48 bg-gray-100 relative select-none overflow-hidden"
           onTouchStart={onTouchStart}
           onTouchEnd={onTouchEnd}
         >
@@ -1988,8 +2044,8 @@ return (
 
         </>}
         {/* BODY */}
-        <div className="p-3.5 flex-1 flex flex-col bg-gradient-to-b from-white via-white to-gray-50/35">
-          {contactOnly ? <h2 className="px-2 pt-2 text-xl font-bold text-slate-950">{hotel || title}</h2> : <>
+        <div className="mp-offer-body p-3.5 flex-1 flex flex-col bg-gradient-to-b from-white via-white to-gray-50/35">
+          {contactOnly ? <h2 className="px-2 pt-2 text-xl font-bold text-slate-950">{hotel || title}</h2> : <div className="mp-offer-info">
           {/* Primary information */}
           <div className="space-y-3">
             <div className="flex items-start justify-between gap-3">
@@ -2063,54 +2119,7 @@ return (
             )}
           </div>
 
-          {!(managedAuthorTour && trip) && <PreliminaryTourPrice details={details} category={categoryRaw}/> }
-          {/* Price as hero block */}
-          {prettyPrice && (
-            <div className="mt-2.5 rounded-[1.15rem] bg-[radial-gradient(circle_at_top_left,_rgba(251,146,60,0.15),_transparent_34%),linear-gradient(135deg,#080e1a,#111827)] px-3.5 py-2.5 text-white shadow-[0_14px_30px_rgba(15,23,42,0.19)] ring-1 ring-white/10">
-              <div className="flex items-end justify-between gap-3">
-                <div className="min-w-0">
-                  <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-white/55">
-                    {priceHeading}
-                  </div>
-                  <div className="mt-1 flex items-end gap-2">
-                    <div className="truncate text-[29px] sm:text-[32px] font-black leading-none tracking-[-0.035em] drop-shadow-sm">
-                      {prettyPrice}
-                    </div>
-                    <div className="mb-1 text-[12px] font-bold text-orange-300">
-                      {currency}
-                    </div>
-                  </div>
-                  {managedAuthorTour && trip?.pair_only && (
-                    <div className="mt-1 text-xs font-semibold text-white/85">
-                      {formatMoneyCompact(Number(trip.unit_price) * 2)} {currency} · {tourLabel("за пару", "per couple")}
-                    </div>
-                  )}
-                  {priceDisplay?.totalLabel && (
-                    <div className="mt-1 text-[11px] font-black text-white/70">
-                      {priceDisplay.totalLabel}
-                    </div>
-                  )}
-                  {priceDisplay?.note && (
-                    <div className="mt-1 text-[11px] font-black text-white/70">
-                      {priceDisplay.note}
-                    </div>
-                  )}
-                  {priceDisplay?.perUnit && (
-                    <div className="mt-1 inline-flex rounded-full bg-white/10 px-2 py-1 text-[11px] font-black text-emerald-100 ring-1 ring-white/15">
-                      {priceDisplay.perLabel}: {priceDisplay.perUnit} {currency}
-                    </div>
-                  )}
-                </div>
-
-                {!isExpired && expireAt && (
-                  <div className="shrink-0 rounded-full bg-orange-400/15 px-2.5 py-1 text-[11px] font-bold text-orange-200 ring-1 ring-orange-300/20">
-                    {t("marketplace.hurry_up", { defaultValue: "Успейте" })}
-                  </div>
-                )}
-              </div>
-            </div>
-          )}
-
+          {!horizontal && priceBlock}
           {/* Included / value chips */}
           {(details.insuranceIncluded || details.earlyCheckIn || details.arrivalFastTrack) && (
             <div className="mt-2.5 flex flex-wrap gap-1.5">
@@ -2205,7 +2214,7 @@ return (
               </span>
           
               <span
-                className="truncate text-[11px] font-semibold text-emerald-700"
+                className="mp-offer-proof-label truncate text-[11px] font-semibold text-emerald-700"
                 title={
                   canViewProof
                     ? t(
@@ -2245,8 +2254,10 @@ return (
 
           <CompanionSummary category={categoryRaw} value={details.companion} />
           <GalaDinnerSummary category={categoryRaw} value={details.galaDinner} />
-          </>}
+          </div>}
 
+          <div className="mp-offer-actions mt-auto">
+          {horizontal && !contactOnly && priceBlock}
           {/* Contact / paywall area */}
           <div className="mt-auto pt-2.5 space-y-1.5">
             {(unlocked || isProviderViewer || isAdminViewer) &&
@@ -2355,7 +2366,7 @@ return (
                         defaultValue: "Контакты проверенного поставщика защищены",
                       })}
                     </div>
-                    <div className="mt-0.5 font-medium text-orange-700/90 line-clamp-2">
+                    <div className="mp-offer-contact-hint mt-0.5 font-medium text-orange-700/90 line-clamp-2">
                       {t("marketplace.unlock_supplier_hint", {
                         defaultValue:
                           "После открытия вы сможете связаться с ним напрямую.",
@@ -2367,13 +2378,13 @@ return (
             )}
 
 
-            {canShowUnlockButton && (
+            {canShowUnlockButton && !useGuestAvailability && (
               <>
                 <button
                   type="button"
                   onClick={openUnlockIntro}
                   disabled={unlockLoading || unlockIntroLoading}
-                  className="group/cta relative w-full overflow-hidden rounded-2xl bg-gradient-to-r from-orange-500 via-amber-500 to-orange-400 px-4 py-2.5 text-sm font-black text-white shadow-[0_12px_26px_rgba(249,115,22,0.24)] ring-1 ring-orange-200/60 transition-all duration-300 hover:-translate-y-0.5 hover:scale-[1.03] hover:shadow-[0_20px_44px_rgba(249,115,22,0.42)] hover:saturate-110 disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:scale-100 active:translate-y-0 active:scale-[0.98] animate-[pulse_2.4s_ease-in-out_infinite]"
+                  className="mp-offer-unlock group/cta relative w-full overflow-hidden rounded-2xl bg-gradient-to-r from-orange-500 via-amber-500 to-orange-400 px-4 py-2.5 text-sm font-black text-white shadow-[0_12px_26px_rgba(249,115,22,0.24)] ring-1 ring-orange-200/60 transition-all duration-300 hover:-translate-y-0.5 hover:scale-[1.03] hover:shadow-[0_20px_44px_rgba(249,115,22,0.42)] hover:saturate-110 disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:scale-100 active:translate-y-0 active:scale-[0.98] animate-[pulse_2.4s_ease-in-out_infinite]"
                 >
                   <span className="pointer-events-none absolute inset-0 bg-orange-200/25 opacity-0 blur-xl transition-opacity duration-300 group-hover/cta:opacity-100" />
                   {unlockLoading || unlockIntroLoading ? (
@@ -2395,7 +2406,7 @@ return (
               </>
             )}
 
-            <div className={contactOnly ? "grid gap-2 pt-2" : "grid grid-cols-2 gap-1.5 pt-0.5"}>
+            <div className={contactOnly || useGuestAvailability ? "grid gap-2 pt-2" : "grid grid-cols-2 gap-1.5 pt-0.5"}>
               {!contactOnly && (hasDetailsBlock||managedAuthorTour) && (
                 <button
                   ref={detailsBtnRef}
@@ -2411,7 +2422,9 @@ return (
                 </button>
               )}
 
-              {showBookButton ? (
+              {useGuestAvailability ? (
+                <GuestAvailabilityRequest serviceId={id} onPaid={openUnlockIntro}/>
+              ) : showBookButton ? (
                 <button
                   type="button"
                   className="w-full inline-flex items-center justify-center rounded-xl border border-orange-100 bg-white/80 px-2.5 py-1.5 text-[12px] font-bold text-orange-700 transition hover:bg-orange-50 hover:border-orange-200 hover:shadow-sm"
@@ -2473,11 +2486,14 @@ return (
                       </span>
                     </span>
                   ) : (
-                    t("actions.quick_request", { defaultValue: "Быстрый запрос" })
+                    contactOnly && isResalePackage
+                      ? t("public_resale.enquire", { defaultValue: "Уточнить наличие" })
+                      : t("actions.quick_request", { defaultValue: "Быстрый запрос" })
                   )}
                 </button>
               )}
             </div>
+          </div>
           </div>
         </div>      </div>
 

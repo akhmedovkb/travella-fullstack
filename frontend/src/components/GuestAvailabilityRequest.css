@@ -1,0 +1,38 @@
+.guest-availability { min-width: 0; color: #191414; }
+.guest-availability form { display: grid; gap: .55rem; }
+.guest-availability label { font-size: .875rem; font-weight: 700; }
+.guest-availability input {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  border: 1px solid #9a8982;
+  border-radius: 10px;
+  padding: .55rem .7rem;
+  background: #fff;
+  font: inherit;
+  font-size: 16px;
+}
+.guest-availability p { margin: 0; color: #514741; font-size: .81rem; line-height: 1.5; }
+.guest-availability .guest-availability-error { color: #9c2116; }
+.guest-availability-primary, .guest-availability-cancel {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .5rem;
+  width: 100%;
+  min-height: 44px;
+  padding: .55rem .7rem;
+  border-radius: 10px;
+  font: inherit;
+  font-weight: 700;
+}
+.guest-availability-primary { background: #ff5722; color: #191414; }
+.guest-availability-primary:hover:not(:disabled) { background: #ffad7a; }
+.guest-availability-primary svg { flex: none; }
+.guest-availability-cancel { color: #514741; }
+.guest-availability :disabled { opacity: .65; cursor: wait; }
+.guest-availability :focus-visible { outline: 2px solid #191414; outline-offset: 2px; }
+.guest-availability-success { padding: .7rem; border-radius: 10px; background: #ffead2; }
+.trip-buy .guest-availability { width: 100%; }
+.guest-availability-paid { display: grid; gap: .55rem; }
+.sv-tour .sv-price .guest-availability-primary { background: #ff5722; }

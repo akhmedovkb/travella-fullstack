@@ -1,7 +1,7 @@
 .tx-sticky{position:sticky;top:58px;z-index:9;background:#f7f9fcf7;padding:6px 0;border-radius:16px}
 .tx-sticky .rt-tools{margin:0}.tx-sticky .rt-options{max-height:32vh;overflow:auto}
 .tx-actions,.tx-tools,.tx-bar,.tx-thumbs{display:flex;gap:8px;align-items:center}
-.tx-actions button,.tx-tools button,.tx-tools a,.tx-login,.tx-bar button,.tx-bar a{display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:9px 13px;border-radius:12px;background:white;color:#183553;border:1px solid #dce5ec;font-size:14px;font-weight:600;transition:background .2s}
+.tx-actions button,.tx-tools button,.tx-tools a,.tx-login,.tx-bar button,.tx-bar :is(a,button){display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:9px 13px;border-radius:12px;background:white;color:#183553;border:1px solid #dce5ec;font-size:14px;font-weight:600;transition:background .2s}
 .tx-actions button:first-child{padding:10px}
 .tx-tools{margin:16px 0;flex-wrap:wrap}
 .tx-actions button[aria-pressed=true],.tx-tools button:hover,.tx-tools a:hover,.tx-actions button:hover{color:#ac3905;background:#fff1e2;border-color:#ffad72}

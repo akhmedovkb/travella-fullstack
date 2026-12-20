@@ -7,7 +7,8 @@ import {expiryText} from '../shared/offerPresentation.js';
 const now=Date.parse('2026-12-14T20:00:00Z'); // Dec 15 in Tashkent.
 const base={id:1,title:'Tour',category:'refused_tour',origin:'Tashkent',destination:'Phuket',start:'2026-12-16',end:'2026-12-23',price:1000,currency:'USD',adults:2,children:0};
 test('price cards never infer package price or complete total from party size',()=>{
- const p=resalePrice(base);assert.equal(p.complete,false);assert.match(p.terms,/Не указано, за кого/);assert.match(p.terms,/Период цены не указан/);assert.equal(p.base,null);
+ const p=resalePrice(base);assert.equal(p.complete,false);assert.equal(p.terms,'За кого указана цена, уточнит поставщик');
+ const partial=resalePrice({...base,priceBasis:'person'});assert.match(partial.terms,/за 1 человека · Период цены не указан/);assert.equal(p.base,null);
  for(const amount of [null,undefined,0,NaN])assert.equal(resalePrice({...base,price:amount}).amount,'Цену нужно уточнить');
 });
 test('known totals keep their unit, include required supplements and separate optional extras',()=>{
@@ -28,7 +29,8 @@ test('nearest departure wins; complete pricing breaks same-date ties, expired of
 test('server HTML contains identical price terms and honest booking guidance in three languages',()=>{
  for(const lang of ['ru','uz','en']){
   const path='/otkaznye-tury-iz-tashkenta',html=renderBody(metadata(path,lang),lang,path,null,[base]);
-  assert.ok(html.includes(resaleCopy(lang).missingBasis));assert.ok(html.includes(resaleCopy(lang).trustTitle));
+  assert.ok(html.includes(resalePrice(base,lang).terms));
+  assert.ok(!html.includes(resaleCopy(lang).unknownFees));assert.ok(html.includes(resaleCopy(lang).trustTitle));
   assert.ok(html.includes('/'+lang+'/page/contacts'));assert.ok(html.includes('/'+lang+'/page/oferta'));
  }
 });

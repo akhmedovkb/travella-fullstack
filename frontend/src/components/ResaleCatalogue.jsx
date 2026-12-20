@@ -1,6 +1,7 @@
 import {Actions,Compare,useSaved,tr,day} from './TripTools';
 import {TourArt,HotelFacts} from './TourVisual';
-import {PlaneTakeoff,Send,ArrowRight,ArrowUpRight,ArrowDownNarrowWide,ChevronDown,Bell,CalendarDays,MapPin,Flame} from 'lucide-react';
+import {PlaneTakeoff,Send,ArrowRight,ArrowUpRight,ArrowDownNarrowWide,ChevronDown,Bell,CalendarDays,MapPin,Flame,Check} from 'lucide-react';
+import GuestAvailabilityRequest from './GuestAvailabilityRequest';
 import OfferWishes from './OfferWishes';
 import React,{useEffect,useRef,useState} from 'react';
 import {Link,useLocation} from 'react-router-dom';
@@ -18,39 +19,53 @@ function cityLabel(city,lang) {
   return Object.values(destinationPages).find(d=>d.tokens.includes(key)||Object.values(d.names).some(name=>name.toLowerCase()===key))?.names[lang]||city;
 }
 
-function OfferCard({item,lang,saved,compare,clock,photo,extra}) {
+function OfferCard({item,lang,saved,compare,clock,extra,role}) {
   const c=resaleCopy(lang),p=resalePrice(item,lang);
-  const [failed,setFailed]=useState(false);
+  const [failedImage, setFailedImage] = useState(null);
   const to=servicePath(item);
   const title=item.hotel||item.title;
   const t=tr(lang),delta=(Date.parse(item.start)-Date.parse(day(clock)))/86400000;
   const soon=delta===0?t('Вылет сегодня','Bugun','Today'):delta===1?t('Вылет завтра','Ertaga','Tomorrow'):delta>1&&delta<=7?t('Через '+delta+' дн.',delta+' kundan so‘ng','In '+delta+' days'):'';
   const contacts=t('Наличие и контакты','Mavjudlik va kontaktlar','Availability and contacts');
+  const image = item.image && item.image !== failedImage ? item.image : null;
+  const included = [
+    item.transferIncluded && t('Трансфер включён', 'Transfer kiritilgan', 'Transfer included'),
+    item.insuranceIncluded && t('Страховка включена', 'Sug‘urta kiritilgan', 'Insurance included'),
+  ].filter(Boolean);
+  const hasFeeDetails = p.base || p.optional || p.supplements.length > 0;
   const cardId=`tour-${item.id}`;
   return <li className="resale-card rt-trip" id={cardId} tabIndex={-1}>
     <Link className="trip-cover" to={to} aria-label={title}>
-      {(item.image||photo)&&!failed?<img src={item.image||photo} alt="" loading="lazy" onError={()=>setFailed(true)}/>:<TourArt item={item}/>}
-      <span>{soon||'#'+item.id}</span>{!item.image&&photo&&!failed&&<small>{t('Фото из другого тура','Boshqa turdan surat','Photo from another tour')}</small>}
+      {image ? <img src={image} alt="" loading="lazy" onError={() => setFailedImage(image)}/> : <TourArt item={item}/>}
+      {soon && <span>{soon}</span>}
+      {!image && <small>{t('Иллюстрация направления', 'Yo‘nalish illyustratsiyasi', 'Destination illustration')}</small>}
     </Link>
     <div className="trip-info">
-      <Actions {...{item,lang,saved,compare}}/><p className="trip-route"><PlaneTakeoff size={16}/>{[item.origin,item.destination].filter(Boolean).join(' → ')}</p>
+      <p className="trip-route"><PlaneTakeoff size={16}/>{[item.origin,item.destination].filter(Boolean).join(' → ')}</p>
       <h3><Link to={to}>{title}</Link></h3>
       <p className="trip-when"><CalendarDays size={16}/>{item.start?[dateLabel(item.start,lang),dateLabel(item.end,lang)].filter(Boolean).join(' — '):c.datesUnknown}</p>
       <HotelFacts item={item} lang={lang}/>
       {p.party&&<p>{p.party}</p>}
+      {included.length > 0 && <ul className="trip-included" aria-label={t('Включено','Kiritilgan','Included')}>
+        {included.map(label => <li key={label}><Check size={15} aria-hidden="true"/>{label}</li>)}
+      </ul>}
       <div className="trip-foot">{item.providerName&&<span>{c.supplier} · {item.providerId?<Link to={'/profile/provider/'+item.providerId}>{item.providerName}</Link>:item.providerName}</span>}
       {item.saleEnds&&<span>{c.sale} {expiryText(item.saleEnds,lang)}</span>}</div>
+      <Actions {...{item,lang,saved,compare}}/>
     </div>
     <div className="trip-buy">
-      <small>{p.label}</small><strong>{p.amount}</strong>
-      <p>{!item.priceBasis&&!item.pricePeriod?{ru:'Уточните у поставщика, за кого и за какой срок указана цена',en:'Confirm who and what period the price covers',uz:'Narx kim uchun va qaysi muddatga ekanini aniqlang'}[lang]:p.terms}</p>
-      {item.priceBasis==='total'&&item.adults>1&&item.children===0&&<small>{new Intl.NumberFormat(lang,{maximumFractionDigits:2}).format((p.base?item.total:item.price)/item.adults)} {item.currency} · {t('на человека','kishi uchun','per person')}</small>}
-      <details><summary>{p.feeLabel}</summary>
+      <small>{p.label}</small>
+      <strong>{p.amount}</strong>
+      <p>{p.terms}</p>
+      {item.priceBasis==='total'&&item.price>0&&item.adults>1&&item.children===0&&<small>{new Intl.NumberFormat(lang,{maximumFractionDigits:2}).format((p.base?item.total:item.price)/item.adults)} {item.currency} · {t('на человека','kishi uchun','per person')}</small>}
+      {hasFeeDetails && <details><summary>{t('Разбивка цены','Narx tafsilotlari','Price breakdown')}</summary>
         {p.base&&<p>{c.baseLine} · {p.base}</p>}{p.optional&&<p>{c.optional}</p>}
         {p.supplements.map(([k,v],i)=><p key={i}>{k} · {v}</p>)}
-        {!p.supplements.length&&!p.base&&!p.optional&&<p>{c.bookingHint}</p>}
-      </details>
-      <Link data-track="seo_offer_open" data-service-id={item.id} to={`/?opened=${item.id}&view=contacts`} state={{returnTo:`${REFUSED_TOURS_PATH}#${cardId}`}}>{contacts}<ArrowRight size={17} aria-hidden="true"/></Link>
+
+      </details>}
+      {item.surchargesStatus === 'none' && <small>{c.noFees}</small>}
+      {item.surchargesStatus === 'unknown' && (item.priceBasis || item.pricePeriod) && <small>{c.unknownFees}</small>}
+      {role ? <Link data-track="seo_offer_open" data-service-id={item.id} to={`/?opened=${item.id}&view=contacts`} state={{returnTo:`${REFUSED_TOURS_PATH}#${cardId}`}}>{contacts}<ArrowRight size={17} aria-hidden="true"/></Link> : <GuestAvailabilityRequest serviceId={item.id} paidPath={`/?opened=${item.id}&view=contacts`} paidState={{returnTo:`${REFUSED_TOURS_PATH}#${cardId}`}}/>}
     </div>
     {extra}
   </li>;
@@ -83,7 +98,7 @@ export default function ResaleCatalogue({items:raw,state,clock,lang}) {
     if(!groups.has(key))groups.set(key,[]);
     groups.get(key).push(item);
   }
-  const card=(item,extra)=> <OfferCard key={item.id} {...{item,lang,saved,compare,clock,extra}} photo={all.find(x=>x.image&&x.destination&&x.destination===item.destination)?.image}/>;
+  const card=(item,extra)=> <OfferCard key={item.id} {...{item,lang,saved,compare,clock,extra,role}}/>;
   const start=filters.day||day(clock);
   return <div className="resale-page">
     <Compare list={all.filter(x=>compare[0].includes(x.id))} lang={lang} clear={()=>compare[1]([])}/>
@@ -123,7 +138,7 @@ export default function ResaleCatalogue({items:raw,state,clock,lang}) {
       {state.error&&<p role="status" className="resale-notice">{c.error}</p>}
       {items.length?<ul className="resale-grid">{[...groups.values()].map(([item,...rest])=>card(item,rest.length?<details className="tx-more"><summary>{t('Ещё варианты в этом отеле','Boshqa variantlar','More at this hotel')} · {rest.length} · {rest.slice(0,2).map(x=>resalePrice(x,lang).amount).join(' / ')}</summary><ul>{rest.map(i=>card(i))}</ul></details>:null))}</ul>:<p role="status" className={state.loading?"resale-empty tx-loading":"resale-empty"}>{state.loading?c.loading:state.error?c.error:only?t('Нет избранных туров по этим условиям','Saralangan tur yo‘q','No matching favorites'):all.length?u.noMatches:c.empty}</p>}
     </section>
-    <section id="resale-trust" className="resale-trust" aria-labelledby="resale-trust-title"><p className="resale-eyebrow">TRAVELLA</p><h2 id="resale-trust-title">{u.trustTitle}</h2><p className="resale-muted">{u.trustIntro}</p><ol className="resale-trust__steps">{u.trust.map(([title,text],i)=><li key={title}><span className="resale-step" aria-hidden="true">0{i+1}</span><h3>{title}</h3><p>{text}</p></li>)}</ol><div className="resale-trust__footer"><p>{u.bookingHint}</p><div><Link to="/page/oferta">{u.terms} ↗</Link><Link to="/page/contacts">{u.contacts} ↗</Link></div></div></section>
+    <section id="resale-trust" className="resale-trust" aria-labelledby="resale-trust-title"><h2 id="resale-trust-title">{u.trustTitle}</h2><ol className="resale-trust__steps">{u.trust.map(([title,text],i)=><li key={title}><span className="resale-step" aria-hidden="true">0{i+1}</span><h3>{title}</h3><p>{text}</p></li>)}</ol><div className="resale-trust__footer"><div><Link to="/page/oferta">{u.terms} ↗</Link><Link to="/page/contacts">{u.contacts} ↗</Link></div></div></section>
     <section className="resale-faq"><h2>{c.faqTitle}</h2>{c.faq.map(([q,a])=><details key={q}><summary>{q}</summary><p>{a}</p></details>)}</section>
   </div>;
 }

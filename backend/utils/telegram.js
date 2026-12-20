@@ -49,7 +49,7 @@ function _tgApiByToken(token) {
  * - можно передать tokenOverride (4-й аргумент), чтобы слать через другой токен (например, новый бот)
  * Это НЕ ломает существующие вызовы.
  */
-async function tgSend(chatId, text, extra = {}, tokenOverride = "", throwOnError = false) {
+async function tgSend(chatId, text, extra = {}, tokenOverride = "", throwOnError = false, timeout = 0) {
   // No override means Travella. An explicitly missing route must never switch bots.
   const primaryToken = tokenOverride === null ? '' : String(tokenOverride || BOT_TOKEN).trim();
   const primaryApi = _tgApiByToken(primaryToken);
@@ -75,7 +75,7 @@ async function tgSend(chatId, text, extra = {}, tokenOverride = "", throwOnError
   };
 
   try {
-    const res = await axios.post(`${primaryApi}/sendMessage`, payload);
+    const res = await axios.post(`${primaryApi}/sendMessage`, payload, { timeout });
     if (res?.data?.ok) return true;
 
     console.error("[tg] sendMessage not ok:", res?.data);

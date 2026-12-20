@@ -125,3 +125,17 @@
 .sv-trip-dates svg {
   flex: none;
 }
+
+.resale-page .trip-info { justify-content: center; }
+.resale-page .trip-info .tx-actions { margin-top: 3px; }
+.resale-page .trip-info .tx-actions button { min-height: 40px; }
+.resale-page .trip-cover:focus-visible { outline: 2px solid #a62d12; outline-offset: 2px; }
+.resale-page .trip-cover small { font-size: .75rem; font-weight: 700; }
+.trip-included { display: flex; flex-wrap: wrap; gap: 6px 14px; padding: 0; margin: 0; }
+.trip-included li { display: inline-flex; align-items: center; gap: 5px; font-size: .8125rem; color: #105c49; }
+.trip-included svg { flex: none; }
+.resale-page .trip-buy strong { font-size: clamp(1.65rem, 2.5vw, 2rem); font-weight: 700; }
+.resale-page .trip-buy > .guest-availability { margin-top: 6px; }
+@media (min-width: 641px) and (max-width: 950px) {
+  .resale-page .trip-buy > .guest-availability { grid-column: 1 / -1; }
+}

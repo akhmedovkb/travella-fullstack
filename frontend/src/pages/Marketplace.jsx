@@ -581,6 +581,7 @@ function LiveMarketplace() {
   const [qrServiceTitle, setQrServiceTitle] = useState("");
   const [bookingService, setBookingService] = useState(null);
   const [bookingBusy, setBookingBusy] = useState(false);
+  const [bookingReceipt, setBookingReceipt] = useState(null);
   const bookingSubmitting=useRef(false);
 
   const openQuickRequest = (serviceId, providerId, serviceTitle) => {
@@ -595,6 +596,7 @@ function LiveMarketplace() {
       tInfo(t("auth.login_required", { defaultValue: "Войдите, чтобы забронировать услугу" }));
       return;
     }
+    setBookingReceipt(null);
     setBookingService({ serviceId, providerId, title: serviceTitle, ...meta,searchStart:appliedFilters?.stay_from||appliedFilters?.service_from||appliedFilters?.visit_from||appliedFilters?.period_from||appliedFilters?.start_date||startDate,searchEnd:appliedFilters?.stay_to||appliedFilters?.service_to||appliedFilters?.visit_to||appliedFilters?.period_to||appliedFilters?.return_to||returnTo,searchTravelers:{adults:Number(appliedFilters?.adults??travelers.adults),children:Number(appliedFilters?.children??travelers.children),infants:Number(appliedFilters?.infants??travelers.infants)} });
   };
 
@@ -624,7 +626,7 @@ function LiveMarketplace() {
         },
       }, role);
       trackActivity('seo_booking_submit',{serviceId:bookingService.serviceId,providerId:bookingService.providerId});
-      tSuccess(t("marketplace.booking.created", { defaultValue: "Запрос на бронирование отправлен поставщику" }));
+      setBookingReceipt({ title: bookingService.title, path: role === "client" ? "/client/dashboard?tab=bookings" : "/dashboard/bookings" });
       setBookingService(null);
       if(departure&&appliedFilters)search({overrides:appliedFilters});
     } catch (error) {
@@ -657,7 +659,7 @@ function LiveMarketplace() {
 
   const submitQuickRequest = async (note) => {
     const currentRole=getRole();
-    if(!['client','provider'].includes(currentRole)){tInfo(t('auth.login_required',{defaultValue:'Войдите, чтобы отправить запрос'}));return;}
+    if(!['client','provider'].includes(currentRole)){return {error:t('auth.login_required',{defaultValue:'Войдите, чтобы отправить запрос'})};}
     try {
       await apiPost('/api/requests',{service_id:qrServiceId,note:note||undefined,source:'marketplace'},currentRole);
       trackActivity('seo_lead_submit',{serviceId:qrServiceId,providerId:qrProviderId});
@@ -666,10 +668,10 @@ function LiveMarketplace() {
       setQrOpen(false);setQrServiceId(null);setQrProviderId(null);setQrServiceTitle('');
     }catch(error){
       const code=error?.data?.error||error?.code;
-      if(code==='request_already_sent'){tInfo(t('errors.request_already_sent',{defaultValue:'Вы уже отправляли этот запрос'}));return;}
-      if(code==='self_request_forbidden'){tInfo(t('errors.self_request_forbidden',{defaultValue:'Нельзя отправить запрос самому себе'}));return;}
+      if(code==='request_already_sent'){return {error:t('errors.request_already_sent',{defaultValue:'Запрос по этому предложению уже отправлен'})};}
+      if(code==='self_request_forbidden'){return {error:t('errors.self_request_forbidden',{defaultValue:'Нельзя отправить запрос самому себе'})};}
       if(error?.status===401||error?.status===403){tInfo(t('auth.login_required',{defaultValue:'Войдите, чтобы отправить запрос'}));return;}
-      tError(t('errors.request_send',{defaultValue:'Не удалось отправить запрос. Попробуйте ещё раз'}));
+      return {error:t('errors.request_send',{defaultValue:'Не удалось отправить запрос. Попробуйте ещё раз'})};
     }
   };
 
@@ -1280,11 +1282,12 @@ useEffect(()=>{if(['q','category','start_date','end_date','return_from','return_
         )}
 
         {!openedServiceLoading && !openedServiceError && openedService && (
-          <div className={contactView ? 'mp-tour-contacts-card' : 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4'}>
+          <div className={contactView ? 'mp-tour-contacts-card' : 'mp-offer-list'}>
             <ServiceCard
               key={sid || openedServiceId}
               item={openedService}
               contactOnly={contactView}
+              horizontal={!contactView}
               now={now}
               viewerRole={role}
               isFav={sid ? favIds.has(String(sid)) : false}
@@ -1348,11 +1351,12 @@ useEffect(()=>{if(['q','category','start_date','end_date','return_from','return_
               <div className="mp-empty"><Search size={30}/><h3>{t('marketplace.no_results')}</h3><p>{t('marketplace_travelers.empty_hint')}</p><button type="button" onClick={resetSearch}>{t('marketplace_product.reset')}</button></div>
             )}
             {!data.loading && !data.error && !!data.items.length && (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+              <div className="mp-offer-list">
                 {data.items.map((it) => {
                   const sid = getServiceId(it);
                   return (
                     <ServiceCard
+                      horizontal
                       key={sid || JSON.stringify(it)}
                       item={it}
                       now={now}
@@ -1559,11 +1563,12 @@ useEffect(()=>{if(['q','category','start_date','end_date','return_from','return_
             <div className="mp-empty"><Search size={30}/><h3>{t('marketplace.no_results')}</h3><p>{t('marketplace_product.empty_hint')}</p><button type="button" onClick={resetSearch}>{t('marketplace_product.reset')}</button></div>
           )}
           {!loading && !error && !!items.length && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+            <div className="mp-offer-list">
               {items.map((it) => {
                 const sid = getServiceId(it);
                 return (
                   <ServiceCard
+                    horizontal
                     key={sid || JSON.stringify(it)}
                     item={it}
                     now={now}
@@ -1591,6 +1596,17 @@ useEffect(()=>{if(['q','category','start_date','end_date','return_from','return_
       )}
       </>}
      {/* Модалка быстрого запроса */}
+      {bookingReceipt && <aside className="fixed inset-x-3 bottom-3 z-[4000] mx-auto max-w-lg rounded-2xl border border-[#ffad7a] bg-white p-4 shadow-lg" aria-label={t('public_resale.booking_sent')}>
+        <button type="button" onClick={() => setBookingReceipt(null)} aria-label={t('actions.close')} className="absolute right-2 top-2 h-11 w-11 rounded-lg text-xl focus-visible:outline">×</button>
+        <div role="status" className="pr-10">
+          <strong>{t('public_resale.booking_sent')}</strong>
+          <p className="mt-1 break-words text-sm">{bookingReceipt.title}</p>
+          <p className="mt-1 text-sm text-slate-700">{t('public_resale.booking_wait')}</p>
+        </div>
+        <Link to={bookingReceipt.path} className="mt-2 inline-flex min-h-11 items-center gap-2 rounded-lg bg-[#ffead2] px-3 text-sm font-bold text-[#21140e] focus-visible:outline">
+          {t('public_resale.view_bookings')} <ArrowRight size={16} aria-hidden="true"/>
+        </Link>
+      </aside>}
       <QuickRequestModal serviceTitle={qrServiceTitle} open={qrOpen} onClose={() => setQrOpen(false)} onSubmit={submitQuickRequest} />
       <MarketplaceBookingModal
         open={Boolean(bookingService)}

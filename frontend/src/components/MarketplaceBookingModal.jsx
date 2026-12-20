@@ -49,13 +49,13 @@ export default function MarketplaceBookingModal({ open, service, busy, onClose, 
   const label = (key, fallback) => t(key, { defaultValue: fallback });
 
   return createPortal(
-    <div className="fixed inset-0 z-[4100] flex items-end justify-center bg-slate-950/55 p-0 backdrop-blur-sm sm:items-center sm:p-4" role="dialog" aria-modal="true">
+    <div className="fixed inset-0 z-[4100] flex items-end justify-center bg-slate-950/55 p-0 backdrop-blur-sm sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label={label("marketplace.booking.eyebrow", "Запрос на бронирование")}>
       <button className="absolute inset-0 cursor-default" aria-label={label("actions.close", "Закрыть")} onClick={() => !busy && onClose()} />
       <div className="relative max-h-[95dvh] w-full max-w-lg overflow-y-auto rounded-t-xl bg-white p-5 shadow-2xl sm:rounded-xl sm:p-6">
         <div className="pr-10">
           <div className="text-xs font-bold uppercase text-orange-600">{label("marketplace.booking.eyebrow", "Бронирование услуги")}</div>
           <h2 className="mt-1 text-xl font-black text-slate-950">{service?.title || label("actions.book", "Забронировать")}</h2>
-          <p className="mt-1 text-sm text-slate-500">{label("marketplace.booking.hint", "Поставщик подтвердит доступность. После этого у вас будет 30 минут на оплату.")}</p>
+          <p className="mt-1 text-sm text-slate-500">{label("public_resale.booking_hint", "Сначала поставщик подтвердит заявку. Статус и способы оплаты появятся в бронированиях.")}</p>
         </div>
         <button type="button" className="absolute right-4 top-4 h-9 w-9 rounded-lg border text-xl text-slate-500" onClick={onClose} disabled={busy} aria-label={label("actions.close", "Закрыть")}>×</button>
 
@@ -102,8 +102,8 @@ export default function MarketplaceBookingModal({ open, service, busy, onClose, 
 
         <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
           <button type="button" className="rounded-lg border px-4 py-2.5 font-bold text-slate-700" onClick={onClose} disabled={busy}>{label("actions.cancel", "Отмена")}</button>
-          <button type="button" className="rounded-lg bg-orange-600 px-5 py-2.5 font-black text-white disabled:opacity-50" disabled={!valid || busy} onClick={() => onSubmit({ dates, start, end: isMultiDay ? end : null, adults: Number(adults), children: Number(children), infants:Number(infants), message: message.trim(), isHotel, isTransfer })}>
-            {busy ? label("common.sending", "Отправка...") : label("marketplace.booking.send", "Запросить бронирование")}
+          <button type="button" className="min-h-11 rounded-lg bg-[#ff5722] px-5 py-2.5 font-bold text-[#21140e] hover:bg-[#ffad7a] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#863218] disabled:opacity-50" disabled={!valid || busy} onClick={() => onSubmit({ dates, start, end: isMultiDay ? end : null, adults: Number(adults), children: Number(children), infants:Number(infants), message: message.trim(), isHotel, isTransfer })}>
+            {busy ? label("common.sending", "Отправка...") : label("marketplace.booking.send", "Отправить заявку")}
           </button>
         </div>
       </div>

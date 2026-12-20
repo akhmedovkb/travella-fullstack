@@ -1,4 +1,14 @@
 {
+  "public_resale": {
+    "supplier_price": "Supplier price",
+    "enquire": "Check availability",
+    "request_title": "Enquiry to supplier",
+    "send_request": "Send enquiry",
+    "booking_sent": "Booking request sent to the supplier",
+    "booking_wait": "Check your bookings for the supplier’s reply.",
+    "view_bookings": "View bookings",
+    "booking_hint": "The supplier confirms your request first. Check your bookings for the status and available payment methods."
+  },
   "ground_ticket": {
     "step_main_event_hint": "Enter the route, departure point and date.",
     "ph_title_event": "Tashkent to Samarkand train",

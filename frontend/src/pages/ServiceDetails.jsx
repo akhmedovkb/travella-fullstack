@@ -5,6 +5,7 @@ import {ArrowRight, ArrowUpRight, CalendarDays, Check, Expand, X, PlaneTakeoff, 
 import {dateLabel} from '../../../shared/seo';
 import './ServiceDetails.css';
 import {searchContext} from '../utils/marketplaceBookingDates.mjs';
+import GuestAvailabilityRequest from '../components/GuestAvailabilityRequest';
 import PreliminaryTourPrice from '../components/PreliminaryTourPrice';
 import React, { useEffect, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
@@ -105,6 +106,7 @@ export default function ServiceDetails() {
   const facts=serviceFacts(item,lang);
   const dates=facts.find(([k])=>k===c.dates)?.[1];
   const tour=item.category==='refused_tour';
+  const guestTour = tour && !['clientToken', 'providerToken', 'token'].some(key => localStorage.getItem(key));
   const quote=tour?resalePrice(item,lang):null;
   const fromTashkent=tour&&/^(ташкент|tashkent|toshkent|tas)(?:$|[ ,(/-])/i.test(item.origin||'');
   const shown=tour?[{ru:'Отель',uz:'Mehmonxona',en:'Hotel'}[lang],c.room,c.accommodation,c.food,u.nights]:[];
@@ -146,12 +148,18 @@ export default function ServiceDetails() {
        {basis&&<p>{basis}</p>}{quote?.party&&<p>{quote.party}</p>}
        {tour&&item.priceBasis==='total'&&item.price>0&&item.adults>1&&item.children===0&&<p>{money((quote.base?item.total:item.price)/item.adults,item.currency,lang)} · {c.perPerson}</p>}
        {item.total!=null&&<p>{u.total} · <b>{priceText({...item,price:item.total,pricePeriod:'full'},lang)}</b></p>}
-       <Link data-track="seo_offer_open" to={offerPath} state={offerState}>{contactsLabel}<ArrowRight size={19} aria-hidden="true"/></Link>
+       {guestTour ? <div id="tour-availability"><GuestAvailabilityRequest key={item.id} serviceId={item.id} paidPath={offerPath} paidState={offerState}/></div> : <Link data-track="seo_offer_open" to={offerPath} state={offerState}>{contactsLabel}<ArrowRight size={19} aria-hidden="true"/></Link>}
       </section>
       {item.saleEnds&&<div className="sv-expiry"><Clock3 size={16}/>{u.validUntil} · {expiryText(item.saleEnds,lang)}</div>}
      </div>
     </div>
-    {tour&&<TourExtras key={item.id} item={item} lang={lang} label={contactsLabel} price={quote.amount} to={offerPath} state={offerState}/>}
+    {tour&&<TourExtras key={item.id} item={item} lang={lang} label={guestTour ? tr(lang)('Уточнить наличие','Mavjudligini so‘rash','Check availability') : contactsLabel} price={quote.amount} to={offerPath} state={offerState} onAvailability={guestTour ? () => {
+      const section = document.getElementById('tour-availability');
+      section.scrollIntoView({ block: 'center' });
+      const input = section.querySelector('input');
+      if (input) input.focus({ preventScroll: true });
+      else section.querySelector('button')?.click();
+    } : undefined}/>}
     <div className={tour&&!item.segments?.length&&!details.length&&!item.program?"sv-body sv-compact":"sv-body"}>
      <div>
       {tour&&<SegmentList item={item} lang={lang}/>}{!!details.length&&<section><h2>{u.details}</h2><dl>{details.map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl></section>}
@@ -160,8 +168,8 @@ export default function ServiceDetails() {
      </div>
      <aside>
       {item.providerId&&<Link className="sv-supplier" data-track="seo_supplier_open" to={'/profile/provider/'+item.providerId}><Building2/><span><small>{u.supplier}</small>{item.providerName||u.supplierProfile}{item.verified&&<small>✓ {tr(lang)('Проверен','Tasdiqlangan','Verified')}</small>}{item.reviews>0&&item.rating>0&&<small>★ {item.rating} · {tr(lang)('Отзывы','Sharhlar','Reviews')} ({item.reviews})</small>}</span><ArrowUpRight size={18}/></Link>}
-      {refused&&<section><h2>{u.fees}</h2>{fees.length?<dl>{fees.map(([name,value],index)=><div key={index}><dt>{name}</dt><dd>{value}</dd></div>)}</dl>:<p>{item.surchargesStatus==='none'?u.noFees:u.unknownFees}</p>}</section>}
-      <section><h2>{u.terms}</h2><p>{u.termsHint}</p>{item.total==null&&<p>{refused?u.priceHint:c.contactHint}</p>}</section>
+      {refused && (fees.length > 0 || item.surchargesStatus === 'none') && <section><h2>{u.fees}</h2>{fees.length?<dl>{fees.map(([name,value],index)=><div key={index}><dt>{name}</dt><dd>{value}</dd></div>)}</dl>:<p>{item.surchargesStatus==='none'?u.noFees:u.unknownFees}</p>}</section>}
+      <section><h2>{u.terms}</h2><p>{u.termsHint}</p>{!refused && item.total == null && <p>{c.contactHint}</p>}</section>
      </aside>
     </div>
    </article>
