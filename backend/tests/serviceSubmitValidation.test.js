@@ -32,3 +32,14 @@ test("marketplace service reports only its own required fields", () => {
   );
   assert.equal(blockers.some((blocker) => blocker.code === "COUNTRY_REQUIRED"), false);
 });
+
+test("marketplace hotel rooms use the standard listing fields", () => {
+  assert.deepEqual(buildSubmitValidationBlockers({
+    category: "hotel_room",
+    title: "City hotel room",
+    description: "Double room in Tashkent",
+    price: 70,
+    images: ["https://example.com/room.jpg"],
+    details: { location: "Tashkent" },
+  }), []);
+});

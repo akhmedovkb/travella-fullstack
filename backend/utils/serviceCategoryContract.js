@@ -219,7 +219,7 @@ const CONTRACTS = Object.freeze({
 
 function getEffectiveCategoryFromInput(category = "", details = {}) {
   const normalized = normalizeCategory(category || details?.category || "");
-  if (PROVIDER_SERVICE_CATEGORY_SET.has(normalized)) return "marketplace_service";
+  if (normalized === "hotel_room" || PROVIDER_SERVICE_CATEGORY_SET.has(normalized)) return "marketplace_service";
   return CONTRACTS[normalized] ? normalized : "refused_tour";
 }
 
