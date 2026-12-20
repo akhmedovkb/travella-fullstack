@@ -11236,6 +11236,65 @@ bot.action(/^svc_extend:(\d+)$/, async (ctx) => {
   }
 });
 
+bot.hears(/^отказ\s*бот[\s,!:]+(?:(?:дай(?:\s+мне)?|покажи(?:\s+мне)?)\s+(?:все\s+)?мои\s+актуальные\s+услуги|сними\s+(?:мою\s+)?№?\s*(\d+)(?:\s*[-–—]\s*(?:ю\s+)?)?\s*(?:актуальную\s+)?услугу)[.!?\s]*$/iu, async (ctx) => {
+  if (ctx.chat?.type !== "private" || ctx.chat.id !== ctx.from?.id) {
+    await ctx.reply("Откройте личный чат с ботом, чтобы управлять своими услугами.");
+    return;
+  }
+
+  const listCommand = "ОТКАЗБОТ дай мне все мои актуальные услуги";
+  try {
+    if (await ensureProviderRole(ctx) !== "provider") {
+      await ctx.reply("Команда доступна поставщикам с привязанным аккаунтом.");
+      return;
+    }
+
+    const position = ctx.match[1] ? Number(ctx.match[1]) : null;
+    const snapshot = ctx.session.actualServiceCommandIds;
+    const serviceId = position === null ? null : snapshot?.[position - 1];
+    if (position !== null && !serviceId) {
+      await ctx.reply(`Сначала запросите список или проверьте номер услуги:\n${listCommand}`);
+      return;
+    }
+
+    const { data } = await axios.get(`/api/telegram/provider/${ctx.from.id}/services/all`);
+    if (!data?.success || !Array.isArray(data.items)) throw new Error("Invalid provider service list");
+    const items = data.items;
+    const serviceLabel = (service) =>
+      `#R${service.id} · ${String(getServiceDisplayTitle(service) || service.title || "Услуга").replace(/\s+/g, " ").trim().slice(0, 150)}`;
+
+    if (position !== null) {
+      const service = items.find((item) => Number(item.id) === serviceId);
+      if (!service) {
+        await ctx.reply(`Этой услуги уже нет среди актуальных. Запросите новый список:\n${listCommand}`);
+        return;
+      }
+      await ctx.reply(`Снять с публикации услугу №${position}?\n${serviceLabel(service)}`, {
+        reply_markup: { inline_keyboard: [[
+          { text: "Снять с публикации", callback_data: `svc_unpublish:${serviceId}` },
+        ]] },
+      });
+      return;
+    }
+
+    ctx.session.actualServiceCommandIds = [];
+    if (!items.length) {
+      await ctx.reply("У вас нет актуальных опубликованных услуг.");
+      return;
+    }
+
+    const lines = items.map((service, index) => `${index + 1}. ${serviceLabel(service)}`);
+    for (let offset = 0; offset < lines.length; offset += 20) {
+      await ctx.reply([offset === 0 ? `Ваши актуальные услуги (${lines.length}):` : "Продолжение списка:", ...lines.slice(offset, offset + 20)].join("\n"));
+    }
+    ctx.session.actualServiceCommandIds = items.map((service) => Number(service.id));
+    await ctx.reply("Чтобы снять услугу, отправьте: ОТКАЗБОТ сними мою 1-актуальную услугу. Замените 1 на номер из списка.");
+  } catch (error) {
+    console.error("[tg-bot] actual services command failed:", error?.message || error);
+    await ctx.reply("Не удалось загрузить актуальные услуги. Попробуйте ещё раз.");
+  }
+});
+
 bot.action(/^svc_unpublish:(\d+)$/, async (ctx) => {
   try {
     await ctx.answerCbQuery("⛔ Снимаю…");
