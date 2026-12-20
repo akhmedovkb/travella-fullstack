@@ -6137,6 +6137,7 @@ function isCreateWizardState(state) {
   const s = String(state || "");
   return (
     s === "svc_create_choose_category" ||
+    s === "svc_ticket_event_date" ||
     s.startsWith("svc_create_") ||
     s.startsWith("svc_hotel_") ||
     s.startsWith("svc_author_") ||
