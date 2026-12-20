@@ -43,7 +43,7 @@ export function SegmentList({item,lang}){
  const t=tr(lang);
  return item.segments?.length?<section className="tx-legs"><h2>{t('Перелёт','Parvoz','Flights')}</h2>{item.segments.map((l,i)=><div key={i}><b>{l.from} {l.depart}</b><span><Plane size={17}/>{l.number}</span><b>{l.to} {l.arrive}</b>{!!l.kg&&<small>{t('Багаж','Yuk','Baggage')} · {l.kg} kg</small>}</div>)}</section>:null
 }
-export function TourExtras({item,lang,price,label,to}){
+export function TourExtras({item,lang,price,label,to,state}){
  const t=tr(lang),saved=useSaved(),[mode,set]=useState(''),[copied,copy]=useState('');
  const role=localStorage.getItem('clientToken')?'client':localStorage.getItem('token')||localStorage.getItem('providerToken')?'provider':null;
  const url=location.origin+location.pathname,encoded=encodeURIComponent(url);
@@ -54,5 +54,5 @@ export function TourExtras({item,lang,price,label,to}){
  <button aria-expanded={mode==='alert'} onClick={()=>toggle('alert')}><Bell size={16}/>{t('Следить за ценой','Narxni kuzatish','Price alerts')}</button></div>
  {mode==='share'&&<div className="tx-tools"><a target="_blank" rel="noreferrer" href={'https://t.me/share/url?url='+encoded}>Telegram</a><a target="_blank" rel="noreferrer" href={'https://wa.me/?text='+encoded}>WhatsApp</a><button onClick={async()=>{try{await navigator.clipboard.writeText(url);copy('ok')}catch{copy(url)}}}>{copied==='ok'?<Check/>:t('Копировать ссылку','Havolani nusxalash','Copy link')}</button>{copied===url&&<input readOnly value={url} onFocus={e=>e.target.select()}/>}</div>}
  {mode==='alert'&&(role?<OfferWishes role={role} lang={lang} initialTab="add" preset={{id:item.id,origin:item.origin,destination:item.destination,start:item.start,end:item.start,drops:true}}/>:<Link className="tx-login" to="/client/login">{t('Войдите для уведомлений по маршруту и дате','Bildirishnomalar uchun kiring','Sign in for route and date alerts')} →</Link>)}
- {visible&&<div className="tx-bar"><strong>{price}</strong><Link data-track="seo_offer_open" to={to}>{label}<ArrowRight size={16}/></Link></div>}</>
+ {visible&&<div className="tx-bar"><strong>{price}</strong><Link data-track="seo_offer_open" to={to} state={state}>{label}<ArrowRight size={16}/></Link></div>}</>
 }

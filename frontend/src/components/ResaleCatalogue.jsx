@@ -1,6 +1,6 @@
 import {Actions,Compare,useSaved,tr,day} from './TripTools';
 import {TourArt,HotelFacts} from './TourVisual';
-import {PlaneTakeoff,Send,ArrowUpRight,ArrowDownNarrowWide,ChevronDown,Bell,CalendarDays,MapPin,Flame} from 'lucide-react';
+import {PlaneTakeoff,Send,ArrowRight,ArrowUpRight,ArrowDownNarrowWide,ChevronDown,Bell,CalendarDays,MapPin,Flame} from 'lucide-react';
 import OfferWishes from './OfferWishes';
 import React,{useState} from 'react';
 import {Link} from 'react-router-dom';
@@ -49,7 +49,7 @@ function OfferCard({item,lang,saved,compare,clock,photo,extra}) {
         {p.supplements.map(([k,v],i)=><p key={i}>{k} · {v}</p>)}
         {!p.supplements.length&&!p.base&&!p.optional&&<p>{c.bookingHint}</p>}
       </details>
-      <Link data-track="seo_related_open" data-service-id={item.id} to={to}>{more}<ArrowUpRight size={17}/></Link>
+      <Link data-track="seo_related_open" data-service-id={item.id} to={to}>{more}<ArrowRight size={17} aria-hidden="true"/></Link>
     </div>
     {extra}
   </li>;

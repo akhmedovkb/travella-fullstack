@@ -952,6 +952,7 @@ export default function ServiceCard({
   onBook,
   now = Date.now(),
   className = "",
+  contactOnly = false,
 }) {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
@@ -1565,6 +1566,7 @@ const normalizeTelegramHref = (tg) => {
 };
   
 useEffect(() => {
+  if (contactOnly) return;
   const params = new URLSearchParams(window.location.search);
 
   const openedId = Number(params.get("opened"));
@@ -1598,7 +1600,7 @@ useEffect(() => {
   }, 2500);
 
   return () => clearTimeout(timer);
-}, [id, unlockStorageKey]);
+}, [contactOnly, id, unlockStorageKey]);
   
 useEffect(() => {
   if (!id) return;
@@ -1815,6 +1817,7 @@ return (
           className,
         ].join(" ")}
         >
+        {!contactOnly && <>
         {/* IMAGES */}
         <div
           className="h-44 sm:h-48 bg-gray-100 relative select-none overflow-hidden"
@@ -1983,8 +1986,10 @@ return (
           </TooltipPortal>
         )}
 
+        </>}
         {/* BODY */}
         <div className="p-3.5 flex-1 flex flex-col bg-gradient-to-b from-white via-white to-gray-50/35">
+          {contactOnly ? <h2 className="px-2 pt-2 text-xl font-bold text-slate-950">{hotel || title}</h2> : <>
           {/* Primary information */}
           <div className="space-y-3">
             <div className="flex items-start justify-between gap-3">
@@ -2240,6 +2245,7 @@ return (
 
           <CompanionSummary category={categoryRaw} value={details.companion} />
           <GalaDinnerSummary category={categoryRaw} value={details.galaDinner} />
+          </>}
 
           {/* Contact / paywall area */}
           <div className="mt-auto pt-2.5 space-y-1.5">
@@ -2292,7 +2298,7 @@ return (
                       {supplierTg?.href && (
                         <a
                           data-service-id={id} data-provider-id={providerId} href={supplierTg.href}
-                          target="_blank"
+                          target={contactOnly ? "_self" : "_blank"}
                           rel="noopener noreferrer"
                           onClick={(e) => {
                             e.stopPropagation();
@@ -2389,8 +2395,8 @@ return (
               </>
             )}
 
-            <div className="grid grid-cols-2 gap-1.5 pt-0.5">
-              {(hasDetailsBlock||managedAuthorTour) && (
+            <div className={contactOnly ? "grid gap-2 pt-2" : "grid grid-cols-2 gap-1.5 pt-0.5"}>
+              {!contactOnly && (hasDetailsBlock||managedAuthorTour) && (
                 <button
                   ref={detailsBtnRef}
                   type="button"
@@ -2424,6 +2430,11 @@ return (
                   onClick={(e) => {
                     e.stopPropagation();
 
+                    if (contactOnly && !localStorage.getItem('clientToken') && !isProviderViewer && !isAdminViewer) {
+                      setShowLoginModal(true);
+                      return;
+                    }
+
                     if (!unlocked && !isProviderViewer && !isAdminViewer) {
                       postUnlockStep("quick_request_locked_clicked", {
                         source: "card_footer",
@@ -2437,6 +2448,7 @@ return (
                   }}
                   className={[
                     "w-full rounded-xl border px-2.5 py-1.5 text-[12px] font-bold transition hover:shadow-sm",
+                    contactOnly ? "mp-tour-contact-action" : "",
                     !unlocked && !isProviderViewer && !isAdminViewer
                       ? "border-orange-200 bg-orange-50/70 text-orange-700 hover:bg-orange-100/70 hover:border-orange-300"
                       : "border-orange-100 bg-white/80 text-orange-700 hover:bg-orange-50 hover:border-orange-200",
@@ -2449,7 +2461,9 @@ return (
                       : t("actions.quick_request", { defaultValue: "Быстрый запрос" })
                   }
                 >
-                  {!unlocked && !isProviderViewer && !isAdminViewer ? (
+                  {contactOnly && !localStorage.getItem('clientToken') && !isProviderViewer && !isAdminViewer ? (
+                    t("marketplace.sign_in", { defaultValue: "Войти" })
+                  ) : !unlocked && !isProviderViewer && !isAdminViewer ? (
                     <span className="inline-flex items-center justify-center gap-1.5">
                       <span>🔒</span>
                       <span>
@@ -3283,7 +3297,7 @@ return (
                                   has_telegram: true,
                                 })
                               }
-                              target="_blank"
+                              target={contactOnly ? "_self" : "_blank"}
                               rel="noreferrer"
                               className="rounded-xl bg-[#229ED9] px-2.5 py-2 text-[11px] font-black text-white shadow-sm transition hover:bg-[#1d8ecf] active:scale-[0.98]"
                             >

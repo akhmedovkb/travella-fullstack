@@ -1,7 +1,8 @@
 import ServiceOptions,{optionParams,optionsFromParams} from '../components/ServiceOptions';
 import TravelerSelector,{travelerSummary} from '../components/TravelerSelector';
-import {useSearchParams} from 'react-router-dom';
-import {Search,SlidersHorizontal,RotateCcw,ArrowRight} from 'lucide-react';
+import {Link,useLocation,useSearchParams} from 'react-router-dom';
+import {Search,SlidersHorizontal,RotateCcw,ArrowLeft,ArrowRight} from 'lucide-react';
+import {tr} from '../components/TripTools';
 import '../styles/marketplaceProduct.css';
 //frontend/src/pages/Marketplace.jsx
 
@@ -727,9 +728,13 @@ function LiveMarketplace() {
     [q, category,dateMode,startDate, endDate, returnFrom,returnTo,guests, travelers, companionOnly,sort,options]
   );
 
-  const openedParams = useMemo(() => new URLSearchParams(window.location.search), []);
+  const openedParams = urlParams;
   const openedServiceId = openedParams.get("opened");
   const openedUnlockSuccess = openedParams.get("unlock") === "success";
+  const contactView = Boolean(openedServiceId) && openedParams.get("view") === "contacts";
+  const contactReturn = useLocation().state?.returnTo;
+  const contactCopy = tr(i18n.language.slice(0,2));
+  useEffect(() => { if (contactView) window.scrollTo(0, 0); }, [contactView, openedServiceId]);
   const [openedService, setOpenedService] = useState(null);
   useEffect(()=>{
     if(openedService?.id)trackActivity('seo_service_view',{serviceId:openedService.id,providerId:openedService.provider_id||openedService.providerId});
@@ -1226,7 +1231,13 @@ useEffect(()=>{if(['q','category','start_date','end_date','return_from','return_
     const sid = getServiceId(openedService);
 
     return (
-      <section className="mb-6 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 shadow-sm">
+      <section className={contactView ? "mp-tour-contacts" : "mb-6 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 shadow-sm"}>
+        {contactView ? (
+          <header className="mp-tour-contacts-heading">
+            <Link to={contactReturn || '/otkaznye-tury-iz-tashkenta'}><ArrowLeft size={17} aria-hidden="true"/>{contactReturn ? contactCopy('Назад к туру','Turga qaytish','Back to the tour') : contactCopy('К списку туров','Turlar ro‘yxati','All tours')}</Link>
+            <h1>{contactCopy('Наличие и контакты','Mavjudlik va kontaktlar','Availability and contacts')}</h1>
+          </header>
+        ) : (
         <div className="mb-3 flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h2 className="text-base font-bold text-emerald-900">
@@ -1253,6 +1264,7 @@ useEffect(()=>{if(['q','category','start_date','end_date','return_from','return_
             #{openedServiceId}
           </a>
         </div>
+        )}
 
         {openedServiceLoading && (
           <div className="rounded-xl border border-emerald-100 bg-white px-4 py-3 text-sm text-emerald-800">
@@ -1267,10 +1279,11 @@ useEffect(()=>{if(['q','category','start_date','end_date','return_from','return_
         )}
 
         {!openedServiceLoading && !openedServiceError && openedService && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+          <div className={contactView ? 'mp-tour-contacts-card' : 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4'}>
             <ServiceCard
               key={sid || openedServiceId}
               item={openedService}
+              contactOnly={contactView}
               now={now}
               viewerRole={role}
               isFav={sid ? favIds.has(String(sid)) : false}
@@ -1362,6 +1375,7 @@ useEffect(()=>{if(['q','category','start_date','end_date','return_from','return_
  
   return (
     <div className="mp-product mx-auto max-w-7xl px-4 py-5 md:px-6 md:py-8">
+      {contactView ? renderOpenedServiceBlock() : <>
       {!isLoggedIn && (
           <div className="mb-5 flex items-center justify-end gap-3">
             <a
@@ -1574,6 +1588,7 @@ useEffect(()=>{if(['q','category','start_date','end_date','return_from','return_
           {renderSectionBlock("upcoming")}
         </>
       )}
+      </>}
      {/* Модалка быстрого запроса */}
       <QuickRequestModal serviceTitle={qrServiceTitle} open={qrOpen} onClose={() => setQrOpen(false)} onSubmit={submitQuickRequest} />
       <MarketplaceBookingModal

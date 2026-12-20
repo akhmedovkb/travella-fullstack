@@ -80,6 +80,7 @@ export default function ServiceDetails() {
   const { i18n } = useTranslation(); const lang = String(i18n.resolvedLanguage || 'ru').split('-')[0]; const c = copy[lang];
   const items=usePublicOffers();
   const u=offerCopy(lang);
+  useEffect(() => { window.scrollTo(0, 0); }, [id]);
   const [state, setState] = useState(() => {
     try { const item = JSON.parse(document.getElementById('travella-seo-data')?.textContent || '{}').service; if (item?.id === id) return { item }; } catch { /* Fall back to the public endpoint. */ }
     return { loading: true };
@@ -120,6 +121,12 @@ export default function ServiceDetails() {
   const title=item.title;
   const refused=item.category.startsWith('refused_');
   const basis=item.price!=null?priceText(item,lang).split(' · ').slice(1).join(' · '):'';
+  const contactsLabel=tour?tr(lang)('Наличие и контакты','Mavjudlik va kontaktlar','Availability and contacts'):u.availability;
+  const offerParams=searchContext(window.location.search);
+  offerParams.set('opened',String(item.id));
+  offerParams.set('view',tour?'contacts':'details');
+  const offerPath='/?'+offerParams.toString();
+  const offerState=tour?{returnTo:servicePath(item)}:undefined;
   return <main className={tour?"sv-page sv-tour":"sv-page"} data-service-id={item.id} data-provider-id={item.providerId||undefined}>
    <nav aria-label={c.marketplace}><Link to={fromTashkent?'/otkaznye-tury-iz-tashkenta':'/'}>{fromTashkent?{ru:'Туры из Ташкента',en:'Tours from Tashkent',uz:'Toshkentdan turlar'}[lang]:c.back}</Link>{destination&&<> / <Link to={'/destinations/'+destination}>{destinationContent(destination,lang).name}</Link></>}</nav>
    <article>
@@ -130,7 +137,7 @@ export default function ServiceDetails() {
       <h1>{tour&&item.hotel?item.hotel:title}</h1>
       {tour&&item.hotel&&item.title!==item.hotel&&<p className="sv-original">{title}</p>}
       {(item.origin||route)&&<div className="sv-route">{item.origin?<PlaneTakeoff size={19}/>:<MapPin size={19}/>}{item.origin}{item.origin&&route&&<ArrowRight size={16}/>}{route}</div>}
-      {dates&&<div className="sv-route"><CalendarDays size={19}/>{dates}</div>}
+      {dates&&<div className="sv-route sv-trip-dates"><CalendarDays size={19} aria-hidden="true"/><span>{dates}</span></div>}
       {tour&&<HotelFacts item={item} lang={lang}/>}
       <section className="sv-price">
        <h2>{c.price}</h2>
@@ -139,12 +146,12 @@ export default function ServiceDetails() {
        {basis&&<p>{basis}</p>}{quote?.party&&<p>{quote.party}</p>}
        {tour&&item.priceBasis==='total'&&item.price>0&&item.adults>1&&item.children===0&&<p>{money((quote.base?item.total:item.price)/item.adults,item.currency,lang)} · {c.perPerson}</p>}
        {item.total!=null&&<p>{u.total} · <b>{priceText({...item,price:item.total,pricePeriod:'full'},lang)}</b></p>}
-       <Link data-track="seo_offer_open" to={'/?opened='+item.id+'&view=details&'+searchContext(window.location.search).toString()}>{u.availability}<ArrowRight size={19}/></Link>
+       <Link data-track="seo_offer_open" to={offerPath} state={offerState}>{contactsLabel}<ArrowRight size={19} aria-hidden="true"/></Link>
       </section>
       {item.saleEnds&&<div className="sv-expiry"><Clock3 size={16}/>{u.validUntil} · {expiryText(item.saleEnds,lang)}</div>}
      </div>
     </div>
-    {tour&&<TourExtras key={item.id} item={item} lang={lang} label={u.availability} price={quote.amount} to={'/?opened='+item.id+'&view=details&'+searchContext(window.location.search).toString()}/>}
+    {tour&&<TourExtras key={item.id} item={item} lang={lang} label={contactsLabel} price={quote.amount} to={offerPath} state={offerState}/>}
     <div className={tour&&!item.segments?.length&&!details.length&&!item.program?"sv-body sv-compact":"sv-body"}>
      <div>
       {tour&&<SegmentList item={item} lang={lang}/>}{!!details.length&&<section><h2>{u.details}</h2><dl>{details.map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl></section>}

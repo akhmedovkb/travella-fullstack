@@ -78,6 +78,50 @@
 }
 @media(max-width:640px){
 .resale-page .trip-buy{align-items:flex-start;text-align:left}
+
 .resale-page .rt-tools,.resale-page .rt-links{grid-template-columns:repeat(2,minmax(0,1fr))}
 .resale-page .rt-tools button{font-size:12px}
+}
+
+.resale-page .trip-buy {
+  background: #fff8f2;
+  border-color: #ffead2;
+}
+
+.resale-page .trip-buy > a,
+.sv-page.sv-tour .sv-price > a {
+  background: #ff5722;
+  color: #21140e;
+  font-weight: 700;
+}
+
+.resale-page .trip-buy > a:hover,
+.sv-page.sv-tour .sv-price > a:hover {
+  background: #ffad7a;
+}
+
+.resale-page .trip-buy > a:focus-visible,
+.sv-page.sv-tour .sv-price > a:focus-visible {
+  outline: 2px solid #a62d12;
+  outline-offset: 3px;
+}
+
+.sv-page.sv-tour .sv-price {
+  background: #fff8f2;
+  border: 1px solid #ffead2;
+  color: #21140e;
+}
+
+.sv-tour .sv-price h2,
+.sv-tour .sv-price p {
+  color: #574539;
+}
+
+.sv-tour .sv-trip-dates {
+  flex-wrap: nowrap;
+  align-items: flex-start;
+}
+
+.sv-trip-dates svg {
+  flex: none;
 }
