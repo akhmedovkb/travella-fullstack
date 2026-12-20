@@ -1,4 +1,5 @@
 const {validDate}=require('../utils/marketplaceSearchFilters');
+const serviceAliases = require('../config/providerServiceAliases.json');
 const {validateMarketplaceBooking}=require('../utils/marketplaceBookingValidation');
 // backend/controllers/bookingController.js
 
@@ -468,7 +469,16 @@ const createBooking = async (req, res) => {
       if (!service) {
         return res.status(409).json({ message: "Услуга больше недоступна для бронирования.", error: "marketplace_service_unavailable" });
       }
-      if(service.category==='refused_hotel'||pType==='hotel')bag.type='hotel';
+      const category = serviceAliases[service.category] || service.category;
+      if (/(^|_)transfer$/.test(category)) {
+        if (days.length !== 1) return res.status(400).json({error:'invalid_transfer_dates', message:'Выберите одну дату трансфера'});
+        bag.type = 'transport';
+        bag.service_start = bag.service_end = days[0];
+        delete bag.check_in;
+        delete bag.check_out;
+      } else if (['hotel', 'hotel_room', 'refused_hotel', serviceAliases.hotel_room].includes(service.category) || pType === 'hotel') {
+        bag.type = 'hotel';
+      }
       const bookingInputError=validateMarketplaceBooking(service,bag,days);
       if(bookingInputError)return res.status(400).json({error:bookingInputError,message:'Проверьте даты и состав туристов: они должны соответствовать предложению'});
       const detailPrice = Number(service.details?.netPrice ?? service.details?.price ?? 0);

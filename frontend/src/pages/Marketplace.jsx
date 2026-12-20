@@ -597,27 +597,28 @@ function LiveMarketplace() {
     setBookingService({ serviceId, providerId, title: serviceTitle, ...meta,searchStart:appliedFilters?.stay_from||appliedFilters?.service_from||appliedFilters?.visit_from||appliedFilters?.period_from||appliedFilters?.start_date||startDate,searchEnd:appliedFilters?.stay_to||appliedFilters?.service_to||appliedFilters?.visit_to||appliedFilters?.period_to||appliedFilters?.return_to||returnTo,searchTravelers:{adults:Number(appliedFilters?.adults??travelers.adults),children:Number(appliedFilters?.children??travelers.children),infants:Number(appliedFilters?.infants??travelers.infants)} });
   };
 
-  const submitBooking = async ({ dates, start, end, adults, children, infants=0, message, isHotel, departure, tourInput }) => {
+  const submitBooking = async ({ dates, start, end, adults, children, infants=0, message, isHotel, isTransfer, departure, tourInput }) => {
     if (!bookingService?.serviceId || !bookingService?.providerId || bookingSubmitting.current) return;
     bookingSubmitting.current=true;
     setBookingBusy(true);
     try {
+      const type = isTransfer ? "transport" : isHotel ? "hotel" : String(bookingService.providerType || bookingService.category || "service");
       if (departure) {
         await apiPost(`/api/author-tour-sales/departures/${departure.id}/bookings`,tourInput,role);
       } else await apiPost("/api/bookings", {
         service_id: Number(bookingService.serviceId),
         provider_id: Number(bookingService.providerId),
         dates,
-        currency: "UZS",
+        currency: bookingService.currency || "UZS",
         message: message || undefined,
         source: "marketplace",
-        type: isHotel ? "hotel" : String(bookingService.providerType || bookingService.category || "service"),
+        type,
         details: {
           fixed_marketplace_rate: true,
           pax_adult: adults,
           pax_child: children,
           pax_infant: infants,
-          type: isHotel ? "hotel" : String(bookingService.providerType || bookingService.category || "service"),
+          type,
           ...(isHotel?{check_in:start,check_out:end}:{service_start:start,service_end:end||start}),
         },
       }, role);

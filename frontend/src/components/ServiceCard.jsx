@@ -1,6 +1,6 @@
 import {OptionSummary} from './ServiceOptions';
 import {trackActivity} from '../utils/activityTracker';
-import {searchContext} from '../utils/marketplaceBookingDates.mjs';
+import {bookingKind, searchContext} from '../utils/marketplaceBookingDates.mjs';
 import PreliminaryTourPrice from './PreliminaryTourPrice';
 import {localizedTourDetails,translatedTourText} from '../utils/authorTourContent';
 import { localized, servicePath } from "../../../shared/seo";
@@ -537,6 +537,7 @@ function DetailsPopup({ open, onClose, children }) {
 
   return createPortal(
     <div
+      role="dialog" aria-modal="true"
       className="fixed inset-0 z-[2600] flex items-end justify-center bg-slate-950/55 px-0 pt-8 backdrop-blur-sm sm:items-center sm:px-4 sm:py-8"
       onClick={() => onClose?.()}
     >
@@ -895,7 +896,7 @@ const dates =
         Array.isArray(details?.flights) ? details.flights.join("\n") : null
       );
   const currency = String(firstNonEmpty(details?.currency,svc.currency,item.currency, String(svc.category||item.category||'').startsWith('refused_')||String(svc.category||item.category||'')==='author_tour'?'USD':'UZS')).toUpperCase();
-  const maxGuests = toPositiveInt(firstNonEmpty(details?.maxGuests, details?.max_guests, details?.pax, svc.max_guests));
+  const maxGuests = toPositiveInt(firstNonEmpty(details?.maxGuests, details?.max_guests, details?.maxPax, details?.max_pax, details?.seats, details?.capacity, details?.peopleCount, details?.persons, details?.people, details?.pax, svc.max_guests));
 
   return {
     svc,
@@ -1227,9 +1228,9 @@ export default function ServiceCard({
   );
   
   // бронь vs быстрый запрос
-  const serviceLooksBookable = isGuideOrTransport(
-    svc.category || details?.category || item?.category
-  );
+  const bookCategory = svc.category || details?.category || item?.category;
+  const isTransfer = bookingKind(bookCategory) === 'transfer';
+  const serviceLooksBookable = isTransfer || isGuideOrTransport(bookCategory);
   const providerLooksBookable = isGuideOrTransport(
     prov?.type || prov?.provider_type || prov?.category
   );
@@ -1293,6 +1294,18 @@ export default function ServiceCard({
 
 // popup деталей тура
 const [detailsOpen, setDetailsOpen] = useState(false);
+  const openCardBooking = () => {
+    setDetailsOpen(false);
+    onBook?.(id, providerId, title, {
+      departureId: trip?.id,
+      providerType: prov?.type || prov?.provider_type || prov?.category,
+      category: bookCategory,
+      price: rawPrice,
+      currency,
+      maxGuests,
+      authorProjectId: details?.authorProjectId,
+    });
+  };
 useEffect(()=>{
   if(detailsOpen&&id)trackActivity('seo_service_view',{serviceId:id,providerId});
 },[detailsOpen,id,providerId]);
@@ -2400,15 +2413,7 @@ return (
                     e.stopPropagation();
                     if(managedAuthorTour&&trip?.mode==='interest')return navigate(tripUrl);
                     if(managedAuthorTour&&!localStorage.getItem('clientToken')&&!localStorage.getItem('providerToken')&&!localStorage.getItem('token'))return navigate(tripUrl);
-                    onBook?.(id, providerId, title, {
-                      departureId:trip?.id,
-                      providerType: prov?.type || prov?.provider_type || prov?.category,
-                      category: svc.category || details?.category || item?.category,
-                      price: rawPrice,
-                      currency,
-                      maxGuests,
-                      authorProjectId: details?.authorProjectId,
-                    });
+                    openCardBooking();
                   }}
                 >
                   {trip?.mode==='interest'?tourLabel('Оставить заявку','Enquire'):t("actions.book", { defaultValue: "Бронировать" })}
@@ -2587,6 +2592,12 @@ return (
                         {direction ? t("marketplace.route", { defaultValue: "Маршрут" }) : t("marketplace.location", { defaultValue: "Локация" })}
                       </div>
                       <div className="mt-1 text-sm font-black text-slate-900">{direction ? "✈️" : "📍"} {placeText}</div>
+                    </div>
+                  )}
+                  {isTransfer && (maxGuests > 0 || details?.duration) && (
+                    <div className="rounded-2xl bg-slate-50 px-3 py-2.5 text-sm font-semibold text-slate-900 ring-1 ring-slate-100">
+                      {maxGuests > 0 && <div>{t('marketplace_travelers.max', {count: maxGuests})}</div>}
+                      {details?.duration && <div>{t('marketplace.author_duration', {defaultValue: 'Длительность'})} · {String(details.duration)}</div>}
                     </div>
                   )}
                   {isAuthorTour && authorFormat && (
@@ -2801,6 +2812,13 @@ return (
             )}
           </div>
 
+          {isTransfer && showBookButton && onBook && (
+            <div className={canShowUnlockButton ? "px-4 pb-4" : "sticky bottom-0 z-20 border-t border-slate-200 bg-white p-4"}>
+              <button type="button" onClick={openCardBooking} className="w-full rounded-xl bg-orange-600 px-4 py-3 font-bold text-white hover:bg-orange-700">
+                {t("actions.book", {defaultValue: "Бронировать"})}
+              </button>
+            </div>
+          )}
           {canShowUnlockButton && (
             <div className="sticky bottom-0 z-20 border-t border-slate-200/80 bg-white/92 p-4 shadow-[0_-18px_42px_rgba(15,23,42,0.10)] backdrop-blur-xl sm:p-5">
               <div className="mb-3 rounded-2xl bg-orange-50 px-3 py-2 text-xs font-bold text-orange-800 ring-1 ring-orange-100">

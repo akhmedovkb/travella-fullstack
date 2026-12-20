@@ -62,5 +62,47 @@ test('Marketplace B2B and B2C: search, card, booking, supplier inbox, sender lis
  }
  const invalidStay=await call('guest','/book',{service_id:201,provider_id:45,source:'marketplace',dates:['2090-02-11'],details:{pax_adult:2,type:'hotel',check_in:'2090-02-11',check_out:'2090-02-17'}});assert.equal(invalidStay.status,400);
  await Promise.all(notifications);assert.equal(sent.length,8);for(const r of sent)assert.ok(r.url.includes([42,45].includes(Number(r.payload.chat_id))?'200:test-client':'100:test-main'));assert.equal(sent.filter(x=>x.payload.text.includes('Выезд:')).length,2);
+ const {bookingKind}=await import('../../frontend/src/utils/marketplaceBookingDates.mjs');
+ for(const category of ['airport_to_hotel_transfer','hotel_to_airport_transfer','station_to_hotel_transfer','hotel_to_station_transfer','hotel_transfer','author_21ec87e1d91c']){
+   for(const provider of ['agent','hotel','transport']) assert.equal(bookingKind(category,provider),'transfer');
+ }
+ assert.equal(bookingKind('hotel_room','agent'),'hotel');
+ assert.equal(bookingKind('refused_hotel','agent'),'hotel');
+ assert.equal(bookingKind('city_tour_transport','transport'),'service');
+ await db.exec(`INSERT INTO providers(id,name,type,email,telegram_chat_id) VALUES(46,'Transfer agency','agent','rides@example.invalid','46');
+ INSERT INTO services(id,provider_id,title,category,price,currency,details,status,moderation_status) VALUES
+ (204,46,'Трансфер Баку - Нафталан','airport_to_hotel_transfer',70,'USD','{"maxPax":"4","location":"Баку","city":"Нафталан"}','published','approved');`);
+ const date='2090-12-27';
+ const ride={service_id:204,provider_id:46,source:'marketplace',dates:[date],details:{pax_adult:2,type:'transport',service_start:date,service_end:date}};
+ for(const actor of ['agent','guest']){
+   const found=await call(actor,'/search',{category:'transport',service_from:date,service_to:date,guests:2});
+   assert.ok(found.data.items.some(x=>x.id===204),'transfer searchable as transport');
+   assert.equal((await call(actor,'/card/204')).status,200);
+   const result=await call(actor,'/book',ride);
+   assert.equal(result.status,201,JSON.stringify(result.data));
+   assert.equal(Number(result.data.price),70);
+   assert.equal(result.data.currency,'USD');
+   for(let reload=0;reload<2;reload++){
+     const inbox=await call('supplier-46','/inbox');
+     const rows=inbox.data.filter(x=>x.id===result.data.id);
+     assert.equal(rows.length,1);
+     const [row]=rows;
+     assert.deepEqual(row.dates.map(x=>String(x).slice(0,10)),[date]);
+     assert.equal(row.details.type,'transport');
+     assert.equal(row.details.service_start,date);
+     assert.equal(row.details.service_end,date);
+     assert.equal(row.details.pax_adult,2);
+     assert.equal(row.details.published_units,1);
+     assert.equal(row.details.check_out,undefined);
+     const mine=await call(actor,actor==='guest'?'/my':'/outbox');
+     assert.equal(mine.data.filter(x=>x.id===result.data.id).length,1);
+   }
+ }
+ assert.equal((await call('guest','/book',{...ride,details:{...ride.details,pax_adult:5}})).status,400);
+ assert.equal((await call('agent','/book',{...ride,dates:[date,'2090-12-28']})).status,400);
+ await Promise.all(notifications);
+ const notices=sent.filter(r=>String(r.payload.chat_id)==='46');
+ assert.equal(notices.length,2);
+ assert.ok(notices.every(r=>r.url.includes('100:test-main')&&!r.payload.text.includes('Выезд:')));
  }finally{await new Promise(r=>server.close(r));await db.close();for(const [p,v]of saved){if(v)require.cache[p]=v;else delete require.cache[p];}if(oldMain===undefined)delete process.env.TELEGRAM_BOT_TOKEN;else process.env.TELEGRAM_BOT_TOKEN=oldMain;if(oldClient===undefined)delete process.env.TELEGRAM_CLIENT_BOT_TOKEN;else process.env.TELEGRAM_CLIENT_BOT_TOKEN=oldClient;}
 });

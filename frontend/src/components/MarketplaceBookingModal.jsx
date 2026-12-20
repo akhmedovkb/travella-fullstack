@@ -1,4 +1,4 @@
-import {bookingDates} from '../utils/marketplaceBookingDates.mjs';
+import { bookingDates, bookingKind } from '../utils/marketplaceBookingDates.mjs';
 import TravelerSelector from './TravelerSelector';
 import { useEffect, useMemo, useState } from "react";
 import { MarketplaceTourBooking } from "./TourCheckout";
@@ -15,8 +15,10 @@ export default function MarketplaceBookingModal({ open, service, busy, onClose, 
   const [children, setChildren] = useState(0);
   const [infants,setInfants]=useState(0);
   const [message, setMessage] = useState("");
-  const isHotel = [service?.category,service?.providerType].some(value=>String(value||"").toLowerCase().includes("hotel"));
-  const isMultiDay = isHotel || dateMode === "range";
+  const kind = bookingKind(service?.category, service?.providerType);
+  const isHotel = kind === "hotel";
+  const isTransfer = kind === "transfer";
+  const isMultiDay = isHotel || (!isTransfer && dateMode === "range");
   const dates = useMemo(() => bookingDates(start, end, isHotel, isMultiDay), [start, end, isHotel, isMultiDay]);
   const maxGuests = Number(service?.maxGuests || 0);
   const guestCount = Number(adults || 0) + Number(children || 0)+Number(infants||0);
@@ -49,7 +51,7 @@ export default function MarketplaceBookingModal({ open, service, busy, onClose, 
   return createPortal(
     <div className="fixed inset-0 z-[4100] flex items-end justify-center bg-slate-950/55 p-0 backdrop-blur-sm sm:items-center sm:p-4" role="dialog" aria-modal="true">
       <button className="absolute inset-0 cursor-default" aria-label={label("actions.close", "Закрыть")} onClick={() => !busy && onClose()} />
-      <div className="relative w-full max-w-lg rounded-t-xl bg-white p-5 shadow-2xl sm:rounded-xl sm:p-6">
+      <div className="relative max-h-[95dvh] w-full max-w-lg overflow-y-auto rounded-t-xl bg-white p-5 shadow-2xl sm:rounded-xl sm:p-6">
         <div className="pr-10">
           <div className="text-xs font-bold uppercase text-orange-600">{label("marketplace.booking.eyebrow", "Бронирование услуги")}</div>
           <h2 className="mt-1 text-xl font-black text-slate-950">{service?.title || label("actions.book", "Забронировать")}</h2>
@@ -57,7 +59,7 @@ export default function MarketplaceBookingModal({ open, service, busy, onClose, 
         </div>
         <button type="button" className="absolute right-4 top-4 h-9 w-9 rounded-lg border text-xl text-slate-500" onClick={onClose} disabled={busy} aria-label={label("actions.close", "Закрыть")}>×</button>
 
-        {!isHotel && <div className="mt-5 grid grid-cols-2 rounded-lg bg-slate-100 p-1" role="group" aria-label={label("marketplace.booking.date_mode", "Период услуги")}>
+        {!isHotel && !isTransfer && <div className="mt-5 grid grid-cols-2 rounded-lg bg-slate-100 p-1" role="group" aria-label={label("marketplace.booking.date_mode", "Период услуги")}>
           <button type="button" onClick={() => { setDateMode("single"); setEnd(""); }} className={`rounded-md px-3 py-2 text-sm font-bold transition ${dateMode === "single" ? "bg-white text-slate-950 shadow-sm" : "text-slate-500"}`}>
             {label("marketplace.booking.one_day", "Один день")}
           </button>
@@ -66,9 +68,9 @@ export default function MarketplaceBookingModal({ open, service, busy, onClose, 
           </button>
         </div>}
 
-        <div className={`${isHotel ? "mt-5" : "mt-4"} grid grid-cols-1 gap-4 sm:grid-cols-2`}>
+        <div className={`${isHotel ? "mt-5" : "mt-4"} grid grid-cols-1 gap-4 ${isMultiDay ? "sm:grid-cols-2" : ""}`}>
           <label className="text-sm font-bold text-slate-700">
-            {isHotel ? label("marketplace.booking.check_in", "Заезд") : isMultiDay ? label("marketplace.booking.start_date", "Дата начала") : label("marketplace.booking.service_date", "Дата услуги")}
+            {isTransfer ? label("marketplace.booking.transfer_date", "Дата трансфера") : isHotel ? label("marketplace.booking.check_in", "Заезд") : isMultiDay ? label("marketplace.booking.start_date", "Дата начала") : label("marketplace.booking.service_date", "Дата услуги")}
             <input type="date" min={today} value={start} onInput={e=>setStart(e.currentTarget.value)} onChange={(e) => setStart(e.target.value)} className="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2.5" />
           </label>
           {isMultiDay ? <label className="text-sm font-bold text-slate-700">
@@ -77,27 +79,30 @@ export default function MarketplaceBookingModal({ open, service, busy, onClose, 
           </label> : null}
           <TravelerSelector inline disabled={busy} value={{adults:Number(adults),children:Number(children),infants:Number(infants)}} onChange={v=>{setAdults(v.adults);setChildren(v.children);setInfants(v.infants);}}/>
         </div>
+        {isTransfer && maxGuests > 0 && guestCount <= maxGuests && (
+          <p className="mt-1 text-xs text-slate-500">{t('marketplace_travelers.max', {count: maxGuests})}</p>
+        )}
         {maxGuests > 0 && guestCount > maxGuests && <p className="mt-2 text-sm font-semibold text-red-600">
           {t('marketplace_travelers.max',{count:maxGuests})}
         </p>}
         {dates.length > 0 && <div className="mt-4 flex items-end justify-between gap-4 rounded-lg border border-slate-200 bg-slate-50 px-4 py-3">
           <div>
-            <div className="text-xs font-bold uppercase text-slate-500">{isHotel ? label("marketplace.booking.nights", "Ночей") : label("marketplace.booking.days", "Дней")}</div>
+            <div className="text-xs font-bold uppercase text-slate-500">{isTransfer ? label("marketplace.booking.rides", "Поездок") : isHotel ? label("marketplace.booking.nights", "Ночей") : label("marketplace.booking.days", "Дней")}</div>
             <div className="mt-0.5 text-lg font-black text-slate-950">{billableDays}</div>
           </div>
           {totalPrice > 0 && <div className="text-right">
-            <div className="text-xs font-bold text-slate-500">{isHotel ? label("marketplace.booking.total_price", "Итоговая цена") : `${formatMoney(unitPrice)} ${service?.currency || "UZS"} × ${billableDays}`}</div>
+            <div className="text-xs font-bold text-slate-500">{isHotel || isTransfer ? label("marketplace.booking.total_price", "Итоговая цена") : `${formatMoney(unitPrice)} ${service?.currency || "UZS"} × ${billableDays}`}</div>
             <div className="mt-0.5 text-lg font-black text-slate-950">{formatMoney(totalPrice)} {service?.currency || "UZS"}</div>
           </div>}
         </div>}
         <label className="mt-4 block text-sm font-bold text-slate-700">
           {label("marketplace.booking.comment", "Комментарий поставщику")}
-          <textarea rows="3" value={message} onChange={(e) => setMessage(e.target.value)} className="mt-1.5 w-full resize-none rounded-lg border border-slate-300 px-3 py-2.5" placeholder={label("marketplace.booking.comment_placeholder", "Время, маршрут или особые пожелания")} />
+          <textarea rows={isTransfer ? 2 : 3} value={message} onChange={(e) => setMessage(e.target.value)} className="mt-1.5 w-full resize-none rounded-lg border border-slate-300 px-3 py-2.5" placeholder={label("marketplace.booking.comment_placeholder", "Время, маршрут или особые пожелания")} />
         </label>
 
         <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
           <button type="button" className="rounded-lg border px-4 py-2.5 font-bold text-slate-700" onClick={onClose} disabled={busy}>{label("actions.cancel", "Отмена")}</button>
-          <button type="button" className="rounded-lg bg-orange-600 px-5 py-2.5 font-black text-white disabled:opacity-50" disabled={!valid || busy} onClick={() => onSubmit({ dates, start, end: isMultiDay ? end : null, adults: Number(adults), children: Number(children), infants:Number(infants), message: message.trim(), isHotel })}>
+          <button type="button" className="rounded-lg bg-orange-600 px-5 py-2.5 font-black text-white disabled:opacity-50" disabled={!valid || busy} onClick={() => onSubmit({ dates, start, end: isMultiDay ? end : null, adults: Number(adults), children: Number(children), infants:Number(infants), message: message.trim(), isHotel, isTransfer })}>
             {busy ? label("common.sending", "Отправка...") : label("marketplace.booking.send", "Запросить бронирование")}
           </button>
         </div>
