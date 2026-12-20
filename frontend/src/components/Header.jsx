@@ -216,6 +216,7 @@ export default function Header() {
 
   const { t, i18n } = useTranslation();
   const location = useLocation();
+  const showRefusedToursLink = !/^\/(?:ru\/|uz\/|en\/)?(?:dashboard|client\/dashboard|admin)(?:\/|$)/.test(location.pathname);
 
   const [isAdmin, setIsAdmin] = useState(false);
   const [isPlatformAdmin, setIsPlatformAdmin] = useState(false);
@@ -588,11 +589,11 @@ export default function Header() {
                         icon={<IconChecklist />}
                       />
 
-                      <DropdownItem
+                      {showRefusedToursLink && <DropdownItem
                         to={REFUSED_TOURS_PATH}
                         label={refusedToursContent((i18n.resolvedLanguage || "ru").split("-")[0]).title}
                         icon={<IconTicket />}
-                      />
+                      />}
 
                       <DropdownItem to={FLIGHTS_PATH} label={flightsContent((i18n.resolvedLanguage || "ru").split("-")[0]).title} icon={<IconTicket />} />
 
@@ -883,7 +884,7 @@ export default function Header() {
             <RowGroupDark title={t("nav.products")}>
               <NavItemMobileDark to="/" label={t("nav.marketplace")} icon={<IconChecklist />} end />
               <NavItemMobileDark to={FLIGHTS_PATH} label={flightsContent((i18n.resolvedLanguage || "ru").split("-")[0]).title} icon={<IconTicket />} />
-              <NavItemMobileDark to={REFUSED_TOURS_PATH} label={refusedToursContent((i18n.resolvedLanguage || "ru").split("-")[0]).title} icon={<IconTicket />} />
+              {showRefusedToursLink && <NavItemMobileDark to={REFUSED_TOURS_PATH} label={refusedToursContent((i18n.resolvedLanguage || "ru").split("-")[0]).title} icon={<IconTicket />} />}
               {role === "provider" && <NavItemMobileDark to="/tour-builder" label={t("nav.tour_builder")} icon={<IconDoc />} />}
               <NavItemMobileDark to="/hotels" label={t("nav.hotel_catalog")} icon={<IconHotel />} />
               <NavItemMobileDark to="/community" label={t("nav.community")} icon={<IconUsers />} />
