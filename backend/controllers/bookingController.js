@@ -871,7 +871,7 @@ async function getProviderOutgoingBookings(req, res) {
     const params = [providerId];
     if (cols.group_id && groupId) params.push(groupId);
     const q = await pool.query(sql, params);
-    return res.json(await withBookingJournal(pool, q.rows));
+    return res.json(await withBookingJournal(pool, q.rows, {role:'provider',id:providerId}));
   } catch (err) {
     console.error("getProviderOutgoingBookings error:", err);
     return res.status(500).json({ message: "Ошибка сервера" });
@@ -931,7 +931,7 @@ const getMyBookings = async (req, res) => {
       (cols.group_id && groupId ? [clientId, groupId] : [clientId])
     );
 
-    res.json(await withBookingJournal(pool, q.rows));
+    res.json(await withBookingJournal(pool, q.rows, {role:'client',id:clientId}));
   } catch (err) {
     console.error("getMyBookings error:", err);
     res.status(500).json({ message: "Ошибка сервера" });
@@ -2244,13 +2244,19 @@ async function bookingTelegramStatus(req, res) {
       ? 'SELECT telegram_chat_id, telegram_web_chat_id FROM providers WHERE id=$1'
       : 'SELECT telegram_chat_id FROM clients WHERE id=$1', [id]);
     if (!account) return res.sendStatus(404);
-    const chat = notificationChat(account, 'booking');
+    const { routeFor, ownerSetting } = require('../utils/testBookingTelegram');
+    const testChat = await routeFor(pool,role,id);
+    const testInbox = role === 'provider' && req.user.is_admin ? await ownerSetting(pool,id) : undefined;
+    const chat = testChat || notificationChat(account, 'booking');
     if (!chat) return res.json({ state: 'unlinked' });
     const token = notificationToken('booking');
     if (!token) return res.json({ state: 'unknown' });
     const { data } = await require('axios').post('https://api.telegram.org/bot' + token + '/getChat',
       { chat_id: chat }, { timeout: 3000, validateStatus: () => true });
-    if (data?.ok && String(data.result?.id) === chat) return res.json({ state: 'linked' });
+    if (data?.ok && String(data.result?.id) === chat) return res.json({
+      state: testChat ? 'forwarded' : 'linked', ...(testInbox !== undefined && {testInbox}),
+    });
+    if (testChat) return res.json({ state:'unknown' });
     if (data?.error_code === 403 || (data?.error_code === 400 && /chat not found/i.test(data.description)))
       return res.json({ state: 'start' });
   } catch {
@@ -2272,6 +2278,8 @@ const retryBookingTelegram = require('../utils/bookingTelegramRetry').retryHandl
 });
 
 module.exports = {
+  toggleTestBookingInbox: require('../utils/testBookingTelegram').toggleHandler(pool),
+  retryBookingExpiry: require('../utils/testBookingExpirationRetry').expirationRetry(pool,require('axios')),
   bookingTelegramStatus,
   retryBookingTelegram,
   createBooking,

@@ -2,17 +2,23 @@ const { deliver } = require('./authorTourBookingNotifications');
 const { botCandidates, isRefused } = require('./notificationBot');
 const { isNotificationEnabled, logEvent } = require('../services/telegramOperationsService');
 
+const { routeFor, testText } = require('./testBookingTelegram');
+
 const states = ['accepted', 'failed', 'skipped', 'unconfirmed', 'pending'];
 const reasons = ['not_linked', 'disabled', 'unavailable', 'blocked', 'rate_limit', 'rejected', 'no_receipt'];
 
 const actions = ['confirmed', 'accepted_offer', 'rejected', 'cancelled_provider', 'cancelled_requester', 'expired', 'paid'];
 
-async function sendBookingNotification(a, text, http, recordRetry, change) {
+async function sendBookingNotification(a, text, http, recordRetry, change, db) {
   const requester = change?.target === 'requester';
   const recipient = requester ? (a.agent || a.client) : a.provider;
   if (!recipient?.id) return false;
   const role = requester && !a.agent ? 'client' : 'provider';
-  const bot = isRefused(a.serviceCategory) ? 'refused' : 'main';
+  const testChat = await routeFor(db, role, recipient.id);
+  const category = testChat ? 'booking' : a.serviceCategory;
+  const chatId = testChat || recipient.chatId;
+  if (testChat) text = testText(a, change?.action || 'request', change?.target || 'provider', !!recordRetry);
+  const bot = isRefused(category) ? 'refused' : 'main';
   const finish = async (status, result = {}) => {
     const accepted = status === 'sent';
     const state = accepted ? 'accepted' : status;
@@ -21,6 +27,7 @@ async function sendBookingNotification(a, text, http, recordRetry, change) {
       (result.error_code ? 'rejected' : 'unavailable'));
     const metadata = {
       booking_id: a.id, bot, status: state,
+      ...(testChat && { via_test: true }),
       ...(change && { action: change.action, target: change.target }),
       ...(accepted ? { message_id: result.message_id, bot_username: result.bot_username } : { reason }),
     };
@@ -37,13 +44,13 @@ async function sendBookingNotification(a, text, http, recordRetry, change) {
   };
 
   try {
-    if (!recipient.chatId) return finish('skipped', { reason: 'not_linked' });
-    if (!(await isNotificationEnabled(recipient.chatId, change ? 'booking_updates' : 'request_updates')))
+    if (!chatId) return finish('skipped', { reason: 'not_linked' });
+    if (!(await isNotificationEnabled(chatId, change ? 'booking_updates' : 'request_updates')))
       return finish('skipped', { reason: 'disabled' });
-    const bindings = requester
+    const bindings = testChat ? { telegram_chat_id: testChat } : requester
       ? { [isRefused(a.serviceCategory) ? 'telegram_refused_chat_id' : 'telegram_chat_id']: recipient.chatId }
       : a.provider.telegramBindings;
-    const candidates = botCandidates(bindings, a.serviceCategory);
+    const candidates = botCandidates(bindings, category);
     if (!candidates.length) return finish('failed', { reason: 'unavailable' });
     return await deliver(candidates, text, http, finish, { strictReceipt: true });
   } catch {
@@ -53,7 +60,7 @@ async function sendBookingNotification(a, text, http, recordRetry, change) {
 
 // Only enrich bookings that the existing cabinet query has already authorized.
 // A Telegram chat ID, original payload or raw API error must not cross this boundary.
-async function withBookingJournal(db, rows) {
+async function withBookingJournal(db, rows, buyer) {
   if (!rows.length) return rows;
   const groups = new Map();
   const authorized = new Map(rows.map(r => [String(r.id), r]));
@@ -89,6 +96,7 @@ async function withBookingJournal(db, rows) {
         bot_username: /^[a-zA-Z0-9_]{5,32}$/.test(m.bot_username || '') ? m.bot_username : null,
         message_id: confirmed ? m.message_id : null,
         reason: reasons.includes(m.reason) ? m.reason : null,
+        ...(m.via_test === true && { via_test: true }),
         resend: m.resend === true,
       });
     }
@@ -96,7 +104,14 @@ async function withBookingJournal(db, rows) {
     console.error('[booking-notification] history unavailable', err.code || 'internal');
     return rows.map(row => ({ ...row, telegram_journal: null }));
   }
-  return rows.map(row => ({ ...row, telegram_journal: groups.get(row.provider_id + '/' + row.id) || [] }));
+  let allowExpiry = false;
+  if (buyer && rows.some(r => r.status === 'cancelled_unpaid')) {
+    try { allowExpiry = !!(await routeFor(db,buyer.role,buyer.id)); } catch { /* Keep the journal readable. */ }
+  }
+  return rows.map(row => ({
+    ...row, telegram_journal: groups.get(row.provider_id + '/' + row.id) || [],
+    ...(allowExpiry && row.status === 'cancelled_unpaid' && { test_expiry_retry:true }),
+  }));
 }
 
 module.exports = { sendBookingNotification, withBookingJournal };

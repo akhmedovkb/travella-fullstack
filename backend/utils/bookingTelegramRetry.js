@@ -68,4 +68,4 @@ function retryHandler({ pool, tour = false, send }) {
   };
 }
 
-module.exports = { retryHandler, retryDecision };
+module.exports = { retryHandler, retryDecision, reserve };

@@ -6,6 +6,8 @@ const authenticateToken = require("../middleware/authenticateToken");
 const {
   createBooking,
   bookingTelegramStatus,
+  toggleTestBookingInbox,
+  retryBookingExpiry,
   retryBookingTelegram,
   getProviderBookings,
   getProviderOutgoingBookings,
@@ -51,6 +53,8 @@ function requireClient(req, res, next) {
 // Создать заявку (клиент/провайдер с токеном)
 router.post("/", authenticateToken, createBooking);
 router.get("/telegram/status", authenticateToken, bookingTelegramStatus);
+router.post("/telegram/test-inbox", authenticateToken, requireProvider, toggleTestBookingInbox);
+router.post("/:id(\\d+)/telegram/retry-expiry", authenticateToken, retryBookingExpiry);
 router.post("/:id(\\d+)/telegram/retry", authenticateToken, retryBookingTelegram);
 
 // Списки

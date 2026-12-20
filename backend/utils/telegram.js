@@ -603,7 +603,7 @@ async function notifyNewRequest({ booking, recordRetry }) {
     lines.push("");
     lines.push(`🔗 Открыть: ${urlProvider("bookings")}`);
 
-    return await sendBookingNotification(a, lines.join('\n'), axios, recordRetry);
+    return await sendBookingNotification(a, lines.join('\n'), axios, recordRetry, null, pool);
   } catch (e) {
     console.error("[tg] notifyNewRequest failed:", e?.response?.data || e?.message || e);
   }
@@ -653,7 +653,7 @@ async function notifyQuote({ booking, price, currency, note }) {
 }
 
 function sendStatus(a, action, target, text) {
-  return sendBookingNotification(a, text, axios, null, { action, target });
+  return sendBookingNotification(a, text, axios, null, { action, target }, pool);
 }
 
 function notifyBoth(a, action, requesterText, providerText) {

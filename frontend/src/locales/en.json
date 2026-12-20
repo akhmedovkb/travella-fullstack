@@ -181,6 +181,14 @@
     "nudge_later": "Later"
   },
   "booking_journal": {
+    "test_inbox": "Test bookings in my Telegram",
+    "test_hint": "The main Travella bot sends test account booking updates without contact details.",
+    "test_delivery": "Test forwarding",
+    "forwarded_hint": "Booking notifications go to the designated administrator’s Telegram.",
+    "test_on": "On",
+    "test_off": "Off",
+    "test_error": "Could not save the setting. Reload the page.",
+    "expiry_hint": "Resend the cancellation notice to the test buyer only. The booking stays cancelled.",
     "action_request": "New request",
     "action_confirmed": "Booking confirmation",
     "action_accepted_offer": "Offer accepted",

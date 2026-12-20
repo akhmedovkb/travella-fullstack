@@ -22,9 +22,11 @@ export default function BookingTelegramJournal({ entries: source, booking, role,
   const lock = useRef(false);
   const original = history(source, tour);
   const entries = result && result.previous === original?.[0]?.id ? result.entries : original;
-  const head = entries?.[0];
+  const expiry = !tour && booking.test_expiry_retry && booking.status === 'cancelled_unpaid';
+  const attempts = expiry ? entries?.filter(e => e.action === 'expired' && e.target === 'requester') : entries;
+  const head = attempts?.[0];
   const active = tour ? booking.status === 'requested' && Date.parse(booking.hold_until) > Date.now() : booking.status === 'pending';
-  const retryable = active && role && head?.id && entries.every(e => ['failed', 'skipped'].includes(e.status));
+  const retryable = (active || expiry) && role && head?.id && attempts.every(e => ['failed', 'skipped'].includes(e.status));
   const expires = retryable && head.resend ? Date.parse(head.created_at) + 60000 : 0;
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
@@ -47,7 +49,7 @@ export default function BookingTelegramJournal({ entries: source, booking, role,
     setProblem('');
     try {
       const base = tour ? '/api/author-tour-sales/bookings' : '/api/bookings';
-      const data = await apiPost(`${base}/${booking.id}/telegram/retry`, {attempt_id: head.id}, role);
+      const data = await apiPost(`${base}/${booking.id}/telegram/${expiry ? 'retry-expiry' : 'retry'}`, {attempt_id: head.id}, role);
       const next = history(data.entries, tour);
       if (!next?.length || next[0].id === head.id) throw new Error('Missing retry result');
       setResult({previous: original[0].id, entries: next});
@@ -99,6 +101,7 @@ export default function BookingTelegramJournal({ entries: source, booking, role,
             <strong className="w-full text-slate-900">{describe(entry)}</strong>
             <time dateTime={entry.created_at}>{format.format(new Date(entry.created_at))}</time>
             <span className="font-semibold">{entry.bot_username ? '@' + entry.bot_username : entry.bot ? label(entry.bot) : 'Telegram'}</span>
+            {entry.via_test && <span className="font-semibold text-sky-800">{label('test_delivery')}</span>}
             {entry.resend && <span>{label('resend')}</span>}
             <span className={entry.status === 'accepted' ? 'text-emerald-700' : 'text-amber-800'}>{label(entry.status)}</span>
             {entry.message_id && <span className="font-semibold">{label('message')} <bdi>{entry.message_id}</bdi></span>}
@@ -112,7 +115,7 @@ export default function BookingTelegramJournal({ entries: source, booking, role,
               <Send size={15} aria-hidden="true" />
               {label(busy ? 'sending' : 'retry')}{wait > 0 ? ' (' + wait + ')' : ''}
             </button>
-            <span className="text-slate-600">{label('retry_hint')}</span>
+            <span className="text-slate-600">{label(expiry ? 'expiry_hint' : 'retry_hint')}</span>
           </div>
         )}
         {problem && <p role="alert" className="py-2 font-medium text-amber-800">{label(problem)}</p>}
