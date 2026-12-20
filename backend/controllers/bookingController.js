@@ -1455,7 +1455,7 @@ const confirmBooking = async (req, res) => {
 
     // TG
     try {
-      tg.notifyBookingAcceptedAwaitingPayment?.({ booking });
+      tg.notifyBookingAcceptedAwaitingPayment?.({ booking, by: 'requester' });
     } catch {}
 
     return res.json(booking);
@@ -1524,7 +1524,7 @@ const confirmBookingByRequester = async (req, res) => {
       return res.status(409).json({ message: "Статус брони изменился. Обновите список и повторите действие." });
     }
     const booking = up.rows[0];
-    try { tg.notifyBookingAcceptedAwaitingPayment?.({ booking }); } catch {}
+    try { tg.notifyBookingAcceptedAwaitingPayment?.({ booking, by: 'requester' }); } catch {}
     return res.json(booking);
   } catch (err) {
     console.error("confirmBookingByRequester error:", err);
@@ -2233,6 +2233,32 @@ const requestBookingRefund = async (req, res) => {
   }
 };
 
+// Only check the authenticated account. getChat neither sends a message nor changes a binding.
+async function bookingTelegramStatus(req, res) {
+  res.set('Cache-Control', 'private, no-store');
+  const { id, role } = req.user || {};
+  if (!id || !['provider', 'client'].includes(role)) return res.sendStatus(403);
+  const { notificationChat, notificationToken } = require('../utils/notificationBot');
+  try {
+    const { rows: [account] } = await pool.query(role === 'provider'
+      ? 'SELECT telegram_chat_id, telegram_web_chat_id FROM providers WHERE id=$1'
+      : 'SELECT telegram_chat_id FROM clients WHERE id=$1', [id]);
+    if (!account) return res.sendStatus(404);
+    const chat = notificationChat(account, 'booking');
+    if (!chat) return res.json({ state: 'unlinked' });
+    const token = notificationToken('booking');
+    if (!token) return res.json({ state: 'unknown' });
+    const { data } = await require('axios').post('https://api.telegram.org/bot' + token + '/getChat',
+      { chat_id: chat }, { timeout: 3000, validateStatus: () => true });
+    if (data?.ok && String(data.result?.id) === chat) return res.json({ state: 'linked' });
+    if (data?.error_code === 403 || (data?.error_code === 400 && /chat not found/i.test(data.description)))
+      return res.json({ state: 'start' });
+  } catch {
+    // Telegram errors can contain the bot token. Do not log them.
+  }
+  return res.json({ state: 'unknown' });
+}
+
 const retryBookingTelegram = require('../utils/bookingTelegramRetry').retryHandler({
   pool,
   async send({ booking, retryId }) {
@@ -2246,6 +2272,7 @@ const retryBookingTelegram = require('../utils/bookingTelegramRetry').retryHandl
 });
 
 module.exports = {
+  bookingTelegramStatus,
   retryBookingTelegram,
   createBooking,
   getProviderBookings,

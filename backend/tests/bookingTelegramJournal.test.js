@@ -5,7 +5,7 @@ const { withBookingJournal } = require('../utils/bookingTelegramJournal');
 
 test('only return public receipts for the requested booking and supplier', async () => {
   const event = {
-    actor_id: '1718', event_type: 'booking_notification_accepted', created_at: '2026-12-20T09:07:50Z',
+    actor_role:'provider', actor_id: '1718', event_type: 'booking_notification_accepted', created_at: '2026-12-20T09:07:50Z',
     metadata: { booking_id: 109, status: 'accepted', message_id: 5431, bot: 'main', resend: true,
       bot_username: 'travella_uz_bot', chat_id: 'private', error: 'private' },
   };

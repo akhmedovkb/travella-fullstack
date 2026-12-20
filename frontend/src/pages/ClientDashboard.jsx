@@ -2411,7 +2411,7 @@ useEffect(() => {
             </div>
 
             {activeTab === "requests"  && <RequestsList />}
-            {activeTab === "bookings"  && <ClientBookings refreshKey={bookingsRefreshKey} />}
+            {activeTab === "bookings"  && <ClientBookings clientLink={tgDeepLink} refreshKey={bookingsRefreshKey} />}
             {activeTab === "favorites" && <FavoritesTab />}
           </div>
         </div>

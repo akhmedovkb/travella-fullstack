@@ -652,6 +652,17 @@ async function notifyQuote({ booking, price, currency, note }) {
   }
 }
 
+function sendStatus(a, action, target, text) {
+  return sendBookingNotification(a, text, axios, null, { action, target });
+}
+
+function notifyBoth(a, action, requesterText, providerText) {
+  return Promise.all([
+    sendStatus(a, action, "requester", requesterText),
+    sendStatus(a, action, "provider", providerText),
+  ]);
+}
+
 async function notifyConfirmed({ booking }) {
   try {
     const a = await getBookingActors(booking);
@@ -680,30 +691,23 @@ async function notifyConfirmed({ booking }) {
       `🔗 Открыть: ${requesterUrl}`,
     ].join("\n");
 
-    // refused_*:
-    // - клиент/агент: новый бот (если есть), иначе старый
-    // - провайдер: старый
-    const tokenOverride = notificationToken(a.serviceCategory);
-
-    if (a.client?.chatId && !a.agent?.chatId) await tgSend(a.client.chatId, textForClient, {}, tokenOverride);
-    if (a.provider?.chatId) await tgSend(a.provider.chatId, textForProvider, {}, tokenOverride);
-    if (a.agent?.chatId) await tgSend(a.agent.chatId, textForClient, {}, tokenOverride);
+    await notifyBoth(a, "confirmed", textForClient, textForProvider);
   } catch (e) {
     console.error("[tg] notifyConfirmed failed:", e?.response?.data || e?.message || e);
   }
 }
 
-async function notifyBookingAcceptedAwaitingPayment({ booking }) {
+async function notifyBookingAcceptedAwaitingPayment({ booking, by = "provider", inBot = false }) {
   try {
     const a = await getBookingActors(booking);
     if (!a) return;
-    const tokenOverride = notificationToken(a.serviceCategory);
+    const offerAccepted = by === "requester";
     const paymentDeadline = a.holdUntil
       ? new Date(a.holdUntil).toLocaleString("ru-RU", { timeZone: "Asia/Tashkent", dateStyle: "short", timeStyle: "short" })
       : "30 минут после подтверждения";
     const requesterUrl = a.agent?.chatId ? urlProvider("bookings") : urlClient("bookings");
     const requesterText = [
-      `<b>✅ Поставщик принял заявку №${a.id}</b>`,
+      offerAccepted ? `<b>✅ Вы приняли предложение по заявке №${a.id}</b>` : `<b>✅ Поставщик принял заявку №${a.id}</b>`,
       ...bookingSummaryLines(a),
       lineContact("🏢", "Поставщик", a.provider?.name, a.provider?.phone, a.provider?.username),
       `⏳ Оплатить до: <b>${esc(paymentDeadline)}</b>`,
@@ -711,16 +715,17 @@ async function notifyBookingAcceptedAwaitingPayment({ booking }) {
       `🔗 Перейти к оплате: ${requesterUrl}`,
     ].join("\n");
     const providerText = [
-      `<b>✅ Вы приняли заявку №${a.id}</b>`,
+      offerAccepted ? `<b>✅ Заказчик принял предложение №${a.id}</b>` : `<b>✅ Вы приняли заявку №${a.id}</b>`,
       ...bookingSummaryLines(a),
       ...applicantLines(a),
       "⏳ Статус: <b>ожидается оплата заказчика</b>",
       "",
       `🔗 Открыть заявку: ${urlProvider("bookings")}`,
     ].join("\n");
-    const requesterChat = a.agent?.chatId || a.client?.chatId;
-    if (requesterChat) await tgSend(requesterChat, requesterText, {}, tokenOverride);
-    if (a.provider?.chatId) await tgSend(a.provider.chatId, providerText, {}, tokenOverride);
+    const action = offerAccepted ? "accepted_offer" : "confirmed";
+    // Callback users already receive their answer from the bot itself.
+    if (inBot) await sendStatus(a, action, offerAccepted ? "provider" : "requester", offerAccepted ? providerText : requesterText);
+    else await notifyBoth(a, action, requesterText, providerText);
   } catch (e) {
     console.error("[tg] notifyBookingAcceptedAwaitingPayment failed:", e?.response?.data || e?.message || e);
   }
@@ -730,7 +735,6 @@ async function notifyBookingPaidConfirmed({ booking }) {
   try {
     const a = await getBookingActors(booking);
     if (!a) return;
-    const tokenOverride = notificationToken(a.serviceCategory);
     const requesterUrl = a.agent?.chatId ? urlProvider("bookings") : urlClient("bookings");
     const requesterText = [
       `<b>💳 Оплата подтверждена · бронь №${a.id}</b>`,
@@ -748,9 +752,7 @@ async function notifyBookingPaidConfirmed({ booking }) {
       "",
       `🔗 Открыть бронь: ${urlProvider("bookings")}`,
     ].join("\n");
-    const requesterChat = a.agent?.chatId || a.client?.chatId;
-    if (requesterChat) await tgSend(requesterChat, requesterText, {}, tokenOverride);
-    if (a.provider?.chatId) await tgSend(a.provider.chatId, providerText, {}, tokenOverride);
+    await notifyBoth(a, "paid", requesterText, providerText);
   } catch (e) {
     console.error("[tg] notifyBookingPaidConfirmed failed:", e?.response?.data || e?.message || e);
   }
@@ -761,10 +763,7 @@ async function notifyRejected({ booking, reason }) {
     const a = await getBookingActors(booking);
     if (!a) return;
 
-    const dest = a.agent?.chatId
-      ? { chatId: a.agent.chatId, isProv: true }
-      : { chatId: a.client?.chatId, isProv: false };
-    if (!dest.chatId) return;
+
 
     const lines = [`<b>❌ Поставщик отклонил заявку №${a.id}</b>`, ...bookingSummaryLines(a)];
     if (reason) lines.push(`📝 Причина: ${esc(reason)}`);
@@ -781,11 +780,10 @@ async function notifyRejected({ booking, reason }) {
 
     lines.push("");
     lines.push(
-      `🔗 Открыть: ${dest.isProv ? urlProvider("bookings") : urlClient("bookings")}`
+      `🔗 Открыть: ${a.agent ? urlProvider("bookings") : urlClient("bookings")}`
     );
 
-    const tokenOverride = notificationToken(a.serviceCategory);
-    await tgSend(dest.chatId, lines.join("\n"), {}, tokenOverride);
+    await sendStatus(a, "rejected", "requester", lines.join("\n"));
   } catch (e) {
     console.error("[tg] notifyRejected failed:", e?.response?.data || e?.message || e);
   }
@@ -801,23 +799,21 @@ async function notifyCancelled({ booking, by = "provider", reason = null }) {
       : `<b>⚠️ Поставщик отменил бронь №${a.id}</b>`;
     const common = [title, ...bookingSummaryLines(a)];
     if (reason) common.push(`📝 Причина: ${esc(reason)}`);
-    const tokenOverride = notificationToken(a.serviceCategory);
-    const requesterChat = a.agent?.chatId || a.client?.chatId;
-    if (!cancelledByRequester && requesterChat) {
-      await tgSend(requesterChat, [
+    if (!cancelledByRequester) {
+      await sendStatus(a, "cancelled_provider", "requester", [
         ...common,
         lineContact("🏢", "Поставщик", a.provider?.name, a.provider?.phone, a.provider?.username),
         "",
         `🔗 Открыть: ${a.agent?.chatId ? urlProvider("bookings") : urlClient("bookings")}`,
-      ].join("\n"), {}, tokenOverride);
+      ].join("\n"));
     }
-    if (cancelledByRequester && a.provider?.chatId) {
-      await tgSend(a.provider.chatId, [
+    if (cancelledByRequester) {
+      await sendStatus(a, "cancelled_requester", "provider", [
         ...common,
         ...applicantLines(a),
         "",
         `🔗 Открыть: ${urlProvider("bookings")}`,
-      ].join("\n"), {}, notificationToken(a.serviceCategory));
+      ].join("\n"));
     }
   } catch (e) {
     console.error("[tg] notifyCancelled failed:", e?.response?.data || e?.message || e);
@@ -833,14 +829,12 @@ async function notifyBookingAutoCancelled(booking) {
       ...bookingSummaryLines(a),
       "Причина: истекло время оплаты.",
     ];
-    const tokenOverride = notificationToken(a.serviceCategory);
-    const requesterChat = a.agent?.chatId || a.client?.chatId;
-    if (requesterChat) await tgSend(requesterChat, [
+    await sendStatus(a, "expired", "requester", [
       ...lines, "", `🔗 Открыть: ${a.agent?.chatId ? urlProvider("bookings") : urlClient("bookings")}`,
-    ].join("\n"), {}, tokenOverride);
-    if (a.provider?.chatId) await tgSend(a.provider.chatId, [
+    ].join("\n"));
+    await sendStatus(a, "expired", "provider", [
       ...lines, "Дата снова доступна для бронирования.", "", `🔗 Открыть: ${urlProvider("bookings")}`,
-    ].join("\n"), {}, notificationToken(a.serviceCategory));
+    ].join("\n"));
   } catch (e) {
     console.error("[tg] notifyBookingAutoCancelled failed:", e?.response?.data || e?.message || e);
   }
@@ -975,7 +969,7 @@ async function notifyBookingReviewReminder({ booking, audience }) {
 async function notifyCancelledByRequester({ booking }) {
   try {
     const a = await getBookingActors(booking);
-    if (!a?.provider?.chatId) return;
+    if (!a) return;
 
     const text = [
       `<b>⚠️ Заказчик отозвал заявку №${a.id}</b>`,
@@ -985,7 +979,7 @@ async function notifyCancelledByRequester({ booking }) {
       `🔗 Открыть: ${urlProvider("bookings")}`,
     ].join("\n");
 
-    await tgSend(a.provider.chatId, text, {}, notificationToken(a.serviceCategory));
+    await sendStatus(a, "cancelled_requester", "provider", text);
   } catch (e) {
     console.error(
       "[tg] notifyCancelledByRequester failed:",

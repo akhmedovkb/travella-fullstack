@@ -1,3 +1,4 @@
+import BookingTelegramWarning from '../components/BookingTelegramWarning';
 import { BuyerEnquiries } from '../components/TourInterest';
 import { MarketplaceTourOrders } from "./AuthorTourSales";
 // frontend/src/pages/ProviderBookings.jsx
@@ -1267,6 +1268,7 @@ export default function ProviderBookings() {
         </div>
       </header>
 
+      <BookingTelegramWarning role="provider" />
       <div className="pb-directions" role="tablist" aria-label={t("bookings.direction", { defaultValue: "Направление бронирований" })}>
         {[
           {

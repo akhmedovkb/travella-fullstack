@@ -1,4 +1,5 @@
 import BookingTelegramJournal from '../components/BookingTelegramJournal';
+import BookingTelegramWarning from '../components/BookingTelegramWarning';
 import { BuyerEnquiries } from '../components/TourInterest';
 import { MarketplaceTourOrders } from "./AuthorTourSales";
 // frontend/src/pages/ClientBookings.jsx
@@ -247,7 +248,7 @@ const ProviderTypeBadge = ({ type }) => {
 };
 
 /* ========= основная страница ========= */
-export default function ClientBookings() {
+export default function ClientBookings({ clientLink }) {
   const { t } = useTranslation();
   const [list, setList] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -922,6 +923,7 @@ export default function ClientBookings() {
 
   return (
     <div>
+<BookingTelegramWarning role="client" clientLink={clientLink} />
 <BuyerEnquiries role="client"/>
 <MarketplaceTourOrders role="client"/>
       {/* ШАПКА */}

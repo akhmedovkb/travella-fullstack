@@ -19,6 +19,7 @@ test('Marketplace B2B and B2C: search, card, booking, supplier inbox, sender lis
  const tgPath=require.resolve('../utils/telegram');saved.set(tgPath,require.cache[tgPath]);delete require.cache[tgPath];const tg=require('../utils/telegram');const notifications=[];const notify=tg.notifyNewRequest;tg.notifyNewRequest=args=>{const promise=notify(args);notifications.push(promise);return promise;};
  const booking=require('../controllers/bookingController'),market=require('../controllers/marketplaceController');
  const app=express();app.use(express.json());app.use((req,res,next)=>{const actor=req.headers['x-actor'];req.user=/^supplier-/.test(actor)?{id:Number(actor.slice(9)),role:'provider'}:actor==='supplier'?{id:42,role:'provider'}:actor==='other'?{id:99,role:'provider'}:actor==='guest'?{id:7,role:'client'}:{id:7,role:'provider'};next();});
+ app.get('/telegram/status',booking.bookingTelegramStatus);
  app.post('/book/:id/telegram/retry',booking.retryBookingTelegram);
  app.post('/search',market.search);app.get('/card/:id',market.getById);app.post('/book',booking.createBooking);app.get('/inbox',booking.getProviderBookings);app.get('/outbox',booking.getProviderOutgoingBookings);app.get('/my',booking.getMyBookings);
  const server=app.listen(0,'127.0.0.1');await new Promise(r=>server.once('listening',r));const call=async(actor,route,body)=>{const r=await fetch(`http://127.0.0.1:${server.address().port}${route}`,{method:body?'POST':'GET',headers:{'Content-Type':'application/json','x-actor':actor},body:body?JSON.stringify(body):undefined});return {status:r.status,data:await r.json()};};
@@ -150,6 +151,48 @@ test('Marketplace B2B and B2C: search, card, booking, supplier inbox, sender lis
  assert.deepEqual(await snapshot(),original);
  assert.deepEqual(await latest('agent'),ok.data.entries);
  assert.deepEqual(await latest('supplier-46'),ok.data.entries);
+ const state=async actor=>(await call(actor,'/telegram/status')).data;
+ assert.deepEqual(await state('supplier-46'),{state:'linked'});
+ await db.exec("UPDATE providers SET telegram_chat_id=NULL,telegram_web_chat_id=NULL WHERE id=7");
+ assert.deepEqual(await state('agent'),{state:'unlinked'});
+ await tg.notifyBookingAcceptedAwaitingPayment({booking:{id}});
+ const confirmed=await latest('agent');
+ assert.deepEqual(confirmed,await latest('supplier-46'));
+ assert.equal(confirmed.length,4);
+ assert.equal(confirmed.find(e=>e.action==='confirmed' && e.target==='requester').reason,'not_linked');
+ assert.equal(confirmed.find(e=>e.action==='confirmed' && e.target==='provider').message_id,before+2);
+ assert.deepEqual(confirmed.slice(2),ok.data.entries);
+ await db.exec("UPDATE providers SET telegram_chat_id='7' WHERE id=7");
+ assert.deepEqual(await state('agent'),{state:'linked'});
+ await tg.notifyRejected({booking:{id},reason:'test'});
+ await tg.notifyCancelled({booking:{id},by:'provider'});
+ await tg.notifyCancelledByRequester({booking:{id}});
+ await tg.notifyBookingAutoCancelled({id});
+ const lifecycle=await latest('agent');
+ assert.deepEqual(lifecycle,await latest('supplier-46'));
+ for(const [action,target] of [['rejected','requester'],['cancelled_provider','requester'],['cancelled_requester','provider'],['expired','requester'],['expired','provider']]){
+   const item=lifecycle.find(e=>e.action===action && e.target===target);
+   assert.equal(item?.status,'accepted',action+' '+target);
+   assert.ok(item.message_id);
+ }
+ assert.deepEqual(await snapshot(),original);
+ const count=sent.length;
+ await tg.notifyBookingAcceptedAwaitingPayment({booking:{id},inBot:true});
+ assert.equal((await latest('agent'))[0].target,'requester');
+ await tg.notifyBookingAcceptedAwaitingPayment({booking:{id},by:'requester',inBot:true});
+ assert.equal((await latest('agent'))[0].target,'provider');
+ assert.equal(sent.length,count+2,'one notification per bot decision');
+ const traveller=await call('guest','/book',ride);
+ await Promise.all(notifications);
+ await db.exec("UPDATE clients SET telegram_chat_id='77' WHERE id=7");
+ assert.deepEqual(await state('guest'),{state:'linked'});
+ await tg.notifyRejected({booking:traveller.data});
+ const readTrip=async(actor,path)=>(await call(actor,path)).data.find(b=>b.id===traveller.data.id).telegram_journal;
+ const personal=await readTrip('guest','/my');
+ assert.equal(personal[0].target,'requester');
+ assert.equal(personal[0].action,'rejected');
+ assert.equal(personal[0].status,'accepted');
+ assert.deepEqual(personal,await readTrip('supplier-46','/inbox'));
  }finally{console.info=originalInfo;}
  }finally{await new Promise(r=>server.close(r));await db.close();for(const [p,v]of saved){if(v)require.cache[p]=v;else delete require.cache[p];}if(oldMain===undefined)delete process.env.TELEGRAM_BOT_TOKEN;else process.env.TELEGRAM_BOT_TOKEN=oldMain;if(oldClient===undefined)delete process.env.TELEGRAM_CLIENT_BOT_TOKEN;else process.env.TELEGRAM_CLIENT_BOT_TOKEN=oldClient;}
 });

@@ -10565,6 +10565,9 @@ bot.action(/^tgbook:(confirm|decline):(\d+)$/, async (ctx) => {
       [bookingId, nextStatus, booking.client_id]
     );
     if (!updated.rowCount) return ctx.answerCbQuery("Статус брони уже изменился", { show_alert: true });
+    const notifier = require("../utils/telegram");
+    if (action === "confirm") void notifier.notifyBookingAcceptedAwaitingPayment({ booking: { id: bookingId }, by: "requester", inBot: true });
+    else void notifier.notifyCancelledByRequester({ booking: { id: bookingId } });
     const fresh = await getTelegramBooking(bookingId);
     await ctx.answerCbQuery(action === "confirm" ? "Бронь подтверждена" : "Бронь отклонена");
     try { await ctx.editMessageReplyMarkup({ inline_keyboard: [] }); } catch {}
@@ -10575,11 +10578,6 @@ bot.action(/^tgbook:(confirm|decline):(\d+)$/, async (ctx) => {
         url: `${SITE_URL}/client/dashboard?tab=bookings&payment_booking=${bookingId}`,
       }]] } : undefined,
     });
-    if (fresh?.provider_chat_id) {
-      await bot.telegram.sendMessage(Number(fresh.provider_chat_id),
-        `${action === "confirm" ? "✅ Клиент подтвердил" : "❌ Клиент отклонил"} бронь #${bookingId}\n\n${telegramBookingText(fresh)}`,
-        { parse_mode: "HTML" });
-    }
   } catch (error) {
     console.error("[tg-bot] booking decision error:", error?.message || error);
     try { await ctx.answerCbQuery("Не удалось изменить бронь", { show_alert: true }); } catch {}

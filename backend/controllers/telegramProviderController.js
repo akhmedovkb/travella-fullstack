@@ -6,7 +6,7 @@ const CORRECTION_PHASE_SQL = `CASE WHEN (${WAITING_SQL}) THEN 'waiting' WHEN (${
 // backend/controllers/telegramProviderController.js
 const pool = require("../db");
 const axiosBase = require("axios");
-const { tgSend, notifyModerationNew } = require("../utils/telegram");
+const { notifyBookingAcceptedAwaitingPayment, notifyRejected, notifyModerationNew } = require("../utils/telegram");
 const { logProviderServiceAction } = require("../utils/serviceAuditLog");
 const { submitProviderService } = require("../utils/providerCorrections");
 const { applyServiceLifecycleAction } = require("../utils/serviceLifecycle");
@@ -588,15 +588,7 @@ async function confirmBooking(req, res) {
       return res.status(409).json({ error: "Booking status changed" });
     }
 
-    if (row.client_chat_id) {
-      const text =
-        `✅ <b>Бронь принята поставщиком</b>\n\n` +
-        `Тур: <b>${row.service_title}</b>\n` +
-        `Дата: ${row.date}\n` +
-        `Оплатите бронь в течение 30 минут.`;
-
-      tgSend(row.client_chat_id, text);
-    }
+    void notifyBookingAcceptedAwaitingPayment({ booking: { id: bookingId }, inBot: true });
 
     res.json({ success: true });
   } catch (err) {
@@ -650,13 +642,7 @@ async function rejectBooking(req, res) {
       return res.status(409).json({ error: "Booking status changed" });
     }
 
-    if (row.client_chat_id) {
-      const text =
-        `❌ <b>Ваша бронь отклонена.</b>\n\n` +
-        `Тур: <b>${row.service_title}</b>\n`;
-
-      tgSend(row.client_chat_id, text);
-    }
+    void notifyRejected({ booking: { id: bookingId } });
 
     res.json({ success: true });
   } catch (err) {
