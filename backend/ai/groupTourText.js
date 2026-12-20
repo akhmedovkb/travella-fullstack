@@ -93,6 +93,8 @@ const norm = (s) =>
     .replace(/\s+/g, ' ')
     .trim();
 function language(s, fallback = 'ru') {
+  if (/қанча|канча|бормикан|топиб|беринг|эртага|(?:^| )кк(?: |$)|(?:миср|дубай|туркия|египет|вьетнам|шарм)(?:га|ка)/.test(s)) return 'uzc';
+  if (/\b(?:qancha|nechpul|bering|topib|ertaga|mavjudmi|kk|(?:misr|dubay|dubai|turkiya|egypt|vetnam|sharm)ga)\b/.test(s)) return 'uz';
   if (/бо[рp]\s*м[иі]|кере|керак|кеча|сурайман/.test(s)) return 'uzc';
   if (/bo[rр]\s*mi|kerak|kere|qidir|izlay/.test(s)) return 'uz';
   if (
@@ -200,6 +202,8 @@ function dates(s, today) {
 }
 
 function party(s) {
+  s = s.replace(/(?:^|\s)(?:икки|ikki)(?=\s*(?:киши|одам|катта|kishi|odam|katta))/g, ' 2')
+    .replace(/(?:^|\s)на\s+(\d{1,2})[- ]?[хx](?!\p{L})/gu, ' $1 чел');
   const combo = s.match(/(?:^|\s)(\d{1,2})\s*\+\s*(\d)(?:\s*\+\s*(\d))?(?!\d)/);
   if (combo) return { adults: +combo[1], children: +combo[2], infants: +combo[3] || 0 };
   const total =
@@ -213,38 +217,55 @@ function party(s) {
     return { adults: +adults, children: +children || 0, infants: +infants || 0 };
   return total ? { total: +total } : null;
 }
-function parse(text, today, previous) {
+// A short request may contain only a destination, date and party. Restrict the
+// vocabulary of implicit requests so questions about a trip aren't mistaken for orders.
+function compactRequest(s) {
+  // A date, party and advertised price can look like a bare group request.
+  if (/[$€₽]|(?:\d{3,})(?![\d./])/.test(s.replace(/[./]20\d\d(?!\d)/g, ''))) return false;
+  const words = s.match(/[\p{L}]+/gu) || [];
+  return words.every(word =>
+    destinations.some(d => d[4].test(word)) ||
+    monthWord.test(word) ||
+    /^(?:на|в|во|из|с|до|по|от|или|и|а|есть|ли|кто|у|кого|что|какие|варианты?|цена|цены|сколько|стоит|нужно|нужны|тур[аыов]*|отказн[а-я]*|горящ[а-я]*|завтра|послезавтра|начале|двоих|троих|четверых|чел[а-я]*|взр[а-я]*|дет[а-я]*|реб[а-я]*|человек|пакс|pax|adt|chd|inf|х|x|та|ta|киши[а-я]*|kishi\w*|odam\w*|одам[а-я]*|катта|katta|бола|bola|икки|ikki|tur|turlar|йоки|ёки|еки|yoki|бошига|boshiga|эртага|ertaga|га|ga|учун|uchun|бор|bor|ми|mi|narx\w*|нарх[а-я]*|қанча|канча|qancha|вариант|variant|салом|salom|привет|коллеги|пожалуйста)$/u.test(word));
+}
+const monthWord = new RegExp('^(?:' + months.join('|') + ')[\\p{L}]*$', 'u');
+
+function inspectRequest(text, today, previous) {
   const s = norm(text);
-  if (
-    !s ||
-    s.length > 550 ||
-    /^(\/|@)|https?:|t\.me\/|@\w+|(?:\d[ -]?){9,}|кому нужен|кому надо|кимга керак|kimga kerak|предлаг[аю]|прода[юм]|предлага|в наличии|сотилади|sotiladi|mavjud|есть в продаже|предложен|не нужен|не ищу|не надо|керак эмас|kerak emas/.test(
-      s,
-    )
-  )
-    return;
-  const seek =
-    /бо[рp]\s*м[иі]|bo[rр]\s*mi|кера?к|кере|kera?k|kere|izlay|qidir|қидир|нархи|narxi|у кого|есть ли|ли есть|есть .*\?|ищ[ум]|ищем|нуж[неа]|подбер|поищ|посовет|looking for|\bneed\b|any .*tour|available\??|есть\?|есть$/.test(
-      s,
-    );
-  const tour =
-    /отка[зс]|otka[zs]|тур(?!ци|ки)|\btur(?:lar|ga|\b)|\btour|путев|put[yie]+v|package|саехат|sayohat/.test(
-      s,
-    );
+  if (!s || s.length > 550 || /^(\/|@)|https?:|t\.me\/|@\w+|(?:\d[ -]?){9,}/.test(s)) return;
+  // Sales, general conversation and contact posts never enter either journal.
+  if (/кому (?:еще )?(?:нуж|надо|интерес)|кимга (?:керак|кере)|kimga (?:kerak|kere)|предлаг[аю]|предложение дня|прода[юм]|продам|^в наличии|сотилади|sotiladi|mavjud(?!\s*mi)|есть в продаже|не нужен|не ищу|не надо|керак эмас|kerak emas|пишите|пиши в|мурожаат|murojaat|погод|об-?ҳаво|ob-?havo|кто (?:летит|был|едет)|впечатлен|отзыв|оплатил|купил|забронировал|состоялся/.test(s)) return;
+
+  const tour = /(?:^|[^\p{L}])(?:отка[зс]н|otka[zs]n|тур(?:ы|а|ов|лар|га)?(?!\p{L})|tur(?:lar|ga)?(?!\p{L})|tours?\b|путев|put[yie]+v|package|саехат|сае[ҳх]ат|sayohat)/u.test(s);
   const place = places(s);
-  const range = dates(s, today),
-    pax = party(s);
-  if (
-    !previous &&
-    (!seek ||
-      (!tour && !(place.destination != null && (pax || range.length))) ||
-      /отель|отел[ья]|hotel|меҳмонхона|mehmonxona|билет|авиа|flight|ticket|chipta|visa|виза|попутчи|ҳамроҳ|hamroh/.test(
-        s,
-      ))
-  )
-    return;
+  const range = dates(s, today), pax = party(s);
+  const lang = language(s, previous?.lang);
+  const skip = reason => ({ reason, lang });
+  const hasPlace = place.destination != null;
+  const details = !!(range.length || pax);
+  const question = s.includes('?');
+  const seek = /бо[рp]\s*м[иі]|bo[rр]\s*mi|кера?к|кере|kera?k|kere|izlay|qidir|қидир|нархи|narxi|у кого|есть ли|ли есть|есть .*\?|ищ[ум]|ищем|нуж[неа]|подбер|поищ|посовет|looking for|\bneed\b|any .*tour|available\??|есть\?|есть$/.test(s);
+  const colloquial = /(?:^|[^\p{L}])(?:дай(?:те)?|покажи(?:те)?|скинь(?:те)?|найди(?:те)?|подскажи(?:те)?|предложи(?:те)?|хочу|интересу[ею]т|ищется|поч[её]м|есть что|кто может|кк|бор[а-я]*ми|топиб|беринг|бормикан|қанча|канча|keremi|kk|bormi\w*|mavjudmi|topib|bering|qancha|nechpul)(?!\p{L})/u.test(s);
+  const compact = hasPlace && compactRequest(s);
+  const compactParty = pax && (range.length || /на (?:двоих|троих|четверых)|кишига|kishiga|одамга|odamga/.test(s));
+  const request = seek || colloquial || (compact && (question || compactParty));
+  const other = /отель|отел[ьяеи]|hotel|ме[ҳх]монхона|mehmonxona|билет|авиа|flight|ticket|chipta|чипта|visa|виза|попутчи|ҳамроҳ|hamroh|трансфер|transfer/.test(s);
+  if (other) return (request || question) && (tour || hasPlace || previous) ? skip('other_service') : undefined;
+
+  if (!previous) {
+    const hint = /вариант|variant|отказ|otkaz|нарх|narx|пакет|пут[её]в|горящ|цен[аы]|почем|қанча|qancha/.test(s);
+    const availability = /бо[рp]\s*м[иі]|bo[rр]\s*mi|керак|kerak|кер[еа]|kere|mavjudmi/.test(s) ||
+      (compact && /есть|у кого/.test(s));
+    const travel = tour || (hasPlace && (details || hint || availability));
+    if (!request || !travel) {
+      if ((tour || (hasPlace && (details || hint))) && (question || seek || colloquial))
+        return skip('unclear_intent');
+      if (hasPlace && question && compact) return skip('insufficient_context');
+      return;
+    }
+  }
   if (previous && previous.budget && /за всех|за человека|total|per person|жами|jami|кишига|kishiga/.test(s))
-    return { ...previous, basis: /за всех|total|жами|jami/.test(s) ? 'total' : 'person' };
+    return { query: { ...previous, basis: /за всех|total|жами|jami/.test(s) ? 'total' : 'person' } };
   if (
     previous &&
     !pax &&
@@ -253,7 +274,7 @@ function parse(text, today, previous) {
     !/^(?:все взрослые|ҳаммаси катта|хаммаси катта|hammasi katta|all adults)$/.test(s)
   )
     return;
-  const q = { ...previous, lang: language(s, previous?.lang), category: 'refused_tour' };
+  const q = { ...previous, lang, category: 'refused_tour' };
   if (place.destination != null) q.destination = place.destination;
   if (place.origin != null) q.origin = place.origin;
   if (range.length || !q.windows) q.windows = range;
@@ -271,7 +292,10 @@ function parse(text, today, previous) {
   if (budget) q.budget = +budget[1];
   if (q.budget && /per person|за человека|на человека|кишига|kishiga/.test(s)) q.basis = 'person';
   if (q.budget && /total|за всех|итого|жами|jami/.test(s)) q.basis = 'total';
-  return q;
+  return { query: q };
+}
+function parse(text, today, previous) {
+  return inspectRequest(text, today, previous)?.query;
 }
 const todayAt = (ms) => new Date(ms + 18000000).toISOString().slice(0, 10);
-module.exports = { parse, city, label, aliases, todayAt, language };
+module.exports = { parse, inspectRequest, city, label, aliases, todayAt, language };

@@ -2,7 +2,7 @@ const { redactQuestion } = require('../ai/groupAssistantModel');
 
 const clean = value => redactQuestion(value).replace(/@[\w_]+/g, '[контакт]').replace(/\0/g, '');
 const period = "created_at > now() - interval '30 days'";
-const statuses = ['pending','confirmed','failed','unknown'];
+const statuses = ['pending','confirmed','failed','unknown','skipped'];
 const languages = ['ru','uz','uzc','en'];
 
 function createAutoReplyLog(pool) {
@@ -35,9 +35,14 @@ function createAutoReplyLog(pool) {
               CASE WHEN $12::bigint IS NOT NULL THEN now() END,$13)
       ON CONFLICT (group_id,message_id) DO UPDATE SET
         status=excluded.status,reply_id=excluded.reply_id,confirmed_at=excluded.confirmed_at,error_code=excluded.error_code
-      WHERE telegram_group_auto_replies.reply_id IS NULL AND excluded.status <> 'pending'`,
+      WHERE telegram_group_auto_replies.reply_id IS NULL AND excluded.status NOT IN ('pending','skipped')`,
       [group, clean(title), message, parent || null, language, clean(question), answer, kind,
        matches.length, JSON.stringify(shown),status,receipt,errorCode]);
+  }
+  // Use the existing retention rule and unique (group, message) key. For a skip,
+  // kind stores the decision reason and there is no outgoing text or receipt.
+  async function skipped(context, reason) {
+    return record({ ...context, answer:'', kind:reason, matches:[] }, 'skipped');
   }
   async function purge() {
     await initialize();
@@ -56,19 +61,21 @@ function createAutoReplyLog(pool) {
         WITH history AS (
           SELECT id, created_at, group_id, group_title, message_id, parent_reply_id, language,
             question, answer, kind, match_count, offers, reply_id, confirmed_at, error_code,
+            CASE WHEN status='skipped' THEN kind END AS skip_reason,
             CASE WHEN status='pending' AND created_at < now()-interval '2 minutes'
                  THEN 'unknown' ELSE status END AS status
           FROM telegram_group_auto_replies WHERE ${period}
         )
         SELECT * FROM history WHERE ($1::text='' OR language=$1)
-          AND ($2::text='' OR status=$2) AND ($3::bigint IS NULL OR id<$3)
+          AND (CASE WHEN $2::text='' THEN status<>'skipped' ELSE status=$2 END)
+          AND ($3::bigint IS NULL OR id<$3)
         ORDER BY id DESC LIMIT 21`,[language,status,before || null]);
       res.json({items:rows.slice(0,20),next:rows.length>20?String(rows[19].id):null});
     } catch {
       res.status(503).json({error:'Не удалось загрузить журнал автоответов'});
     }
   }
-  return { initialize, record, purge, report };
+  return { initialize, record, skipped, purge, report };
 }
 
 module.exports = { createAutoReplyLog };

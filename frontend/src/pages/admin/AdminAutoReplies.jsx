@@ -13,8 +13,22 @@ const states = {
 const time = new Intl.DateTimeFormat("ru-RU", { timeZone: "Asia/Tashkent", dateStyle: "short", timeStyle: "medium" });
 const control = "min-h-10 rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-800";
 const errors = { 400: "Некорректный запрос", 401: "Ошибка авторизации", 403: "Отправка запрещена", 429: "Превышен лимит Telegram" };
+const reasons = {
+  unclear_intent: ["Неясный запрос", "Есть признаки вопроса о поездке, но неясно, нужна ли подборка туров."],
+  insufficient_context: ["Мало данных", "Указано направление без других признаков поиска тура."],
+  other_service: ["Другая услуга", "В вопросе есть признаки запроса на билеты, отель, трансфер, визу или поиск попутчика."],
+  repeat: ["Повтор", "За последние 5 минут участник уже запрашивал тот же подбор."],
+  user_rate: ["Лимит участника", "Слишком много запросов одного участника за 2 минуты."],
+  group_rate: ["Лимит группы", "Слишком много запросов в группе за минуту."],
+  daily_limit: ["Суточный лимит", "Исчерпан дневной лимит поиска в группе или во всех группах."],
+  forwarded: ["Переслано", "Автоответы на пересланные сообщения отключены."],
+  other_author: ["Другой участник", "Уточнить запрос в этой ветке может только его автор."],
+  inbox_error: ["Ошибка обработки", "Не удалось зарегистрировать запрос для подбора."],
+};
 
 function Entry({ row }) {
+  const missed = row.status === "skipped";
+  const [reason, explanation] = reasons[row.skip_reason] || ["Пропуск", "Причина не определена."];
   const [label, Icon, style] = states[row.status] || states.unknown;
   const chat = String(row.group_id).match(/^-100(\d+)$/)?.[1];
   const message = row.reply_id || row.message_id;
@@ -26,16 +40,20 @@ function Entry({ row }) {
           <time className="text-slate-600" dateTime={row.created_at}>{time.format(new Date(row.created_at))}</time>
           <span className="rounded bg-slate-100 px-2 py-1 text-xs font-medium">{languages[row.language]}</span>
         </div>
+        {missed ? <span className="rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-900">{reason}</span> :
         <span className={"inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold " + style}>
           <Icon size={15} aria-hidden="true" />{label}
-        </span>
+        </span>}
       </div>
       <div className="grid gap-3 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
         <div className="rounded-xl bg-slate-50 p-4">
           <h3 className="mb-2 text-xs font-semibold text-slate-600">Вопрос №{row.message_id}{row.parent_reply_id && " · в ответ на №" + row.parent_reply_id}</h3>
           <p className="whitespace-pre-wrap leading-relaxed">{row.question}</p>
         </div>
-        <div className="rounded-xl bg-orange-50/60 p-4">
+        {missed ? <div className="rounded-xl bg-amber-50/60 p-4">
+          <h3 className="mb-2 text-xs font-semibold text-amber-900">Почему бот не ответил</h3>
+          <p className="leading-relaxed">{explanation}</p>
+        </div> : <div className="rounded-xl bg-orange-50/60 p-4">
           <h3 className="mb-2 text-xs font-semibold text-orange-900">
             {row.status === "confirmed" ? "Ответ бота" : "Подготовленный ответ"} · {kinds[row.kind]}
           </h3>
@@ -51,7 +69,7 @@ function Entry({ row }) {
               ))}
             </div>
           )}
-        </div>
+        </div>}
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
         {row.reply_id && <span>ID сообщения Telegram <strong>{row.reply_id}</strong> · {time.format(new Date(row.confirmed_at))}</span>}
@@ -64,7 +82,7 @@ function Entry({ row }) {
   );
 }
 
-export default function AdminAutoReplies() {
+export default function AdminAutoReplies({ missed = false }) {
   const [language, setLanguage] = useState("");
   const [status, setStatus] = useState("");
   const [history, setHistory] = useState([]);
@@ -74,15 +92,15 @@ export default function AdminAutoReplies() {
   useEffect(() => {
     const controller = new AbortController();
     setData(null);
-    const query = new URLSearchParams({ language, status, before });
+    const query = new URLSearchParams({ language, status: missed ? "skipped" : status, before });
     apiGet("/api/telegram-search/auto-replies?" + query, "admin", { signal: controller.signal })
       .then(result => { if (!controller.signal.aborted) setData(result); })
       .catch(err => { if (!controller.signal.aborted) setData({ error: err.status === 403 ? "Журнал доступен только администраторам." : "Не удалось загрузить журнал. Нажмите «Обновить»." }); });
     return () => controller.abort();
-  }, [language, status, before, revision]);
+  }, [language, status, missed, before, revision]);
 
   return (
-    <section aria-label="Журнал автоответов" className="space-y-3">
+    <section aria-label={missed ? "Пропущенные вопросы" : "Журнал автоответов"} className="space-y-3">
       <div className="flex flex-wrap items-end gap-3 rounded-2xl border border-slate-200 bg-white p-4">
         <label className="grid gap-1 text-xs font-semibold">Язык
           <select className={control} value={language} onChange={e => { setLanguage(e.target.value); setHistory([]); }}>
@@ -90,20 +108,20 @@ export default function AdminAutoReplies() {
             {Object.entries(languages).map(([id, name]) => <option key={id} value={id}>{name}</option>)}
           </select>
         </label>
-        <label className="grid gap-1 text-xs font-semibold">Отправка
+        {!missed && <label className="grid gap-1 text-xs font-semibold">Отправка
           <select className={control} value={status} onChange={e => { setStatus(e.target.value); setHistory([]); }}>
             <option value="">Все статусы</option>
             {Object.entries(states).map(([id, [name]]) => <option key={id} value={id}>{name}</option>)}
           </select>
-        </label>
+        </label>}
         <button type="button" className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-slate-950 px-4 text-sm font-semibold text-white hover:bg-slate-800"
           onClick={() => { setHistory([]); refresh(n => n + 1); }}><RefreshCw size={15}/>Обновить</button>
-        <p className="ml-auto max-w-md self-center text-xs leading-relaxed text-slate-600">Время по Ташкенту. Подтверждение означает, что Telegram принял сообщение. Прочтение участниками не отслеживается.</p>
+        <p className="ml-auto max-w-md self-center text-xs leading-relaxed text-slate-600">Время по Ташкенту. {missed ? "Ошибки отправки уже подготовленных ответов видны во вкладке «Автоответы Telegram»." : "Подтверждение означает, что Telegram принял сообщение. Прочтение участниками не отслеживается."}</p>
       </div>
       {!data ? <p role="status">Загрузка журнала…</p> : data.error ? <p role="alert">{data.error}</p> :
         data.items?.length ? data.items.map(row => <Entry key={row.id} row={row} />) :
         <p role="status" className="rounded-xl bg-white p-8 text-center text-sm text-slate-600">
-          {language || status || before ? "Записей по этим условиям нет." : "Пока нет автоответов. Когда бот ответит на вопрос в группе, переписка появится здесь."}
+          {language || status || before ? "Записей по этим условиям нет." : missed ? "За последние 30 дней пропусков не зарегистрировано." : "Пока нет автоответов. Когда бот ответит на вопрос в группе, переписка появится здесь."}
         </p>}
       {(before || data?.next) && <div className="flex items-center justify-center gap-3">
         <button className={control + " disabled:opacity-40"} disabled={!before} onClick={() => setHistory(history.slice(0,-1))}>Назад</button>

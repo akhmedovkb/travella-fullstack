@@ -8,6 +8,7 @@ import {
   ContactRound,
   Hotel,
   ListChecks,
+  MessageSquareOff,
   MessagesSquare,
   UserRoundSearch,
   UsersRound,
@@ -33,6 +34,14 @@ const TABS = [
     group: "Аналитика",
     icon: MessagesSquare,
     hint: "Вопросы в группах, ответы бота и найденные предложения за последние 30 дней.",
+  },
+  {
+    id: "missed_questions",
+    label: "Пропущенные вопросы",
+    title: "Пропущенные вопросы в Telegram",
+    group: "Аналитика",
+    icon: MessageSquareOff,
+    hint: "За последние 30 дней. Здесь видны похожие на запросы сообщения, которые бот получил и оставил без ответа.",
   },
   {id:'seo',label:'SEO · Google / Яндекс',title:'SEO · Google и Яндекс',group:'Аналитика',icon:Activity,hint:'Индексация, отправка URL, техническая проверка и история.'},
   {id:'search_analytics',label:'Аналитика подбора',title:'Аналитика Telegram-подбора',group:'Аналитика',icon:Activity,hint:'Запросы, переходы в карточки и запуски личного подбора.'},
@@ -166,6 +175,7 @@ export default function AdminOperations() {
 
         <main className="min-w-0">
           {activeTab === "auto_replies" && <AdminAutoReplies />}
+          {activeTab === "missed_questions" && <AdminAutoReplies missed />}
           {activeTab === 'search_analytics' && <AdminSearchAnalytics />}
           {activeTab === 'seo' && <AdminSeo />}
           {activeTab === "moderation" && <AdminModeration embedded />}

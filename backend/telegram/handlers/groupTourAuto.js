@@ -1,4 +1,4 @@
-const { parse, todayAt } = require('../../ai/groupTourText');
+const { inspectRequest, todayAt } = require('../../ai/groupTourText');
 const { words, summary, clarification, find, cards } = require('../../ai/groupTourView');
 const { createTourInbox } = require('../../ai/groupTourInbox');
 const { createAutoReplyLog } = require('../../services/telegramAutoReplyLog');
@@ -20,27 +20,42 @@ function createTourAuto({ pool, store, search, now = Date.now, inbox = createTou
       text.startsWith('/') ||
       !ctx.from ||
       ctx.from.is_bot ||
-      msg.sender_chat ||
-      msg.forward_origin ||
-      msg.forward_from ||
-      msg.forward_date ||
-      msg.via_bot ||
-      msg.is_automatic_forward
+      msg.sender_chat || msg.via_bot || msg.is_automatic_forward
     )
       return false;
     const group = ctx.chat.id,
       owner = ctx.from.id,
       thread = msg.is_topic_message ? msg.message_thread_id : 0;
     const reply = msg.reply_to_message;
+    const forwarded = msg.forward_origin || msg.forward_from || msg.forward_date;
     let prev;
-    if (reply?.from?.id === ctx.botInfo?.id && reply?.message_id) {
+    if (!forwarded && reply?.from?.id === ctx.botInfo?.id && reply?.message_id) {
       prev = await inbox.previous(group, thread, reply.message_id);
-      if (prev && String(prev.owner_id) !== String(owner)) return true;
     }
-    const query = parse(text, today(), prev?.query);
-    if (!query) return !!prev;
+    const otherAuthor = prev && String(prev.owner_id) !== String(owner);
+    const decision = inspectRequest(text, today(), otherAuthor ? undefined : prev?.query);
+    if (!decision) return !!prev;
     if (!(await active(group))) return !!prev;
-    const token = await inbox.claim({ group, owner, thread, message: msg.message_id, query, follow: !!prev });
+    const { query } = decision;
+    const context = {
+      group, title: ctx.chat.title, message: msg.message_id, parent: prev && reply.message_id,
+      language: query?.lang || decision.lang, question: text,
+    };
+    async function skip(reason) {
+      await log.skipped(context, reason).catch(logFailure);
+      return true;
+    }
+    if (forwarded) return skip('forwarded');
+    if (otherAuthor) return skip('other_author');
+    if (!query) return skip(decision.reason);
+    let claim;
+    try {
+      claim = await inbox.claim({ group, owner, thread, message: msg.message_id, query, follow: !!prev });
+    } catch {
+      return skip('inbox_error');
+    }
+    if (claim?.reason) return skip(claim.reason);
+    const token = claim?.token;
     if (!token) return true;
     const w = words(query.lang),
       ask = clarification(query);
@@ -54,7 +69,7 @@ function createTourAuto({ pool, store, search, now = Date.now, inbox = createTou
       view = { text: [greet + summary(query), ask].filter(Boolean).join('\n'), buttons: [] };
     } else {
       try {
-        if (!(await store.reserve(group))) return true;
+        if (!(await store.reserve(group))) return skip('daily_limit');
         result = await matches(query);
         kind = result.length ? 'matches' : 'empty';
         view = result.length
@@ -77,10 +92,7 @@ function createTourAuto({ pool, store, search, now = Date.now, inbox = createTou
       }
     }
     if (!(await active(group))) return true;
-    const entry = {
-      group, title: ctx.chat.title, message: msg.message_id, parent: prev && reply.message_id,
-      language: query.lang, question: text, answer: view.text, kind, matches: result,
-    };
+    const entry = { ...context, answer: view.text, kind, matches: result };
     await log.record(entry, 'pending').catch(logFailure);
     let sent;
     try {

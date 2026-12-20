@@ -48,19 +48,23 @@ function createTourInbox(pool) {
           `SELECT
        count(*) FILTER(WHERE created_at>now()-interval '1 minute') AS recent,
        count(*) FILTER(WHERE owner_id=$2 AND created_at>now()-interval '2 minutes') AS personal,
+       bool_or(message_id=$5) AS redelivery,
        bool_or(owner_id=$2 AND thread_id=$3 AND query=$4::jsonb) AS repeated
        FROM telegram_group_tour_queries WHERE group_id=$1 AND created_at>now()-interval '5 minutes'`,
-          [group, owner, thread, JSON.stringify(query)],
+          [group, owner, thread, JSON.stringify(query), message],
         );
-        if (r.repeated || Number(r.recent) >= (follow ? 6 : 3) || Number(r.personal) >= (follow ? 5 : 2))
-          return null;
+        if (r.redelivery) return;
+        if (r.repeated) return { reason: 'repeat' };
+        if (Number(r.personal) >= (follow ? 5 : 2)) return { reason: 'user_rate' };
+        if (Number(r.recent) >= (follow ? 6 : 3)) return { reason: 'group_rate' };
         const token = randomBytes(12).toString('hex');
         const result = await db.query(
           `INSERT INTO telegram_group_tour_queries(token,group_id,owner_id,thread_id,message_id,query)
         VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT DO NOTHING RETURNING token`,
           [token, group, owner, thread, message, JSON.stringify(query)],
         );
-        return result.rows[0]?.token;
+        // A redelivery of the same Telegram message is not a missed question.
+        return result.rows[0];
       });
     },
     async sent(token, reply) {
