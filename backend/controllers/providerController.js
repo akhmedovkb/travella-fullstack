@@ -1188,6 +1188,21 @@ const addService = async (req, res) => {
 const getServices = async (req, res) => {
   try {
     const providerId = req.user.id;
+    if (req.query.limit !== undefined) {
+      const limit = Number(req.query.limit);
+      const before = req.query.before ?? null;
+      if (!Number.isInteger(limit) || limit < 1 || limit > 100 || (before !== null && !/^\d{1,18}$/.test(before))) {
+        return res.status(400).json({ message: "Invalid service page" });
+      }
+      const { rows } = await pool.query(
+        `SELECT * FROM services
+         WHERE provider_id = $1 AND ($2::bigint IS NULL OR id < $2)
+         ORDER BY id DESC LIMIT $3`,
+        [providerId, before, limit + 1]
+      );
+      const items = rows.slice(0, limit);
+      return res.json({ items, nextBefore: rows.length > limit ? String(items[items.length - 1].id) : null });
+    }
     const r = await pool.query("SELECT * FROM services WHERE provider_id=$1 ORDER BY id DESC", [
       providerId,
     ]);

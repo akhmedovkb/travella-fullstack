@@ -1807,6 +1807,20 @@ export default function DashboardServices({ viewMode = "create" }) {
   const legacyNotice = t("marketplace_create.legacy_read_only");
 
   const requestedEditorServiceId=new URLSearchParams(location.search).get("service");
+  const loadServicePages = async () => {
+    const services = [];
+    let before = null;
+    do {
+      const { data } = await api.get("/api/providers/services", {
+        params: { limit: 25, before },
+        timeout: 30000,
+      });
+      if (Array.isArray(data)) return { data };
+      services.push(...data.items);
+      before = data.nextBefore;
+    } while (before);
+    return { data: services };
+  };
   const loadAll = async () => {
     try {
       setLoading(true);setLoadError(null);
@@ -1814,7 +1828,7 @@ export default function DashboardServices({ viewMode = "create" }) {
       const startedAt=Date.now();
       const [profileRes, servicesRes] = await Promise.all([
         api.get("/api/providers/service-editor-context",{timeout:15000}),
-        viewMode==="manage"?api.get("/api/providers/services",{timeout:30000}):requestedId?api.get("/api/providers/services/"+encodeURIComponent(requestedId),{timeout:20000}).then(r=>({data:[r.data]})):Promise.resolve({data:[]}),
+        viewMode==="manage"?loadServicePages():requestedId?api.get("/api/providers/services/"+encodeURIComponent(requestedId),{timeout:20000}).then(r=>({data:[r.data]})):Promise.resolve({data:[]}),
       ]);
       setProfile(profileRes.data || {});
       const loadedServices = Array.isArray(servicesRes.data) ? servicesRes.data : [];
