@@ -14,7 +14,12 @@ function createRouter(analytics,{authenticateToken,requireAdmin,replyLog}){
    return res.redirect(302,link.target);
   }catch{return res.status(503).send('Не удалось открыть ссылку. Попробуйте ещё раз.');}
  });
- if(replyLog)router.get('/auto-replies',authenticateToken,requireAdmin,replyLog.report);
+ // authenticateToken resolves provider flags. The journal requires a full administrator,
+ // unlike analytics reports which can also be read by moderators.
+ if(replyLog)router.get('/auto-replies',authenticateToken,(req,res,next)=>{
+   if(req.user?.is_admin!==true || req.user.role==='client')return res.sendStatus(403);
+   next();
+ },requireAdmin,replyLog.report);
  router.get('/wishes',authenticateToken,requireAdmin,require('../services/offerWishes').report);
  router.get('/report',authenticateToken,requireAdmin,async(req,res)=>{
   const days=Number(req.query.days||30),groupId=req.query.group?Number(req.query.group):null;

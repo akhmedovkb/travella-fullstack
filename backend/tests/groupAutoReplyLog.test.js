@@ -28,7 +28,7 @@ test('group questions and Telegram receipts survive inbox cleanup, expire at day
       req.user = { role, is_admin: role === 'admin' };
       next();
     },
-    requireAdmin: (_req,_res,next) => next(),
+    requireAdmin: (req,res,next) => req.user.is_admin ? next() : res.sendStatus(500),
   }));
   const server = app.listen(0,'127.0.0.1');
   await new Promise(resolve => server.on('listening',resolve));
@@ -52,6 +52,7 @@ test('group questions and Telegram receipts survive inbox cleanup, expire at day
   await auto.group(ctx);
   assert.equal(sent.length,2);
   assert.equal((await fetch(url)).status,401);
+  assert.equal((await get('','provider')).status,403);
   assert.equal((await get('','moderator')).status,403);
   assert.equal((await get('?language=invalid')).status,400);
   assert.equal((await get('?before=-1')).status,400);

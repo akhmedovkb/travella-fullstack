@@ -45,7 +45,6 @@ function createAutoReplyLog(pool) {
   }
 
   async function report(req,res) {
-    if (!req.user?.is_admin || req.user.role === 'client') return res.sendStatus(403);
     const {language='',status='',before=''}=req.query;
     if ((language && !languages.includes(language)) || (status && !statuses.includes(status)) ||
         (before && (typeof before !== 'string' || !/^[1-9]\d{0,17}$/.test(before)))) {
