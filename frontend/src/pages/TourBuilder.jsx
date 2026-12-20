@@ -1846,7 +1846,6 @@ const makeTransportLoader = (dateKey, allowedCategories = TRANSPORT_ALLOWED_ARR)
     date: dateKey,
     startTime: selectedSlot?.start_time || "",
     endTime: selectedSlot?.end_time || "",
-    language: lang,
     q: (input || "").trim(),
     limit: 50,
   })));

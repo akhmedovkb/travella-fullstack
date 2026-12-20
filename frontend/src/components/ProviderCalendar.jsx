@@ -6,7 +6,7 @@ import { toast } from "react-toastify";
 import { useTranslation } from "react-i18next";
 import { CalendarDays, Check, ChevronLeft, ChevronRight, CircleAlert, LockKeyhole, MessageCircle, Save, UserRound } from "lucide-react";
 
-const CALENDAR_PROVIDER_TYPES = new Set(["guide", "transport"]);
+const CALENDAR_PROVIDER_TYPES = new Set(["guide", "transport", "agent", "tour_agent"]);
 
 /** YYYY-MM-DD из строки/объекта/Date */
 const toYMD = (val) => {

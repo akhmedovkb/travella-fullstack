@@ -23,7 +23,7 @@ test('Marketplace and Tour Builder match for specialist roles, including all res
  const module={exports:{}};
  const source=fs.readFileSync(require('node:path').join(__dirname,'../../frontend/src/config/marketplaceProducts.js'),'utf8')
    .replace(/^import .*;\r?\n/gm,'').replace(/export function /g,'function ');
- vm.runInNewContext(source+'\nmodule.exports=marketplaceGroups;', {module, products, unifiedProviderServiceGroups:c.unifiedProviderServiceGroups, HOTEL_SERVICE_GROUPS:c.HOTEL_SERVICE_GROUPS});
+ vm.runInNewContext(source+'\nmodule.exports=marketplaceGroups;', {module, products, unifiedProviderServiceGroups:c.unifiedProviderServiceGroups, HOTEL_SERVICE_GROUPS:c.HOTEL_SERVICE_GROUPS, TRANSPORT_SERVICE_GROUPS:c.TRANSPORT_SERVICE_GROUPS});
  const roles=['agent','tour_agent','hotel','transport','restaurant','guide','media','activity','client','unknown'];
  const ids=role=>Array.from(module.exports(role).flatMap(g=>g.services.map(s=>s.id)));
  const all=new Set([...roles.flatMap(ids),'event_coordinator','translation','unknown','author_tour','hotel_room','refused_tour','__proto__']);
@@ -38,7 +38,10 @@ test('Marketplace and Tour Builder match for specialist roles, including all res
  assert.equal(ids('restaurant').length,14);
  assert.equal(ids('activity').length,18);
  assert.equal(ids('media').length,2);
- assert.equal(ids('agent').length,7);
+ for(const role of ['agent','tour_agent']) {
+   for(const id of ['refused_tour','airport_to_hotel_transfer','city_tour_guide','hotel_room']) assert.ok(ids(role).includes(id),role+' '+id);
+   assert.ok(!ids(role).includes('extra_waiting'));
+ }
  assert.equal(ids('client').length,0);
 });
 test('hotel management checks the current profile, including when opening direct URLs',async()=>{

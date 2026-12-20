@@ -200,7 +200,7 @@ function detectProviderType(profile) {
 }
 
 const TOUR_BUILDER_SERVICE_PROVIDER_TYPES = new Set(["guide", "transport", "agent", "tour_agent", "restaurant", "media", "activity"]);
-const CALENDAR_PROVIDER_TYPES = new Set(["guide", "transport"]);
+const CALENDAR_PROVIDER_TYPES = new Set(["guide", "transport", "agent", "tour_agent"]);
 
 function formatHeaderBalance(value, lang = "ru") {
   const amount = Number(value || 0) / 100;
