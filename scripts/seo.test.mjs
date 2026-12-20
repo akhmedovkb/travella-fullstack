@@ -17,15 +17,24 @@ test('resale catalogue follows cursors even when a page contains no current offe
  assert.deepEqual(calls,[0,500]);assert.deepEqual(items.map(s=>s.id),[1237]);
  await assert.rejects(()=>loadRefusedTours(async()=>({items:[],nextCursor:0})),/CURSOR/);
 });
-test('resale landing has indexable HTML, exact H1, canonical, public cards, menu and sitemap links',async()=>{
+test('localized resale links are in the footer and sitemap, outside the header',async()=>{
+ const sitemap=(await request('/sitemaps/pages.xml')).body;
+ for(const lang of LANGUAGES){
+  const home=(await request('/'+lang)).body;
+  const path='/'+lang+REFUSED_TOURS_PATH;
+  const href='href="'+path+'"';
+  assert.ok(!home.match(/<header\b[^>]*>[\s\S]*?<\/header>/)[0].includes(href));
+  assert.equal(home.match(/<footer\b[^>]*>[\s\S]*?<\/footer>/)[0].split(href).length-1,1);
+  assert.ok(sitemap.includes('<loc>https://travella.uz'+path+'</loc>'));
+ }
+});
+test('resale landing has indexable HTML, exact H1, canonical and public cards',async()=>{
  const r=await request('/ru'+REFUSED_TOURS_PATH);
  assert.equal(r.code,200);assert.equal(r.headers['X-Robots-Tag'],'index, follow');
  assert.match(r.body,/<h1>Отказные туры из Ташкента<\/h1>/);
  assert.match(r.body,/<title>Отказные туры из Ташкента — актуальные цены \| Travella<\/title>/);
  assert.ok(r.body.includes('rel="canonical" href="https://travella.uz/ru'+REFUSED_TOURS_PATH+'"'));
  const body=r.body.split('<div id="root">')[1];assert.ok(body.includes('/ru'+servicePath(item)));assert.match(body,/4\s*180/);
- assert.ok((await request('/ru')).body.includes('href="/ru'+REFUSED_TOURS_PATH+'"'));
- assert.ok((await request('/sitemaps/pages.xml')).body.includes('/ru'+REFUSED_TOURS_PATH));
  assert.equal((await request('/ru'+REFUSED_TOURS_PATH,false)).code,503);
  assert.equal((await request('/ru'+REFUSED_TOURS_PATH+'?sort=price')).headers['X-Robots-Tag'],'noindex, follow');
  for(const lang of LANGUAGES)assert.equal((await request('/'+lang+REFUSED_TOURS_PATH)).code,200);

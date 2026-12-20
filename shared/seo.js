@@ -57,7 +57,7 @@ export function offerLinks(items,lang,title=''){
 }
 export function renderBody(meta,lang,path,item=null,items=[]){
  const c=copy[lang],u=offerCopy(lang),destination=destinationContent(path.split('/destinations/')[1],lang),content=pageContent[lang]?.[path];
- const header=`<header><a href="${localized('/',lang)}"><img src="/logo-travella-dark.png" alt="Travella" width="144" height="44" style="object-fit:contain"></a><nav aria-label="Languages">${LANGUAGES.map(l=>`<a style="margin:8px" hreflang="${l}" href="${esc(localized(path,l))}">${l.toUpperCase()}</a>`).join('')}</nav><nav aria-label="Travella"><a href="${localized(REFUSED_TOURS_PATH,lang)}">${esc(refusedToursContent(lang).title)}</a></nav></header>`;
+ const header=`<header><a href="${localized('/',lang)}"><img src="/logo-travella-dark.png" alt="Travella" width="144" height="44" style="object-fit:contain"></a><nav aria-label="Languages">${LANGUAGES.map(l=>`<a style="margin:8px" hreflang="${l}" href="${esc(localized(path,l))}">${l.toUpperCase()}</a>`).join('')}</nav></header>`;
  let body='';
  if(item){
   const key=destinationKey(item),fees=supplementLines(item,lang);
@@ -83,7 +83,7 @@ export function renderBody(meta,lang,path,item=null,items=[]){
  }else if(content){
   body=`<p>${esc(meta.description)}</p>`+(content.sections||[]).map(section=>`<section style="margin:28px 0">${section.title?`<h2>${esc(section.title)}</h2>`:''}${section.intro?`<p>${esc(section.intro)}</p>`:''}${section.items.map(row=>`<div style="margin:16px 0">${row.title?`<h3>${esc(row.title)}</h3>`:''}<p>${esc(row.text)}</p></div>`).join('')}</section>`).join('');
  }else body=`<p>${esc(meta.description)}</p>`+offerLinks(items.slice(0,30),lang,c.services);
- return `<div style="max-width:1100px;margin:0 auto;padding:24px;font-family:Manrope,sans-serif;line-height:1.6">${header}<main><h1>${esc(item?item.title:path===REFUSED_TOURS_PATH?refusedToursContent(lang).title:meta.title.replace(/ \| Travella$/,''))}</h1>${body}</main><footer><p>${esc(c.footer)}</p><a href="${localized('/hotels',lang)}">${esc(c.hotels)}</a><nav>${Object.keys(destinationPages).map(key=>`<a style="margin:8px" href="${localized('/destinations/'+key,lang)}">${esc(destinationContent(key,lang).name)}</a>`).join('')}</nav></footer></div>`;
+ return `<div style="max-width:1100px;margin:0 auto;padding:24px;font-family:Manrope,sans-serif;line-height:1.6">${header}<main><h1>${esc(item?item.title:path===REFUSED_TOURS_PATH?refusedToursContent(lang).title:meta.title.replace(/ \| Travella$/,''))}</h1>${body}</main><footer><p>${esc(c.footer)}</p><a href="${localized('/hotels',lang)}">${esc(c.hotels)}</a><nav><a style="margin:8px" href="${localized(REFUSED_TOURS_PATH,lang)}">${esc(refusedToursContent(lang).title)}</a>${Object.keys(destinationPages).map(key=>`<a style="margin:8px" href="${localized('/destinations/'+key,lang)}">${esc(destinationContent(key,lang).name)}</a>`).join('')}</nav></footer></div>`;
 }
 
 export function providerMetadata(provider,lang='ru'){

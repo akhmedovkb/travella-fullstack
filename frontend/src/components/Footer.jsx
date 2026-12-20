@@ -2,6 +2,7 @@
 import React, { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {destinationPages,destinationContent,offerCopy} from '../../../shared/offerPresentation';
+import { REFUSED_TOURS_PATH, refusedToursContent } from "../../../shared/refusedTours";
 import { apiGet } from "../api";
 
 export default function Footer() {
@@ -115,7 +116,17 @@ export default function Footer() {
         </div>
 
         <nav className="mt-8 border-t border-neutral-800 pt-6" aria-label={offerCopy(lang).destinations}>
-          <h2 className="font-bold">{offerCopy(lang).destinations}</h2><div className="mt-3 flex flex-wrap gap-x-6 gap-y-3 text-sm">{Object.keys(destinationPages).map(key=><a key={key} href={`/${lang}/destinations/${key}`} className="underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#FF5722]">{destinationContent(key,lang).name}</a>)}</div>
+          <h2 className="font-bold">{offerCopy(lang).destinations}</h2>
+          <div className="mt-3 flex flex-wrap gap-x-6 gap-y-3 text-sm">
+            <a href={`/${lang}${REFUSED_TOURS_PATH}`} className="underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#FF5722]">
+              {refusedToursContent(lang).title}
+            </a>
+            {Object.keys(destinationPages).map(key => (
+              <a key={key} href={`/${lang}/destinations/${key}`} className="underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#FF5722]">
+                {destinationContent(key, lang).name}
+              </a>
+            ))}
+          </div>
         </nav>
         {/* payments */}
         <div className="mt-10 flex flex-wrap items-center justify-center gap-6 opacity-90">
