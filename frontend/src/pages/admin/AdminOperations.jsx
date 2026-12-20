@@ -6,6 +6,7 @@ import {
   BadgeCheck,
   ClipboardCheck,
   ContactRound,
+  Inbox,
   Hotel,
   ListChecks,
   MessageSquareOff,
@@ -27,6 +28,14 @@ import AdminAutoReplies from './AdminAutoReplies';
 import AdminSeo from './AdminSeo';
 
 const TABS = [
+  {
+    id: "group_incoming",
+    label: "Входящие Telegram",
+    title: "Входящие сообщения групп",
+    group: "Аналитика",
+    icon: Inbox,
+    hint: "Все сообщения, которые бот получил в подключённых группах за последние 30 дней. Личные чаты и вложения не сохраняются.",
+  },
   {
     id: "auto_replies",
     label: "Автоответы Telegram",
@@ -174,6 +183,7 @@ export default function AdminOperations() {
         </header>
 
         <main className="min-w-0">
+          {activeTab === "group_incoming" && <AdminAutoReplies incoming />}
           {activeTab === "auto_replies" && <AdminAutoReplies />}
           {activeTab === "missed_questions" && <AdminAutoReplies missed />}
           {activeTab === 'search_analytics' && <AdminSearchAnalytics />}

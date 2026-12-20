@@ -27,6 +27,69 @@ const reasons = {
   inbox_error: ["Ошибка обработки", "Не удалось зарегистрировать запрос для подбора."],
 };
 
+const incomingStates = {
+  skipped: ["Пропущено", TriangleAlert, "bg-amber-50 text-amber-900"],
+  confirmed: states.confirmed,
+  processing: ["Обрабатывается", Clock3, "bg-sky-50 text-sky-800"],
+  error: ["Ошибка обработки", TriangleAlert, "bg-red-50 text-red-800"],
+  interrupted: ["Итог не записан", TriangleAlert, "bg-red-50 text-red-800"],
+  failed: states.failed,
+  unknown: states.unknown,
+};
+const incomingReasons = {
+  no_signal: ["Не выявлен вопрос", "Ни подбор туров, ни дополнительная проверка на признаки вопроса не сработали."],
+  ...reasons,
+  no_text: ["Без текста", "Нет текста или подписи для распознавания."],
+  command: ["Команда", "Команда Telegram не участвует в автоматическом подборе."],
+  edited: ["Правка сообщения", "После редактирования повторный подбор не запускается."],
+  sender_chat: ["От имени чата", "Автор выступает от имени группы или канала."],
+  automatic_forward: ["Из канала", "Автоматическая пересылка публикации из канала."],
+  bot: ["Другой бот", "Автоответы ботам отключены."],
+  no_sender: ["Нет автора", "Telegram не указал отправителя."],
+  auto_off: ["Автоподбор выключен", "В момент обработки автоподбор в группе был выключен."],
+  addressed: ["Прямое обращение", "Сообщение передано помощнику, отправка ответа не зарегистрирована."],
+  duplicate: ["Уже обработано", "Запрос с этим номером уже был зарегистрирован."],
+  handler_error: ["Сбой обработчика", "Обработку сообщения не удалось завершить."],
+  no_receipt: ["Нет подтверждения", "Telegram не вернул номер ответа. Проверьте переписку в группе."],
+  telegram_rejected: ["Отказ Telegram", "Telegram отклонил отправку ответа."],
+};
+const media = { text: "Текст", photo: "Фото", video: "Видео", video_note: "Видеосообщение",
+  voice: "Голосовое", audio: "Аудио", sticker: "Стикер", animation: "Анимация", document: "Файл",
+  contact: "Контакт", location: "Геопозиция", venue: "Место", poll: "Опрос", dice: "Кубик",
+  game: "Игра", story: "История", paid_media: "Платное медиа", invoice: "Счёт",
+  checklist: "Список", service: "Служебное сообщение" };
+
+function IncomingEntry({ row }) {
+  const [label, Icon, style] = incomingStates[row.status] || incomingStates.interrupted;
+  const chat = String(row.group_id).match(/^-100(\d+)$/)?.[1];
+  const reason = incomingReasons[row.reason];
+  return (
+    <article className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 text-sm text-slate-900 [overflow-wrap:anywhere]">
+      <header className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600">
+          <strong className="text-sm text-slate-900">{row.group_title || row.group_id}</strong>
+          <time dateTime={row.created_at}>{time.format(new Date(row.created_at))}</time>
+          <span>№{row.message_id} · {media[row.message_type] || "Другое"}{row.edited && " · изменено"}</span>
+          {row.body && <span>{languages[row.language]}</span>}
+        </div>
+        <span className={"inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold " + style}>
+          <Icon size={15} aria-hidden="true" />{label}
+        </span>
+      </header>
+      {row.body && <p className="whitespace-pre-wrap rounded-xl bg-slate-50 p-3 leading-relaxed">{row.body}</p>}
+      <footer className="flex flex-wrap items-baseline gap-3 text-xs leading-relaxed text-slate-600">
+        {reason && <span><strong>{reason[0]}</strong> · {reason[1]}</span>}
+        {row.status === "interrupted" && <span>Прошло больше двух минут. Итог обработки неизвестен.</span>}
+        {row.reply_id && (chat ?
+          <a className="text-blue-800 underline" target="_blank" rel="noreferrer" href={"https://t.me/c/" + chat + "/" + row.reply_id}>Ответ №{row.reply_id}</a> :
+          <span>Ответ №{row.reply_id}</span>)}
+        {chat && <a className="ml-auto inline-flex items-center gap-1 text-blue-800" target="_blank" rel="noreferrer"
+          href={"https://t.me/c/" + chat + "/" + row.message_id}>Исходное сообщение <ExternalLink size={14}/></a>}
+      </footer>
+    </article>
+  );
+}
+
 function Entry({ row }) {
   const missed = row.status === "skipped";
   const [reason, explanation] = reasons[row.skip_reason] || ["Пропуск", "Причина не определена."];
@@ -83,7 +146,7 @@ function Entry({ row }) {
   );
 }
 
-export default function AdminAutoReplies({ missed = false }) {
+export default function AdminAutoReplies({ missed = false, incoming = false }) {
   const [language, setLanguage] = useState("");
   const [status, setStatus] = useState("");
   const [reason, setReason] = useState("");
@@ -95,15 +158,16 @@ export default function AdminAutoReplies({ missed = false }) {
     const controller = new AbortController();
     setData(null);
     const query = new URLSearchParams({ language, status: missed ? "skipped" : status, before });
-    if (missed && reason) query.set("reason", reason);
-    apiGet("/api/telegram-search/auto-replies?" + query, "admin", { signal: controller.signal })
+    if ((missed || incoming) && reason) query.set("reason", reason);
+    const endpoint = incoming ? "group-incoming" : "auto-replies";
+    apiGet("/api/telegram-search/" + endpoint + "?" + query, "admin", { signal: controller.signal })
       .then(result => { if (!controller.signal.aborted) setData(result); })
       .catch(err => { if (!controller.signal.aborted) setData({ error: err.status === 403 ? "Журнал доступен только администраторам." : "Не удалось загрузить журнал. Нажмите «Обновить»." }); });
     return () => controller.abort();
-  }, [language, status, missed, reason, before, revision]);
+  }, [language, status, missed, incoming, reason, before, revision]);
 
   return (
-    <section aria-label={missed ? "Пропущенные вопросы" : "Журнал автоответов"} className="space-y-3">
+    <section aria-label={incoming ? "Входящие Telegram" : missed ? "Пропущенные вопросы" : "Журнал автоответов"} className="space-y-3">
       <div className="flex flex-wrap items-end gap-3 rounded-2xl border border-slate-200 bg-white p-4">
         <label className="grid gap-1 text-xs font-semibold">Язык
           <select className={control} value={language} onChange={e => { setLanguage(e.target.value); setHistory([]); }}>
@@ -111,25 +175,26 @@ export default function AdminAutoReplies({ missed = false }) {
             {Object.entries(languages).map(([id, name]) => <option key={id} value={id}>{name}</option>)}
           </select>
         </label>
-        {missed ? <label className="grid gap-1 text-xs font-semibold">Причина пропуска
-          <select className={control} value={reason} onChange={e => { setReason(e.target.value); setHistory([]); }}>
+        {(missed || incoming) && <label className="grid gap-1 text-xs font-semibold">Причина пропуска
+          <select className={control} value={reason} onChange={e => { setReason(e.target.value); setStatus(""); setHistory([]); }}>
             <option value="">Все причины</option>
-            {Object.entries(reasons).map(([id, [name]]) => <option key={id} value={id}>{name}</option>)}
+            {Object.entries(incoming ? incomingReasons : reasons).map(([id, [name]]) => <option key={id} value={id}>{name}</option>)}
           </select>
-        </label> : <label className="grid gap-1 text-xs font-semibold">Отправка
-          <select className={control} value={status} onChange={e => { setStatus(e.target.value); setHistory([]); }}>
+        </label>}
+        {!missed && <label className="grid gap-1 text-xs font-semibold">{incoming ? "Обработка" : "Отправка"}
+          <select className={control} value={status} onChange={e => { setStatus(e.target.value); setReason(""); setHistory([]); }}>
             <option value="">Все статусы</option>
-            {Object.entries(states).map(([id, [name]]) => <option key={id} value={id}>{name}</option>)}
+            {Object.entries(incoming ? incomingStates : states).map(([id, [name]]) => <option key={id} value={id}>{name}</option>)}
           </select>
         </label>}
         <button type="button" className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-slate-950 px-4 text-sm font-semibold text-white hover:bg-slate-800"
           onClick={() => { setHistory([]); refresh(n => n + 1); }}><RefreshCw size={15}/>Обновить</button>
-        <p className="ml-auto max-w-md self-center text-xs leading-relaxed text-slate-600">Время по Ташкенту. {missed ? "Выберите «Не распознано», чтобы проверить возможные вопросы без автоответа. Среди них могут быть сообщения на другие темы." : "Подтверждение означает, что Telegram принял сообщение. Прочтение участниками не отслеживается."}</p>
+        <p className="ml-auto max-w-md self-center text-xs leading-relaxed text-slate-600">Время по Ташкенту. {incoming ? "Выберите «Не выявлен вопрос», чтобы найти сообщения, которые не попали ни в один из двух журналов подбора." : missed ? "Выберите «Не распознано», чтобы проверить возможные вопросы без автоответа. Среди них могут быть сообщения на другие темы." : "Подтверждение означает, что Telegram принял сообщение. Прочтение участниками не отслеживается."}</p>
       </div>
       {!data ? <p role="status">Загрузка журнала…</p> : data.error ? <p role="alert">{data.error}</p> :
-        data.items?.length ? data.items.map(row => <Entry key={row.id} row={row} />) :
+        data.items?.length ? data.items.map(row => incoming ? <IncomingEntry key={row.id} row={row} /> : <Entry key={row.id} row={row} />) :
         <p role="status" className="rounded-xl bg-white p-8 text-center text-sm text-slate-600">
-          {language || status || reason || before ? "Записей по этим условиям нет." : missed ? "За последние 30 дней пропусков не зарегистрировано." : "Пока нет автоответов. Когда бот ответит на вопрос в группе, переписка появится здесь."}
+          {language || status || reason || before ? "Записей по этим условиям нет." : incoming ? "С начала наблюдения за последние 30 дней входящих сообщений нет." : missed ? "За последние 30 дней пропусков не зарегистрировано." : "Пока нет автоответов. Когда бот ответит на вопрос в группе, переписка появится здесь."}
         </p>}
       {(before || data?.next) && <div className="flex items-center justify-center gap-3">
         <button className={control + " disabled:opacity-40"} disabled={!before} onClick={() => setHistory(history.slice(0,-1))}>Назад</button>
