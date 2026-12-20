@@ -462,6 +462,9 @@ const createBooking = async (req, res) => {
         [marketplaceServiceId, providerId]
       );
       const service = serviceResult.rows[0];
+      if (service?.category==='author_tour' && service.details?.authorProjectId) {
+        return res.status(409).json({error:'use_tour_departure',message:'Откройте страницу авторского тура и выберите заезд'});
+      }
       if (!service) {
         return res.status(409).json({ message: "Услуга больше недоступна для бронирования.", error: "marketplace_service_unavailable" });
       }

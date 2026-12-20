@@ -1237,7 +1237,7 @@ export default function ServiceCard({
   const trip=details?.matchedDeparture;
   const tourLabel=authorTourText(i18n.language);
   const priceHeading = managedAuthorTour && trip
-    ? tourLabel("Цена за человека", "Price per person")
+    ? trip.mode==='interest'?tourLabel('Ориентир на человека','Estimate per traveler'):tourLabel("Цена за человека", "Price per person")
     : t("marketplace.price_package", { defaultValue: "Цена пакета" });
   const tripParams=new URLSearchParams(window.location.search);
   const tripUrl='/author-tours/'+id+(trip?'?departure='+trip.id+'&guests='+(Number(tripParams.get('guests'))||(trip.pair_only?2:1)):'');
@@ -2117,7 +2117,7 @@ return (
           )}
 
           {managedAuthorTour&&trip&&<div className="my-2 rounded-xl bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-900">
- {trip.pair_only?tourLabel('Свободных пар','Couples available'):tourLabel('Свободных мест','Places available')} · {trip.remaining/(trip.pair_only?2:1)}
+ {trip.mode==='interest'?tourLabel('Предварительный набор · без оплаты','Enquiries · no payment'):<>{trip.pair_only?tourLabel('Свободных пар','Couples available'):tourLabel('Свободных мест','Places available')} · {Math.floor(trip.remaining/(trip.pair_only?2:1))}</>}
  {trip.guaranteed_at&&<> · {tourLabel('Выезд гарантирован','Guaranteed departure')}</>}
  </div>}
           {/* Author tour value chips */}
@@ -2398,6 +2398,7 @@ return (
                   className="w-full inline-flex items-center justify-center rounded-xl border border-orange-100 bg-white/80 px-2.5 py-1.5 text-[12px] font-bold text-orange-700 transition hover:bg-orange-50 hover:border-orange-200 hover:shadow-sm"
                   onClick={(e) => {
                     e.stopPropagation();
+                    if(managedAuthorTour&&trip?.mode==='interest')return navigate(tripUrl);
                     if(managedAuthorTour&&!localStorage.getItem('clientToken')&&!localStorage.getItem('providerToken')&&!localStorage.getItem('token'))return navigate(tripUrl);
                     onBook?.(id, providerId, title, {
                       departureId:trip?.id,
@@ -2410,7 +2411,7 @@ return (
                     });
                   }}
                 >
-                  {t("actions.book", { defaultValue: "Бронировать" })}
+                  {trip?.mode==='interest'?tourLabel('Оставить заявку','Enquire'):t("actions.book", { defaultValue: "Бронировать" })}
                 </button>
               ) : (
                 <button

@@ -20,6 +20,8 @@ CREATE TABLE IF NOT EXISTS author_tour_projects (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+ALTER TABLE IF EXISTS author_tour_notifications ALTER COLUMN request_id DROP NOT NULL;
+ALTER TABLE author_tour_projects ADD COLUMN IF NOT EXISTS launch_options JSONB NOT NULL DEFAULT '{}';
 CREATE TABLE IF NOT EXISTS author_tour_requests (
   id UUID PRIMARY KEY,
   project_id UUID NOT NULL REFERENCES author_tour_projects(id) ON DELETE CASCADE,
@@ -67,7 +69,7 @@ CREATE TABLE IF NOT EXISTS author_tour_content_versions (
 );
 CREATE INDEX IF NOT EXISTS author_tour_content_versions_project_idx ON author_tour_content_versions(project_id,id DESC);
 
-CREATE TABLE IF NOT EXISTS author_tour_notifications (id BIGSERIAL PRIMARY KEY,recipient_provider_id BIGINT NOT NULL REFERENCES providers(id),project_id UUID NOT NULL REFERENCES author_tour_projects(id) ON DELETE CASCADE,request_id UUID NOT NULL REFERENCES author_tour_requests(id) ON DELETE CASCADE,kind TEXT NOT NULL,event_key TEXT NOT NULL UNIQUE,title TEXT NOT NULL,created_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(),read_at TIMESTAMPTZ);
+CREATE TABLE IF NOT EXISTS author_tour_notifications (id BIGSERIAL PRIMARY KEY,recipient_provider_id BIGINT NOT NULL REFERENCES providers(id),project_id UUID NOT NULL REFERENCES author_tour_projects(id) ON DELETE CASCADE,request_id UUID REFERENCES author_tour_requests(id) ON DELETE CASCADE,kind TEXT NOT NULL,event_key TEXT NOT NULL UNIQUE,title TEXT NOT NULL,created_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(),read_at TIMESTAMPTZ);
 CREATE INDEX IF NOT EXISTS author_tour_notifications_recipient_idx ON author_tour_notifications(recipient_provider_id,id DESC);
 -- Cabinet requests are unique per supplier. Manually entered offers are unique per external supplier name.
 DO $$

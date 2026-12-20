@@ -1,3 +1,4 @@
+import { BuyerEnquiries } from '../components/TourInterest';
 import { MarketplaceTourOrders } from "./AuthorTourSales";
 // frontend/src/pages/ProviderBookings.jsx
 import React, { useCallback, useEffect, useMemo, useState } from "react";
@@ -1226,6 +1227,7 @@ export default function ProviderBookings() {
 
   return (
     <div className="mx-auto max-w-7xl p-4 md:p-6">
+{tab==='outgoing'&&<BuyerEnquiries role="provider"/>}
 <MarketplaceTourOrders role="provider" mode={tab}/>
       <header className="mb-4 pb-2">
         <div className="flex flex-wrap items-start justify-between gap-4">

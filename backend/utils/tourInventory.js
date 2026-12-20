@@ -12,7 +12,7 @@ function ensureSales(pool) {
           '20261130_author_tour_sales',
           '20261203_author_tour_b2c',
           '20261210_author_sales_telegram',
-          '20261217_tour_departure_terms',
+          '20261217_tour_departure_terms','20261220_tour_interest',
         ]) {
           await pool.query(fs.readFileSync(path.join(__dirname, '../migrations', file + '.sql'), 'utf8'));
         }
@@ -35,7 +35,8 @@ const openSql = (buyer) => `d.active AND d.sales_until>=CURRENT_DATE AND d.start
  AND s.deleted_at IS NULL AND s.category='author_tour'
  AND ((d.rehearsal_buyers IS NULL AND lower(s.status) IN ('published','active','approved')
  AND lower(s.moderation_status) IN ('approved','published','active')
- ) OR (s.status='draft' AND s.moderation_status='draft' AND d.rehearsal_until>NOW()
+ ) OR (s.status='draft' AND s.moderation_status='draft' AND d.rehearsal_buyers IS NULL AND d.owner_provider_id=s.provider_id AND d.snapshot->>'mode'='interest' AND d.snapshot->>'admin_preview'='true')
+ OR (s.status='draft' AND s.moderation_status='draft' AND d.rehearsal_until>NOW()
  AND ${buyer}=ANY(d.rehearsal_buyers) AND d.owner_provider_id=s.provider_id))
  AND COALESCE(s.details->>'isActive','true')<>'false'`;
 const inventorySql = (buyer) => `SELECT d.*,pr.marketplace_service_id AS service_id,
@@ -69,7 +70,7 @@ function matchingDeparture(src, params, agency = false, viewer = null) {
   );
   if (size > 1) clauses.push('i.remaining>=' + bind(size));
   if (size % 2 && (size > 1 || src.category === 'author_tour')) clauses.push('NOT i.pair_only');
-  return `LEFT JOIN LATERAL (SELECT i.id,i.start_date,i.end_date,i.remaining,i.pair_only,i.guaranteed_at,${agency ? "COALESCE((i.snapshot->>'agent_price')::numeric,i.unit_price)" : 'i.unit_price'} AS unit_price,i.currency
+  return `LEFT JOIN LATERAL (SELECT i.id,i.start_date,i.end_date,i.remaining,i.capacity,i.pair_only,i.guaranteed_at,i.snapshot->>'mode' AS mode,CASE WHEN i.snapshot->>'mode'='interest' THEN i.snapshot END AS preview,${agency ? "COALESCE((i.snapshot->>'agent_price')::numeric,i.unit_price)" : 'i.unit_price'} AS unit_price,i.currency
  FROM (${inventory}) i WHERE s.category='author_tour' AND ${clauses.join(' AND ')}
  ORDER BY i.start_date,i.id LIMIT 1) trip ON TRUE`;
 }
@@ -107,26 +108,16 @@ function offer(d, agent) {
   const retail = Number(d.unit_uzs);
   const unit = agent ? Number(d.snapshot.agent_uzs || retail) : retail;
   return {
-    id,
-    project_id,
-    service_id,
-    organizer,
-    start_date,
-    end_date,
-    capacity,
-    remaining,
-    currency,
-    terms,
-    pair_only,
-    guaranteed_at,
-    sales_until,
+    id,project_id,service_id,organizer,start_date,end_date,capacity,remaining,currency,terms,pair_only,guaranteed_at,sales_until,
+    air_uzs:d.snapshot.mode==='interest'?null:Math.round(Number(d.snapshot.air_extra||0)*Number(d.uzs_rate)*100)/100,
+    mode:d.snapshot.mode||'sale',air_extra:Number(d.snapshot.air_extra||0),
     minimum_pax,
     deposit_pct,
     balance_due,
     video_url,
-    unit_uzs: unit,
+    unit_uzs: d.snapshot.mode==='interest'?null:unit,
     unit_price: agent ? Number(d.snapshot.agent_price || d.unit_price) : Number(d.unit_price),
-    ...(agent ? { retail_uzs: retail, commission_uzs: Math.round((retail - unit) * 100) / 100 } : {}),
+    ...(agent && d.snapshot.mode!=='interest' ? { retail_uzs: retail, commission_uzs: Math.round((retail - unit) * 100) / 100 } : {}),
     snapshot: { title, country, days, programDays, images, included, excluded, translations },
   };
 }
@@ -134,6 +125,16 @@ function applyTrip(row) {
   const trip = row.matched_departure;
   delete row.matched_departure;
   if (!trip) return row;
+  if(trip.mode==='interest'){
+    const preview=trip.preview;
+    delete trip.preview;
+    Object.assign(row,{title:preview.title,description:preview.days.map(x=>x.daytime).join(' '),price:trip.unit_price,
+      availability:null,images:preview.images,expiration_at:null,status:'interest',moderation_status:'preview',
+      provider:{id:row.provider_id,name:row.provider?.name,type:row.provider?.type},
+      details:{authorProjectId:row.details.authorProjectId,authorTranslations:preview.translations,
+        directionFrom:preview.origin,directionTo:preview.destination,directionCountry:preview.country,
+        priceBasis:'person',duration:preview.days.length,pax:trip.capacity,isActive:true,authorPriceStatus:'preliminary'}});
+  }
   row.details = {
     ...row.details,
     matchedDeparture: trip,

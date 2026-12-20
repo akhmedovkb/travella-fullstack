@@ -1,3 +1,4 @@
+import { BuyerEnquiries } from '../components/TourInterest';
 import { MarketplaceTourOrders } from "./AuthorTourSales";
 // frontend/src/pages/ClientBookings.jsx
 import React, { useEffect, useMemo, useState } from "react";
@@ -919,6 +920,7 @@ export default function ClientBookings() {
 
   return (
     <div>
+<BuyerEnquiries role="client"/>
 <MarketplaceTourOrders role="client"/>
       {/* ШАПКА */}
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">

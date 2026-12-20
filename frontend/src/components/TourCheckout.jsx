@@ -86,6 +86,7 @@ export function Programme({ snapshot }) {
   );
 }
 
+import {FlightChoice,TourInterest} from './TourInterest';
 export function OfferPanel({ offers, busy, onSubmit, onClose, initialPax = 1 }) {
   const { i18n } = useTranslation(),
     tr = authorTourText(i18n.language);
@@ -118,7 +119,7 @@ export function OfferPanel({ offers, busy, onSubmit, onClose, initialPax = 1 }) 
           ))}
         </select>
       </label>
-      {d && (
+      {d?.mode==='interest'? <TourInterest key={d.id} {...{d,role,initialPax}}/>:d && (
         <>
           <div className="rounded-2xl bg-slate-950 p-5 text-white">
             <p className="flex items-center gap-2 text-sm">
@@ -201,7 +202,9 @@ function BookingForm({ d, busy, initialPax, onSubmit, onClose, tr }) {
   const [names, setNames] = useState([]);
   const [key] = useState(() => crypto.randomUUID());
   const pax = qty * step;
-  const total = Math.round(pax * d.unit_uzs * 100) / 100;
+  const [flight,setFlight]=useState(false);
+  const unit=Math.round((Number(d.unit_uzs)+(flight?Number(d.air_uzs):0))*100)/100;
+  const total = Math.round(pax * unit * 100) / 100;
   const first = Math.min(total, Math.max(0.01, Math.round(total * d.deposit_pct) / 100));
   const valid = Number.isInteger(pax) && pax >= step && pax <= d.remaining;
   return (
@@ -215,7 +218,7 @@ function BookingForm({ d, busy, initialPax, onSubmit, onClose, tr }) {
           departure: d,
           tourInput: {
             request_key: key,
-            expected_unit_uzs: Number(d.unit_uzs),
+            expected_unit_uzs: unit, flight,
             pax,
             travelers: names.slice(0, pax).map((v) => v.trim()),
             contact: data.get('contact'),
@@ -225,6 +228,7 @@ function BookingForm({ d, busy, initialPax, onSubmit, onClose, tr }) {
         });
       }}
     >
+      <FlightChoice d={d} flight={flight} onChange={setFlight}/>
       <label className="block font-semibold">
         {d.pair_only
           ? tr('Количество пар', 'Number of couples')

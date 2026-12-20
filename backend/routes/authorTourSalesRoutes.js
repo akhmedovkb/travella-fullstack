@@ -71,6 +71,7 @@ function createAuthorTourSalesRouter({ pool, authenticate, env = process.env }) 
       db.release();
     }
   };
+  require('./tourInterest')(router,{pool,run,tx});
   const event = (db, id, actor, name, details = {}) =>
     db.query(
       'INSERT INTO author_tour_sales_events(booking_id,actor_id,event,details) VALUES($1,$2,$3,$4::jsonb)',
@@ -175,7 +176,10 @@ function createAuthorTourSalesRouter({ pool, authenticate, env = process.env }) 
           id = randomUUID();
         if (!input.bank && !paymentConfig(env).payme)
           fail('Configure Payme or provide bank payment instructions before opening sales');
-        const snapshot = { ...snap, ...input.commercial, start_date: input.start, terms: input.terms };
+        const air_extra=require('../utils/authorTourProject').money(req.body.air_extra);
+        if(air_extra&&!Number.isSafeInteger(Math.round(air_extra*input.rate*input.capacity*100)))fail('Invalid flight supplement');
+        const snapshot = { ...snap, ...input.commercial, air_extra, start_date: input.start, terms: input.terms };
+        await db.query("UPDATE author_tour_departures SET active=false WHERE project_id=$1 AND start_date=$2 AND snapshot->>'mode'='interest'",[p.id,input.start]);
         return (
           await db.query(
             `INSERT INTO author_tour_departures(id,project_id,owner_provider_id,start_date,capacity,snapshot,currency,unit_price,uzs_rate,unit_uzs,sales_until,terms,bank_details)
@@ -207,7 +211,7 @@ function createAuthorTourSalesRouter({ pool, authenticate, env = process.env }) 
       if (req.body.active === true && !(await agentAccess(pool,req.user))) return denyOrganizer(res);
       if (typeof req.body.active !== 'boolean') fail('Active flag required');
       const r = await pool.query(
-        'UPDATE author_tour_departures SET active=$3 WHERE id=$1 AND owner_provider_id=$2 RETURNING id,active',
+        "UPDATE author_tour_departures SET active=$3 WHERE id=$1 AND owner_provider_id=$2 AND (NOT $3 OR COALESCE(snapshot->>'mode','sale')<>'interest') RETURNING id,active",
         [req.params.id, req.user.id, req.body.active],
       );
       if (!r.rowCount) return res.sendStatus(404);
@@ -236,17 +240,21 @@ function createAuthorTourSalesRouter({ pool, authenticate, env = process.env }) 
           if (existing.departure_id !== req.params.id) fail('Request key already used');
           return existing;
         }
+        if (d?.snapshot?.mode==='interest') fail('Только предварительные заявки без оплаты');
         if (!d?.bookable) fail('Departure is not available for booking');
         if (d.snapshot.pair_only && input.pax % 2) fail('This tour is sold in pairs');
         const agency = await agentAccess(db, req.user);
         const { agent_price, agent_uzs, ...publicSnap } = d.snapshot;
-        const unit = Number((agency && agent_uzs) || d.unit_uzs);
+        const withFlight=req.body.flight===true;
+        if(withFlight&&!d.snapshot.air_extra)fail('Flight option unavailable');
+        const extra=withFlight?Math.round(d.snapshot.air_extra*Number(d.uzs_rate)*100)/100:0;
+        const unit = Math.round((Number((agency && agent_uzs) || d.unit_uzs)+extra)*100)/100;
         if (req.body.expected_unit_uzs !== undefined && req.body.expected_unit_uzs !== unit)
           return fail('Цена изменилась. Обновите карточку перед бронированием.');
         const tariff = agency
           ? {
-              retail_uzs: Number(d.unit_uzs),
-              commission_uzs: Math.round((Number(d.unit_uzs) - unit) * input.pax * 100) / 100,
+              retail_uzs: Number(d.unit_uzs)+extra,
+              commission_uzs: Math.round((Number(d.unit_uzs)+extra - unit) * input.pax * 100) / 100,
               price: agent_price || publicSnap.price,
             }
           : {};
@@ -283,6 +291,7 @@ function createAuthorTourSalesRouter({ pool, authenticate, env = process.env }) 
             JSON.stringify({
               ...publicSnap,
               ...tariff,
+              flight:withFlight,price:Number(tariff.price||publicSnap.price)+(withFlight?d.snapshot.air_extra:0),
               unit_uzs: unit,
               uzs_rate: d.uzs_rate,
               rehearsal: d.rehearsal_buyers != null,

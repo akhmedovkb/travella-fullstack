@@ -12,6 +12,7 @@ export function SaleSettings({ f, set, tr, project }) {
   return (
     <fieldset className="grid gap-4 rounded-xl bg-slate-50 p-4 text-sm font-semibold sm:grid-cols-2">
       <legend>{tr('Тарифы и набор группы', 'Pricing and group size')}</legend>
+      <label>{tr('Доплата за перелёт на человека','Flight supplement per traveler')} · {project?.currency}<input type="number" step="0.01" min="0" className={field} placeholder="0" value={f.air_extra??''} onChange={e=>set('air_extra',e.target.value)}/></label>
       <div className="space-y-2">
         <label className="flex items-center gap-2">
           <input

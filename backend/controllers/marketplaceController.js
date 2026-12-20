@@ -490,6 +490,7 @@ module.exports.search = async (req, res, next) => {
       where.push(`s.provider_id = ANY($${p++})`);
     }
 
+    const withTours=!cats||cats.includes('author_tour');
     // Фоллбек по тексту, если провайдеров не нашли/фильтр пуст
     if (q && (!providerIds || providerIds.length === 0) && textPatterns.length > 0) {
       // Every meaningful word must match; transliterations are alternatives within one word.
@@ -497,7 +498,7 @@ module.exports.search = async (req, res, next) => {
       for (const word of words) {
       params.push(makeLikePatterns(word));
       const ph = `$${p++}::text[]`;
-      where.push(`(
+      where.push(`(${withTours?"CASE WHEN trip.mode='interest' THEN (trip.preview - 'images')::text ILIKE ANY("+ph+") ELSE (":""}
         s.title ILIKE ANY(${ph})
         OR s.description ILIKE ANY(${ph})
         OR s.details::text ILIKE ANY(${ph})
@@ -510,12 +511,12 @@ module.exports.search = async (req, res, next) => {
              OR pp.location::text ILIKE ANY(${ph})
            )
        )
-      )`);
+      ${withTours?") END":""})`);
       }
       tr.log("fallback text filter enabled", { patterns: textPatterns.length });
     }
 
-    const withTours=!cats||cats.includes('author_tour');
+
     const constraints=searchConstraints(src,params);
     let join='',projection='';
     const viewer=getOptionalUserFromReq(req);

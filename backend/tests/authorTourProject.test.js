@@ -7,6 +7,21 @@ test('author tour calculation counts only chosen alternatives and applies per-pe
   const c=calculateProject(project(),[quote(),quote({id:'other',selected:false,net_price:900}),quote({component_key:'Meals',net_price:10,price_basis:'person'})]);
   assert.equal(c.net,790);assert.equal(c.gross,948);assert.equal(c.ready,true);
 });
+test('estimate replaces stale quote once and risk must be accepted explicitly',()=>{
+  const {launchSettings}=require('../utils/tourLaunch');
+  const p=project(),rows=[quote({valid_until:'2020-01-01'})],cost={key:'Transport',amount:700};
+  p.launch_options=launchSettings(p,rows,{costs:[cost]});
+  assert.equal(calculateProject(p,rows).forecast,850);
+  assert.equal(calculateProject(p,rows).ready,false);
+  cost.guaranteed=true;cost.until='2098-01-01';
+  assert.throws(()=>launchSettings(p,rows,{costs:[cost]}));
+  p.launch_options=launchSettings(p,rows,{costs:[cost],accept_risk:true});
+  assert.equal(calculateProject(p,rows).net,850);assert.equal(calculateProject(p,rows).ready,true);
+  assert.equal(calculateProject(p,rows,'2098-01-02').ready,false);
+  assert.equal(calculateProject(p,[quote()]).net,650);
+  assert.equal(calculateProject({...p,pax:12},rows).ready,false);
+  assert.equal(rows[0].net_price,500);
+});
 test('every component needs a confirmed and current quote, including DATE objects',()=>{
   assert.equal(calculateProject(project(),[]).ready,false);
   assert.equal(calculateProject(project(),[quote({selected:false})]).ready,false);
