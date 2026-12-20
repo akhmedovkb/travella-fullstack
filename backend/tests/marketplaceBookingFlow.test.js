@@ -13,7 +13,7 @@ test('Marketplace B2B and B2C: search, card, booking, supplier inbox, sender lis
  INSERT INTO services(id,provider_id,title,description,category,price,currency,details,status,moderation_status) VALUES(100,42,'Isolated Marketplace booking','Test Delhi service','refused_tour',500,'USD','{"startDate":"2090-02-11","endDate":"2090-02-15","adt":14}','published','approved');`);
  const pool={query:async(sql,args)=>{if(!args&&/CREATE TABLE|ALTER TABLE|CREATE INDEX/.test(sql)){await db.exec(sql);return {rows:[],rowCount:0};}const r=await db.query(sql,args);return {...r,rowCount:r.rows.length||r.affectedRows||0};}};pool.connect=async()=>({...pool,release(){}});
  const saved=new Map(),cache=(name,exports)=>{const p=require.resolve(name);saved.set(p,require.cache[p]);require.cache[p]={id:p,filename:p,loaded:true,exports};};
- cache('../db',pool);const sent=[];cache('axios',{post:async(url,payload)=>{if(url.endsWith('getChat'))return {data:{ok:true,result:{id:Number(payload.chat_id)}}};sent.push({url,payload});return {data:{ok:true,result:{message_id:sent.length}}};}});cache('../services/telegramOperationsService',{isNotificationEnabled:async()=>true});
+ cache('../db',pool);const sent=[];cache('axios',{post:async(url,payload)=>{if(url.endsWith('getChat'))return {data:{ok:true,result:{id:Number(payload.chat_id)}}};sent.push({url,payload});return {data:{ok:true,result:{message_id:sent.length,chat:{id:payload.chat_id}}}};}});cache('../services/telegramOperationsService',{isNotificationEnabled:async()=>true});
  const oldMain=process.env.TELEGRAM_BOT_TOKEN,oldClient=process.env.TELEGRAM_CLIENT_BOT_TOKEN;process.env.TELEGRAM_BOT_TOKEN='100:test-main';process.env.TELEGRAM_CLIENT_BOT_TOKEN='200:test-client';
  const tgPath=require.resolve('../utils/telegram');saved.set(tgPath,require.cache[tgPath]);delete require.cache[tgPath];const tg=require('../utils/telegram');const notifications=[];const notify=tg.notifyNewRequest;tg.notifyNewRequest=args=>{const promise=notify(args);notifications.push(promise);return promise;};
  const booking=require('../controllers/bookingController'),market=require('../controllers/marketplaceController');
@@ -73,6 +73,10 @@ test('Marketplace B2B and B2C: search, card, booking, supplier inbox, sender lis
  INSERT INTO services(id,provider_id,title,category,price,currency,details,status,moderation_status) VALUES
  (204,46,'Трансфер Баку - Нафталан','airport_to_hotel_transfer',70,'USD','{"maxPax":"4","location":"Баку","city":"Нафталан"}','published','approved');`);
  const date='2090-12-27';
+ const receiptLogs=[];
+ const originalInfo=console.info;
+ console.info=(...args)=>receiptLogs.push(args.join(' '));
+ try {
  const ride={service_id:204,provider_id:46,source:'marketplace',dates:[date],details:{pax_adult:2,type:'transport',service_start:date,service_end:date}};
  for(const actor of ['agent','guest']){
    const found=await call(actor,'/search',{category:'transport',service_from:date,service_to:date,guests:2});
@@ -103,6 +107,12 @@ test('Marketplace B2B and B2C: search, card, booking, supplier inbox, sender lis
  await Promise.all(notifications);
  const notices=sent.filter(r=>String(r.payload.chat_id)==='46');
  assert.equal(notices.length,2);
+ assert.equal(receiptLogs.filter(line=>line.startsWith('[booking-notification]')).length,2);
+ for(const [index, notice] of notices.entries()){
+   const bookingId=notice.payload.text.match(/заявка №(\d+)/)?.[1];
+   assert.ok(receiptLogs.includes(`[booking-notification] booking=${bookingId} bot=main status=accepted message_id=${9+index}`));
+ }
  assert.ok(notices.every(r=>r.url.includes('100:test-main')&&!r.payload.text.includes('Выезд:')));
+ }finally{console.info=originalInfo;}
  }finally{await new Promise(r=>server.close(r));await db.close();for(const [p,v]of saved){if(v)require.cache[p]=v;else delete require.cache[p];}if(oldMain===undefined)delete process.env.TELEGRAM_BOT_TOKEN;else process.env.TELEGRAM_BOT_TOKEN=oldMain;if(oldClient===undefined)delete process.env.TELEGRAM_CLIENT_BOT_TOKEN;else process.env.TELEGRAM_CLIENT_BOT_TOKEN=oldClient;}
 });
