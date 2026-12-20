@@ -3,7 +3,7 @@ import { apiGet, apiPatch, apiPost } from '../api';
 const base = '/api/author-tour-sales';
 const field = 'w-full rounded-lg border bg-white p-2 text-sm font-normal';
 const btn = 'rounded-xl bg-slate-900 px-4 py-2 font-semibold text-white disabled:opacity-40';
-export default function TourLaunchPanel({ project: p, step, dirty, reload, refreshSales, tr }) {
+export default function TourLaunchPanel({ project: p, step, dirty, reload, refreshSales, tr, workspace }) {
   const root = base + '/projects/' + p.id + '/launch',
     c = p.calculation,
     opt = p.launch_options || {};
@@ -70,6 +70,7 @@ export default function TourLaunchPanel({ project: p, step, dirty, reload, refre
     });
   const edit = (i, k, v) => setCosts((all) => all.map((x, index) => (i === index ? { ...x, [k]: v } : x)));
   const preview = info?.departures.find((x) => x.mode === 'interest');
+  const intake = workspace.departures.find(d=>d.id===preview?.id);
   const active = info?.requests.filter((x) => ['new', 'contacted'].includes(x.status)) || [];
   const amount = (n) => Number(n).toLocaleString() + ' ' + p.currency;
   const reasons = [
@@ -109,6 +110,10 @@ export default function TourLaunchPanel({ project: p, step, dirty, reload, refre
               >
                 {tr('Предварительный набор до', 'Enquiries through')} {preview.sales_until} ↗
               </a>
+              {intake&&<p className="mt-2">
+                {tr('Заявлено без резерва','Enquired, not held')} · {active.filter(x=>x.departure_id===intake.id).reduce((sum,x)=>sum+Number(x.pax),0)/(intake.snapshot?.pair_only?2:1)}
+                {' · '}{tr('Вместимость','Capacity')} {intake.capacity/(intake.snapshot?.pair_only?2:1)} {intake.snapshot?.pair_only?tr('пар','pairs'):tr('чел.','people')}
+              </p>}
               {step === 6 && (
                 <button
                   type="button"

@@ -400,5 +400,9 @@
   "Closed": "Yopilgan",
   "Contacted": "Bog‘lanildi",
   "with flights": "aviachipta bilan",
-  "land only": "aviachiptasiz"
+  "land only": "aviachiptasiz",
+  "Sold": "Sotilgan",
+  "Total occupied": "Jami band",
+  "Enquired, not held": "Arizalarda, band qilinmagan",
+  "Capacity": "Sig‘im"
 }
