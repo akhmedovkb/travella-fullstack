@@ -10361,7 +10361,8 @@ async function sendTashkentRefusedTours(ctx) {
   const heading = "<b>Отказные туры из Ташкента</b>";
   const entries = offers.map((tour, index) => {
     const title = escapeHtml(tour.hotel || tour.title || `Тур #R${tour.id}`);
-    const route = escapeHtml([tour.destination, tour.start].filter(Boolean).join(" · "));
+    const departureDate = tour.start?.split("-").reverse().join("-");
+    const route = escapeHtml([tour.destination, departureDate].filter(Boolean).join(" · "));
     const price = tour.price ? ` · ${escapeHtml(String(tour.price) + " " + tour.currency)}` : "";
     return `${index + 1}. <a href="https://t.me/${username}?start=refused_${tour.id}">${title}</a>` +
       (route || price ? `\n${route}${price}` : "");
