@@ -1,11 +1,14 @@
 const { parse, todayAt } = require('../../ai/groupTourText');
 const { words, summary, clarification, find, cards } = require('../../ai/groupTourView');
 const { createTourInbox } = require('../../ai/groupTourInbox');
+const { createAutoReplyLog } = require('../../services/telegramAutoReplyLog');
 
 const extra = (inline_keyboard) => ({ disable_web_page_preview: true, reply_markup: { inline_keyboard } });
 const button = (text, verb, token) => ({ text, callback_data: 'tour:' + verb + ':' + token });
 const stopRow = (w, token) => [[button(w.stop, 'off', token)]];
 function createTourAuto({ pool, store, search, now = Date.now, inbox = createTourInbox(pool) }) {
+  const log = createAutoReplyLog(pool);
+  const logFailure = () => console.warn('[group-tour] auto-reply journal unavailable');
   const today = () => todayAt(now());
   const active = (group) => store.autoEnabled(group);
   const matches = (q) => find(q, search, today());
@@ -45,14 +48,15 @@ function createTourAuto({ pool, store, search, now = Date.now, inbox = createTou
       reply_parameters: { message_id: msg.message_id, allow_sending_without_reply: false },
       ...(thread ? { message_thread_id: thread } : {}),
     };
-    let view;
+    let view, kind = 'clarification', result = [];
     if (ask) {
       const greet = !prev && /сс?ал[ао]м|s[as]sal[ao]m|assal[oa]m/i.test(text) ? w.hello + '\n' : '';
       view = { text: [greet + summary(query), ask].filter(Boolean).join('\n'), buttons: [] };
     } else {
       try {
         if (!(await store.reserve(group))) return true;
-        const result = await matches(query);
+        result = await matches(query);
+        kind = result.length ? 'matches' : 'empty';
         view = result.length
           ? cards(query, result)
           : {
@@ -67,12 +71,33 @@ function createTourAuto({ pool, store, search, now = Date.now, inbox = createTou
               ],
             };
       } catch {
+        kind = 'search_error';
+        result = [];
         view = { text: w.error, buttons: [] };
       }
     }
     if (!(await active(group))) return true;
-    const sent = await ctx.reply(view.text, { ...opts, ...(view.buttons.length ? extra(view.buttons) : {}) });
-    if (sent?.message_id) await inbox.sent(token, sent.message_id);
+    const entry = {
+      group, title: ctx.chat.title, message: msg.message_id, parent: prev && reply.message_id,
+      language: query.lang, question: text, answer: view.text, kind, matches: result,
+    };
+    await log.record(entry, 'pending').catch(logFailure);
+    let sent;
+    try {
+      sent = await ctx.reply(view.text, { ...opts, ...(view.buttons.length ? extra(view.buttons) : {}) });
+    } catch (err) {
+      // Transport timeouts do not prove that Telegram rejected a message.
+      const code = Number(err?.response?.error_code);
+      const rejected = Number.isInteger(code) && code >= 400 && code <= 599;
+      await log.record(entry, rejected ? 'failed' : 'unknown', null, rejected ? String(code) : null).catch(logFailure);
+      throw err;
+    }
+    const id = sent?.message_id;
+    if (Number.isSafeInteger(id) && id > 0) {
+      await Promise.all([log.record(entry, 'confirmed', id).catch(logFailure), inbox.sent(token, id)]);
+    } else {
+      await log.record(entry, 'unknown').catch(logFailure);
+    }
     return true;
   }
   async function direct(ctx) {
@@ -137,6 +162,7 @@ function createTourAuto({ pool, store, search, now = Date.now, inbox = createTou
     if (running) return;
     running = true;
     try {
+      await log.purge().catch(logFailure);
       for (const item of await inbox.due()) {
         try {
           if (!(await active(item.group_id))) continue;
@@ -165,6 +191,10 @@ function createTourAuto({ pool, store, search, now = Date.now, inbox = createTou
       running = false;
     }
   }
-  return { group, direct, tick, initialize: inbox.init };
+  async function initialize() {
+    await inbox.init();
+    await log.purge().catch(logFailure);
+  }
+  return { group, direct, tick, initialize };
 }
 module.exports = { createTourAuto };

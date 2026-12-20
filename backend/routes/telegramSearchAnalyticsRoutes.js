@@ -2,7 +2,7 @@ const express=require('express');
 const {randomBytes}=require('node:crypto');
 const {safeTarget}=require('../services/telegramSearchAnalytics');
 const robot=req=>/bot|crawler|spider|preview|prefetch|headless/i.test(req.get('user-agent')||'')||/prefetch/i.test(req.get('purpose')||req.get('sec-purpose')||'');
-function createRouter(analytics,{authenticateToken,requireAdmin}){
+function createRouter(analytics,{authenticateToken,requireAdmin,replyLog}){
  const router=express.Router();router.use((_req,res,next)=>{res.set({'Cache-Control':'no-store','X-Robots-Tag':'noindex, nofollow','Referrer-Policy':'no-referrer'});next();});
  router.get('/go/:token',async(req,res)=>{
   try{const link=await analytics.resolve(req.params.token);if(!link||!safeTarget(link.target))return res.status(404).send('Ссылка не найдена. Откройте новую подборку в боте.');
@@ -14,6 +14,7 @@ function createRouter(analytics,{authenticateToken,requireAdmin}){
    return res.redirect(302,link.target);
   }catch{return res.status(503).send('Не удалось открыть ссылку. Попробуйте ещё раз.');}
  });
+ if(replyLog)router.get('/auto-replies',authenticateToken,requireAdmin,replyLog.report);
  router.get('/wishes',authenticateToken,requireAdmin,require('../services/offerWishes').report);
  router.get('/report',authenticateToken,requireAdmin,async(req,res)=>{
   const days=Number(req.query.days||30),groupId=req.query.group?Number(req.query.group):null;

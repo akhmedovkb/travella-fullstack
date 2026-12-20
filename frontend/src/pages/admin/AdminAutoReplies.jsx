@@ -1,0 +1,115 @@
+import { useEffect, useState } from "react";
+import { CheckCircle2, Clock3, ExternalLink, RefreshCw, TriangleAlert } from "lucide-react";
+import { apiGet } from "../../api";
+
+const languages = { ru: "Русский", uz: "Узбекский · латиница", uzc: "Узбекский · кириллица", en: "Английский" };
+const kinds = { clarification: "Уточнение", matches: "Подборка", empty: "Нет совпадений", search_error: "Ошибка поиска" };
+const states = {
+  confirmed: ["Подтверждено Telegram", CheckCircle2, "bg-emerald-50 text-emerald-800"],
+  failed: ["Ошибка Telegram", TriangleAlert, "bg-red-50 text-red-800"],
+  unknown: ["Без подтверждения", TriangleAlert, "bg-amber-50 text-amber-900"],
+  pending: ["Отправляется", Clock3, "bg-sky-50 text-sky-800"],
+};
+const time = new Intl.DateTimeFormat("ru-RU", { timeZone: "Asia/Tashkent", dateStyle: "short", timeStyle: "medium" });
+const control = "min-h-10 rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-800";
+const errors = { 400: "Некорректный запрос", 401: "Ошибка авторизации", 403: "Отправка запрещена", 429: "Превышен лимит Telegram" };
+
+function Entry({ row }) {
+  const [label, Icon, style] = states[row.status] || states.unknown;
+  const chat = String(row.group_id).match(/^-100(\d+)$/)?.[1];
+  const message = row.reply_id || row.message_id;
+  return (
+    <article className="min-w-0 space-y-4 rounded-2xl border border-slate-200 bg-white p-4 text-sm text-slate-900 [overflow-wrap:anywhere] sm:p-5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <strong>{row.group_title || row.group_id}</strong>
+          <time className="text-slate-600" dateTime={row.created_at}>{time.format(new Date(row.created_at))}</time>
+          <span className="rounded bg-slate-100 px-2 py-1 text-xs font-medium">{languages[row.language]}</span>
+        </div>
+        <span className={"inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold " + style}>
+          <Icon size={15} aria-hidden="true" />{label}
+        </span>
+      </div>
+      <div className="grid gap-3 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+        <div className="rounded-xl bg-slate-50 p-4">
+          <h3 className="mb-2 text-xs font-semibold text-slate-600">Вопрос №{row.message_id}{row.parent_reply_id && " · в ответ на №" + row.parent_reply_id}</h3>
+          <p className="whitespace-pre-wrap leading-relaxed">{row.question}</p>
+        </div>
+        <div className="rounded-xl bg-orange-50/60 p-4">
+          <h3 className="mb-2 text-xs font-semibold text-orange-900">
+            {row.status === "confirmed" ? "Ответ бота" : "Подготовленный ответ"} · {kinds[row.kind]}
+          </h3>
+          <p className="whitespace-pre-wrap leading-relaxed">{row.answer}</p>
+          {row.offers.length > 0 && (
+            <div className="mt-3 border-t border-orange-100 pt-3">
+              <p className="text-xs font-medium">Найдено {row.match_count} · в ответе {row.offers.length}</p>
+              {row.offers.map(o => (
+                <a key={o.id} href={"/marketplace?opened=" + o.id} target="_blank" rel="noreferrer"
+                  className="mt-2 flex w-fit items-center gap-1 text-blue-800 underline underline-offset-2">
+                  №{o.id} · {o.title || o.start}<ExternalLink size={13} className="shrink-0" />
+                </a>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
+        {row.reply_id && <span>ID сообщения Telegram <strong>{row.reply_id}</strong> · {time.format(new Date(row.confirmed_at))}</span>}
+        {row.error_code && <span className="text-red-800">Код {row.error_code} · {errors[row.error_code] || "Telegram отклонил запрос"}</span>}
+        {row.status === "unknown" && <span>Telegram не вернул ID сообщения. Проверьте переписку в группе.</span>}
+        {chat && <a className="ml-auto inline-flex items-center gap-1 text-blue-800" target="_blank" rel="noreferrer"
+          href={"https://t.me/c/" + chat + "/" + message}>Открыть в Telegram <ExternalLink size={14} /></a>}
+      </div>
+    </article>
+  );
+}
+
+export default function AdminAutoReplies() {
+  const [language, setLanguage] = useState("");
+  const [status, setStatus] = useState("");
+  const [history, setHistory] = useState([]);
+  const [revision, refresh] = useState(0);
+  const [data, setData] = useState(null);
+  const before = history.at(-1) || "";
+  useEffect(() => {
+    const controller = new AbortController();
+    setData(null);
+    const query = new URLSearchParams({ language, status, before });
+    apiGet("/api/telegram-search/auto-replies?" + query, "admin", { signal: controller.signal })
+      .then(result => { if (!controller.signal.aborted) setData(result); })
+      .catch(err => { if (!controller.signal.aborted) setData({ error: err.status === 403 ? "Журнал доступен только администраторам." : "Не удалось загрузить журнал. Нажмите «Обновить»." }); });
+    return () => controller.abort();
+  }, [language, status, before, revision]);
+
+  return (
+    <section aria-label="Журнал автоответов" className="space-y-3">
+      <div className="flex flex-wrap items-end gap-3 rounded-2xl border border-slate-200 bg-white p-4">
+        <label className="grid gap-1 text-xs font-semibold">Язык
+          <select className={control} value={language} onChange={e => { setLanguage(e.target.value); setHistory([]); }}>
+            <option value="">Все языки</option>
+            {Object.entries(languages).map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+          </select>
+        </label>
+        <label className="grid gap-1 text-xs font-semibold">Отправка
+          <select className={control} value={status} onChange={e => { setStatus(e.target.value); setHistory([]); }}>
+            <option value="">Все статусы</option>
+            {Object.entries(states).map(([id, [name]]) => <option key={id} value={id}>{name}</option>)}
+          </select>
+        </label>
+        <button type="button" className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-slate-950 px-4 text-sm font-semibold text-white hover:bg-slate-800"
+          onClick={() => { setHistory([]); refresh(n => n + 1); }}><RefreshCw size={15}/>Обновить</button>
+        <p className="ml-auto max-w-md self-center text-xs leading-relaxed text-slate-600">Время по Ташкенту. Подтверждение означает, что Telegram принял сообщение. Прочтение участниками не отслеживается.</p>
+      </div>
+      {!data ? <p role="status">Загрузка журнала…</p> : data.error ? <p role="alert">{data.error}</p> :
+        data.items?.length ? data.items.map(row => <Entry key={row.id} row={row} />) :
+        <p role="status" className="rounded-xl bg-white p-8 text-center text-sm text-slate-600">
+          {language || status || before ? "Записей по этим условиям нет." : "Пока нет автоответов. Когда бот ответит на вопрос в группе, переписка появится здесь."}
+        </p>}
+      {(before || data?.next) && <div className="flex items-center justify-center gap-3">
+        <button className={control + " disabled:opacity-40"} disabled={!before} onClick={() => setHistory(history.slice(0,-1))}>Назад</button>
+        <span>{history.length + 1}</span>
+        <button className={control + " disabled:opacity-40"} disabled={!data?.next} onClick={() => setHistory([...history, data.next])}>Далее</button>
+      </div>}
+    </section>
+  );
+}

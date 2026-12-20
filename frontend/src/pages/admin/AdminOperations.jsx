@@ -8,6 +8,7 @@ import {
   ContactRound,
   Hotel,
   ListChecks,
+  MessagesSquare,
   UserRoundSearch,
   UsersRound,
 } from "lucide-react";
@@ -21,9 +22,18 @@ import AdminHotelInspections from "./AdminHotelInspections";
 import AdminProviderFunnel from "./AdminProviderFunnel";
 
 import AdminSearchAnalytics from './AdminSearchAnalytics';
+import AdminAutoReplies from './AdminAutoReplies';
 import AdminSeo from './AdminSeo';
 
 const TABS = [
+  {
+    id: "auto_replies",
+    label: "Автоответы Telegram",
+    title: "Журнал автоответов Telegram",
+    group: "Аналитика",
+    icon: MessagesSquare,
+    hint: "Вопросы в группах, ответы бота и найденные предложения за последние 30 дней.",
+  },
   {id:'seo',label:'SEO · Google / Яндекс',title:'SEO · Google и Яндекс',group:'Аналитика',icon:Activity,hint:'Индексация, отправка URL, техническая проверка и история.'},
   {id:'search_analytics',label:'Аналитика подбора',title:'Аналитика Telegram-подбора',group:'Аналитика',icon:Activity,hint:'Запросы, переходы в карточки и запуски личного подбора.'},
   {
@@ -155,6 +165,7 @@ export default function AdminOperations() {
         </header>
 
         <main className="min-w-0">
+          {activeTab === "auto_replies" && <AdminAutoReplies />}
           {activeTab === 'search_analytics' && <AdminSearchAnalytics />}
           {activeTab === 'seo' && <AdminSeo />}
           {activeTab === "moderation" && <AdminModeration embedded />}
