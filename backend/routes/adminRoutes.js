@@ -1,3 +1,4 @@
+const {isRefused,notificationToken,notificationChat}=require('../utils/notificationBot');
 const { validateCompanionBody } = require("../utils/companion");
 const { validateGalaBody } = require("../utils/galaDinner");
 const {WAITING_SQL,RETURNED_SQL,readTracking,correctionHistory,remindCorrection}=require("../utils/correctionTracking");
@@ -364,9 +365,9 @@ router.post("/services/:id(\\d+)/correction-reminder",authenticateToken,requireA
     // Check again before delivery: a supplier may have submitted while the reservation committed.
     const latest=await pool.query(`SELECT * FROM services WHERE id=$1 AND deleted_at IS NULL`,[service.id]);if(!latest.rows[0]||["pending","approved","published","active"].includes(latest.rows[0].moderation_status||latest.rows[0].status))return false;
     const active=await require("../utils/providerCorrections").readProviderCorrection(pool,latest.rows[0]);if(!active||String(active.requestId)!==String(correction.requestId))return false;
-    const token=service.telegram_refused_chat_id?((process.env.TELEGRAM_CLIENT_BOT_TOKEN||process.env.TELEGRAM_BOT_TOKEN||"").trim()):"";
+    const token=notificationToken(service.category);
     const parts=correctionNotificationParts(`#${service.id} · ${String(service.title||"").slice(0,150)}`,`⏳ Напоминаем об исправлениях.\n\n${correction.reason}`);
-    for(const part of parts)await tgSend(chatId,part,{parse_mode:undefined,...(service.telegram_refused_chat_id?{reply_markup:{inline_keyboard:[[{text:"Открыть замечания",callback_data:`corr:open:${service.id}`}]]}}:{})},token,true);
+    for(const part of parts)await tgSend(chatId,part,{parse_mode:undefined,...(isRefused(service.category)?{reply_markup:{inline_keyboard:[[{text:"Открыть замечания",callback_data:`corr:open:${service.id}`}]]}}:{})},token,true);
     return true;
   });res.json({ok:true,...result});}catch(error){res.status(error.status||500).json({message:error.status?error.message:"Не удалось отправить напоминание",nextReminderAt:error.nextReminderAt});}
 });
@@ -769,7 +770,7 @@ router.post("/services/:id(\\d+)/approve", authenticateToken, requireAdmin, asyn
   try {
     const info = await pool.query(
       `SELECT 
-          s.title,
+          s.title,s.category,
           p.telegram_refused_chat_id,
           p.telegram_web_chat_id,
           p.telegram_chat_id
@@ -780,19 +781,11 @@ router.post("/services/:id(\\d+)/approve", authenticateToken, requireAdmin, asyn
     );
 
     const row = info.rows[0] || {};
-    const refusedChatId = row.telegram_refused_chat_id || null;
-    const fallbackChatId = row.telegram_web_chat_id || row.telegram_chat_id || null;
-
-    const chatId = refusedChatId || fallbackChatId;
-
-    // если используем telegram_refused_chat_id — это чат нового (client/refused) бота
-    const tokenOverride = refusedChatId
-      ? (process.env.TELEGRAM_CLIENT_BOT_TOKEN || "").trim() || null
-      : null;
-
+    const chatId = notificationChat(row,row.category);
+    const tokenOverride = notificationToken(row.category);
     if (chatId) {
       const text = `✅ Ваша услуга одобрена и опубликована\n\n📌 ${row.title || ""}`;
-      tokenOverride ? await tgSend(chatId, text, {}, tokenOverride) : await tgSend(chatId, text, {});
+      await tgSend(chatId, text, {}, tokenOverride);
     }
   } catch (e) {
     console.error("[admin approve] tg notify failed:", e?.message || e);
@@ -912,7 +905,7 @@ router.post("/services/:id(\\d+)/reject", authenticateToken, requireAdmin, async
   try {
     const info = await pool.query(
       `SELECT 
-          s.title,
+          s.title,s.category,
           p.telegram_refused_chat_id,
           p.telegram_web_chat_id,
           p.telegram_chat_id
@@ -923,19 +916,11 @@ router.post("/services/:id(\\d+)/reject", authenticateToken, requireAdmin, async
     );
 
     const row = info.rows[0] || {};
-    const refusedChatId = row.telegram_refused_chat_id || null;
-    const fallbackChatId = row.telegram_web_chat_id || row.telegram_chat_id || null;
-
-    const chatId = refusedChatId || fallbackChatId;
-    const tokenOverride = refusedChatId
-      ? ((process.env.TELEGRAM_CLIENT_BOT_TOKEN || "").trim() ||
-          (process.env.TELEGRAM_BOT_TOKEN || "").trim() ||
-          null)
-      : null;
-
+    const chatId = notificationChat(row,row.category);
+    const tokenOverride = notificationToken(row.category);
     if (chatId) {
       notificationAvailable=true;
-      for (const part of correctionNotificationParts(row.title,reason)) await tgSend(chatId,part,{parse_mode:undefined,...(refusedChatId?{reply_markup:{inline_keyboard:[[{text:"↩️ Исправить в боте",callback_data:`corr:open:${rows[0].id}`}]]}}:{})},tokenOverride || "",true);
+      for (const part of correctionNotificationParts(row.title,reason)) await tgSend(chatId,part,{parse_mode:undefined,...(isRefused(row.category)?{reply_markup:{inline_keyboard:[[{text:"↩️ Исправить в боте",callback_data:`corr:open:${rows[0].id}`}]]}}:{})},tokenOverride,true);
       notificationSent=true;
     }
   } catch (e) {

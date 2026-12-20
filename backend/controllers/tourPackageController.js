@@ -319,7 +319,7 @@ async function notifyAgencyProposalResponse(item) {
   try {
     const provider = await pool.query(`SELECT to_jsonb(p) AS profile FROM providers p WHERE id=$1 LIMIT 1`, [item.owner_provider_id]);
     const profile = provider.rows[0]?.profile || {};
-    const chatId = profile.telegram_web_chat_id || profile.telegram_chat_id || profile.tg_chat_id || profile.telegram_refused_chat_id;
+    const chatId = profile.telegram_web_chat_id || profile.telegram_chat_id || profile.tg_chat_id;
     if (!chatId) return false;
     const responseLabels = {
       accepted: "✅ <b>Клиент принял предложение</b>",
@@ -1011,7 +1011,7 @@ async function reviewTourPackageComponentAttachment(req, res) {
         [item.package_id, `Replace supplier document: ${item.service_title || `#${bookingId}`}`, bookingId]
       );
       const profile = item.supplier_profile || {};
-      const chatId = profile.telegram_web_chat_id || profile.telegram_chat_id || profile.tg_chat_id || profile.telegram_refused_chat_id;
+      const chatId = profile.telegram_web_chat_id || profile.telegram_chat_id || profile.tg_chat_id;
       if (chatId) await tgSend(chatId, buildSupplierDocumentRequestMessage({ tourPackage: item, component: item }), { reply_markup: { inline_keyboard: [[{ text: "📎 Отправить замену DMC", callback_data: `tour_order_reply:${bookingId}` }]] } });
     }
     const audit = await pool.query(
@@ -1961,7 +1961,7 @@ async function cancelTourPackage(req, res) {
     await client.query("COMMIT");
     const notificationResults = await Promise.all(activeOrders.rows.map(async (item) => {
       const profile = item.supplier_profile || {};
-      const chatId = profile.telegram_web_chat_id || profile.telegram_chat_id || profile.tg_chat_id || profile.telegram_refused_chat_id;
+      const chatId = profile.telegram_web_chat_id || profile.telegram_chat_id || profile.tg_chat_id;
       if (!chatId) return false;
       return Boolean(await tgSend(chatId, buildSupplierServiceOrderCancellationMessage({ tourPackage: current.rows[0], component: item })).catch(() => false));
     }));
@@ -2100,7 +2100,7 @@ async function sendTourPackageServiceOrder(req, res) {
       return res.status(409).json({ message: "Confirm the tour sale before sending supplier orders" });
     }
     const profile = item.supplier_profile || {};
-    const chatId = profile.telegram_web_chat_id || profile.telegram_chat_id || profile.tg_chat_id || profile.telegram_refused_chat_id;
+    const chatId = profile.telegram_web_chat_id || profile.telegram_chat_id || profile.tg_chat_id;
     if (!chatId) return res.status(409).json({ message: "Supplier Telegram is not connected" });
     const travelers = await pool.query(
       `SELECT full_name FROM tour_package_travelers WHERE package_id=$1::uuid ORDER BY sort_order,id`,
@@ -2184,7 +2184,7 @@ async function remindTourPackageServiceOrder(req, res) {
       return res.status(429).json({ message: "Supplier reminder is available once per hour", retry_after_seconds: Math.ceil((cooldownMs - (Date.now() - remindedAt)) / 1000) });
     }
     const profile = item.supplier_profile || {};
-    const chatId = profile.telegram_web_chat_id || profile.telegram_chat_id || profile.tg_chat_id || profile.telegram_refused_chat_id;
+    const chatId = profile.telegram_web_chat_id || profile.telegram_chat_id || profile.tg_chat_id;
     if (!chatId) return res.status(409).json({ message: "Supplier Telegram is not connected" });
     const keyboard = { inline_keyboard: [[
       { text: "✅ Принять заказ", callback_data: `tour_order:${bookingId}:accepted` },
@@ -2246,7 +2246,7 @@ async function requestTourPackageSupplierDocuments(req, res) {
     const cooldownMs = 60 * 60 * 1000;
     if (lastRequestAt && Date.now() - lastRequestAt < cooldownMs) return res.status(429).json({ message: "Document request is available once per hour", retry_after_seconds: Math.ceil((cooldownMs - (Date.now() - lastRequestAt)) / 1000) });
     const profile = item.supplier_profile || {};
-    const chatId = profile.telegram_web_chat_id || profile.telegram_chat_id || profile.tg_chat_id || profile.telegram_refused_chat_id;
+    const chatId = profile.telegram_web_chat_id || profile.telegram_chat_id || profile.tg_chat_id;
     if (!chatId) return res.status(409).json({ message: "Supplier Telegram is not connected" });
     const keyboard = { inline_keyboard: [[{ text: "📎 Отправить документ DMC", callback_data: `tour_order_reply:${bookingId}` }]] };
     if (!(await tgSend(chatId, buildSupplierDocumentRequestMessage({ tourPackage: item, component: item }), { reply_markup: keyboard }))) return res.status(502).json({ message: "Failed to request supplier documents" });
@@ -2299,7 +2299,7 @@ async function cancelTourPackageServiceOrder(req, res) {
       return res.status(409).json({ message: "Supplier order cannot be cancelled in its current status" });
     }
     const profile = item.supplier_profile || {};
-    const chatId = profile.telegram_web_chat_id || profile.telegram_chat_id || profile.tg_chat_id || profile.telegram_refused_chat_id;
+    const chatId = profile.telegram_web_chat_id || profile.telegram_chat_id || profile.tg_chat_id;
     if (!chatId) return res.status(409).json({ message: "Supplier Telegram is not connected" });
     const message = buildSupplierServiceOrderCancellationMessage({ tourPackage: item, component: item });
     if (!(await tgSend(chatId, message))) return res.status(502).json({ message: "Failed to notify supplier about cancellation" });
@@ -2359,7 +2359,7 @@ async function messageTourPackageServiceOrder(req, res) {
       return res.status(409).json({ message: "Send the supplier order before messaging the supplier" });
     }
     const profile = item.supplier_profile || {};
-    const chatId = profile.telegram_web_chat_id || profile.telegram_chat_id || profile.tg_chat_id || profile.telegram_refused_chat_id;
+    const chatId = profile.telegram_web_chat_id || profile.telegram_chat_id || profile.tg_chat_id;
     if (!chatId) return res.status(409).json({ message: "Supplier Telegram is not connected" });
     const message = buildSupplierServiceOrderNoteMessage({ tourPackage: item, component: item, note });
     const keyboard = { inline_keyboard: [[{ text: "💬 Ответить DMC", callback_data: `tour_order_reply:${bookingId}` }]] };

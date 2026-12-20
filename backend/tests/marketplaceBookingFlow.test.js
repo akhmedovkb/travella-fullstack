@@ -40,6 +40,7 @@ test('Marketplace B2B and B2C: search, card, booking, supplier inbox, sender lis
  const {bookingDates}=await import('../../frontend/src/utils/marketplaceBookingDates.mjs');
  await db.exec(`CREATE TABLE provider_blocked_dates(provider_id int,date date);
  INSERT INTO providers(id,name,type,email,telegram_refused_chat_id) VALUES(43,'Test guide','guide','guide@example.invalid','43'),(44,'Test transport','transport','transport@example.invalid','44'),(45,'Test hotel','hotel','hotel@example.invalid','45');
+ UPDATE providers SET telegram_chat_id=id::text WHERE id IN (43,44);
  INSERT INTO services(id,provider_id,title,category,price,currency,details,status,moderation_status) VALUES
  (201,45,'Date flow hotel','refused_hotel',300,'USD','{"hotel_check_in":"2090-02-10T00:00","hotel_check_out":"2090-02-16T00:00"}','published','approved'),
  (202,43,'Date flow guide','city_tour_guide',70,'USD','{"startDate":"2090-02-10T00:00","endDate":"2090-02-16T00:00"}','published','approved'),
@@ -60,6 +61,6 @@ test('Marketplace B2B and B2C: search, card, booking, supplier inbox, sender lis
   const invalidDays=bookingDates('2090-03-11','2090-03-14',hotel,true);assert.equal((await call('guest','/book',{service_id:id,provider_id:provider,source:'marketplace',dates:invalidDays,details:{...details,check_in:'2090-03-11',check_out:'2090-03-14'}})).status,400,'timestamp offer bounds cannot be bypassed');
  }
  const invalidStay=await call('guest','/book',{service_id:201,provider_id:45,source:'marketplace',dates:['2090-02-11'],details:{pax_adult:2,type:'hotel',check_in:'2090-02-11',check_out:'2090-02-17'}});assert.equal(invalidStay.status,400);
- await Promise.all(notifications);assert.equal(sent.length,8);assert.equal(sent.filter(x=>x.payload.text.includes('Выезд:')).length,2);
+ await Promise.all(notifications);assert.equal(sent.length,8);for(const r of sent)assert.ok(r.url.includes([42,45].includes(Number(r.payload.chat_id))?'200:test-client':'100:test-main'));assert.equal(sent.filter(x=>x.payload.text.includes('Выезд:')).length,2);
  }finally{await new Promise(r=>server.close(r));await db.close();for(const [p,v]of saved){if(v)require.cache[p]=v;else delete require.cache[p];}if(oldMain===undefined)delete process.env.TELEGRAM_BOT_TOKEN;else process.env.TELEGRAM_BOT_TOKEN=oldMain;if(oldClient===undefined)delete process.env.TELEGRAM_CLIENT_BOT_TOKEN;else process.env.TELEGRAM_CLIENT_BOT_TOKEN=oldClient;}
 });

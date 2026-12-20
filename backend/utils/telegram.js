@@ -49,10 +49,8 @@ function _tgApiByToken(token) {
  * Это НЕ ломает существующие вызовы.
  */
 async function tgSend(chatId, text, extra = {}, tokenOverride = "", throwOnError = false) {
-  // Если явно указан tokenOverride — используем его.
-  // Иначе пробуем старого бота, а при отсутствии — нового.
-  const override = String(tokenOverride || "").trim();
-  const primaryToken = override || BOT_TOKEN || CLIENT_BOT_TOKEN;
+  // No override means Travella. An explicitly missing route must never switch bots.
+  const primaryToken = tokenOverride === null ? '' : String(tokenOverride || BOT_TOKEN).trim();
   const primaryApi = _tgApiByToken(primaryToken);
 
   // normalize chatId (Telegram accepts number; safer to keep numeric ids)
@@ -75,29 +73,11 @@ async function tgSend(chatId, text, extra = {}, tokenOverride = "", throwOnError
     ...extra,
   };
 
-  const shouldFallbackToClient =
-    !override && // fallback делаем только когда токен не задан явно
-    Boolean(CLIENT_BOT_TOKEN) &&
-    Boolean(BOT_TOKEN) &&
-    primaryToken === BOT_TOKEN; // первично шлём старым ботом
-
   try {
     const res = await axios.post(`${primaryApi}/sendMessage`, payload);
     if (res?.data?.ok) return true;
 
     console.error("[tg] sendMessage not ok:", res?.data);
-
-    // мягкий fallback на клиент-бота
-    if (shouldFallbackToClient) {
-      try {
-        const api2 = _tgApiByToken(CLIENT_BOT_TOKEN);
-        const res2 = await axios.post(`${api2}/sendMessage`, payload);
-        if (res2?.data?.ok) return true;
-        console.error("[tg] sendMessage (fallback client) not ok:", res2?.data);
-      } catch (e2) {
-        console.error("[tg] sendMessage (fallback client) error:", e2?.response?.data || e2?.message || e2);
-      }
-    }
 
     const err = new Error("tgSend: sendMessage not ok");
     err.details = res?.data;
@@ -107,30 +87,6 @@ async function tgSend(chatId, text, extra = {}, tokenOverride = "", throwOnError
     const data = e?.response?.data;
     console.error("[tg] sendMessage error:", data || e?.message || e);
 
-    if (shouldFallbackToClient) {
-      const desc = String(data?.description || "");
-      const code = Number(data?.error_code || 0);
-      const isLikelyBotMismatch =
-        code === 400 ||
-        code === 401 ||                 // ✅ важно
-        code === 403 ||
-        /unauthorized/i.test(desc) ||   // ✅ важно
-        /chat not found/i.test(desc) ||
-        /bot was blocked/i.test(desc) ||
-        /forbidden/i.test(desc);
-
-      if (isLikelyBotMismatch) {
-        try {
-          const api2 = _tgApiByToken(CLIENT_BOT_TOKEN);
-          const res2 = await axios.post(`${api2}/sendMessage`, payload);
-          if (res2?.data?.ok) return true;
-          console.error("[tg] sendMessage (fallback client) not ok:", res2?.data);
-        } catch (e2) {
-          console.error("[tg] sendMessage (fallback client) error:", e2?.response?.data || e2?.message || e2);
-        }
-      }
-    }
-
     if (throwOnError) throw e;
     return false;
   }
@@ -138,8 +94,8 @@ async function tgSend(chatId, text, extra = {}, tokenOverride = "", throwOnError
 
 // token-aware: отправка фото (sendPhoto) с caption.
 // photo: url | file_id | "tgfile:<file_id>"
-async function tgSendPhoto(chatId, photo, caption, opts = {}, tokenOverride = null, throwOnError = false) {
-  const token = tokenOverride || BOT_TOKEN || CLIENT_BOT_TOKEN;
+async function tgSendPhoto(chatId, photo, caption, opts = {}, tokenOverride = "", throwOnError = false) {
+  const token = tokenOverride === null ? "" : tokenOverride || BOT_TOKEN;
   const api = _tgApiByToken(token);
 
   // normalize chatId
@@ -175,7 +131,7 @@ async function tgSendPhoto(chatId, photo, caption, opts = {}, tokenOverride = nu
 
 // token-aware
 async function tgAnswerCallbackQuery(cbQueryId, text, opts = {}, tokenOverride = "") {
-  const token = tokenOverride || BOT_TOKEN || CLIENT_BOT_TOKEN;
+  const token = tokenOverride === null ? "" : tokenOverride || BOT_TOKEN;
   const api = _tgApiByToken(token);
 
   // ВАЖНО: отвечать должен тот бот, который получил callback.
@@ -200,7 +156,7 @@ async function tgEditMessageReplyMarkup(
   { chat_id, message_id, reply_markup },
   tokenOverride = ""
 ) {
-  const token = tokenOverride || BOT_TOKEN || CLIENT_BOT_TOKEN;
+  const token = tokenOverride === null ? "" : tokenOverride || BOT_TOKEN;
   const api = _tgApiByToken(token);
 
   if (!token || !chat_id || !message_id || !api) return;
@@ -288,7 +244,7 @@ const __chatUserCache = new Map(); // key: token|chatId -> username (without @)
 
 // token-aware
 async function tgGetUsername(chatId, tokenOverride = "") {
-  const token = tokenOverride || BOT_TOKEN || CLIENT_BOT_TOKEN;
+  const token = tokenOverride === null ? "" : tokenOverride || BOT_TOKEN;
   const api = _tgApiByToken(token);
 
   if (!token || !chatId || !api) return "";
@@ -387,13 +343,13 @@ async function linkClientChat(clientId, chatId) {
   ]);
 }
 
-async function getProviderChatId(providerId) {
+async function getProviderChatId(providerId, category) {
   if (!providerId) return null;
   const q = await pool.query(
-    `SELECT COALESCE(telegram_web_chat_id, telegram_chat_id) AS chat_id
+    `SELECT CASE WHEN $2 THEN telegram_refused_chat_id ELSE COALESCE(telegram_chat_id,telegram_web_chat_id) END AS chat_id
        FROM providers
       WHERE id=$1`,
-    [providerId]
+    [providerId,isRefused(category)]
   );
   return q.rows[0]?.chat_id || null;
 }
@@ -409,21 +365,7 @@ async function getClientChatId(clientId) {
 
 /* ================== ACTORS HELPERS ================== */
 
-function _isRefusedCategory(category) {
-  const c = String(category || "").toLowerCase();
-  return (
-    c === "refused_tour" ||
-    c === "refused_hotel" ||
-    c === "refused_flight" ||
-    c === "refused_ticket" ||
-    c === "refused_event_ticket"
-  );
-}
-
-function _tokenForRefusedActors(category) {
-  // Для refused_* шлём клиенту/агенту новым ботом (если включён), иначе старым.
-  return _isRefusedCategory(category) && CLIENT_BOT_TOKEN ? CLIENT_BOT_TOKEN : "";
-}
+const { notificationToken, notificationChat, isRefused } = require('./notificationBot');
 
 async function getBookingActors(input) {
   const bookingId = typeof input === "object" ? input?.id : input;
@@ -444,12 +386,11 @@ async function getBookingActors(input) {
 
       b.provider_id, b.client_id, b.requester_provider_id,
 
-      s.id AS service_id, s.title AS service_title, s.category AS service_category,
+      s.id AS service_id, s.title AS service_title, CASE WHEN to_jsonb(b)->>'source'='tour_builder' THEN 'tour_builder' ELSE s.category END AS service_category,
 
       p.id   AS provider__id,
       p.name AS provider__name,
       p.phone AS provider__phone,
-      COALESCE(p.telegram_web_chat_id, p.telegram_chat_id, p.telegram_refused_chat_id) AS provider__chat,
       p.telegram_web_chat_id, p.telegram_chat_id, p.telegram_refused_chat_id,
 
       c.id   AS client__id,
@@ -460,7 +401,7 @@ async function getBookingActors(input) {
       p2.id   AS agent__id,
       p2.name AS agent__name,
       p2.phone AS agent__phone,
-      COALESCE(p2.telegram_web_chat_id, p2.telegram_chat_id) AS agent__chat
+      COALESCE(p2.telegram_chat_id, p2.telegram_web_chat_id) AS agent__chat, p2.telegram_refused_chat_id AS agent_refused
     FROM bookings b
     LEFT JOIN services  s ON s.id = b.service_id
     LEFT JOIN providers p ON p.id = b.provider_id
@@ -474,15 +415,13 @@ async function getBookingActors(input) {
   if (!q.rowCount) return null;
   const row = q.rows[0];
 
-  const refusedToken = _tokenForRefusedActors(row.service_category);
-
-  // ✅ ВАЖНО:
-  // - провайдера (его кабинет/старые нотифы) — старым ботом
-  // - клиента/агента по refused_* — новым ботом (если есть), иначе старым
+  const serviceToken = notificationToken(row.service_category);
+  row.provider__chat = notificationChat(row, row.service_category);
+  if (isRefused(row.service_category)) row.agent__chat = row.agent_refused;
   const [unameProv, unameClient, unameAgent] = await Promise.all([
-    tgGetUsername(row.provider__chat), // всегда старый
-    tgGetUsername(row.client__chat, refusedToken),
-    tgGetUsername(row.agent__chat, refusedToken),
+    tgGetUsername(row.provider__chat, serviceToken),
+    tgGetUsername(row.client__chat, serviceToken),
+    tgGetUsername(row.agent__chat, serviceToken),
   ]);
 
   return {
@@ -593,11 +532,10 @@ async function getRequestActors(requestId) {
       p2.id    AS agent_id,
       p2.name  AS agent_name,
       p2.phone AS agent_phone,
-      COALESCE(p2.telegram_web_chat_id, p2.telegram_chat_id) AS agent_chat,
+      COALESCE(p2.telegram_chat_id, p2.telegram_web_chat_id) AS agent_chat, p2.telegram_refused_chat_id AS agent_refused,
 
       p.id AS provider_id,
-      p.telegram_web_chat_id, p.telegram_chat_id, p.telegram_refused_chat_id,
-      COALESCE(p.telegram_web_chat_id, p.telegram_chat_id, p.telegram_refused_chat_id) AS provider_chat
+      p.telegram_web_chat_id, p.telegram_chat_id, p.telegram_refused_chat_id
     FROM requests r
     LEFT JOIN services  s ON s.id = r.service_id
     LEFT JOIN clients   c ON c.id = r.client_id
@@ -614,11 +552,13 @@ async function getRequestActors(requestId) {
   if (!q.rowCount) return null;
   const row = q.rows[0];
 
-  const refusedToken = _tokenForRefusedActors(row.service_category);
+  const serviceToken = notificationToken(row.service_category);
+  row.provider_chat = notificationChat(row, row.service_category);
+  if (isRefused(row.service_category)) row.agent_chat = row.agent_refused;
 
   const [unameClient, unameAgent] = await Promise.all([
-    tgGetUsername(row.client_chat, refusedToken),
-    tgGetUsername(row.agent_chat, refusedToken),
+    tgGetUsername(row.client_chat, serviceToken),
+    tgGetUsername(row.agent_chat, serviceToken),
   ]);
 
   const from = row.agent_id
@@ -703,7 +643,7 @@ async function notifyQuote({ booking, price, currency, note }) {
       `🔗 Открыть: ${dest.isProv ? urlProvider("bookings") : urlClient("bookings")}`
     );
 
-    const tokenOverride = _tokenForRefusedActors(a.serviceCategory);
+    const tokenOverride = notificationToken(a.serviceCategory);
     const quickRequestId = Number(a.details?.telegram_request_id || 0);
     const extra = quickRequestId && !a.agent?.chatId
       ? { reply_markup: { inline_keyboard: [[
@@ -748,10 +688,10 @@ async function notifyConfirmed({ booking }) {
     // refused_*:
     // - клиент/агент: новый бот (если есть), иначе старый
     // - провайдер: старый
-    const tokenOverride = _tokenForRefusedActors(a.serviceCategory);
+    const tokenOverride = notificationToken(a.serviceCategory);
 
     if (a.client?.chatId && !a.agent?.chatId) await tgSend(a.client.chatId, textForClient, {}, tokenOverride);
-    if (a.provider?.chatId) await tgSend(a.provider.chatId, textForProvider);
+    if (a.provider?.chatId) await tgSend(a.provider.chatId, textForProvider, {}, tokenOverride);
     if (a.agent?.chatId) await tgSend(a.agent.chatId, textForClient, {}, tokenOverride);
   } catch (e) {
     console.error("[tg] notifyConfirmed failed:", e?.response?.data || e?.message || e);
@@ -762,7 +702,7 @@ async function notifyBookingAcceptedAwaitingPayment({ booking }) {
   try {
     const a = await getBookingActors(booking);
     if (!a) return;
-    const tokenOverride = _tokenForRefusedActors(a.serviceCategory);
+    const tokenOverride = notificationToken(a.serviceCategory);
     const paymentDeadline = a.holdUntil
       ? new Date(a.holdUntil).toLocaleString("ru-RU", { timeZone: "Asia/Tashkent", dateStyle: "short", timeStyle: "short" })
       : "30 минут после подтверждения";
@@ -785,7 +725,7 @@ async function notifyBookingAcceptedAwaitingPayment({ booking }) {
     ].join("\n");
     const requesterChat = a.agent?.chatId || a.client?.chatId;
     if (requesterChat) await tgSend(requesterChat, requesterText, {}, tokenOverride);
-    if (a.provider?.chatId) await tgSend(a.provider.chatId, providerText);
+    if (a.provider?.chatId) await tgSend(a.provider.chatId, providerText, {}, tokenOverride);
   } catch (e) {
     console.error("[tg] notifyBookingAcceptedAwaitingPayment failed:", e?.response?.data || e?.message || e);
   }
@@ -795,7 +735,7 @@ async function notifyBookingPaidConfirmed({ booking }) {
   try {
     const a = await getBookingActors(booking);
     if (!a) return;
-    const tokenOverride = _tokenForRefusedActors(a.serviceCategory);
+    const tokenOverride = notificationToken(a.serviceCategory);
     const requesterUrl = a.agent?.chatId ? urlProvider("bookings") : urlClient("bookings");
     const requesterText = [
       `<b>💳 Оплата подтверждена · бронь №${a.id}</b>`,
@@ -815,7 +755,7 @@ async function notifyBookingPaidConfirmed({ booking }) {
     ].join("\n");
     const requesterChat = a.agent?.chatId || a.client?.chatId;
     if (requesterChat) await tgSend(requesterChat, requesterText, {}, tokenOverride);
-    if (a.provider?.chatId) await tgSend(a.provider.chatId, providerText);
+    if (a.provider?.chatId) await tgSend(a.provider.chatId, providerText, {}, tokenOverride);
   } catch (e) {
     console.error("[tg] notifyBookingPaidConfirmed failed:", e?.response?.data || e?.message || e);
   }
@@ -849,7 +789,7 @@ async function notifyRejected({ booking, reason }) {
       `🔗 Открыть: ${dest.isProv ? urlProvider("bookings") : urlClient("bookings")}`
     );
 
-    const tokenOverride = _tokenForRefusedActors(a.serviceCategory);
+    const tokenOverride = notificationToken(a.serviceCategory);
     await tgSend(dest.chatId, lines.join("\n"), {}, tokenOverride);
   } catch (e) {
     console.error("[tg] notifyRejected failed:", e?.response?.data || e?.message || e);
@@ -866,7 +806,7 @@ async function notifyCancelled({ booking, by = "provider", reason = null }) {
       : `<b>⚠️ Поставщик отменил бронь №${a.id}</b>`;
     const common = [title, ...bookingSummaryLines(a)];
     if (reason) common.push(`📝 Причина: ${esc(reason)}`);
-    const tokenOverride = _tokenForRefusedActors(a.serviceCategory);
+    const tokenOverride = notificationToken(a.serviceCategory);
     const requesterChat = a.agent?.chatId || a.client?.chatId;
     if (!cancelledByRequester && requesterChat) {
       await tgSend(requesterChat, [
@@ -882,7 +822,7 @@ async function notifyCancelled({ booking, by = "provider", reason = null }) {
         ...applicantLines(a),
         "",
         `🔗 Открыть: ${urlProvider("bookings")}`,
-      ].join("\n"));
+      ].join("\n"), {}, notificationToken(a.serviceCategory));
     }
   } catch (e) {
     console.error("[tg] notifyCancelled failed:", e?.response?.data || e?.message || e);
@@ -898,14 +838,14 @@ async function notifyBookingAutoCancelled(booking) {
       ...bookingSummaryLines(a),
       "Причина: истекло время оплаты.",
     ];
-    const tokenOverride = _tokenForRefusedActors(a.serviceCategory);
+    const tokenOverride = notificationToken(a.serviceCategory);
     const requesterChat = a.agent?.chatId || a.client?.chatId;
     if (requesterChat) await tgSend(requesterChat, [
       ...lines, "", `🔗 Открыть: ${a.agent?.chatId ? urlProvider("bookings") : urlClient("bookings")}`,
     ].join("\n"), {}, tokenOverride);
     if (a.provider?.chatId) await tgSend(a.provider.chatId, [
       ...lines, "Дата снова доступна для бронирования.", "", `🔗 Открыть: ${urlProvider("bookings")}`,
-    ].join("\n"));
+    ].join("\n"), {}, notificationToken(a.serviceCategory));
   } catch (e) {
     console.error("[tg] notifyBookingAutoCancelled failed:", e?.response?.data || e?.message || e);
   }
@@ -923,7 +863,7 @@ async function notifyHoldPlaced({ booking, hours }) {
       `🔗 Открыть: ${a.agent?.chatId ? urlProvider("bookings") : urlClient("bookings")}`,
     ].join("\n");
     const requesterChat = a.agent?.chatId || a.client?.chatId;
-    if (requesterChat) await tgSend(requesterChat, text, {}, _tokenForRefusedActors(a.serviceCategory));
+    if (requesterChat) await tgSend(requesterChat, text, {}, notificationToken(a.serviceCategory));
   } catch (e) {
     console.error("[tg] notifyHoldPlaced failed:", e?.response?.data || e?.message || e);
   }
@@ -943,7 +883,7 @@ async function notifyBookingPaymentReminder({ booking, minutesLeft }) {
       "Если оплата не поступит вовремя, бронь отменится автоматически.",
       "",
       `🔗 Перейти к оплате: ${url}`,
-    ].join("\n"), {}, _tokenForRefusedActors(a.serviceCategory));
+    ].join("\n"), {}, notificationToken(a.serviceCategory));
   } catch (e) {
     console.error("[tg] notifyBookingPaymentReminder failed:", e?.response?.data || e?.message || e);
   }
@@ -960,13 +900,13 @@ async function notifyBookingServiceReminder({ booking }) {
       lineContact("🏢", "Поставщик", a.provider?.name, a.provider?.phone, a.provider?.username),
       "",
       `🔗 Открыть бронь: ${a.agent?.chatId ? urlProvider("bookings") : urlClient("bookings")}`,
-    ].join("\n"), {}, _tokenForRefusedActors(a.serviceCategory));
+    ].join("\n"), {}, notificationToken(a.serviceCategory));
     if (a.provider?.chatId && await isNotificationEnabled(a.provider.chatId, "booking_updates")) await tgSend(a.provider.chatId, [
       ...base,
       ...applicantLines(a),
       "",
       `🔗 Открыть бронь: ${urlProvider("bookings")}`,
-    ].join("\n"));
+    ].join("\n"), {}, notificationToken(a.serviceCategory));
   } catch (e) {
     console.error("[tg] notifyBookingServiceReminder failed:", e?.response?.data || e?.message || e);
   }
@@ -977,7 +917,7 @@ async function notifyBookingCompleted({ booking }) {
     const a = await getBookingActors(booking);
     if (!a) return;
     const requesterChat = a.agent?.chatId || a.client?.chatId;
-    const tokenOverride = _tokenForRefusedActors(a.serviceCategory);
+    const tokenOverride = notificationToken(a.serviceCategory);
     if (requesterChat) {
       const extra = !a.agent?.chatId && a.provider?.id
         ? { reply_markup: { inline_keyboard: [[1, 2, 3, 4, 5].map((rating) => ({
@@ -1008,7 +948,7 @@ async function notifyBookingCompleted({ booking }) {
           : "Клиенту отправлен запрос на оценку услуги.",
         "",
         `🔗 Открыть бронь: ${urlProvider("bookings")}`,
-      ].join("\n"), extra);
+      ].join("\n"), extra, tokenOverride);
     }
   } catch (e) {
     console.error("[tg] notifyBookingCompleted failed:", e?.response?.data || e?.message || e);
@@ -1031,7 +971,7 @@ async function notifyBookingReviewReminder({ booking, audience }) {
       `<b>⭐ Оцените завершённую бронь №${a.id}</b>`,
       ...bookingSummaryLines(a),
       `Ваш отзыв о ${recipient} поможет другим участникам Travella принимать решения.`,
-    ].join("\n"), extra, isProvider ? undefined : _tokenForRefusedActors(a.serviceCategory));
+    ].join("\n"), extra, notificationToken(a.serviceCategory));
   } catch (e) {
     console.error("[tg] notifyBookingReviewReminder failed:", e?.response?.data || e?.message || e);
   }
@@ -1050,7 +990,7 @@ async function notifyCancelledByRequester({ booking }) {
       `🔗 Открыть: ${urlProvider("bookings")}`,
     ].join("\n");
 
-    await tgSend(a.provider.chatId, text);
+    await tgSend(a.provider.chatId, text, {}, notificationToken(a.serviceCategory));
   } catch (e) {
     console.error(
       "[tg] notifyCancelledByRequester failed:",
@@ -1069,7 +1009,7 @@ async function notifyBookingRefunded({ booking }) {
       a.serviceTitle ? `🏷️ Услуга: <b>${esc(a.serviceTitle)}</b>` : null,
       `📅 Даты: <b>${fmtDates(a.dates)}</b>`,
     ].filter(Boolean);
-    const tokenOverride = _tokenForRefusedActors(a.serviceCategory);
+    const tokenOverride = notificationToken(a.serviceCategory);
 
     const requesterChatId = a.agent?.chatId || a.client?.chatId;
     if (requesterChatId) {
@@ -1084,7 +1024,7 @@ async function notifyBookingRefunded({ booking }) {
     if (a.provider?.chatId) {
       await tgSend(
         a.provider.chatId,
-        [...base, "", "Платёж возвращён заявителю, номерной фонд освобождён.", `🔗 Открыть: ${urlProvider("bookings")}`].join("\n")
+        [...base, "", "Платёж возвращён заявителю, номерной фонд освобождён.", `🔗 Открыть: ${urlProvider("bookings")}`].join("\n"), {}, tokenOverride
       );
     }
   } catch (e) {
@@ -1145,7 +1085,7 @@ async function notifyReqStatusChanged({ request_id, status }) {
     const link = a.from.kind === "agent" ? urlProvider("requests") : urlClient("requests");
     lines.push(`🔗 Открыть: ${link}`);
 
-    const tokenOverride = _tokenForRefusedActors(a.row?.service_category);
+    const tokenOverride = notificationToken(a.row?.service_category);
     await tgSend(a.from.chatId, lines.join("\n"), {}, tokenOverride);
   } catch (e) {
     console.error(
@@ -1165,7 +1105,7 @@ async function notifyReqCancelledByRequester({ request_id }) {
       (a.row.service_title ? `🏷️ Услуга: <b>${esc(a.row.service_title)}</b>\n` : "") +
       `🔗 Открыть: ${urlProvider("requests")}`;
 
-    await tgSend(a.toProviderChat, text);
+    await tgSend(a.toProviderChat, text, {}, notificationToken(a.row.service_category));
   } catch (e) {
     console.error(
       "[tg] notifyReqCancelledByRequester failed:",
@@ -1185,7 +1125,7 @@ async function notifyReqDeletedByProvider({ request_id }) {
       (a.row.service_title ? `🏷️ Услуга: <b>${esc(a.row.service_title)}</b>\n` : "") +
       `🔗 Открыть: ${link}`;
 
-    const tokenOverride = _tokenForRefusedActors(a.row?.service_category);
+    const tokenOverride = notificationToken(a.row?.service_category);
     await tgSend(a.from.chatId, text, {}, tokenOverride);
   } catch (e) {
     console.error(
@@ -1338,9 +1278,9 @@ function _serviceLinesI18n(s, lang) {
   return out;
 }
 
-async function _sendToAdmins(text) {
+async function _sendToAdmins(text, category) {
   const ids = await getAdminChatIds();
-  await Promise.all(ids.map((id) => tgSend(id, text)));
+  await Promise.all(ids.map((id) => tgSend(id, text, {}, notificationToken(category))));
 }
 
 async function notifyModerationNew({ service, resubmitted=false }) {
@@ -1352,7 +1292,7 @@ async function notifyModerationNew({ service, resubmitted=false }) {
       "",
       `🔗 Открыть услугу: ${esc(require("./providerCorrections").moderationServiceUrl(SITE,s.id || service,resubmitted))}`,
     ];
-    await _sendToAdmins(lines.join("\n"));
+    await _sendToAdmins(lines.join("\n"), s.category);
   } catch (e) {
     console.error("[tg] notifyModerationNew failed:", e?.message || e);
   }
@@ -1361,14 +1301,14 @@ async function notifyModerationNew({ service, resubmitted=false }) {
 async function notifyModerationApproved({ service }) {
   try {
     const s = await _enrichService(service);
-    const chatId = await getProviderChatId(s.provider_id);
+    const chatId = await getProviderChatId(s.provider_id,s.category);
     if (chatId) {
       const textProvider =
         `✅ Услуга одобрена\n${_serviceLinesI18n(s, "ru").join("\n")}\n\n` +
         `✅ Xizmat tasdiqlandi\n${_serviceLinesI18n(s, "uz").join("\n")}\n\n` +
         `✅ Service approved\n${_serviceLinesI18n(s, "en").join("\n")}`;
       
-      const tokenOverride = _tokenForRefusedActors(s.category);
+      const tokenOverride = notificationToken(s.category);
       await tgSend(chatId, textProvider, {}, tokenOverride);
     }
 
@@ -1378,7 +1318,7 @@ async function notifyModerationApproved({ service }) {
       "",
       `🔗 Модерация: ${urlAdmin("moderation")}`,
     ];
-    await _sendToAdmins(linesAdmin.join("\n"));
+    await _sendToAdmins(linesAdmin.join("\n"), s.category);
   } catch (e) {
     console.error("[tg] notifyModerationApproved failed:", e?.message || e);
   }
@@ -1387,7 +1327,7 @@ async function notifyModerationApproved({ service }) {
 async function notifyModerationRejected({ service, reason }) {
   try {
     const s = await _enrichService(service);
-    const chatId = await getProviderChatId(s.provider_id);
+    const chatId = await getProviderChatId(s.provider_id,s.category);
     if (chatId) {
       const reasonLine = reason ? `📝 Причина: ${esc(reason)}` : "";
       const textProvider =
@@ -1395,7 +1335,7 @@ async function notifyModerationRejected({ service, reason }) {
         `❌ Xizmat rad etildi\n${_serviceLinesI18n(s, "uz").join("\n")}\n${reasonLine}\n\n` +
         `❌ Service rejected\n${_serviceLinesI18n(s, "en").join("\n")}\n${reasonLine}`;
       
-      const tokenOverride = _tokenForRefusedActors(s.category);
+      const tokenOverride = notificationToken(s.category);
       await tgSend(chatId, textProvider, {}, tokenOverride);
 
     }
@@ -1407,7 +1347,7 @@ async function notifyModerationRejected({ service, reason }) {
       "",
       `🔗 Модерация: ${urlAdmin("moderation")}`,
     ].filter(Boolean);
-    await _sendToAdmins(linesAdmin.join("\n"));
+    await _sendToAdmins(linesAdmin.join("\n"), s.category);
   } catch (e) {
     console.error("[tg] notifyModerationRejected failed:", e?.message || e);
   }
@@ -1416,14 +1356,14 @@ async function notifyModerationRejected({ service, reason }) {
 async function notifyModerationUnpublished({ service }) {
   try {
     const s = await _enrichService(service);
-    const chatId = await getProviderChatId(s.provider_id);
+    const chatId = await getProviderChatId(s.provider_id,s.category);
     if (chatId) {
       const textProvider =
         `📦 Услуга снята с публикации\n${_serviceLinesI18n(s, "ru").join("\n")}\n\n` +
         `📦 Xizmat nashrdan olindi\n${_serviceLinesI18n(s, "uz").join("\n")}\n\n` +
         `📦 Listing unpublished\n${_serviceLinesI18n(s, "en").join("\n")}`;
       
-      const tokenOverride = _tokenForRefusedActors(s.category);
+      const tokenOverride = notificationToken(s.category);
       await tgSend(chatId, textProvider, {}, tokenOverride);
 
     }
@@ -1434,7 +1374,7 @@ async function notifyModerationUnpublished({ service }) {
       "",
       `🔗 Модерация: ${urlAdmin("moderation")}`,
     ];
-    await _sendToAdmins(linesAdmin.join("\n"));
+    await _sendToAdmins(linesAdmin.join("\n"), s.category);
   } catch (e) {
     console.error("[tg] notifyModerationUnpublished failed:", e?.message || e);
   }

@@ -1715,6 +1715,24 @@ function isManagerChat(ctx) {
   return String(ctx?.chat?.id || "") === String(MANAGER_CHAT_ID || "");
 }
 
+// Callback buttons belong to the bot hosting the conversation. Other senders
+// use an authenticated deep link to that thread rather than dead callbacks.
+async function sendRequestNotice(serviceId, requestId, chatId, text, options) {
+  const { notificationToken, isRefused } = require("../utils/notificationBot");
+  const { rows } = await pool.query("SELECT category FROM services WHERE id=$1", [serviceId]);
+  if (!rows.length) throw new Error("Request service not found");
+  const category = rows[0].category;
+  const extra = { parse_mode: undefined, ...options };
+  if (!isRefused(category)) {
+    delete extra.reply_markup;
+    const username = bot.botInfo?.username || process.env.TELEGRAM_CLIENT_BOT_USERNAME?.replace(/^@/, "");
+    if (requestId && username) extra.reply_markup = { inline_keyboard: [[{
+      text: "Открыть переписку", url: "https://t.me/" + username + "?start=thread_" + Number(requestId)
+    }]] };
+  }
+  return require("../utils/telegram").tgSend(chatId, text, extra, notificationToken(category), true);
+}
+
 async function getOwnerChatIdByServiceId(serviceId) {
   try {
     await ensureReqTables();
@@ -1726,12 +1744,8 @@ async function getOwnerChatIdByServiceId(serviceId) {
     const r = await pool.query(
       `
       SELECT
-        s.provider_id,
-        COALESCE(
-          p.telegram_refused_chat_id,
-          p.telegram_chat_id,
-          p.tg_chat_id
-        ) AS chat_id
+        s.provider_id, s.category, p.telegram_refused_chat_id, p.telegram_chat_id,
+        p.telegram_web_chat_id, p.tg_chat_id
       FROM services s
       JOIN providers p ON p.id = s.provider_id
       WHERE s.id = $1
@@ -1741,6 +1755,7 @@ async function getOwnerChatIdByServiceId(serviceId) {
     );
 
     const row = r?.rows?.[0];
+    if (row) row.chat_id = require("../utils/notificationBot").notificationChat(row, row.category);
     if (!row || !row.chat_id) {
       console.warn("[tg-bot] owner tg chat_id is NULL", {
         serviceId: sid,
@@ -9741,6 +9756,9 @@ bot.start(async (ctx) => {
   try {
     let role = null;
 
+    const thread = startPayloadRaw.match(/^thread_(\d+)$/);
+    if (thread && ctx.chat?.type === "private" && ctx.chat.id === ctx.from?.id) return openRequestThread(ctx, Number(thread[1]));
+
     const supplierLoginMatch = startPayloadRaw.match(/^supplier_login_([a-f0-9]{32})$/);
     if (supplierLoginMatch) {
       if (ctx.chat?.type !== "private" || ctx.chat.id !== ctx.from?.id) return;
@@ -10710,16 +10728,18 @@ bot.action(/^reqlist:(provider|client):(\d+)$/, async (ctx) => {
   }
 });
 
-bot.action(/^reqopen:(\d+)$/, async (ctx) => {
+bot.action(/^reqopen:(\d+)$/, ctx => openRequestThread(ctx, Number(ctx.match[1])));
+
+async function openRequestThread(ctx, requestId) {
   try {
-    const requestId = Number(ctx.match[1]);
+
     if (!(await isRequestParticipant(ctx, requestId))) {
-      await ctx.answerCbQuery("⛔ Недостаточно прав", { show_alert: true });
+      if (ctx.callbackQuery) await ctx.answerCbQuery("⛔ Недостаточно прав", { show_alert: true });
       return;
     }
     const req = await getReqById(requestId);
     if (!req) {
-      await ctx.answerCbQuery("Заявка не найдена", { show_alert: true });
+      if (ctx.callbackQuery) await ctx.answerCbQuery("Заявка не найдена", { show_alert: true });
       return;
     }
     const providerSide = await isRequestOperatorChat(ctx, requestId);
@@ -10751,16 +10771,16 @@ bot.action(/^reqopen:(\d+)$/, async (ctx) => {
             { text: "📜 История", callback_data: `reqhist:${requestId}` },
           ],
         ];
-    await ctx.answerCbQuery();
+    if (ctx.callbackQuery) await ctx.answerCbQuery();
     await safeReply(ctx, lines.join("\n"), {
       parse_mode: "HTML",
       reply_markup: { inline_keyboard: keyboard },
     });
   } catch (e) {
     console.error("[tg-bot] reqopen action error:", e?.message || e);
-    try { await ctx.answerCbQuery("Ошибка", { show_alert: true }); } catch {}
+    try { if (ctx.callbackQuery) await ctx.answerCbQuery("Ошибка", { show_alert: true }); } catch {}
   }
-});
+}
 
 bot.hears(/^👤 (?:Мой профиль|Профиль)$/i, async (ctx) => {
   if (ctx.chat?.type !== "private") {
@@ -12703,7 +12723,7 @@ bot.action(/^reqst:(\d+):(new|accepted|booked|rejected)$/, async (ctx) => {
     const req = await getReqById(requestId);
     if (req?.client_tg_id) {
       try {
-        await bot.telegram.sendMessage(
+        await sendRequestNotice(req.service_id, requestId,
           Number(req.client_tg_id),
           `📨 Статус заявки #${requestId} изменён\n\n` +
             `📦 ${req.service_title || `Услуга #${req.service_id}`}\n` +
@@ -15693,7 +15713,7 @@ async function notifyProviderAboutContactUnlock({ serviceId, clientId, paidAmoun
         s.title,
         s.category,
         p.id AS provider_id,
-        COALESCE(p.telegram_refused_chat_id, p.telegram_web_chat_id, p.telegram_chat_id, p.tg_chat_id) AS provider_chat_id
+        p.telegram_refused_chat_id, p.telegram_web_chat_id, p.telegram_chat_id, p.tg_chat_id
       FROM services s
       JOIN providers p ON p.id = s.provider_id
       WHERE s.id = $1
@@ -15703,7 +15723,8 @@ async function notifyProviderAboutContactUnlock({ serviceId, clientId, paidAmoun
     );
 
     const service = serviceQ.rows?.[0];
-    const providerChatId = service?.provider_chat_id ? String(service.provider_chat_id).trim() : "";
+    const { notificationChat, notificationToken } = require("../utils/notificationBot");
+    const providerChatId = notificationChat(service || {}, service?.category);
     if (!providerChatId) return false;
 
     const clientQ = await pool.query(`SELECT to_jsonb(c) AS data FROM clients c WHERE c.id=$1 LIMIT 1`, [cid]);
@@ -15732,7 +15753,7 @@ async function notifyProviderAboutContactUnlock({ serviceId, clientId, paidAmoun
 
     lines.push(``, `⚡ Ответьте быстрее — клиент уже проявил прямой интерес.`);
 
-    await bot.telegram.sendMessage(providerChatId, lines.join("\n"), {
+    await require("../utils/telegram").tgSend(providerChatId, lines.join("\n"), {
       parse_mode: "HTML",
       disable_web_page_preview: true,
       reply_markup: {
@@ -15740,7 +15761,7 @@ async function notifyProviderAboutContactUnlock({ serviceId, clientId, paidAmoun
           [{ text: "📈 Открыть CRM", url: serviceUrl }],
         ],
       },
-    });
+    }, notificationToken(service.category), true);
 
     await trackTelegramBotEvent('tg_provider_unlock_notified', {
       clientId: cid,
@@ -18033,7 +18054,7 @@ bot.on("text", async (ctx, next) => {
           `Сообщение менеджера:\n${escapeMarkdown(replyText)}`;
 
         try {
-          await bot.telegram.sendMessage(Number(req.client_tg_id), toClientText, {
+          await sendRequestNotice(req.service_id, requestId, Number(req.client_tg_id), toClientText, {
             parse_mode: "Markdown",
             reply_markup: {
               inline_keyboard: [[
@@ -18119,7 +18140,7 @@ bot.on("text", async (ctx, next) => {
           `Сообщение:\n${escapeMarkdown(replyText)}`;
       
         try {
-          await bot.telegram.sendMessage(Number(req.client_tg_id), toClientText, {
+          await sendRequestNotice(req.service_id, requestId, Number(req.client_tg_id), toClientText, {
             parse_mode: "Markdown",
             reply_markup: {
               inline_keyboard: [[
@@ -18213,7 +18234,7 @@ bot.on("text", async (ctx, next) => {
           ],
         };
       
-        await bot.telegram.sendMessage(Number(ownerChatId), textForOwner, {
+        await sendRequestNotice(req.service_id, requestId, Number(ownerChatId), textForOwner, {
           parse_mode: "Markdown",
           reply_markup,
         });
@@ -18289,7 +18310,7 @@ bot.on("text", async (ctx, next) => {
         .replace("{id}", String(serviceId));
     
       const textForOwner =
-        "🆕 *Новый быстрый запрос из Bot Otkaznyx Turov*\n\n" +
+        "🆕 *Новый быстрый запрос Travella*\n\n" +
         (requestId ? `Заявка ID: *${escapeMarkdown(requestId)}*\n` : "") +
         `Услуга ID: *${escapeMarkdown(serviceId)}*\n` +
         `Ссылка: ${escapeMarkdown(serviceUrl)}\n` +
@@ -18319,7 +18340,7 @@ bot.on("text", async (ctx, next) => {
       const replyMarkup = inline_keyboard.length ? { inline_keyboard } : undefined;
     
       // ✅ отправляем ТОЛЬКО владельцу услуги
-      await bot.telegram.sendMessage(ownerChatId, textForOwner, {
+      await sendRequestNotice(serviceId, requestId, ownerChatId, textForOwner, {
         parse_mode: "Markdown",
         ...(replyMarkup ? { reply_markup: replyMarkup } : {}),
       });

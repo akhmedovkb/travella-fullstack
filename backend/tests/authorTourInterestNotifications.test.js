@@ -40,6 +40,7 @@ test(
       }
       const http = {
         post: async (url, body) => {
+          assert.ok(url.includes('/bot201:fake/'));
           if (url.endsWith('/getChat')) return { data: { ok: true, result: { id: 42 } } };
           sends++;
           text = body.text;
@@ -50,7 +51,7 @@ test(
               ok: true,
               result: {
                 message_id: 123,
-                from: { id: mode === 'wrongbot' ? 300 : 200, username: 'testbot' },
+                from: { id: mode === 'wrongbot' ? 300 : 201, username: 'testbot' },
                 chat: mode === 'missing' ? undefined : { id: mode === 'wrong' ? 30 : 42 },
               },
             },
@@ -73,6 +74,8 @@ test(
           .rows[0];
         assert.equal(n.status, 'sent');
         assert.equal(n.details.message_id, 123);
+        assert.equal(n.details.bot_key, 'main');
+        assert.equal(n.details.bot_id, '201');
         assert.equal(n.details.bot_username, 'testbot');
         assert.equal(sends, before + 1);
         assert(text.includes(kind === 'provider' ? 'B2B' : 'B2C'));
@@ -87,7 +90,7 @@ test(
           before = sends;
         assert.equal((await fire(id)).status, mode === 'reject' ? 'failed' : 'unconfirmed');
         assert.equal((await fire(id)).status, 'already_recorded');
-        assert.equal(sends, before + (mode === 'reject' ? 2 : 1));
+        assert.equal(sends, before + 1);
       }
       const withdrawn = await add();
       await db.query("UPDATE author_tour_interest SET status='withdrawn' WHERE id=$1", [withdrawn]);

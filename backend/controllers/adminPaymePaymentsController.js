@@ -534,6 +534,8 @@ async function reviewHotelRefund(req, res) {
               updated_at=NOW()
         WHERE id=$1 AND refund_status='requested'
         RETURNING id,client_id,provider_id,
+                  CASE WHEN to_jsonb(bookings)->>'source'='tour_builder' THEN 'tour_builder'
+                       ELSE (SELECT s.category FROM services s WHERE s.id=bookings.service_id) END AS service_category,
                   NULLIF(to_jsonb(bookings)->>'requester_provider_id','')::bigint AS requester_provider_id`,
       [bookingId, action, Number(req.user?.id) || null, comment || null]
     );
@@ -548,10 +550,11 @@ async function reviewHotelRefund(req, res) {
     await db.query('COMMIT');
 
     const booking = updated.rows[0];
+    const { notificationChat, notificationToken } = require("../utils/notificationBot");
     let chatId = null;
     if (booking.requester_provider_id) {
-      const q = await pool.query(`SELECT COALESCE(telegram_web_chat_id,telegram_chat_id) AS chat_id FROM providers WHERE id=$1`, [booking.requester_provider_id]);
-      chatId = q.rows[0]?.chat_id || null;
+      const q = await pool.query(`SELECT telegram_chat_id,telegram_web_chat_id,telegram_refused_chat_id FROM providers WHERE id=$1`, [booking.requester_provider_id]);
+      chatId = notificationChat(q.rows[0] || {}, booking.service_category);
     } else if (booking.client_id) {
       const q = await pool.query(`SELECT telegram_chat_id AS chat_id FROM clients WHERE id=$1`, [booking.client_id]);
       chatId = q.rows[0]?.chat_id || null;
@@ -559,7 +562,7 @@ async function reviewHotelRefund(req, res) {
     if (chatId) {
       const statusText = action === 'processing' ? 'принят в работу' : 'отклонён';
       const safeComment = comment.replace(/[<>&]/g, (ch) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' }[ch]));
-      telegram.tgSend(chatId, `↩️ Запрос возврата по брони <b>#${bookingId}</b> ${statusText}.${safeComment ? `\nКомментарий: ${safeComment}` : ''}`).catch(() => {});
+      telegram.tgSend(chatId, `↩️ Запрос возврата по брони <b>#${bookingId}</b> ${statusText}.${safeComment ? `\nКомментарий: ${safeComment}` : ''}`, {}, notificationToken(booking.service_category)).catch(() => {});
     }
     return res.json({ ok: true, booking_id: bookingId, refund_status: action });
   } catch (e) {

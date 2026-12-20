@@ -31,7 +31,7 @@ function supportsActualReminderCategory(category) {
 const MAX_IGNORED_DAYS = Number(process.env.ACTUAL_REMINDER_MAX_IGNORED_DAYS || 2);
 
 // ✅ Токен Bot Otkaznyx Turov (client bot)
-const CLIENT_TG_TOKEN = process.env.TELEGRAM_CLIENT_BOT_TOKEN || "";
+const { notificationToken,notificationChat } = require('../utils/notificationBot');
 
 function safeJsonParseMaybe(v) {
   if (!v) return {};
@@ -119,11 +119,6 @@ function getActiveSlot(now, options = {}) {
   return { dateStr, slotKey: String(hour), hour, minute, forced: false };
 }
 
-// ✅ Всегда отправляем через Bot Otkaznyx Turov
-function pickTokenForChat() {
-  return CLIENT_TG_TOKEN;
-}
-
 function getMeta(detailsObj) {
   const d = detailsObj && typeof detailsObj === "object" ? detailsObj : {};
   return d.tg_actual_reminders_meta && typeof d.tg_actual_reminders_meta === "object"
@@ -156,12 +151,6 @@ async function askActualReminder(options = {}) {
     return { ok: true, skipped: true, reason: "no_active_slot" };
   }
 
-  // ✅ Если токена нового бота нет — не пытаемся слать
-  if (!CLIENT_TG_TOKEN) {
-    console.warn("[askActualReminder] TELEGRAM_CLIENT_BOT_TOKEN is empty — skip sending");
-    return { ok: false, skipped: true, reason: "no_client_token" };
-  }
-
   const { dateStr, slotKey } = slot;
 
   const stats = {
@@ -176,9 +165,6 @@ async function askActualReminder(options = {}) {
     send_failed: 0,
   };
 
-  // ✅ Ключевая правка:
-  // 1) Берём ТОЛЬКО telegram_refused_chat_id
-  // 2) Отсекаем всех без него (те самые 110 "старых")
   const res = await db.query(`
     SELECT
       s.id,
@@ -186,20 +172,23 @@ async function askActualReminder(options = {}) {
       s.category,
       s.details,
       s.tg_last_actual_check_at,
-      p.telegram_refused_chat_id AS telegram_chat_id
+      p.telegram_refused_chat_id,p.telegram_web_chat_id,p.telegram_chat_id
     FROM services s
     JOIN providers p ON p.id = s.provider_id
     WHERE
       s.category = ANY($1::text[])
       AND s.status IN ('approved','published')
       AND s.deleted_at IS NULL
-      AND p.telegram_refused_chat_id IS NOT NULL
+
   `, [ACTUAL_REMINDER_CATEGORIES]);
 
   for (const row of res.rows) {
     stats.scanned += 1;
 
-    const { id, title, details, telegram_chat_id } = row;
+    const { id, title, details } = row;
+    const telegram_chat_id = notificationChat(row,row.category);
+    const tokenOverride = notificationToken(row.category);
+    if(!tokenOverride || !telegram_chat_id) continue;
     const parsedDetails = safeJsonParseMaybe(details);
     const meta = getMeta(parsedDetails);
 
@@ -260,7 +249,6 @@ async function askActualReminder(options = {}) {
 
         // мягкое уведомление провайдеру
         try {
-          const tokenOverride = pickTokenForChat();
           await tgSend(
             telegram_chat_id,
             `⛔ <b>Снято с актуальности</b> (нет ответа на напоминания)\n\n` +
@@ -363,7 +351,6 @@ async function askActualReminder(options = {}) {
       `🧳 <b>Услуга:</b> <b>${escapeHtml(title || "Услуга")}</b>\n\n` +
       `Нажмите кнопку ниже 👇`;
 
-    const tokenOverride = pickTokenForChat();
 
     try {
       const ok = await tgSend(

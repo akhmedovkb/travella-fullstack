@@ -42,7 +42,7 @@ async function loadServiceWithProvider(serviceId) {
       s.id, s.title, s.category, s.status, s.details,
       -- ВАЖНО: напоминания об актуальности могут отправляться в отдельный чат отказов.
       -- Поэтому разрешаем callback из любого из привязанных чатов провайдера.
-      COALESCE(p.telegram_refused_chat_id, p.telegram_web_chat_id, p.telegram_chat_id) AS telegram_chat_id,
+
       p.telegram_refused_chat_id,
       p.telegram_web_chat_id,
       p.telegram_chat_id
@@ -81,8 +81,10 @@ async function saveDetails(serviceId, details) {
 async function handleServiceActualCallback(ctxLike) {
   // ctxLike: { callbackQueryId, data, fromChatId }
   const { callbackQueryId, data, fromChatId } = ctxLike;
-  const tokenOverride =
-    ctxLike.tokenOverride || process.env.TELEGRAM_CLIENT_BOT_TOKEN || "";
+  const { notificationToken, notificationChat, isRefused }=require('../../utils/notificationBot');
+  const main=ctxLike.channel==='main';
+  const tokenOverride=notificationToken(main?'author_tour':'refused_tour');
+  if(!tokenOverride)return {handled:false};
 
   // data: svc_actual:<id>:<action>
   // Добавили ping
@@ -105,26 +107,12 @@ async function handleServiceActualCallback(ctxLike) {
     return { handled: true };
   }
 
-  // Защита: отвечать может только владелец чата (провайдер)
-  if (row.telegram_chat_id && fromChatId) {
-    const allowed = new Set(
-      [row.telegram_refused_chat_id, row.telegram_web_chat_id, row.telegram_chat_id]
-        .filter(Boolean)
-        .map((x) => String(x))
-    );
-    if (allowed.size && !allowed.has(String(fromChatId))) {
-      if (callbackQueryId) {
-        await tgAnswerCallbackQuery(
-          callbackQueryId,
-          "Нет доступа",
-          { show_alert: true },
-          tokenOverride
-        );
-      }
-      return { handled: true };
-    }
+  const destination=notificationChat(row,row.category);
+  if (!destination || String(fromChatId)!==destination || main===isRefused(row.category)) {
+    if(callbackQueryId) await tgAnswerCallbackQuery(callbackQueryId,'Нет доступа',{show_alert:true},tokenOverride);
+    return {handled:true};
   }
-
+  row.telegram_chat_id=destination;
   const details = safeJsonParseMaybe(row.details);
   const meta = getMeta(details);
   const nowIso = new Date().toISOString();

@@ -123,6 +123,11 @@ async function handleWebhook(req, res) {
     if (update.callback_query) {
       const cq = update.callback_query;
       const data = String(cq.data || "");
+      if(data.startsWith('svc_actual:')) {
+        const { handleServiceActualCallback } = require('../telegram/handlers/serviceActualHandler');
+        await handleServiceActualCallback({callbackQueryId:cq.id,data,fromChatId:cq.from?.id,tokenOverride:process.env.TELEGRAM_BOT_TOKEN,channel:'main'});
+        return res.sendStatus(200);
+      }
       const orderReply = data.match(/^tour_order_reply:(\d+)$/);
       if (orderReply) {
         const result = await beginSupplierServiceOrderReply({ actorTelegramId: cq.from?.id, bookingId: Number(orderReply[1]) });

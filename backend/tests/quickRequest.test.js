@@ -11,9 +11,20 @@ test('B2B identity cannot fall through to an unrelated client with the same nume
   assert.equal(await resolveRequestClientId(db,{id:7,role:'provider'}),1000);
   assert.ok(!calls.some(sql=>sql==='SELECT id FROM clients WHERE id=$1'));
 });
-test('quick request HTTP → PostgreSQL → supplier inbox and Telegram payload, isolated from real data', {skip:!process.env.QR_TEST_DATABASE_URL}, async()=>{
+test('quick request HTTP → PostgreSQL → supplier inbox and Telegram payload, isolated from real data', {skip:!process.env.QR_TEST_DATABASE_URL && !process.env.BOOKING_FLOW_TEST}, async()=>{
   const {Client}=require('pg'),express=require('express');
-  const client=new Client({connectionString:process.env.QR_TEST_DATABASE_URL,connectionTimeoutMillis:10000,statement_timeout:8000});await client.connect();
+  let client;
+  if(process.env.QR_TEST_DATABASE_URL) {
+    client=new Client({connectionString:process.env.QR_TEST_DATABASE_URL,connectionTimeoutMillis:10000,statement_timeout:8000});
+    await client.connect();
+  } else {
+    const pg=new (require('@electric-sql/pglite').PGlite)();
+    client={end:()=>pg.close(),query:async(sql,args)=>{
+      if(!args && sql.includes('CREATE TEMP TABLE'))return pg.exec(sql);
+      const result=await pg.query(sql,args);
+      return {...result,rowCount:result.rows.length || result.affectedRows};
+    }};
+  }
   const sent=[],pending=[];
   let server;
   try{
@@ -26,7 +37,7 @@ test('quick request HTTP → PostgreSQL → supplier inbox and Telegram payload,
       INSERT INTO services(id,provider_id,title,category,status,moderation_status,details) VALUES(100,42,'Isolated quick request test','refused_tour','published','approved','{}'),(101,42,'Unavailable service','refused_tour','draft','approved','{}');`);
     await client.query(deliveryUtils.schemaSql.replaceAll('CREATE TABLE IF NOT EXISTS','CREATE TEMP TABLE'));
     const db={query:(sql,args)=>client.query(sql,args)};
-    const telegram=loadModule('../utils/telegram.js',{'../db':db,'./requestTelegramDelivery':{...deliveryUtils,createRequestTelegramDelivery:opts=>deliveryUtils.createRequestTelegramDelivery({...opts,env:{TELEGRAM_CLIENT_BOT_TOKEN:'100001:test-only-token'}})},'axios':{post:async(url,payload)=>{if(url.endsWith('/getChat'))return {data:{ok:true,result:{id:Number(payload.chat_id)}}};sent.push({url,payload});return {data:{ok:true,result:{message_id:sent.length}}};}},'../services/telegramOperationsService':{isNotificationEnabled:async()=>true}},{TELEGRAM_CLIENT_BOT_TOKEN:'100001:test-only-token'});
+    const telegram=loadModule('../utils/telegram.js',{'./notificationBot':require('../utils/notificationBot'),'../db':db,'./requestTelegramDelivery':{...deliveryUtils,createRequestTelegramDelivery:opts=>deliveryUtils.createRequestTelegramDelivery({...opts,env:{TELEGRAM_CLIENT_BOT_TOKEN:'100001:test-only-token'}})},'axios':{post:async(url,payload)=>{if(url.endsWith('/getChat'))return {data:{ok:true,result:{id:Number(payload.chat_id)}}};sent.push({url,payload});return {data:{ok:true,result:{message_id:sent.length}}};}},'../services/telegramOperationsService':{isNotificationEnabled:async()=>true}},{TELEGRAM_CLIENT_BOT_TOKEN:'100001:test-only-token'});
     const controller=loadModule('../controllers/requestController.js',{'../db':db,'../utils/requestTelegramDelivery':deliveryUtils,'../utils/quickRequestIdentity':{resolveRequestClientId},'../utils/telegram':{notifyReqNew:params=>{const promise=telegram.notifyReqNew(params);pending.push(promise);return promise;}},'../utils/providerFunnel':{logProviderFunnelEvent:async()=>{}},'../utils/providerLeadCrm':{upsertProviderLeadCrm:async()=>{},updateProviderLeadCrmStatus:async()=>{}}});
     const app=express();app.use(express.json());app.use((req,res,next)=>{const kind=req.get('x-test-user');req.user=kind==='guest'?{id:7,role:'client'}:kind==='supplier'?{id:42,role:'provider'}:{id:7,role:'provider'};next();});
     app.get('/api/requests/:id/telegram-delivery',controller.getTelegramDelivery);app.post('/api/requests',controller.createQuickRequest);app.get('/api/requests/provider',controller.getProviderRequests);app.get('/api/requests/provider/outgoing',controller.getProviderOutgoingRequests);

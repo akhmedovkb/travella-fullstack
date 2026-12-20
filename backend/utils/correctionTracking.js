@@ -35,7 +35,7 @@ async function reserveReminder(pool,{serviceId,adminId}){
  try{await db.query('BEGIN');open=true;const found=await db.query(`SELECT s.*,p.telegram_refused_chat_id,p.telegram_web_chat_id,p.telegram_chat_id FROM services s JOIN providers p ON p.id=s.provider_id WHERE s.id=$1 AND s.deleted_at IS NULL FOR UPDATE OF s`,[serviceId]);const service=found.rows[0];
   if(!service)throw Object.assign(new Error('Услуга не найдена'),{status:404});const correction=await readProviderCorrection(db,service);
   if(!correction||correction.pending)throw Object.assign(new Error('Сейчас не ждём исправлений от поставщика.'),{status:409});
-  const chatId=service.telegram_refused_chat_id||service.telegram_web_chat_id||service.telegram_chat_id;
+  const chatId=require('./notificationBot').notificationChat(service,service.category);
   if(!chatId)throw Object.assign(new Error('Telegram поставщика не подключён.'),{status:409});
   const previous=await db.query(`SELECT created_at FROM service_correction_reminders WHERE service_id=$1 AND request_id=$2 AND created_at>NOW()-INTERVAL '24 hours' ORDER BY created_at DESC LIMIT 1`,[serviceId,String(correction.requestId)]);
   if(previous.rows[0])throw Object.assign(new Error('Напоминание уже запрашивали. Повторная отправка доступна через 24 часа.'),{status:429,nextReminderAt:new Date(new Date(previous.rows[0].created_at).getTime()+86400000).toISOString()});

@@ -140,9 +140,10 @@ module.exports = async function indiaCheckout({ base, app, pool, db, call, clien
   const tick = () =>
     sweep(
       pool,
-      { ...env, TELEGRAM_CLIENT_BOT_TOKEN: '111:mock' },
+      { ...env, TELEGRAM_CLIENT_BOT_TOKEN: '111:mock', TELEGRAM_BOT_TOKEN: '222:mock' },
       {
         post: async (url, payload) => {
+          assert.ok(url.includes('/bot222:mock/'));
           assert.equal(payload.chat_id, '444');
           if (url.endsWith('/getChat')) return { data: { ok: true, result: { id: 444 } } };
           sends.push(payload.text);

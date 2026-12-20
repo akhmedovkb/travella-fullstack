@@ -1,9 +1,5 @@
 // backend/utils/serviceApprovalBroadcast.js
-// Broadcast approved refused/author services to the Travella client/refused bot audience.
-// Hardened against two common production failures:
-// 1) provider old-bot chat ids were mixed into client-bot broadcasts;
-// 2) Telegram sendPhoto failures stopped/invalidated delivery instead of falling back to text.
-
+const { notificationToken, isRefused } = require('./notificationBot');
 const pool = require("../db");
 const { tgSend, tgSendPhoto } = require("./telegram");
 const { buildServiceMessage } = require("./telegramServiceCard");
@@ -55,16 +51,14 @@ function buildOpenBotUrl(serviceId) {
     : process.env.SITE_PUBLIC_URL || "";
 }
 
-async function getClientBotAudience(db = pool) {
-  // ВАЖНО: рассылаем через TELEGRAM_CLIENT_BOT_TOKEN, значит берём только chat_id,
-  // которые точно относятся к этому боту.
-  // Нельзя подмешивать telegram_web_chat_id / telegram_chat_id провайдера старого бота:
-  // Telegram вернёт "chat not found"/403, и фактической рассылки не будет.
+async function getClientBotAudience(db = pool, category = 'refused_tour') {
+  // For the main bot keep the existing audience limit and require a matching main binding.
   const recProv = await db.query(
     `SELECT telegram_refused_chat_id AS chat_id
        FROM providers
       WHERE telegram_refused_chat_id IS NOT NULL
-        AND TRIM(telegram_refused_chat_id::text) <> ''`
+        AND TRIM(telegram_refused_chat_id::text) <> ''
+        ${isRefused(category) ? '' : 'AND telegram_refused_chat_id::text = COALESCE(telegram_chat_id::text, telegram_web_chat_id::text)'}`
   );
 
   const recCli = await db.query(
@@ -127,12 +121,6 @@ async function broadcastApprovedService(serviceId, options = {}) {
   const db = options.db || pool;
   const logPrefix = options.logPrefix || "[service approval broadcast]";
 
-  const token = String(process.env.TELEGRAM_CLIENT_BOT_TOKEN || "").trim();
-  if (!token) {
-    console.warn(`${logPrefix} skipped: TELEGRAM_CLIENT_BOT_TOKEN is missing`);
-    return { ok: false, reason: "CLIENT_BOT_TOKEN_MISSING" };
-  }
-
   const q = await db.query(
     `SELECT s.*,
             COALESCE(p.name, '') AS provider_name,
@@ -154,6 +142,8 @@ async function broadcastApprovedService(serviceId, options = {}) {
     return { ok: false, reason: "UNSUPPORTED_CATEGORY", category: cat };
   }
 
+  const token = notificationToken(cat);
+  if (!token) return { ok:false, reason:'NOTIFICATION_BOT_TOKEN_MISSING' };
   const status = normalizeCategory(svc.status);
   const moderationStatus = normalizeCategory(svc.moderation_status);
   if (svc.deleted_at || !["published", "approved", "active"].includes(status) || !["approved", "published", "active"].includes(moderationStatus)) {
@@ -169,7 +159,7 @@ async function broadcastApprovedService(serviceId, options = {}) {
   const detailsObj = parseJsonMaybe(svc.details);
   const needNewBadgeOnce = !Boolean(detailsObj?.meta?.new_badge_sent_at);
 
-  const openBotUrl = buildOpenBotUrl(svc.id);
+  const openBotUrl = isRefused(cat) ? buildOpenBotUrl(svc.id) : 'https://travella.uz/ru/author-tours/' + svc.id;
 
   // Клиенты/каналы получают безопасную карточку без раскрытия поставщика.
   const publicCard = buildServiceMessage(svc, cat, "client", {
@@ -192,11 +182,11 @@ async function broadcastApprovedService(serviceId, options = {}) {
   if (!publicText && !providerText) return { ok: false, reason: "EMPTY_CARD_TEXT" };
 
   const publicReplyMarkup = {
-    inline_keyboard: [[{ text: "🔓 Открыть контакты", url: openBotUrl }]],
+    inline_keyboard: [[{ text: isRefused(cat) ? "🔓 Открыть контакты" : "Открыть тур", url: openBotUrl }]],
   };
-  const providerReplyMarkup = providerCard?.kbExtra || { inline_keyboard: [] };
+  const providerReplyMarkup = !isRefused(cat) ? publicReplyMarkup : providerCard?.kbExtra || { inline_keyboard: [] };
 
-  const audience = await getClientBotAudience(db);
+  const audience = await getClientBotAudience(db, cat);
   if (!audience.chatIds.length) {
     console.warn(`${logPrefix} skipped: no recipients`, audience);
     return { ok: false, reason: "NO_RECIPIENTS", ...audience };

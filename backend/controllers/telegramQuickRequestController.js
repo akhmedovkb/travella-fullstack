@@ -68,10 +68,8 @@ async function sendQuickRequest(req, res) {
       return res.status(404).json({ error: "service_not_available" });
     }
 
-    const providerChatId =
-      row.telegram_refused_chat_id ||
-      row.telegram_web_chat_id ||
-      row.telegram_chat_id;
+    const { notificationChat,notificationToken }=require('../utils/notificationBot');
+    const providerChatId=notificationChat(row,row.category);
 
     if (!providerChatId) {
       return res.status(404).json({ error: "provider_chat_not_linked" });
@@ -155,7 +153,7 @@ async function sendQuickRequest(req, res) {
           ],
         ],
       },
-    });
+    }, notificationToken(row.category), true);
 
     return res.json({ success: true });
   } catch (e) {

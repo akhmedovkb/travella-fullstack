@@ -54,13 +54,7 @@ async function sweep(pool, env = process.env, http = axios) {
         JSON.stringify({ message: msg, status, bot_key, message_id, error_code }),
       ]);
     const profile = b.profile || {};
-    const candidates = b.buyer_client_id
-      ? botCandidates(
-          { telegram_refused_chat_id: profile.telegram_chat_id || profile.tg_chat_id },
-          'refused_tour',
-          env,
-        )
-      : botCandidates(profile, 'author_tour', env);
+    const candidates = botCandidates(profile, 'author_tour', env);
     if (!candidates.length) {
       await finish('skipped');
       continue;

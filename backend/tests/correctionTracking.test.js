@@ -2,7 +2,7 @@ const test=require('node:test'),assert=require('node:assert/strict');
 const {waitingInfo,correctionHistory,remindCorrection,readTracking,WAITING_SQL,RETURNED_SQL}=require('../utils/correctionTracking');
 const {correctionSnapshot}=require('../utils/serviceCorrections');
 function fixture({status='draft',chat=true}={}){
- const now=new Date(),service={id:42,provider_id:5,status,moderation_status:status,title:'TEST',price:100,details:{},rejected_at:'2026-10-01T00:00:00Z',updated_at:now.toISOString(),telegram_refused_chat_id:chat?'55':null};
+ const now=new Date(),service={id:42,category:'refused_tour',provider_id:5,status,moderation_status:status,title:'TEST',price:100,details:{},rejected_at:'2026-10-01T00:00:00Z',updated_at:now.toISOString(),telegram_refused_chat_id:chat?'55':null};
  const request={id:7,created_at:'2026-10-01T00:00:00Z',reason:'Исправьте цену',meta:{correction:{reasonCodes:['BAD_PRICE'],snapshot:correctionSnapshot(service)}}};
  const attempts=[],events=[];let tail=Promise.resolve();
  function client(){let unlock,pending=[];return {release(){},async query(sql,args=[]){

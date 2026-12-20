@@ -18,21 +18,7 @@ CREATE INDEX IF NOT EXISTS idx_request_telegram_attempts_delivery ON request_tel
 CREATE INDEX IF NOT EXISTS idx_request_telegram_provider ON request_telegram_deliveries(provider_id,created_at DESC);
 `;
 
-function botCandidates(bindings, category, env) {
- const main=String(env.TELEGRAM_BOT_TOKEN||'').trim();
- const client=String(env.TELEGRAM_CLIENT_BOT_TOKEN||'').trim();
- const provider=String(env.TELEGRAM_PROVIDER_BOT_TOKEN||env.TELEGRAM_LOGIN_BOT_TOKEN||main||client).trim();
- const refused={key:'refused',token:client,chat:bindings.telegram_refused_chat_id};
- const web={key:'provider',token:provider,chat:bindings.telegram_web_chat_id};
- const legacy={key:'main',token:main,chat:bindings.telegram_chat_id};
- const ordered=String(category||'').startsWith('refused_')?[refused,web,legacy]:[web,legacy,refused];
- const seen=new Set();
- return ordered.filter(row=>{
-   if(!row.token||!row.chat||!/^\d+:/.test(row.token)||! /^-?\d+$/.test(String(row.chat)))return false;
-   row.chat=String(row.chat);const key=row.token+'|'+row.chat;
-   if(seen.has(key))return false;seen.add(key);row.botId=row.token.split(':')[0];return true;
- });
-}
+const {botCandidates}=require('./notificationBot');
 function safeError(error, tokens=[]) {
  const body=error?.response?.data||error?.telegram||{};
  let description=String(body.description||'Telegram response was not received').slice(0,500);
