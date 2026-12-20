@@ -2742,12 +2742,13 @@ async function askRole(ctx) {
     "Здесь вы можете:\n" +
     "✈️ как клиент (обычный турист) — находить выгодные варианты и напрямую связываться с поставщиками\n" +
     "🏢 как поставщик (турагент, гид, транспорт, отель) — размещать свои отказы, искать предложения и получать заявки\n\n" +
-    "👇 <b>Выберите роль, чтобы продолжить</b>";
+    "<b>Актуальные туры из Ташкента можно посмотреть без регистрации.</b> Для работы с аккаунтом выберите роль.";
 
   await ctx.reply(text, {
     parse_mode: "HTML",
     reply_markup: {
       inline_keyboard: [
+        [{ text: "✈️ Отказные туры из Ташкента", callback_data: "browse:tashkent_refused" }],
         [{ text: "👤 Я клиент", callback_data: "role:client" }],
         [{ text: "🏢 Я поставщик", callback_data: "role:provider" }],
       ],
@@ -10352,6 +10353,21 @@ function buildHotOfferMiniCardForBot(service, idx) {
 
   return lines.join("\n");
 }
+
+bot.action("browse:tashkent_refused", async (ctx) => {
+  if (ctx.chat?.type !== "private" || ctx.chat.id !== ctx.from?.id) {
+    await ctx.answerCbQuery("Откройте личный чат с ботом.");
+    return;
+  }
+
+  await ctx.answerCbQuery();
+  try {
+    await sendTashkentRefusedTours(ctx);
+  } catch (error) {
+    console.error("[tg-bot] Tashkent refused tours error:", error?.message || error);
+    await ctx.reply("Не удалось загрузить подборку. Попробуйте ещё раз.");
+  }
+});
 
 async function sendTashkentRefusedTours(ctx) {
   const { createSeoPublicServices } = require("../utils/seoPublicServices");
