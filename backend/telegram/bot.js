@@ -6071,8 +6071,8 @@ function buildInlineDescription(svc, category, roleForInline) {
 
 /* ===================== ROLE RESOLUTION ===================== */
 
-async function ensureProviderRole(ctx) {
-  if (ctx.session?.role === "provider" && ctx.session?.linked) return "provider";
+async function ensureProviderRole(ctx, { fresh = false } = {}) {
+  if (!fresh && ctx.session?.role === "provider" && ctx.session?.linked) return "provider";
 
   const actorId = getActorId(ctx);
   if (!actorId) return ctx.session?.role || null;
@@ -6110,7 +6110,7 @@ async function ensureProviderRole(ctx) {
       );
     }
   }
-  return ctx.session?.role || null;
+  return fresh ? null : ctx.session?.role || null;
 }
 
 async function ensureClientRole(ctx) {
@@ -9911,7 +9911,7 @@ bot.start(async (ctx) => {
     }
 
     // Provider identity is resolved from the same canonical fields as service actions.
-    role = await ensureProviderRole(ctx);
+    role = await ensureProviderRole(ctx, { fresh: true });
 
     // client проверяем ТОЛЬКО если провайдера нет
     if (!role) {
@@ -10137,6 +10137,12 @@ bot.start(async (ctx) => {
 
       await ctx.reply("✅ Аккаунт найден.\n\nВыберите раздел в меню ниже 👇", getMainMenuKeyboard(role));
       return;
+    }
+
+    if (ctx.session?.linked) {
+      ctx.session.role = null;
+      ctx.session.linked = false;
+      delete ctx.session.__providerFunnelProviderId;
     }
 
     if (
