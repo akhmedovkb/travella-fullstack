@@ -40,16 +40,14 @@ module.exports = function register(router, { pool, run, tx }) {
           [p.id, req.user.id],
         )
       ).rows;
-      res
-        .set('Cache-Control', 'private, no-store')
-        .json({
-          card,
-          departures,
-          requests,
-          photos: p.images.length,
-          revision: p.revision,
-          prepared: p.published_revision === p.revision && !!p.publication_snapshot,
-        });
+      res.set('Cache-Control', 'private, no-store').json({
+        card,
+        departures,
+        requests,
+        photos: p.images.length,
+        revision: p.revision,
+        prepared: p.published_revision === p.revision && !!p.publication_snapshot,
+      });
     }),
   );
   router.post(
@@ -82,6 +80,20 @@ module.exports = function register(router, { pool, run, tx }) {
           return { revision: p.revision + 1, calculation: calc };
         }),
       );
+    }),
+  );
+  router.get(
+    '/interest/incoming',
+    run(async (req, res) => {
+      if (req.user.role !== 'provider') return res.sendStatus(403);
+      const rows = await pool.query(
+        `SELECT i.*,d.snapshot->>'title' AS title,d.start_date::text,p.marketplace_service_id AS service_id
+       FROM author_tour_interest i JOIN author_tour_departures d ON d.id=i.departure_id
+       JOIN author_tour_projects p ON p.id=d.project_id WHERE d.owner_provider_id=$1 AND p.owner_provider_id=$1
+       AND i.status IN ('new','contacted') ORDER BY i.created_at DESC`,
+        [req.user.id],
+      );
+      res.set('Cache-Control', 'private, no-store').json(rows.rows);
     }),
   );
   router.get(

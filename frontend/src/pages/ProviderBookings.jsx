@@ -1227,7 +1227,7 @@ export default function ProviderBookings() {
 
   return (
     <div className="mx-auto max-w-7xl p-4 md:p-6">
-{tab==='outgoing'&&<BuyerEnquiries role="provider"/>}
+<BuyerEnquiries key={tab} role="provider" incoming={tab==='incoming'}/>
 <MarketplaceTourOrders role="provider" mode={tab}/>
       <header className="mb-4 pb-2">
         <div className="flex flex-wrap items-start justify-between gap-4">

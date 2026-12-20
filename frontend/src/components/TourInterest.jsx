@@ -12,12 +12,12 @@ function useCopy() {
   return (ru, en, uz) => (code === 'uz' ? uz : code === 'en' ? en : ru);
 }
 const active = (x) => ['new', 'contacted'].includes(x.status);
-export function BuyerEnquiries({ role }) {
+export function BuyerEnquiries({ role, incoming = false }) {
   const t = useCopy(),
     [rows, setRows] = useState([]);
   useEffect(() => {
     let live = true;
-    apiGet(root + '/interest', role)
+    apiGet(root + (incoming ? '/interest/incoming' : '/interest'), role)
       .then((xs) => {
         if (live) setRows(xs.filter(active));
       })
@@ -25,7 +25,7 @@ export function BuyerEnquiries({ role }) {
     return () => {
       live = false;
     };
-  }, [role]);
+  }, [role, incoming]);
   if (!rows.length) return null;
   return (
     <section className="mb-4 space-y-2 rounded-xl border bg-orange-50 p-4">
@@ -33,7 +33,12 @@ export function BuyerEnquiries({ role }) {
         {t('Предварительные заявки · без оплаты', 'Enquiries · no payment', 'Dastlabki arizalar · to‘lovsiz')}
       </h2>
       {rows.map((x) => (
-        <p key={x.id}>
+        <div key={x.id} className="rounded-lg bg-white p-3 break-words">
+          {incoming && (
+            <b>
+              {x.buyer_kind === 'client' ? 'B2C' : 'B2B'} · {x.contact} ·{' '}
+            </b>
+          )}
           <Link
             className="underline"
             to={'/author-tours/' + x.service_id + '?departure=' + x.departure_id + '#tour-order'}
@@ -42,9 +47,26 @@ export function BuyerEnquiries({ role }) {
           </Link>{' '}
           · {x.start_date} · {x.pax} {t('чел.', 'people', 'kishi')} ·{' '}
           {x.status === 'new'
-            ? t('Отправлена', 'Sent', 'Yuborildi')
+            ? incoming
+              ? t('Новая', 'New', 'Yangi')
+              : t('Отправлена', 'Sent', 'Yuborildi')
             : t('Связались', 'Contacted', 'Bog‘lanildi')}
-        </p>
+          {' · '}
+          {x.flight
+            ? t('С перелётом', 'With flights', 'Aviachipta bilan')
+            : t('Без перелёта', 'Land only', 'Aviachiptasiz')}
+          {incoming && (
+            <>
+              <p>{x.note}</p>
+              <Link
+                className="text-orange-700 underline"
+                to={'/dashboard/services/marketplace?service=' + x.service_id}
+              >
+                {t('Управлять заявками тура', 'Manage tour enquiries', 'Tur arizalarini boshqarish')}
+              </Link>
+            </>
+          )}
+        </div>
       ))}
     </section>
   );
@@ -204,6 +226,12 @@ export function TourInterest({ d, role, initialPax }) {
           'Bir kishiga taxminiy narx. Dastur va reyslar aniqlashtiriladi. Ariza joyni band qilmaydi, to‘lov talab etilmaydi.',
         )}
       </p>
+      {d.sales_until && (
+        <p className="text-sm font-semibold">
+          {t('Принимаем заявки по', 'Enquiries through', 'Arizalar muddati')}{' '}
+          {new Date(d.sales_until.slice(0, 10) + 'T12:00:00Z').toLocaleDateString('en-GB')}
+        </p>
+      )}
       <FlightChoice {...{ flight, d }} onChange={setFlight} />
       <label className="block font-semibold">
         {d.pair_only

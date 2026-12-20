@@ -226,6 +226,9 @@ test('full HTTP tour sale: manual NET and margin, approved departure, inventory,
   const c1=await clientCall(1,route+'/interest','POST',{...enquiry,flight:false});
   assert.equal((await clientCall(1,route+'/interest','POST',enquiry)).id,c1.id);
   assert.equal((await call(1,launch)).requests.length,2);
+  assert.equal((await call(1,'/sales/interest/incoming')).length,2);
+  assert.equal((await call(2,'/sales/interest/incoming')).length,0);
+  await clientCall(1,'/sales/interest/incoming','GET',undefined,403);
   assert.equal((await getPreview()).remaining,14);
   assert.equal((await clientCall(1,'/sales/interest'))[0].flight,false);
   await call(2,'/sales/interest/'+c1.id+'/status','POST',{status:'contacted'},404);

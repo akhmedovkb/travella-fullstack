@@ -34,7 +34,8 @@ export default function AuthorTourLanding() {
       setBusy(false);
     }
   };
-  const preview=d?.mode==='interest',uz=i18n.language.startsWith('uz');
+  const preview = d?.mode === 'interest',
+    uz = i18n.language.startsWith('uz');
   const trip = d && localizedTourSnapshot(d.snapshot, i18n.language);
   const pax = Math.max(1, Math.min(500, Number(params.get('guests')) || 1));
   return (
@@ -75,16 +76,25 @@ export default function AuthorTourLanding() {
                 <img
                   alt=""
                   src={trip.images[0]}
-                  className="absolute inset-0 -z-20 h-full w-full object-cover"
+                  className="absolute inset-x-0 top-0 -z-20 aspect-[16/9] w-full object-cover md:h-full"
                 />
               )}
-              <div className="absolute inset-0 -z-10 bg-gradient-to-t from-slate-950 via-slate-950/45 to-transparent" />
-              <div>
-                <div className="mb-4 flex items-center gap-2 text-sm">
+              <div className="absolute inset-x-0 top-0 -z-10 aspect-[16/9] bg-gradient-to-t from-slate-950 via-transparent to-transparent md:h-full md:via-slate-950/45" />
+              <div className="w-full">
+                {trip.images?.[0] && <div className="aspect-[16/9] md:hidden" />}
+                <div className="mb-3 flex flex-wrap items-center gap-2 text-sm text-orange-100">
                   <MapPin size={16} />
-                  {trip.country} · {d.organizer} {preview&&<span className="rounded-xl bg-black/50 px-3 py-1">{uz?'Oldindan ariza':tr('Предварительный набор','Early enquiries')} · {d.pair_only?d.capacity/2+' '+(uz?'juftlik':tr('пар','couples')):d.capacity}</span>}
+                  {trip.country} · {d.organizer}{' '}
+                  {preview && (
+                    <span className="rounded-xl bg-black/50 px-3 py-1">
+                      {uz ? 'Oldindan ariza' : tr('Предварительный набор', 'Early enquiries')} ·{' '}
+                      {d.pair_only
+                        ? d.capacity / 2 + ' ' + (uz ? 'juftlik' : tr('пар', 'couples'))
+                        : d.capacity}
+                    </span>
+                  )}
                 </div>
-                <h1 className="max-w-3xl text-3xl font-bold leading-tight md:text-5xl">{trip.title}</h1>
+                <h1 className="max-w-3xl text-2xl font-bold leading-tight md:text-5xl">{trip.title}</h1>
                 <p className="my-4">
                   {dateText(d.start_date, i18n.language)} — {dateText(d.end_date, i18n.language)}
                 </p>
@@ -92,9 +102,14 @@ export default function AuthorTourLanding() {
                   onClick={() =>
                     document.getElementById('tour-order')?.scrollIntoView({ behavior: 'smooth' })
                   }
-                  className="inline-flex items-center gap-3 rounded-xl bg-orange-600 px-5 py-3 font-bold"
+                  className="inline-flex items-center gap-2 rounded-xl bg-orange-600 px-4 py-3 text-sm font-bold md:text-base"
                 >
-                  {preview?(uz?'Bepul ariza':tr('Оставить заявку без оплаты','Enquire without payment')):tr('Забронировать', 'Book now')} <ArrowDown size={16} />
+                  {preview
+                    ? uz
+                      ? 'Bepul ariza'
+                      : tr('Оставить заявку без оплаты', 'Enquire without payment')
+                    : tr('Забронировать', 'Book now')}{' '}
+                  <ArrowDown size={16} />
                 </button>
               </div>
             </header>
@@ -102,14 +117,23 @@ export default function AuthorTourLanding() {
           <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_400px]">
             {trip && (
               <div className="min-w-0 space-y-6">
-                {d.video_url?.includes('/tours/india-2027/')&&<p className="text-sm text-slate-600">{uz?'Tasvirlar sun’iy intellekt yordamida yaratilgan':tr('Кадры и видео созданы с помощью ИИ для иллюстрации программы','AI illustrations of the planned experience')}</p>}
+                {d.video_url?.includes('/tours/india-2027/') && (
+                  <p className="text-sm text-slate-600">
+                    {uz
+                      ? 'Tasvirlar sun’iy intellekt yordamida yaratilgan'
+                      : tr(
+                          'Кадры и видео созданы с помощью ИИ для иллюстрации программы',
+                          'AI illustrations of the planned experience',
+                        )}
+                  </p>
+                )}
                 {d.video_url &&
                   (/\.(mp4|webm)(\?|$)/i.test(d.video_url) ? (
                     <video
                       controls
                       playsInline
-                      preload="none"
-                      className="w-full rounded-2xl"
+                      preload="metadata"
+                      className="aspect-video w-full rounded-2xl bg-slate-950"
                       poster={trip.images?.[0]}
                       src={d.video_url}
                     />
@@ -126,12 +150,21 @@ export default function AuthorTourLanding() {
                 {trip.images?.length > 1 && (
                   <div className="flex snap-x gap-3 overflow-x-auto">
                     {trip.images.slice(1).map((src, i) => (
-                      <a key={i} href={src} target="_blank" rel="noopener noreferrer" className="shrink-0" aria-label={tr('Открыть фото','View photo')+' '+(i+2)}><img
-                        loading="lazy"
-                        className="h-44 w-64 shrink-0 snap-start rounded-2xl object-cover"
-                        alt=""
-                        src={src}
-                      /></a>
+                      <a
+                        key={i}
+                        href={src}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="shrink-0"
+                        aria-label={tr('Открыть фото', 'View photo') + ' ' + (i + 2)}
+                      >
+                        <img
+                          loading="lazy"
+                          className="h-44 w-64 shrink-0 snap-start rounded-2xl object-cover"
+                          alt=""
+                          src={src}
+                        />
+                      </a>
                     ))}
                   </div>
                 )}
