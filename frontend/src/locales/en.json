@@ -180,6 +180,27 @@
     "nudge_cta": "Unlock now",
     "nudge_later": "Later"
   },
+  "booking_journal": {
+    "title": "Telegram log",
+    "hint": "New booking notification to the supplier. Telegram does not report read status.",
+    "accepted": "Sending confirmed by Telegram",
+    "empty": "No delivery records",
+    "pending": "Awaiting confirmation",
+    "unavailable": "Data temporarily unavailable",
+    "failed": "Sending failed",
+    "skipped": "Not sent",
+    "unconfirmed": "Sending not confirmed",
+    "main": "Travella main bot",
+    "refused": "Resale tours bot",
+    "resend": "Resent",
+    "message": "Message ID",
+    "not_linked": "Bot chat not linked",
+    "disabled": "Notifications disabled",
+    "blocked": "Bot cannot send messages to this chat",
+    "rate_limit": "Telegram rate limit reached",
+    "rejected": "Telegram declined the request",
+    "no_receipt": "No Telegram receipt"
+  },
   "bookings": {
     "payment_hold_hint": "The room is held until payment is completed",
     "payment_hold_left": "Time to pay: {{time}}",

@@ -5,6 +5,7 @@ const {validateMarketplaceBooking}=require('../utils/marketplaceBookingValidatio
 
 const pool = require("../db");
 const tg = require("../utils/telegram");
+const { withBookingJournal } = require("../utils/bookingTelegramJournal");
 const { randomUUID } = require("crypto");
 const PDFDocument = require("pdfkit");
 const ExcelJS = require("exceljs");
@@ -797,7 +798,7 @@ async function getProviderBookings(req, res) {
     const params = [providerId];
     if (cols.group_id && groupId) params.push(groupId);
     const q = await pool.query(sql, params);
-    return res.json(q.rows);
+    return res.json(await withBookingJournal(pool, q.rows));
   } catch (err) {
     console.error("getProviderBookings error:", err);
     return res.status(500).json({ message: "Ошибка сервера" });
@@ -870,7 +871,7 @@ async function getProviderOutgoingBookings(req, res) {
     const params = [providerId];
     if (cols.group_id && groupId) params.push(groupId);
     const q = await pool.query(sql, params);
-    return res.json(q.rows);
+    return res.json(await withBookingJournal(pool, q.rows));
   } catch (err) {
     console.error("getProviderOutgoingBookings error:", err);
     return res.status(500).json({ message: "Ошибка сервера" });
@@ -930,7 +931,7 @@ const getMyBookings = async (req, res) => {
       (cols.group_id && groupId ? [clientId, groupId] : [clientId])
     );
 
-    res.json(q.rows);
+    res.json(await withBookingJournal(pool, q.rows));
   } catch (err) {
     console.error("getMyBookings error:", err);
     res.status(500).json({ message: "Ошибка сервера" });
@@ -982,7 +983,7 @@ const getGroupBookings = async (req, res) => {
       `,
       [groupId, userId]
     );
-    return res.json(q.rows);
+    return res.json(await withBookingJournal(pool, q.rows));
   } catch (err) {
     console.error("getGroupBookings error:", err);
     return res.status(500).json({ message: "Ошибка сервера" });

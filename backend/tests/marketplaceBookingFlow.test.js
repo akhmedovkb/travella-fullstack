@@ -11,9 +11,10 @@ test('Marketplace B2B and B2C: search, card, booking, supplier inbox, sender lis
  INSERT INTO providers(id,name,type,email,telegram_refused_chat_id) VALUES(7,'Test buying agency','agent','agent@example.invalid',NULL),(42,'Test supplier','agent','supplier@example.invalid','42'),(99,'Unrelated supplier','agent','other@example.invalid',NULL);
  INSERT INTO clients(id,name,email) VALUES(7,'Test traveller','guest@example.invalid');
  INSERT INTO services(id,provider_id,title,description,category,price,currency,details,status,moderation_status) VALUES(100,42,'Isolated Marketplace booking','Test Delhi service','refused_tour',500,'USD','{"startDate":"2090-02-11","endDate":"2090-02-15","adt":14}','published','approved');`);
+ await db.exec('CREATE TABLE telegram_bot_events(id serial primary key, actor_role text, actor_id bigint, event_type text, metadata jsonb, created_at timestamptz default now())');
  const pool={query:async(sql,args)=>{if(!args&&/CREATE TABLE|ALTER TABLE|CREATE INDEX/.test(sql)){await db.exec(sql);return {rows:[],rowCount:0};}const r=await db.query(sql,args);return {...r,rowCount:r.rows.length||r.affectedRows||0};}};pool.connect=async()=>({...pool,release(){}});
  const saved=new Map(),cache=(name,exports)=>{const p=require.resolve(name);saved.set(p,require.cache[p]);require.cache[p]={id:p,filename:p,loaded:true,exports};};
- cache('../db',pool);const sent=[];cache('axios',{post:async(url,payload)=>{if(url.endsWith('getChat'))return {data:{ok:true,result:{id:Number(payload.chat_id)}}};sent.push({url,payload});return {data:{ok:true,result:{message_id:sent.length,chat:{id:payload.chat_id}}}};}});cache('../services/telegramOperationsService',{isNotificationEnabled:async()=>true});
+ cache('../db',pool);const sent=[];cache('axios',{post:async(url,payload)=>{if(url.endsWith('getChat'))return {data:{ok:true,result:{id:Number(payload.chat_id)}}};sent.push({url,payload});return {data:{ok:true,result:{message_id:sent.length,chat:{id:payload.chat_id},from:{id:Number(url.split('/bot')[1].split(':')[0]),username:'test_bot'}}}};}});cache('../services/telegramOperationsService',{isNotificationEnabled:async()=>true,logEvent:({role,actorId,type,metadata})=>pool.query('INSERT INTO telegram_bot_events(actor_role,actor_id,event_type,metadata) values($1,$2,$3,$4)',[role,actorId,type,JSON.stringify(metadata)])});
  const oldMain=process.env.TELEGRAM_BOT_TOKEN,oldClient=process.env.TELEGRAM_CLIENT_BOT_TOKEN;process.env.TELEGRAM_BOT_TOKEN='100:test-main';process.env.TELEGRAM_CLIENT_BOT_TOKEN='200:test-client';
  const tgPath=require.resolve('../utils/telegram');saved.set(tgPath,require.cache[tgPath]);delete require.cache[tgPath];const tg=require('../utils/telegram');const notifications=[];const notify=tg.notifyNewRequest;tg.notifyNewRequest=args=>{const promise=notify(args);notifications.push(promise);return promise;};
  const booking=require('../controllers/bookingController'),market=require('../controllers/marketplaceController');
@@ -86,6 +87,7 @@ test('Marketplace B2B and B2C: search, card, booking, supplier inbox, sender lis
    assert.equal(result.status,201,JSON.stringify(result.data));
    assert.equal(Number(result.data.price),70);
    assert.equal(result.data.currency,'USD');
+   await Promise.all(notifications);
    for(let reload=0;reload<2;reload++){
      const inbox=await call('supplier-46','/inbox');
      const rows=inbox.data.filter(x=>x.id===result.data.id);
@@ -100,6 +102,10 @@ test('Marketplace B2B and B2C: search, card, booking, supplier inbox, sender lis
      assert.equal(row.details.check_out,undefined);
      const mine=await call(actor,actor==='guest'?'/my':'/outbox');
      assert.equal(mine.data.filter(x=>x.id===result.data.id).length,1);
+     assert.equal(row.telegram_journal.length,1);
+     assert.equal(row.telegram_journal[0].message_id,sent.length);
+     assert.equal(row.telegram_journal[0].status,'accepted');
+     assert.deepEqual(mine.data.find(x=>x.id===result.data.id).telegram_journal,row.telegram_journal);
    }
  }
  assert.equal((await call('guest','/book',{...ride,details:{...ride.details,pax_adult:5}})).status,400);

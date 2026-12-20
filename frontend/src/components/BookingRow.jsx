@@ -1,6 +1,7 @@
 // frontend/src/components/BookingRow.jsx
 
 import React, { useMemo } from "react";
+import BookingTelegramJournal from './BookingTelegramJournal';
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import BookingHoldCountdown from "./BookingHoldCountdown";
@@ -418,6 +419,7 @@ const profileHref = useMemo(() => {
         ) : null}
       </div>
 
+      <BookingTelegramJournal entries={booking.telegram_journal} />
       <div className="grid gap-x-8 gap-y-4 border-t border-gray-100 pt-4 sm:grid-cols-2 xl:grid-cols-[1.2fr,1fr,0.8fr,1.35fr]">
         <div className="min-w-0">
           <div className="mb-1.5 text-xs font-medium text-gray-400">

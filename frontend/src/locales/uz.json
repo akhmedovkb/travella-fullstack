@@ -179,6 +179,27 @@
     "nudge_cta": "Hozir ochish",
     "nudge_later": "Keyinroq"
   },
+  "booking_journal": {
+    "title": "Telegram jurnali",
+    "hint": "Yangi buyurtma haqida yetkazib beruvchiga xabar. Telegram o‘qilganlik holatini ko‘rsatmaydi.",
+    "accepted": "Telegram yuborilganini tasdiqladi",
+    "empty": "Yuborish haqida ma’lumot yo‘q",
+    "pending": "Tasdiq kutilmoqda",
+    "unavailable": "Ma’lumot vaqtincha mavjud emas",
+    "failed": "Yuborishda xato",
+    "skipped": "Yuborilmadi",
+    "unconfirmed": "Yuborish tasdiqlanmadi",
+    "main": "Travella asosiy boti",
+    "refused": "Bekor qilingan turlar boti",
+    "resend": "Qayta yuborildi",
+    "message": "Xabar ID",
+    "not_linked": "Bot bilan chat ulanmagan",
+    "disabled": "Bildirishnomalar o‘chirilgan",
+    "blocked": "Bot bu chatga xabar yubora olmaydi",
+    "rate_limit": "Telegram limiti oshib ketdi",
+    "rejected": "Telegram so‘rovni rad etdi",
+    "no_receipt": "Telegram tasdig‘i yo‘q"
+  },
   "bookings": {
     "payment_hold_hint": "To‘lov yakunlanguncha xona band holda turadi",
     "payment_hold_left": "To‘lov uchun: {{time}}",

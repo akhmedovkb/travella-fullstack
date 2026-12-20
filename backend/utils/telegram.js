@@ -3,7 +3,8 @@
 /* eslint-disable no-useless-escape */
 const pool = require("../db");
 const axios = require("axios");
-const {createRequestTelegramDelivery,publicDelivery,botCandidates}=require("./requestTelegramDelivery");
+const {sendBookingNotification} = require('./bookingTelegramJournal');
+const {createRequestTelegramDelivery,publicDelivery}=require("./requestTelegramDelivery");
 const requestDelivery=createRequestTelegramDelivery({db:pool,http:axios});
 const { isNotificationEnabled } = require("../services/telegramOperationsService");
 
@@ -48,7 +49,7 @@ function _tgApiByToken(token) {
  * - можно передать tokenOverride (4-й аргумент), чтобы слать через другой токен (например, новый бот)
  * Это НЕ ломает существующие вызовы.
  */
-async function tgSend(chatId, text, extra = {}, tokenOverride = "", throwOnError = false, receipt = null) {
+async function tgSend(chatId, text, extra = {}, tokenOverride = "", throwOnError = false) {
   // No override means Travella. An explicitly missing route must never switch bots.
   const primaryToken = tokenOverride === null ? '' : String(tokenOverride || BOT_TOKEN).trim();
   const primaryApi = _tgApiByToken(primaryToken);
@@ -75,14 +76,7 @@ async function tgSend(chatId, text, extra = {}, tokenOverride = "", throwOnError
 
   try {
     const res = await axios.post(`${primaryApi}/sendMessage`, payload);
-    if (res?.data?.ok) {
-      const result = res.data.result;
-      if (receipt && Number.isSafeInteger(result?.message_id) && result.message_id > 0 &&
-          String(result.chat?.id) === String(cid)) {
-        receipt.messageId = result.message_id;
-      }
-      return true;
-    }
+    if (res?.data?.ok) return true;
 
     console.error("[tg] sendMessage not ok:", res?.data);
 
@@ -597,7 +591,7 @@ async function getRequestActors(requestId) {
 async function notifyNewRequest({ booking }) {
   try {
     const a = await getBookingActors(booking);
-    if (!a?.provider?.chatId || !(await isNotificationEnabled(a.provider.chatId, "request_updates"))) return;
+    if (!a?.provider?.id) return false;
 
     const lines = [
       `<b>🆕 Новая заявка №${a.id}</b>`,
@@ -609,18 +603,7 @@ async function notifyNewRequest({ booking }) {
     lines.push("");
     lines.push(`🔗 Открыть: ${urlProvider("bookings")}`);
 
-    const candidates=botCandidates(a.provider.telegramBindings||{},a.serviceCategory,process.env);
-    for(const candidate of candidates){
-      try{const check=await axios.post('https://api.telegram.org/bot'+candidate.token+'/getChat',{chat_id:candidate.chat},{timeout:3500});if(check.data?.ok!==true||String(check.data?.result?.id)!==candidate.chat)continue;}catch{continue;}
-      // Do not switch bots after a potentially accepted send: this could duplicate a notification.
-      const receipt = {};
-      const sent = await tgSend(candidate.chat, lines.join('\n'), {}, candidate.token, false, receipt);
-      const status = receipt.messageId ? 'accepted' : sent ? 'missing_receipt' : 'unconfirmed';
-      // Never log the token, chat ID, passenger details or message text.
-      console.info(`[booking-notification] booking=${a.id} bot=${candidate.key} status=${status} message_id=${receipt.messageId || '-'}`);
-      return sent;
-    }
-    return false;
+    return await sendBookingNotification(a, lines.join('\n'), axios);
   } catch (e) {
     console.error("[tg] notifyNewRequest failed:", e?.response?.data || e?.message || e);
   }

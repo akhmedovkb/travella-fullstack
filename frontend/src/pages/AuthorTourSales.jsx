@@ -1,3 +1,4 @@
+import BookingTelegramJournal from '../components/BookingTelegramJournal';
 import { SaleSettings, PaymentSummary } from '../components/TourSaleSettings';
 import { authorTourText } from '../utils/authorTourText';
 import React, { useEffect, useState } from 'react';
@@ -197,6 +198,15 @@ export function BookingCard({ b, tr, busy, config, onAction, onPay }) {
           <p className="font-semibold">{tr('Организатору','Due to organizer')} · {amount(b.total_uzs)} UZS</p>
         </div>
       )}
+      {!b.snapshot.rehearsal && <BookingTelegramJournal entries={b.events
+        .filter(e => e.event === 'telegram_claimed')
+        .reverse()
+        .map(({created_at, details: d}) => ({
+          created_at, bot: d?.bot_key || 'main', bot_username: d?.bot_username,
+          status: d?.status === 'sent' ? (d.message_id ? 'accepted' : 'unconfirmed') : d?.status || 'pending',
+          message_id: d?.status === 'sent' ? d.message_id : null,
+          reason: d?.status === 'skipped' ? 'not_linked' : d?.status === 'failed' ? 'unavailable' : null,
+        }))} />}
       {!b.snapshot.rehearsal && <PaymentSummary b={b} tr={tr} />}
       {['requested', 'awaiting_payment'].includes(b.status) && (
         <p className="text-sm">

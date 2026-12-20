@@ -1,3 +1,4 @@
+import BookingTelegramJournal from '../components/BookingTelegramJournal';
 import { BuyerEnquiries } from '../components/TourInterest';
 import { MarketplaceTourOrders } from "./AuthorTourSales";
 // frontend/src/pages/ClientBookings.jsx
@@ -748,6 +749,7 @@ export default function ClientBookings() {
                 )}
               </div>
 
+              <BookingTelegramJournal entries={b.telegram_journal} />
               {/* dates */}
               <div className={cx("inline-flex items-center gap-2 text-gray-700 mt-3", compact ? "text-xs" : "text-sm")}>
                 <Icon name="calendar" className={compact ? "w-4 h-4" : "w-5 h-5"} />
