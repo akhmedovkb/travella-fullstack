@@ -20492,9 +20492,12 @@ const data = await getOrFetchCached(
       const replyMarkup = isMy ? keyboardForMy : keyboardForClient;
       const botUsername = ctx.botInfo?.username || BOT_USERNAME;
       if (svcCategory === "refused_tour" && botUsername) {
+        const colleaguePriceUrl = `https://t.me/${botUsername}?start=colleague_price_${svc.id}`;
+        const colleaguePriceLabel = "Цена для коллег";
+        textFinal += `\n\n<a href="${escapeHtml(colleaguePriceUrl)}">${colleaguePriceLabel}</a>`;
         replyMarkup.inline_keyboard = [
           ...replyMarkup.inline_keyboard,
-          [{ text: "Цена для коллег", url: `https://t.me/${botUsername}?start=colleague_price_${svc.id}` }],
+          [{ text: colleaguePriceLabel, url: colleaguePriceUrl }],
         ];
       }
 
