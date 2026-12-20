@@ -1,3 +1,4 @@
+import ServiceFlightDetails from './ServiceFlightDetails';
 import {OptionSummary} from './ServiceOptions';
 import {trackActivity} from '../utils/activityTracker';
 import {bookingKind, searchContext} from '../utils/marketplaceBookingDates.mjs';
@@ -2773,17 +2774,7 @@ return (
               </div>
             )}
 
-            {flightDetails && (
-              <div className="rounded-3xl border border-sky-100 bg-gradient-to-br from-sky-50 to-white p-4 shadow-[0_16px_40px_rgba(14,165,233,0.08)]">
-                <div className="mb-2 flex items-center gap-2 text-sm font-black text-slate-950">
-                  <span className="flex h-8 w-8 items-center justify-center rounded-2xl bg-sky-500 text-white shadow-sm">✈️</span>
-                  {t("marketplace.flight_details", { defaultValue: "Детали рейса" })}
-                </div>
-                <div className="whitespace-pre-wrap rounded-2xl bg-white/80 p-3 text-sm font-semibold leading-relaxed text-slate-700 ring-1 ring-sky-100">
-                  {String(flightDetails || "").replace(/\r\n/g, "\n")}
-                </div>
-              </div>
-            )}
+            {flightDetails && <ServiceFlightDetails value={flightDetails} />}
 
             {hasProof && (
               <div className="rounded-3xl border border-emerald-100 bg-gradient-to-br from-emerald-50 to-white p-4 shadow-[0_16px_40px_rgba(16,185,129,0.08)]">
