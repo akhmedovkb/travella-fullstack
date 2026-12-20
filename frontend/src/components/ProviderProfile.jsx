@@ -8,6 +8,8 @@ import React, {
   useState,
 } from "react";
 import axios from "axios";
+import { apiPut } from "../api";
+import { LockKeyhole } from "lucide-react";
 import ProviderProfileWizard from "./ProviderProfileWizard";
 import ServiceGeographyPicker from "./ServiceGeographyPicker";
 import { profileProgress } from "../utils/supplierExperience";
@@ -330,6 +332,61 @@ function ProfileCard({ title, subtitle, children, action }) {
       </div>
       {children}
     </section>
+  );
+}
+
+function ProfilePasswordCard() {
+  const { t } = useTranslation();
+  const [oldPassword, setOldPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [passwordBusy, setPasswordBusy] = useState(false);
+
+  const changeProviderPassword = async (event) => {
+    event.preventDefault();
+    const disclosure = event.currentTarget.closest('details');
+    if (!oldPassword) {
+      tWarn(t("enter_current_password"));
+      return;
+    }
+    if (!newPassword || newPassword.length < 6) {
+      tWarn(t("password_too_short"));
+      return;
+    }
+    try {
+      setPasswordBusy(true);
+      await apiPut("/api/providers/password", { oldPassword, newPassword }, "provider");
+      setOldPassword("");
+      setNewPassword("");
+      disclosure.open = false;
+      tSuccess(t("password_changed"));
+    } catch (error) {
+      tError(error?.message || t("password_error"));
+    } finally {
+      setPasswordBusy(false);
+    }
+  };
+
+  return (
+    <details className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+      <summary className="cursor-pointer rounded text-sm font-bold text-slate-950 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#FF5722]">
+        {t("change_password")}
+      </summary>
+      <p className="mt-2 text-sm text-slate-600">{t("provider_profile_ui.password_panel_subtitle")}</p>
+      <form onSubmit={changeProviderPassword} className="grid gap-3 pt-3">
+        <label className="grid gap-1.5 text-xs font-bold text-slate-700">
+          {t("current_password")}
+          <input type="password" autoComplete="current-password" value={oldPassword} onChange={(event) => setOldPassword(event.target.value)} className="h-10 w-full min-w-0 rounded-lg border border-slate-300 px-3 text-sm outline-none transition focus:border-orange-500 focus:ring-4 focus:ring-orange-100" />
+        </label>
+        <label className="grid gap-1.5 text-xs font-bold text-slate-700">
+          {t("new_password")}
+          <input type="password" autoComplete="new-password" value={newPassword} onChange={(event) => setNewPassword(event.target.value)} placeholder={t("provider_profile_ui.password_minimum_hint")} className="h-10 w-full min-w-0 rounded-lg border border-slate-300 px-3 text-sm outline-none transition focus:border-orange-500 focus:ring-4 focus:ring-orange-100" />
+        </label>
+        <button type="submit" disabled={passwordBusy} className="mt-1 inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-slate-950 px-4 text-sm font-black text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60">
+          <LockKeyhole aria-hidden="true" className="h-4 w-4" />
+          {passwordBusy ? t("saving", { defaultValue: "Сохранение..." }) : t("change")}
+        </button>
+      </form>
+    </details>
   );
 }
 
@@ -1011,6 +1068,8 @@ const ProviderProfile = () => {
               <div className="rounded-2xl bg-violet-50 p-4 ring-1 ring-violet-100"><div className="text-2xl font-black text-slate-950">{demandStats.bookings}</div><div className="mt-1 text-xs font-black uppercase tracking-[0.12em] text-violet-700">{t("provider_profile_ui.crm.bookings")}</div></div>
             </div>
           </ProfileCard>
+
+          <ProfilePasswordCard />
 
           <ProviderCompleteness profile={profile} stats={stats} trust={trust} onFix={key=>{setIsEditing(true);scrollToProfilePart(key);}} />
           </div>
