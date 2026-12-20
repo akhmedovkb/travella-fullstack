@@ -9774,10 +9774,8 @@ bot.start(async (ctx) => {
     const thread = startPayloadRaw.match(/^thread_(\d+)$/);
     if (thread && ctx.chat?.type === "private" && ctx.chat.id === ctx.from?.id) return openRequestThread(ctx, Number(thread[1]));
 
-    if (startPayloadRaw === "refused_tashkent") {
-      if (ctx.chat?.type === "private" && ctx.chat.id === ctx.from?.id) {
-        await sendTashkentRefusedTours(ctx);
-      }
+    const opensTashkentTours = startPayloadRaw === "refused_tashkent";
+    if (opensTashkentTours && (ctx.chat?.type !== "private" || ctx.chat.id !== ctx.from?.id)) {
       return;
     }
 
@@ -9888,6 +9886,11 @@ bot.start(async (ctx) => {
       if (!ctx.session) ctx.session = {};
       ctx.session.role = role;
       ctx.session.linked = true;
+
+      if (opensTashkentTours) {
+        await sendTashkentRefusedTours(ctx);
+        return;
+      }
 
       // ✅ Deep-link: unlock_<serviceId> => сразу открыть/купить контакты без повторной карточки
       const mUnlock = startPayloadRaw.match(/^unlock_(\d+)$/i);
