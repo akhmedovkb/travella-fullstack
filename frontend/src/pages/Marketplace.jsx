@@ -3,7 +3,7 @@ import {hasVehicleOptions} from '../config/providerServiceCatalog';
 import {marketplaceOptionScope} from '../utils/marketplaceOptionScope.mjs';
 import TravelerSelector,{travelerSummary} from '../components/TravelerSelector';
 import {Link,useLocation,useSearchParams} from 'react-router-dom';
-import {Search,SlidersHorizontal,RotateCcw,ArrowLeft,ArrowRight} from 'lucide-react';
+import {Search,SlidersHorizontal,RotateCcw,ArrowLeft,ArrowRight,Send} from 'lucide-react';
 import {tr} from '../components/TripTools';
 import '../styles/marketplaceProduct.css';
 //frontend/src/pages/Marketplace.jsx
@@ -1415,6 +1415,24 @@ useEffect(()=>{if(['q','category','start_date','end_date','return_from','return_
           {t("marketplace.hero_subtitle", { defaultValue: "Гиды, транспорт, отели и туры от проверенных поставщиков в одном месте." })}
         </p>
 
+        {!searchMode && <aside aria-labelledby="mp-telegram-title" className="mt-4 flex min-w-0 flex-col gap-3 rounded-2xl border border-[#FFEAD2] bg-white p-3.5 sm:flex-row sm:items-center sm:justify-between sm:p-4">
+          <div className="flex min-w-0 items-start gap-3">
+            <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#FFEAD2] text-[#9c2e13]">
+              <Send size={19} aria-hidden="true" />
+            </span>
+            <div className="min-w-0">
+              <h2 id="mp-telegram-title" className="text-base font-bold text-slate-950">{t("marketplace.telegram_bot.title")}</h2>
+              <p className="mt-0.5 text-sm leading-relaxed text-slate-600">{t("marketplace.telegram_bot.description")}</p>
+            </div>
+          </div>
+          <a
+            href="https://t.me/OTKAZNYX_TUROV_UZB_BOT?start=refused_tashkent"
+            className="inline-flex min-h-11 min-w-0 items-center justify-center gap-2 rounded-xl bg-[#FF5722] px-4 py-2 text-center text-sm font-bold text-[#21140e] hover:bg-[#FFAD7A] sm:shrink-0"
+          >
+            {t("marketplace.telegram_bot.cta")}
+            <ArrowRight size={17} aria-hidden="true" className="shrink-0" />
+          </a>
+        </aside>}
         <div className="mp-categories" role="group" aria-label={t("marketplace.categories", { defaultValue: "Категории услуг" })}>
           {quickCategories.filter(({ value }) => value !== "refused_ticket").map((option) => (
             <button

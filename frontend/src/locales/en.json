@@ -1254,6 +1254,11 @@
     "search_in": "Search in {{category}}:",
     "search_placeholder": "Search services, countries, cities...",
     "searching": "Searching...",
+    "telegram_bot": {
+      "title": "Refused tours on Telegram",
+      "description": "Browse available tours from Tashkent with dates and prices. Tap Start in the bot.",
+      "cta": "Open the bot"
+    },
     "sections": {
       "label": "Offer collections",
       "top": "Top",

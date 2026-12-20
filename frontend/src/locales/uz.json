@@ -1249,6 +1249,11 @@
     "search_in": "{{category}} ichida qidirish:",
     "search_placeholder": "Xizmatlar, mamlakatlar, shaharlar bo‘yicha qidirish…",
     "searching": "Qidirilmoqda...",
+    "telegram_bot": {
+      "title": "Telegramda qaytarilgan turlar",
+      "description": "Toshkentdan dolzarb turlarni sanalari va narxlari bilan ko‘ring. Botda «Boshlash» tugmasini bosing.",
+      "cta": "Botni ochish"
+    },
     "sections": {
       "label": "Takliflar to‘plamlari",
       "top": "Top",
