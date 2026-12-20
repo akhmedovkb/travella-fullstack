@@ -1812,7 +1812,7 @@ export default function DashboardServices({ viewMode = "create" }) {
     let before = null;
     do {
       const { data } = await api.get("/api/providers/services", {
-        params: { limit: 25, before },
+        params: { limit: 5, before },
         timeout: 30000,
       });
       if (Array.isArray(data)) return { data };
