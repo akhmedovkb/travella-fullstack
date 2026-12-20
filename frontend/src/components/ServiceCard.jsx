@@ -2766,7 +2766,17 @@ return (
               </div>
             )}
 
-            {flightDetails && <ServiceFlightDetails value={flightDetails} />}
+            {(flightDetails || (isResalePackage && details.flightIncluded !== false)) && (
+              <ServiceFlightDetails
+                value={flightDetails}
+                itinerary={isResalePackage && details.oneWay !== true && details.flightType !== "one_way" ? {
+                  origin: direction?.split(" → ")[0],
+                  destination: direction?.split(" → ")[1],
+                  outboundDate: details.departureFlightDate || details.startFlightDate,
+                  returnDate: details.returnFlightDate || details.endFlightDate,
+                } : null}
+              />
+            )}
 
             {hasProof && (
               <div className="rounded-3xl border border-emerald-100 bg-gradient-to-br from-emerald-50 to-white p-4 shadow-[0_16px_40px_rgba(16,185,129,0.08)]">
