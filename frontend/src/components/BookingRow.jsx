@@ -369,11 +369,11 @@ const profileHref = useMemo(() => {
   );
 
   return (
-    <div className={embedded ? "bg-transparent" : "rounded-lg border border-gray-200 bg-white p-5"}>
+    <div className={`booking-record ${embedded ? "booking-record--embedded bg-transparent" : "rounded-lg border border-gray-200 bg-white p-5"}`}>
       {/* Верхняя строка: #id · услуга · статус · дата создания */}
-      <div className="mb-3 flex flex-wrap items-center gap-2 text-sm text-gray-700">
-        <span className="font-mono text-xs text-gray-400">#{booking.id}</span>
-        {booking.service_title ? <span className="text-gray-700">· {booking.service_title}</span> : null}
+      <div className="booking-record-head mb-3 flex flex-wrap items-center gap-2 text-sm text-gray-700">
+        <span className="booking-record-id font-mono text-xs text-gray-400">#{booking.id}</span>
+        {booking.service_title ? <span className="booking-record-title text-gray-700"><span className="booking-record-separator" aria-hidden="true">· </span>{booking.service_title}</span> : null}
         {booking.status ? (
           <StatusPill
             status={booking.status}
@@ -412,7 +412,7 @@ const profileHref = useMemo(() => {
 
         {/* цена/комментарий поставщика — бейдж справа, если есть */}
         {Number(booking?.provider_price) > 0 ? (
-          <div className="ml-auto min-w-0 text-right">
+          <div className="booking-record-price ml-auto min-w-0 text-right">
             <div className="font-semibold text-gray-950">{fmtPrice(booking.provider_price)} {booking.currency || "USD"}</div>
             {providerNote ? <div className="max-w-[440px] truncate text-xs text-gray-400" title={providerNote}>{providerNote}</div> : null}
           </div>
@@ -420,7 +420,7 @@ const profileHref = useMemo(() => {
       </div>
 
       <BookingTelegramJournal key={booking.id} entries={booking.telegram_journal} booking={booking} role="provider" />
-      <div className="grid gap-x-8 gap-y-4 border-t border-gray-100 pt-4 sm:grid-cols-2 xl:grid-cols-[1.2fr,1fr,0.8fr,1.35fr]">
+      <div className="booking-record-details grid gap-x-8 gap-y-4 border-t border-gray-100 pt-4 sm:grid-cols-2 xl:grid-cols-[1.2fr,1fr,0.8fr,1.35fr]">
         <div className="min-w-0">
           <div className="mb-1.5 text-xs font-medium text-gray-400">
             {isIncoming

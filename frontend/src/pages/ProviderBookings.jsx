@@ -8,8 +8,9 @@ import BookingRow from "../components/BookingRow";
 import { tSuccess, tError, tInfo } from "../shared/toast";
 import ConfirmModal from "../components/ConfirmModal";
 import { redirectToPaymeGuide } from "../utils/paymeGuide";
-import { Copy, ExternalLink, Link2, X } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, Copy, ExternalLink, Link2, RefreshCw, X } from "lucide-react";
 import { Link } from "react-router-dom";
+import "./ProviderBookings.css";
 
 /* ================= helpers ================= */
 const API_BASE = import.meta.env.VITE_API_BASE_URL || "";
@@ -1231,19 +1232,17 @@ export default function ProviderBookings() {
   const otherCount = tab === "incoming" ? incomingRest.length : outgoingRest.length;
 
   return (
-    <div className="mx-auto max-w-7xl p-4 md:p-6">
+    <div className="provider-bookings mx-auto max-w-7xl p-4 md:p-6">
 <BuyerEnquiries key={tab} role="provider" incoming={tab==='incoming'}/>
 <MarketplaceTourOrders role="provider" mode={tab}/>
-      <header className="mb-4 pb-2">
+      <section className="pb-overview">
+      <header className="pb-heading">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <div className="mb-1 text-xs font-semibold text-orange-600">
-              {t("bookings.workspace", { defaultValue: "Управление заявками" })}
-            </div>
-            <h1 className="text-2xl font-bold text-gray-950">
+            <h1>
               {t("bookings.title", { defaultValue: "Бронирования" })}
             </h1>
-            <p className="mt-1 max-w-2xl text-sm text-gray-600">
+            <p className="mt-2 max-w-2xl text-sm">
               {tab === "incoming"
                 ? t("bookings.incoming_help", { defaultValue: "Заявки клиентов и партнёров на ваши услуги." })
                 : t("bookings.outgoing_help", { defaultValue: "Заявки, которые вы отправили другим поставщикам." })}
@@ -1253,18 +1252,19 @@ export default function ProviderBookings() {
             type="button"
             onClick={load}
             disabled={loading}
-            className="inline-flex h-10 items-center gap-2 rounded-lg border border-gray-300 bg-white px-4 text-sm font-semibold text-gray-800 hover:bg-gray-50 disabled:cursor-wait disabled:opacity-60"
+            className="pb-refresh"
           >
-            <span aria-hidden="true">↻</span>
+            <RefreshCw size={16} aria-hidden="true" />
             {loading ? t("common.loading", { defaultValue: "Загрузка..." }) : t("actions.refresh", { defaultValue: "Обновить" })}
           </button>
         </div>
       </header>
 
-      <div className="mb-4 grid border-b border-gray-200 bg-white md:grid-cols-2" role="tablist" aria-label={t("bookings.direction", { defaultValue: "Направление бронирований" })}>
+      <div className="pb-directions" role="tablist" aria-label={t("bookings.direction", { defaultValue: "Направление бронирований" })}>
         {[
           {
             key: "incoming",
+            Icon: ArrowDownLeft,
             title: t("bookings.incoming", { defaultValue: "Входящие" }),
             description: t("bookings.incoming_short", { defaultValue: "Брони ваших услуг" }),
             total: incoming.length,
@@ -1272,6 +1272,7 @@ export default function ProviderBookings() {
           },
           {
             key: "outgoing",
+            Icon: ArrowUpRight,
             title: t("bookings.outgoing", { defaultValue: "Исходящие" }),
             description: t("bookings.outgoing_short", { defaultValue: "Брони, созданные вами" }),
             total: outgoing.length,
@@ -1286,22 +1287,19 @@ export default function ProviderBookings() {
               role="tab"
               aria-selected={active}
               onClick={() => { setTab(item.key); setFilter("all"); }}
-              className={`min-h-[72px] border-b-2 px-4 py-3 text-left transition ${
-                active
-                  ? "border-b-orange-500 bg-orange-50/40 text-gray-950"
-                  : "border-b-transparent bg-white text-gray-600 hover:bg-gray-50"
-              }`}
+              className="pb-direction"
             >
-              <span className="flex items-start justify-between gap-4">
+              <span className="pb-direction-top">
+                <span className="pb-direction-icon"><item.Icon size={20} aria-hidden="true" /></span>
                 <span>
                   <span className="block font-bold">{item.title}</span>
-                  <span className="mt-0.5 block text-sm text-gray-500">{item.description}</span>
+                  <span className="pb-direction-description">{item.description}</span>
                 </span>
-                <span className="min-w-8 text-center text-sm font-bold text-gray-500">
+                <span className="pb-direction-count">
                   {item.total}
                 </span>
               </span>
-              <span className={`mt-1.5 block text-xs font-medium ${item.attention > 0 ? "text-orange-700" : "text-gray-400"}`}>
+              <span className="pb-attention" data-needs-action={item.attention > 0}>
                 {item.attention > 0
                   ? t("bookings.need_action", { count: item.attention, defaultValue: `Требуют действия: ${item.attention}` })
                   : t("bookings.no_action", { defaultValue: "Нет заявок, требующих действия" })}
@@ -1310,16 +1308,18 @@ export default function ProviderBookings() {
           );
         })}
       </div>
+      </section>
 
-      <div className="mb-0 flex flex-wrap items-center gap-5 border-b border-gray-200 bg-white px-1">
-        <span className="py-3 text-xs font-semibold text-gray-400">
+      <div className="pb-controls">
+      <div className="pb-sources">
+        <span className="pb-source-label">
           {t("bookings.source", { defaultValue: "Источник" })}
         </span>
         <button
           type="button"
           aria-pressed={activeSubTab === "tb"}
           onClick={() => { setActiveSubTab("tb"); setFilter("all"); }}
-          className={`border-b-2 px-1 py-3 text-sm font-semibold ${activeSubTab === "tb" ? "border-orange-500 text-gray-950" : "border-transparent text-gray-500 hover:text-gray-800"}`}
+          className="pb-source"
         >
           Tour Builder <span className="ml-1 opacity-75">{tourBuilderCount}</span>
         </button>
@@ -1327,7 +1327,7 @@ export default function ProviderBookings() {
           type="button"
           aria-pressed={activeSubTab === "marketplace"}
           onClick={() => { setActiveSubTab("marketplace"); setFilter("all"); }}
-          className={`border-b-2 px-1 py-3 text-sm font-semibold ${activeSubTab === "marketplace" ? "border-orange-500 text-gray-950" : "border-transparent text-gray-500 hover:text-gray-800"}`}
+          className="pb-source"
         >
           Marketplace <span className="ml-1 opacity-75">{marketplaceList.length}</span>
         </button>
@@ -1335,13 +1335,13 @@ export default function ProviderBookings() {
           type="button"
           aria-pressed={activeSubTab === "rest"}
           onClick={() => { setActiveSubTab("rest"); setFilter("all"); }}
-          className={`border-b-2 px-1 py-3 text-sm font-semibold ${activeSubTab === "rest" ? "border-orange-500 text-gray-950" : "border-transparent text-gray-500 hover:text-gray-800"}`}
+          className="pb-source"
         >
           {t("bookings.other", { defaultValue: "Другие бронирования" })} <span className="ml-1 opacity-75">{otherCount}</span>
         </button>
       </div>
 
-      <div className="mb-5 flex flex-wrap items-center gap-5 border-b border-gray-200 bg-white px-1">
+      <div className="pb-statuses">
         {[
           { key: "all", label: t("filter.all", { defaultValue: "Все" }), count: counts.all },
           { key: "pending", label: t(`bookings.perspective_filters.${tab}.pending`, { defaultValue: tab === "incoming" ? "Нужен ваш ответ" : "Ждём поставщика" }), count: counts.pending },
@@ -1353,21 +1353,26 @@ export default function ProviderBookings() {
           <button
             key={key}
             onClick={() => setFilter(key)}
-            className={"border-b-2 px-1 py-3 text-sm " + (filter === key ? "border-orange-500 font-semibold text-gray-950" : "border-transparent text-gray-500 hover:text-gray-800")}
+            type="button"
+            aria-pressed={filter === key}
+            className="pb-status"
           >
             {label}
-            <span className="ml-1.5 text-xs tabular-nums text-gray-400">
+            <span>
               {count}
             </span>
           </button>
         ))}
       </div>
+      </div>
       {/* Содержимое */}
+      <div className="pb-results">
       {tab === "outgoing" && outSubTab === "tb"
         ? tbPackagesContent
         : tab === "incoming" && inSubTab === "tb"
         ? tbIncomingContent
         : flatListContent}
+      </div>
       {proposalTarget ? (
         <div className="fixed inset-0 z-[80] flex items-center justify-center bg-gray-950/60 p-4" role="dialog" aria-modal="true" aria-labelledby="proposal-dialog-title">
           <div className="max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-lg bg-white shadow-xl">
