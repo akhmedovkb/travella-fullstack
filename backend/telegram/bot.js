@@ -2757,6 +2757,38 @@ async function askRole(ctx) {
   });
 }
 
+async function sendMarketplaceWelcome(ctx, role) {
+  const text = [
+    "✈️ <b>Отказные туры из Ташкента</b>",
+    "",
+    "Отказной тур — уже оформленная поездка, которую первоначальный турист не сможет использовать. Поставщик предлагает её другим путешественникам.",
+    "",
+    "<b>Как подобрать тур</b>",
+    "1. Откройте актуальные предложения. В подборке видны направление, дата вылета и цена, если поставщик её указал.",
+    "2. Выберите тур. Перед бронированием уточните у поставщика наличие мест, что входит в цену и условия переоформления.",
+    "",
+    "Подборку можно смотреть без регистрации. В личном меню клиента доступны заявки, избранное и подписки на новые предложения. Поставщики могут размещать туры и управлять заявками.",
+  ].join("\n");
+
+  const accountActions = role
+    ? [[{ text: "🏠 Главное меню", callback_data: "browse:main_menu" }]]
+    : [[
+        { text: "👤 Я клиент", callback_data: "role:client" },
+        { text: "🏢 Я поставщик", callback_data: "role:provider" },
+      ]];
+
+  await ctx.reply(text, {
+    parse_mode: "HTML",
+    reply_markup: {
+      inline_keyboard: [
+        [{ text: "✈️ Посмотреть актуальные туры", callback_data: "browse:tashkent_refused" }],
+        ...accountActions,
+        [{ text: "🌐 Все туры на Travella", url: `${SITE_URL}/ru/otkaznye-tury-iz-tashkenta` }],
+      ],
+    },
+  });
+}
+
 const PROVIDER_TYPE_LABELS = {
   agent: "Турагент",
   guide: "Гид",
@@ -9246,7 +9278,7 @@ bot.hears(/^\/testpay(?:@\w+)?$/i, async (ctx) => {
 
 /* ===================== /menu / главное меню ===================== */
 
-bot.command("menu", async (ctx) => {
+async function openMainMenu(ctx) {
   logUpdate(ctx, "/menu");
 
   const role =
@@ -9264,6 +9296,16 @@ bot.command("menu", async (ctx) => {
   }
 
   await showMainMenu(ctx, role);
+}
+
+bot.command("menu", openMainMenu);
+bot.action("browse:main_menu", async (ctx) => {
+  if (ctx.chat?.type !== "private" || ctx.chat.id !== ctx.from?.id) {
+    await ctx.answerCbQuery("Откройте личный чат с ботом.");
+    return;
+  }
+  await ctx.answerCbQuery();
+  await openMainMenu(ctx);
 });
 
 bot.hears(MAIN_MENU_TEXT_RE, async (ctx) => {
@@ -9775,7 +9817,8 @@ bot.start(async (ctx) => {
     if (thread && ctx.chat?.type === "private" && ctx.chat.id === ctx.from?.id) return openRequestThread(ctx, Number(thread[1]));
 
     const opensTashkentTours = startPayloadRaw === "refused_tashkent";
-    if (opensTashkentTours && (ctx.chat?.type !== "private" || ctx.chat.id !== ctx.from?.id)) {
+    const opensMarketplaceWelcome = startPayloadRaw === "marketplace_welcome";
+    if ((opensTashkentTours || opensMarketplaceWelcome) && (ctx.chat?.type !== "private" || ctx.chat.id !== ctx.from?.id)) {
       return;
     }
 
@@ -9886,6 +9929,11 @@ bot.start(async (ctx) => {
       if (!ctx.session) ctx.session = {};
       ctx.session.role = role;
       ctx.session.linked = true;
+
+      if (opensMarketplaceWelcome) {
+        await sendMarketplaceWelcome(ctx, role);
+        return;
+      }
 
       if (opensTashkentTours) {
         await sendTashkentRefusedTours(ctx);
@@ -10100,6 +10148,11 @@ bot.start(async (ctx) => {
         "👋 Чтобы бот работал корректно, нужно привязать аккаунт по номеру телефона.\nСейчас сделаем это 👇"
       );
       await askRole(ctx);
+      return;
+    }
+
+    if (opensMarketplaceWelcome) {
+      await sendMarketplaceWelcome(ctx, null);
       return;
     }
 

@@ -1426,7 +1426,7 @@ useEffect(()=>{if(['q','category','start_date','end_date','return_from','return_
             </div>
           </div>
           <a
-            href="https://t.me/OTKAZNYX_TUROV_UZB_BOT?start=refused_tashkent"
+            href="https://t.me/OTKAZNYX_TUROV_UZB_BOT?start=marketplace_welcome"
             className="inline-flex min-h-11 min-w-0 items-center justify-center gap-2 rounded-xl bg-[#FF5722] px-4 py-2 text-center text-sm font-bold text-[#21140e] hover:bg-[#FFAD7A] sm:shrink-0"
           >
             {t("marketplace.telegram_bot.cta")}
