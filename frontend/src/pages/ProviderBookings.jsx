@@ -741,7 +741,7 @@ export default function ProviderBookings() {
     const componentsReady = componentCount > 0 && confirmedCount === componentCount;
     const formatMoney = (value) => Number(value || 0).toLocaleString(currency === "USD" ? "en-US" : "ru-RU", { maximumFractionDigits: 2 });
     return (
-      <div className="border-b border-gray-200 bg-white px-5 py-4">
+      <div className="pb-package-overview border-b border-gray-200 bg-white px-5 py-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <div className="text-xs font-semibold text-orange-600">Tour Builder</div>
@@ -762,7 +762,7 @@ export default function ProviderBookings() {
             </div>
           </div>
           {tourPackage ? (
-            <div className="grid min-w-[280px] grid-cols-3 gap-4 text-right">
+            <div className="pb-package-totals grid min-w-0 grid-cols-3 gap-4 text-right">
               <div><div className="text-[11px] font-semibold uppercase text-gray-400">NET</div><div className="font-bold text-gray-950">{formatMoney(tourPackage.net_total)} {currency}</div></div>
               <div><div className="text-[11px] font-semibold uppercase text-gray-400">{t("tb.summary.markup")}</div><div className="font-bold text-orange-600">{tourPackage.markup_type === "percent" ? `${formatMoney(tourPackage.markup_value)}%` : `${formatMoney(tourPackage.markup_value)} ${currency}`}</div></div>
               <div><div className="text-[11px] font-semibold uppercase text-gray-400">GROSS</div><div className="font-bold text-emerald-700">{formatMoney(tourPackage.gross_total)} {currency}</div></div>
@@ -772,7 +772,7 @@ export default function ProviderBookings() {
                 <div className="h-1.5 overflow-hidden rounded-full bg-gray-200"><div className={`h-full ${componentsReady ? "bg-emerald-500" : "bg-orange-500"}`} style={{ width: `${componentCount ? Math.round((confirmedCount / componentCount) * 100) : 0}%` }} /></div>
               </div>
               {tab === "outgoing" ? (
-                <div className="col-span-3 flex flex-wrap justify-end gap-2">
+                <div className="pb-package-actions col-span-3 flex flex-wrap justify-end gap-2">
                   <button type="button" onClick={() => openProposal(tourPackage)} className="inline-flex h-9 items-center gap-2 rounded-md border border-gray-300 px-3 text-sm font-semibold text-gray-800 hover:border-orange-400 hover:text-orange-700">
                     <Link2 size={16} /> {tourPackage.is_shared ? t("tb.proposal.manage_link") : t("tb.proposal.create_link")}
                   </button>

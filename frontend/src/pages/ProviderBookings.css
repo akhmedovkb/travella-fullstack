@@ -91,6 +91,9 @@
 .pb-results .booking-record-price > :nth-child(2) { color: var(--pb-muted); }
 .pb-results .booking-record-details { margin-top: 2px; padding: 14px; border: 0; border-radius: 9px; background: #f3f7fc; }
 .pb-results .booking-record-details > div > :first-child { color: var(--pb-muted); }
+.pb-results .booking-record-file { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+.pb-package-totals > div { min-width: 0; overflow-wrap: anywhere; }
+.pb-package-overview h2, .pb-package-overview a { overflow-wrap: anywhere; }
 
 @media (max-width: 580px) {
   .pb-overview { border-radius: 15px; }
@@ -99,8 +102,16 @@
   .pb-direction { padding: 11px; }
   .pb-attention { margin-top: 6px; }
   .pb-source-label { width: 100%; }
+  .pb-source, .pb-status { min-height: 44px; }
   .pb-results .booking-record:not(.booking-record--embedded) { padding: 14px; }
   .pb-results .booking-record-price { width: 100%; margin-left: 0; text-align: left; }
+  .pb-results .booking-record-price > :nth-child(2) { white-space: normal; overflow-wrap: anywhere; }
+  .pb-results .booking-record button { max-width: 100%; min-height: 44px; white-space: normal; overflow-wrap: anywhere; }
+  .pb-package-overview { padding-inline: 14px; }
+  .pb-package-totals { width: 100%; gap: 8px; text-align: left; }
+  .pb-package-actions { justify-content: flex-start; }
+  .pb-package-actions button { min-height: 44px; height: auto; max-width: 100%; padding-block: 8px; text-align: left; white-space: normal; overflow-wrap: anywhere; }
+  .pb-package-actions svg { flex-shrink: 0; }
 }
 
 @media (prefers-reduced-motion: reduce) {

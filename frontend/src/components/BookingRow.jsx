@@ -529,7 +529,7 @@ const profileHref = useMemo(() => {
                   href={url}
                   target="_blank"
                   rel="noreferrer"
-                  className="rounded border bg-gray-50 px-2 py-1 text-sm hover:bg-gray-100"
+                  className="booking-record-file rounded border bg-gray-50 px-2 py-1 text-sm hover:bg-gray-100"
                 >
                   {name}
                 </a>
