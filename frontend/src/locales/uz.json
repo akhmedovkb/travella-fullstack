@@ -1250,9 +1250,10 @@
     "search_placeholder": "Xizmatlar, mamlakatlar, shaharlar bo‘yicha qidirish…",
     "searching": "Qidirilmoqda...",
     "sections": {
+      "label": "Takliflar to‘plamlari",
       "top": "Top",
       "new": "Yangi",
-      "upcoming": "Yaqinlashayotgan"
+      "upcoming": "Yaqin kunlar"
     },
     "select_category": "Toifani tanlang",
     "start_date": "Boshlanish sanasi",

@@ -1255,6 +1255,7 @@
     "search_placeholder": "Search services, countries, cities...",
     "searching": "Searching...",
     "sections": {
+      "label": "Offer collections",
       "top": "Top",
       "new": "New",
       "upcoming": "Upcoming"

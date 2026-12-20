@@ -16,10 +16,13 @@ export default function RefusedTours() {
   });
   const [clock,setClock]=useState(Date.now);
   useEffect(() => {
+    const timer = setInterval(() => setClock(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+  useEffect(() => {
     const controller = new AbortController();
     let busy=false;
     const refresh = async () => {
-      setClock(Date.now());
       if(busy)return;
       busy=true;
       try {

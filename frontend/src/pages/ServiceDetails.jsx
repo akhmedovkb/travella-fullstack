@@ -1,3 +1,4 @@
+import { useRegisterOfferView } from '../hooks/useOfferStats';
 import {resalePrice} from "../../../shared/refusedToursPresentation";
 import {TourExtras,SegmentList,tr} from '../components/TripTools';
 import {TourArt,HotelFacts} from '../components/TourVisual';
@@ -99,6 +100,7 @@ export default function ServiceDetails() {
     if (state.item) applyHead(metadata(servicePath(state.item), lang, state.item), lang, servicePath(state.item), state.item);
     else if (state.error === 'notFound') { const meta = metadata('/services/' + id, lang); meta.title = c[state.error] + ' | Travella'; meta.indexable = false; meta.languages = []; meta.url = null; applyHead(meta, lang, '/services/' + id); }
   }, [state, lang, id, c]);
+  useRegisterOfferView(id, state.item?.id === id && !state.error);
   if (state.loading) return <main className="max-w-3xl mx-auto p-8 tx-loading" aria-busy="true">{u.loading}</main>;
   if (state.error) return <main className="max-w-3xl mx-auto p-8"><h1 className="text-2xl font-bold">{c[state.error]}</h1><p className="my-4">{c[state.error === 'notFound' ? 'notFoundHint' : 'retry']}</p><Link to="/">{c.back}</Link></main>;
   const item = state.item;

@@ -1,3 +1,6 @@
+import OfferStats from './OfferStats';
+import { useOfferStats } from '../hooks/useOfferStats';
+import { formatLeft } from '../utils/offerCountdown';
 import {Actions,Compare,useSaved,tr,day} from './TripTools';
 import {TourArt,HotelFacts} from './TourVisual';
 import {PlaneTakeoff,Send,ArrowRight,ArrowUpRight,ArrowDownNarrowWide,ChevronDown,Bell,CalendarDays,MapPin,Flame,Check} from 'lucide-react';
@@ -22,6 +25,9 @@ function cityLabel(city,lang) {
 function OfferCard({item,lang,saved,compare,clock,extra,role}) {
   const c=resaleCopy(lang),p=resalePrice(item,lang);
   const [failedImage, setFailedImage] = useState(null);
+  const cardRef = useRef(null);
+  const stats = useOfferStats(item.id, cardRef);
+  const saleTime = Date.parse(item.saleEnds) - clock;
   const to=servicePath(item);
   const title=item.hotel||item.title;
   const t=tr(lang),delta=(Date.parse(item.start)-Date.parse(day(clock)))/86400000;
@@ -34,7 +40,7 @@ function OfferCard({item,lang,saved,compare,clock,extra,role}) {
   ].filter(Boolean);
   const hasFeeDetails = p.base || p.optional || p.supplements.length > 0;
   const cardId=`tour-${item.id}`;
-  return <li className="resale-card rt-trip" id={cardId} tabIndex={-1}>
+  return <li className="resale-card rt-trip" id={cardId} ref={cardRef} tabIndex={-1}>
     <Link className="trip-cover" to={to} aria-label={title}>
       {image ? <img src={image} alt="" loading="lazy" onError={() => setFailedImage(image)}/> : <TourArt item={item}/>}
       {soon && <span>{soon}</span>}
@@ -45,12 +51,14 @@ function OfferCard({item,lang,saved,compare,clock,extra,role}) {
       <h3><Link to={to}>{title}</Link></h3>
       <p className="trip-when"><CalendarDays size={16}/>{item.start?[dateLabel(item.start,lang),dateLabel(item.end,lang)].filter(Boolean).join(' — '):c.datesUnknown}</p>
       <HotelFacts item={item} lang={lang}/>
+      <OfferStats stats={stats} lang={lang}/>
       {p.party&&<p>{p.party}</p>}
       {included.length > 0 && <ul className="trip-included" aria-label={t('Включено','Kiritilgan','Included')}>
         {included.map(label => <li key={label}><Check size={15} aria-hidden="true"/>{label}</li>)}
       </ul>}
       <div className="trip-foot">{item.providerName&&<span>{c.supplier} · {item.providerId?<Link to={'/profile/provider/'+item.providerId}>{item.providerName}</Link>:item.providerName}</span>}
-      {item.saleEnds&&<span>{c.sale} {expiryText(item.saleEnds,lang)}</span>}</div>
+      {item.saleEnds&&<span>{c.sale} {expiryText(item.saleEnds,lang)}</span>}
+      {saleTime > 0 && <span className="rounded-full bg-[#FFEAD2] px-2 py-0.5 font-bold tabular-nums text-[#882d16]">⏳ {formatLeft(saleTime, t("д", "k", "d"))}</span>}</div>
       <Actions {...{item,lang,saved,compare}}/>
     </div>
     <div className="trip-buy">

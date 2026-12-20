@@ -17,6 +17,7 @@ import {trackActivity} from '../utils/activityTracker';
 import QuickRequestModal from "../components/QuickRequestModal";
 import MarketplaceBookingModal from "../components/MarketplaceBookingModal";
 import ServiceCard from "../components/ServiceCard";
+import MarketplaceSections from "../components/MarketplaceSections";
 import { apiProviderFavorites, apiToggleProviderFavorite } from "../api/providerFavorites";
 import { tSuccess, tInfo, tError } from "../shared/toast";
 
@@ -48,8 +49,8 @@ function getRole() {
 /* ===================== sections (Top/New/Upcoming) ===================== */
 const SECTIONS = [
   { key: "top",      labelKey: "marketplace.sections.top",       fallback: "Top" },
-  { key: "new",      labelKey: "marketplace.sections.new",       fallback: "Новые" },
   { key: "upcoming", labelKey: "marketplace.sections.upcoming",  fallback: "Ближайшие" },
+  { key: "new",      labelKey: "marketplace.sections.new",       fallback: "Новые" },
 ];
 const SECTION_LIMIT = 12;
 
@@ -1345,78 +1346,64 @@ useEffect(()=>{if(['q','category','start_date','end_date','return_from','return_
     );
   };
 
-        // ====== Рендер блока секции (как отдельная карточка) ======
   const renderSectionBlock = (key) => {
-    const meta = SECTIONS.find((s) => s.key === key) || { labelKey: key, fallback: key };
     const data = sec[key];
-    const title = t(meta.labelKey) || meta.fallback;
 
     return (
-      <section key={key} className="mb-8">
-        <div className="rounded-xl border bg-white shadow-sm">
-          {/* Хедер секции */}
-          <div className="flex items-center justify-between px-4 py-3 border-b bg-gray-50 rounded-t-xl">
-            <h2 className="text-base font-semibold text-gray-800">{title}</h2>
-
-            {data.total > SECTION_LIMIT && (
-              <div className="flex items-center gap-2">
-                <button
-                  className="px-3 py-1.5 border rounded bg-white hover:bg-gray-50 disabled:opacity-50"
-                  onClick={() => loadSection(key, data.page - 1)}
-                  disabled={data.page <= 1 || data.loading}
-                  aria-label={t("pagination.prev") || "Предыдущая"}
-                >
-                  «
-                </button>
-                <span className="text-sm text-gray-600">
-                  {data.page} / {Math.max(1, Math.ceil(data.total / SECTION_LIMIT))}
-                </span>
-                <button
-                  className="px-3 py-1.5 border rounded bg-white hover:bg-gray-50 disabled:opacity-50"
-                  onClick={() => loadSection(key, data.page + 1)}
-                  disabled={data.page >= Math.ceil(data.total / SECTION_LIMIT) || data.loading}
-                  aria-label={t("pagination.next") || "Следующая"}
-                >
-                  »
-                </button>
-              </div>
-            )}
+      <div aria-busy={data.loading}>
+        {data.total > SECTION_LIMIT && (
+          <div className="mb-3 flex flex-wrap items-center justify-end gap-2">
+            <button
+              className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg border bg-white hover:bg-slate-50 disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#b83a18]"
+              onClick={() => loadSection(key, data.page - 1)}
+              disabled={data.page <= 1 || data.loading}
+              aria-label={t("pagination.prev") || "Предыдущая"}
+            >
+              «
+            </button>
+            <span className="text-sm tabular-nums text-gray-600" aria-live="polite">
+              {data.page} / {Math.max(1, Math.ceil(data.total / SECTION_LIMIT))}
+            </span>
+            <button
+              className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg border bg-white hover:bg-slate-50 disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#b83a18]"
+              onClick={() => loadSection(key, data.page + 1)}
+              disabled={data.page >= Math.ceil(data.total / SECTION_LIMIT) || data.loading}
+              aria-label={t("pagination.next") || "Следующая"}
+            >
+              »
+            </button>
           </div>
-
-          {/* Контент секции */}
-          <div className="p-4">
-            {data.loading && (
-              <div className="text-gray-500">{t("common.loading") || "Загрузка…"}.</div>
-            )}
-            {!data.loading && data.error && <div className="text-red-600">{data.error}</div>}
-            {!data.loading && !data.error && data.items.length === 0 && (
-              <div className="mp-empty"><Search size={30}/><h3>{t('marketplace.no_results')}</h3><p>{t('marketplace_travelers.empty_hint')}</p><button type="button" onClick={resetSearch}>{t('marketplace_product.reset')}</button></div>
-            )}
-            {!data.loading && !data.error && !!data.items.length && (
-              <div className="mp-offer-list">
-                {data.items.map((it) => {
-                  const sid = getServiceId(it);
-                  return (
-                    <ServiceCard
-                      horizontal
-                      key={sid || JSON.stringify(it)}
-                      item={it}
-                      now={now}
-                      viewerRole={role}
-                      isFav={sid ? favIds.has(String(sid)) : false}
-                      onToggleFavorite={() => sid && toggleFavorite(sid)}
-                      onQuickRequest={(serviceId, providerId, title) =>
-                        openQuickRequest(serviceId ?? sid, providerId, title)
-                      }
-                      onBook={openBooking}
-                    />
-                  );
-                })}
-              </div>
-            )}
+        )}
+        {data.loading && (
+          <div role="status" className="text-gray-500">{t("common.loading") || "Загрузка…"}</div>
+        )}
+        {!data.loading && data.error && <div className="text-red-600">{data.error}</div>}
+        {!data.loading && !data.error && data.items.length === 0 && (
+          <div className="mp-empty"><Search size={30}/><h3>{t('marketplace.no_results')}</h3><p>{t('marketplace_travelers.empty_hint')}</p><button type="button" onClick={resetSearch}>{t('marketplace_product.reset')}</button></div>
+        )}
+        {!data.loading && !data.error && !!data.items.length && (
+          <div className="mp-offer-list">
+            {data.items.map((it) => {
+              const sid = getServiceId(it);
+              return (
+                <ServiceCard
+                  horizontal
+                  key={sid || JSON.stringify(it)}
+                  item={it}
+                  now={now}
+                  viewerRole={role}
+                  isFav={sid ? favIds.has(String(sid)) : false}
+                  onToggleFavorite={() => sid && toggleFavorite(sid)}
+                  onQuickRequest={(serviceId, providerId, title) =>
+                    openQuickRequest(serviceId ?? sid, providerId, title)
+                  }
+                  onBook={openBooking}
+                />
+              );
+            })}
           </div>
-        </div>
-      </section>
+        )}
+      </div>
     );
   };
  
@@ -1452,7 +1439,7 @@ useEffect(()=>{if(['q','category','start_date','end_date','return_from','return_
         </p>
 
         <div className="mp-categories" role="group" aria-label={t("marketplace.categories", { defaultValue: "Категории услуг" })}>
-          {quickCategories.map((option) => (
+          {quickCategories.filter(({ value }) => value !== "refused_ticket").map((option) => (
             <button
               key={option.value || "all"}
               type="button"
@@ -1634,11 +1621,14 @@ useEffect(()=>{if(['q','category','start_date','end_date','return_from','return_
           {!loading&&!error&&hasMore&&<button className="mp-more" type="button" onClick={()=>search({more:true})}>{t('marketplace_product.more')}<ArrowRight size={16}/></button>}
        </div>
       ) : (
-        <>
-          {renderSectionBlock("top")}
-          {renderSectionBlock("new")}
-          {renderSectionBlock("upcoming")}
-        </>
+        <MarketplaceSections
+          label={t("marketplace.sections.label")}
+          tabs={SECTIONS.map(({ key, labelKey, fallback }) => ({
+            key,
+            title: t(labelKey, { defaultValue: fallback }),
+          }))}
+          renderPanel={renderSectionBlock}
+        />
       )}
       </>}
      {/* Модалка быстрого запроса */}

@@ -1,3 +1,6 @@
+import OfferStats from './OfferStats';
+import { useOfferStats, useRegisterOfferView } from '../hooks/useOfferStats';
+import { formatLeft } from '../utils/offerCountdown';
 import ServiceFlightDetails from './ServiceFlightDetails';
 import {OptionSummary} from './ServiceOptions';
 import {trackActivity} from '../utils/activityTracker';
@@ -420,19 +423,6 @@ function resolveExpireAt(svc, details) {
   }
   return ts;
 }
-function formatLeft(ms, dayLabel = "d") {
-  if (ms <= 0) return "00:00:00";
-  const total = Math.floor(ms / 1000);
-  const dd = Math.floor(total / 86400);
-  const hh = Math.floor((total % 86400) / 3600);
-  const mm = Math.floor((total % 3600) / 60);
-  const ss = total % 60;
-  const pad = (n) => String(n).padStart(2, "0");
-  return dd > 0
-    ? `${dd}${dayLabel} ${pad(hh)}:${pad(mm)}`
-    : `${pad(hh)}:${pad(mm)}:${pad(ss)}`;
-}
-
 /* ============== provider profile cache ============== */
 const providerCache = new Map();
 
@@ -1364,9 +1354,9 @@ const hasDetailsBlock =
 const [showUnlockSuccessModal, setShowUnlockSuccessModal] = useState(false);
 const [copiedPhone, setCopiedPhone] = useState(false);
 const [copiedTelegram, setCopiedTelegram] = useState(false);
-const [viewsCount, setViewsCount] = useState(0);
-const [watchingNow, setWatchingNow] = useState(0);
-const [unlocksCount, setUnlocksCount] = useState(0);
+const stats = useOfferStats(id, cardRef, detailsOpen);
+useRegisterOfferView(id, detailsOpen || contactOnly);
+const { viewsCount = 0, watchingNow = 0, unlocksCount = 0 } = stats ?? {};
 const postUnlockStep = async (step, meta = {}) => {
   try {
     const clientToken = localStorage.getItem("clientToken");
@@ -1607,66 +1597,6 @@ useEffect(() => {
   return () => clearTimeout(timer);
 }, [contactOnly, id, unlockStorageKey]);
   
-useEffect(() => {
-  if (!id) return;
-
-  let cancelled = false;
-
-  const storageKey = "travella:viewerKey";
-  let viewerKey = "";
-  try {
-    viewerKey = localStorage.getItem(storageKey) || "";
-    if (!viewerKey) {
-      viewerKey =
-        (typeof crypto !== "undefined" && crypto.randomUUID
-          ? crypto.randomUUID()
-          : `vk_${Math.random().toString(36).slice(2)}${Date.now()}`);
-      localStorage.setItem(storageKey, viewerKey);
-    }
-  } catch {
-    viewerKey = `vk_${Math.random().toString(36).slice(2)}${Date.now()}`;
-  }
-  
-const registerView = async () => {
-  try {
-    await fetch(`/api/service-stats/${id}/view`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-viewer-key": viewerKey,
-      },
-      body: JSON.stringify({}),
-    });
-  } catch (err) {
-    console.error("register view error:", err);
-  }
-};
-
-  const loadStats = async () => {
-    try {
-      const res = await apiGet(`/api/service-stats/${id}`);
-      const data = res?.data || res || {};
-      if (cancelled) return;
-
-      setViewsCount(Number(data.viewsLast24h || data.viewsCount || 0));
-      setWatchingNow(Number(data.watchingNow || 0));
-      setUnlocksCount(Number(data.unlocksLast24h || data.unlocksCount || 0));
-    } catch (err) {
-      console.error("load service stats error:", err);
-    }
-  };
-
-  registerView();
-  loadStats();
-
-  const interval = setInterval(loadStats, 15000);
-
-  return () => {
-    cancelled = true;
-    clearInterval(interval);
-  };
-}, [id]);
-
 async function openUnlockIntro() {
   const clientToken = localStorage.getItem("clientToken");
 
@@ -2095,43 +2025,7 @@ return (
             </div>
 
             {compactFacts.length > 0 && <ul className="mp-offer-facts">{compactFacts.map((fact, index) => <li key={index}>{fact}</li>)}</ul>}
-            {!horizontal && (viewsCount > 0 || watchingNow > 0 || unlocksCount > 0) && (
-              <div className="flex flex-wrap items-center gap-1.5 text-[10px] sm:text-[11px] text-gray-500">
-                {viewsCount > 0 && (
-                  <span
-                    className="inline-flex max-w-full items-center rounded-full bg-gray-50 px-2 py-1 text-gray-600 ring-1 ring-gray-100"
-                    title={t("marketplace.stats_views_tooltip", { defaultValue: "Просмотры этого тура за последние 24 часа" })}
-                  >
-                    <span className="mr-1">👁</span>
-                    <span>{viewsCount}</span>
-                  </span>
-                )}
-
-                {watchingNow > 0 && (
-                  <span
-                    className="inline-flex max-w-full items-center rounded-full bg-red-50 px-2 py-1 font-bold text-red-600 ring-1 ring-red-100 animate-[pulse_2.8s_ease-in-out_infinite]"
-                    title={t("marketplace.stats_watching_tooltip", { defaultValue: "Пользователи, которые сейчас рассматривают этот тур" })}
-                  >
-                    <span className="mr-1">⚡</span>
-                    <span className="truncate">
-                      {watchingNow} {t("marketplace.watching_now_short", { defaultValue: "сейчас" })}
-                    </span>
-                  </span>
-                )}
-
-                {unlocksCount > 0 && (
-                  <span
-                    className="inline-flex max-w-full items-center rounded-full bg-emerald-50 px-2 py-1 font-semibold text-emerald-700 ring-1 ring-emerald-100"
-                    title={t("marketplace.stats_unlocks_tooltip", { defaultValue: "Количество пользователей, которые уже открыли контакты поставщика" })}
-                  >
-                    <span className="mr-1">🔓</span>
-                    <span className="truncate">
-                      {unlocksCount} {t("marketplace.opened_contacts_count_short", { defaultValue: "открыли" })}
-                    </span>
-                  </span>
-                )}
-              </div>
-            )}
+            <OfferStats stats={stats} lang={cardLang} />
           </div>
 
           {!horizontal && priceBlock}
