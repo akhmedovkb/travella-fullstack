@@ -11,6 +11,8 @@ import { components as SelectComponents } from "react-select";
 import { useTranslation } from "react-i18next";
 import { DayPicker } from "react-day-picker";
 import "react-day-picker/dist/style.css";
+import { sumAmounts, convertAmounts, formatAmounts } from "../utils/tourAmounts.mjs";
+import { cityKey, fitsCity, fitsRoute } from "../utils/tourServiceCity.mjs";
 import { pickProviderService } from "../utils/pickProviderService";
 import { enUS, ru as ruLocale, uz as uzLocale } from "date-fns/locale";
 import BookingResultModal from "../components/tourbuilder/BookingResultModal";
@@ -180,8 +182,6 @@ const TRANSPORT_ALLOWED_ARR = TRANSPORT_CATEGORY_IDS;
 /* helpers для фильтрации услуг под PAX и город */
 const svcSeats = (s) =>
   toNum(s?.raw?.details?.seats ?? s?.details?.seats ?? NaN, NaN);
-const svcCity = (s) =>
-  (s?.raw?.details?.city_slug ?? s?.details?.city_slug ?? "").toString().trim().toLowerCase();
 // модель авто хранится наверху записи услуги; оставим fallback через details
 const svcModel = (s) =>
   (s?.raw?.vehicle_model ?? s?.vehicle_model ?? s?.raw?.details?.vehicle_model ?? "")
@@ -193,27 +193,6 @@ const fitsPax = (s, pax) => {
   if (TRANSPORT_ALLOWED.has(s?.category)) return Number.isFinite(n) && n >= pax;
   return true;
 };
-const fitsCity = (s, citySlug) => {
-  const cs = (citySlug || "").toString().trim().toLowerCase();
-  const v = svcCity(s);
-  return !v || !cs ? true : v === cs;
-};
-const svcRoute = (s) => {
-  const details = s?.raw?.details || s?.details || {};
-  return {
-    from: String(details.origin_city || "").trim().toLowerCase(),
-    to: String(details.destination_city || "").trim().toLowerCase(),
-  };
-};
-const fitsRoute = (s, fromCity, toCity) => {
-  const from = String(fromCity || "").trim().toLowerCase();
-  const to = String(toCity || "").trim().toLowerCase();
-  if (!from || !to) return false;
-  const route = svcRoute(s);
-  if (!route.from && !route.to) return fitsCity(s, fromCity);
-  return route.from === from && route.to === to;
-};
-
 // Человеческая подпись услуги: добавляем модель и места (pax)
 const labelForService = (s) => {
   const title = (s.title || CATEGORY_LABELS[s.category] || "Услуга");
@@ -1282,10 +1261,9 @@ function LiveTourBuilder() {
     return res;
   }, [range?.from, range?.to]);
 
-   // курс USD (UZS за 1 USD), для конвертации итогов вниз страницы
+   // Курс нужен только для пересчёта между валютами.
  const [usdRate, setUsdRate] = useState(Number(import.meta.env.VITE_USD_RATE || 0) || 0);
- const toUSD = (vUZS) => (Number(usdRate) > 0 ? Number(vUZS) / Number(usdRate) : 0);
- const [summaryCurrency, setSummaryCurrency] = useState("UZS");
+ const [currencyChoice, setSummaryCurrency] = useState(null);
   const [markupType, setMarkupType] = useState("percent");
   const [markupValue, setMarkupValue] = useState(10);
   const [commissionPct,setCommissionPct]=useState(null);
@@ -1379,7 +1357,7 @@ function LiveTourBuilder() {
     /* ----- cache услуг провайдеров, чтобы не бить API каждый раз ----- */
   const [rateFilters,setRateFilters]=useState({});
   const [servicesCache, setServicesCache] = useState({});     // {providerId: Service[]}
-  const [servicesLoading, setServicesLoading] = useState({}); // {providerId: bool}
+  const serviceRequests = useRef(new Map());
   const serviceRefreshInFlight = useRef(false);
 
   const selectedServiceProviderKey = useMemo(() => {
@@ -1470,14 +1448,18 @@ function LiveTourBuilder() {
 
   const ensureServicesLoaded = async (provider) => {
     const pid = provider?.id;
-        if (!pid) return [];
+    if (!pid) return [];
     if (servicesCache[pid]) return servicesCache[pid];
-    if (servicesLoading[pid]) return [];
-    setServicesLoading((m) => ({ ...m, [pid]: true }));
-    const list = await fetchProviderServices(pid);
-    setServicesCache((m) => ({ ...m, [pid]: list }));
-    setServicesLoading((m) => ({ ...m, [pid]: false }));
-    return list;
+    // A second lookup while the first is in flight must wait for the same tariffs.
+    const pending = serviceRequests.current;
+    const key = String(pid);
+    if (!pending.has(key)) {
+      pending.set(key, fetchProviderServices(pid).then((list) => {
+        setServicesCache((previous) => ({ ...previous, [key]: list }));
+        return list;
+      }).finally(() => pending.delete(key)));
+    }
+    return pending.get(key);
   };
 
     // вспомогательная: выбрать услугу по rules и вернуть НОРМАЛИЗОВАННЫЙ объект из кеша
@@ -1487,8 +1469,8 @@ function LiveTourBuilder() {
     const current = String(byDay[dateKey]?.city || "").trim();
     const previous = index > 0 ? String(byDay[keys[index - 1]]?.city || "").trim() : "";
     const next = index >= 0 && index < keys.length - 1 ? String(byDay[keys[index + 1]]?.city || "").trim() : "";
-    if (previous && current && previous.toLowerCase() !== current.toLowerCase()) return { from: previous, to: current };
-    if (current && next && current.toLowerCase() !== next.toLowerCase()) return { from: current, to: next };
+    if (previous && current && cityKey(previous) !== cityKey(current)) return { from: previous, to: current };
+    if (current && next && cityKey(current) !== cityKey(next)) return { from: current, to: next };
     return { from: "", to: "" };
   };
 
@@ -1879,39 +1861,7 @@ const makeTransportLoader = (dateKey, allowedCategories = TRANSPORT_ALLOWED_ARR)
     return Number.isFinite(v) ? v : 0;
   };
 
-  const calcEntryForDay = (dateKey) => {
-    const d = new Date(dateKey);
-    const kind = dayKind(d);
-    const day = byDay[dateKey] || {};
-    const sel = day.entrySelected || [];
-    let sum = 0;
-    for (const opt of sel) {
-      const s = opt.raw;
-      sum += toNum(adt, 0) * entryCell(s, kind, "adult");
-      sum += toNum(chd, 0) * entryCell(s, kind, "child");
-    }
-    return sum;
-  };
-
-    // стоимость питания за день в UZS
-  const calcMealsForDay = (dateKey) => {
-    const st = byDay[dateKey] || {};
-    const pax = Math.max(1, toNum(adt) + toNum(chd));
-    const list = Array.isArray(st.meals) ? st.meals : [];
-    let sum = 0;
-    for (const m of list) {
-      const price = toNum(m?.price, 0);
-      if (!price) continue;
-      const isUSD = String(m?.currency || "UZS").toUpperCase() === "USD";
-      const priceUZS =
-        isUSD ? (Number(usdRate) > 0 ? price * Number(usdRate) : 0) : price;
-      sum += priceUZS * (m?.perPax ? pax : 1);
-    }
-    return sum;
-  };
-
-
-    const durationHoursForProvider = (state, kind, providerId) => {
+  const durationHoursForProvider = (state, kind, providerId) => {
     const slots = normalizeScheduleItems(state?.schedule).filter((item) =>
       item.type === kind && String(item.provider_id || "") === String(providerId || "")
     );
@@ -1974,61 +1924,51 @@ const makeTransportLoader = (dateKey, allowedCategories = TRANSPORT_ALLOWED_ARR)
     return priceForDuration(st?.transportService, hours, st?.transport?.price_per_day, dateKey, slots);
   };
   
-  const moneyToUZS = (amount, currency) => {
-    const value = toNum(amount, 0);
-    const code = String(currency || "UZS").trim().toUpperCase();
-    if (code === "UZS") return value;
-    if (code === "USD") return Number(usdRate) > 0 ? value * Number(usdRate) : 0;
-    return 0;
-  };
-
-  const calcHotelForDay = (dateKey) => {
-    const st = byDay[dateKey] || {};
-    if (st.hotelBreakdown?.quoteValid === false) return 0;
-    const amount = toNum(st.hotelRoomsTotal, toNum(st.hotel?.price, 0));
-    const currency = st.hotelBrief?.currency || st.hotel?.currency || "UZS";
-    return moneyToUZS(amount, currency);
-  };
-
-  
-  // стоимость межгородних трансферов за день в UZS
-  const calcTransfersForDay = (dateKey) => {
-    const st = byDay[dateKey] || {};
+  const costs = useMemo(() => {
     const pax = Math.max(1, toNum(adt) + toNum(chd));
-    const flights = normalizeScheduleItems(st.schedule)
-      .map((item) => item?.services?.transport?.flight)
-      .filter(Boolean);
-    const rail = normalizeScheduleItems(st.schedule)
-      .map((item) => item?.services?.transport?.rail)
-      .filter(Boolean);
-    const list = [...(Array.isArray(st.transfers) ? st.transfers : []), ...flights, ...rail];
-    let sum = 0;
-    for (const tr of list) {
-      const price = toNum(tr?.price, 0);
-      if (!price) continue;
-      const isUSD = String(tr?.currency || "UZS").toUpperCase() === "USD";
-      const priceUZS = isUSD ? (Number(usdRate) > 0 ? price * Number(usdRate) : 0) : price;
-      sum += priceUZS * (tr?.perPax ? pax : 1);
+    const days = {};
+    const rows = [];
+    for (const [key, st] of Object.entries(byDay)) {
+      const items = [];
+      const add = (kind, amount, currency) => items.push({ kind, amount, currency });
+      add("guide", calcGuideForDay(key), st.guideService?.currency || st.guide?.currency);
+      add("transport", calcTransportForDay(key), st.transportService?.currency || st.transport?.currency);
+      if (st.hotelBreakdown?.quoteValid !== false) {
+        add("hotel", toNum(st.hotelRoomsTotal, toNum(st.hotel?.price, 0)),
+          st.hotelBreakdown?.currency || st.hotelOffer?.currency || st.hotelBrief?.currency || st.hotel?.currency);
+      }
+      const kind = dayKind(new Date(key));
+      for (const { raw } of st.entrySelected || []) {
+        add("entries", toNum(adt) * entryCell(raw, kind, "adult") + toNum(chd) * entryCell(raw, kind, "child"), raw?.currency);
+      }
+      const addExtra = (group, item) => {
+        if (item) add(group, toNum(item.price, 0) * (item.perPax ? pax : 1), item.currency);
+      };
+      for (const meal of st.meals || []) addExtra("meals", meal);
+      for (const transfer of st.transfers || []) addExtra("transport", transfer);
+      for (const slot of normalizeScheduleItems(st.schedule)) {
+        addExtra("transport", slot.services?.transport?.flight);
+        addExtra("transport", slot.services?.transport?.rail);
+      }
+      days[key] = items;
+      rows.push(...items);
     }
-    return sum;
-  };
+    return { days, rows, amounts: sumAmounts(rows) };
+  }, [byDay, adt, chd, residentType]);
 
-  const totals = useMemo(() => {
-    let guide = 0, transport = 0, hotel = 0, entries = 0, transfers = 0, meals = 0;
-    Object.keys(byDay).forEach((k) => {
-      guide += calcGuideForDay(k);
-      transport += calcTransportForDay(k);
-      hotel += calcHotelForDay(k);
-      entries += calcEntryForDay(k);
-      transfers += calcTransfersForDay(k);
-      meals += calcMealsForDay(k);
-    });
-    const net = guide + transport + hotel + entries + transfers + meals;
-    const pax = Math.max(1, toNum(adt, 0) + toNum(chd, 0));
-    return { guide, transport, hotel, entries, transfers, meals, net, perPax: net / pax };
-  }, [byDay, adt, chd, residentType, usdRate]);
+  const codes = Object.keys(costs.amounts);
+  const summaryCurrency = currencyChoice || (codes.length === 1 && codes[0] === "USD" ? "USD" : "UZS");
+  const unsupported = codes.find(code => !["USD", "UZS"].includes(code));
+  const totalNet = convertAmounts(costs.amounts, summaryCurrency, usdRate);
+  const missingRate = totalNet === null;
+  const rateWarning = unsupported
+    ? t("tb.ui.warning_unsupported_currency", { currency: unsupported })
+    : t("tb.onboarding.warnings.usd_rate");
+  const costLabel = (rows, kind) => formatAmounts(
+    kind ? sumAmounts(rows.filter(item => item.kind === kind)) : sumAmounts(rows), summaryCurrency, usdRate
+  );
   const commercialTotals = useMemo(() => {
-    const net = summaryCurrency === "USD" ? toUSD(totals.net) : totals.net;
+    const net = totalNet ?? 0;
     const markup = markupType === "fixed"
       ? Math.max(0, Number(markupValue) || 0)
       : net * Math.max(0, Number(markupValue) || 0) / 100;
@@ -2037,14 +1977,14 @@ const makeTransportLoader = (dateKey, allowedCategories = TRANSPORT_ALLOWED_ARR)
     const pricing=previewRetail(net,pax,markupValue,commissionPct,summaryCurrency);
     if(pricing)return {net,pricing,markup:pricing.grossProfit,gross:pricing.saleTotal,perPax:pricing.salePerPerson};
     return { net, markup, gross, perPax: gross / pax };
-  }, [totals.net, summaryCurrency, usdRate, markupType, markupValue, commissionPct, adt, chd]);
+  }, [totalNet, summaryCurrency, usdRate, markupType, markupValue, commissionPct, adt, chd]);
   const builderReadiness = useMemo(() => {
     const states = Object.values(byDay);
     const hasDates = days.length > 0;
     const hasRoute = hasDates && states.length === days.length && states.every((state) => String(state?.city || "").trim());
     const hasComponents = hasRoute && states.every((state) => normalizeScheduleItems(state?.schedule).length > 0);
     const hasServices = states.some((state) => state?.guide?.id || state?.transport?.id || state?.hotel?.id);
-    const hasPrice = totals.net > 0;
+    const hasPrice = totalNet !== null && totalNet > 0;
     const requiredSteps = [
       { key: "dates", done: hasDates },
       { key: "route", done: hasRoute && hasComponents },
@@ -2055,11 +1995,11 @@ const makeTransportLoader = (dateKey, allowedCategories = TRANSPORT_ALLOWED_ARR)
     const steps = [...requiredSteps, { key: "send", done: ready }];
     const warnings = [
       ...(demoMode ? ["demo"] : []),
-      ...(summaryCurrency === "USD" && Number(usdRate) <= 0 ? ["usd_rate"] : []),
+      ...(missingRate && !unsupported ? ["usd_rate"] : []),
       ...(hasRoute && states.some((state) => !String(pickProgramText(state?.program_i18n, lang) || state?.program_text || "").trim()) ? ["program"] : []),
     ];
     return { steps, completed: requiredSteps.filter((step) => step.done).length, requiredCount: requiredSteps.length, ready, warnings };
-  }, [byDay, days.length, demoMode, lang, summaryCurrency, totals.net, usdRate]);
+  }, [byDay, days.length, demoMode, lang, summaryCurrency, totalNet, usdRate, missingRate, unsupported]);
 
   const focusOnboardingStep = (key) => {
     const target = key === "dates" ? "tb-step-dates" : key === "price" || key === "send" ? "tb-step-price" : "tb-step-route";
@@ -2183,6 +2123,7 @@ const makeTransportLoader = (dateKey, allowedCategories = TRANSPORT_ALLOWED_ARR)
   });
   
   const handleSendRequests = async () => {
+  if (missingRate) return showNotice(rateWarning);
   if (demoMode)
     return showNotice(t("tb.onboarding.demo_send_blocked"));
   if (!range?.from || !range?.to)
@@ -2218,6 +2159,7 @@ const makeTransportLoader = (dateKey, allowedCategories = TRANSPORT_ALLOWED_ARR)
   const confirmSendRequests = async () => {
   const plan = bookingConfirmation;
   if (!plan || sending || bookingSendLockRef.current) return;
+  if (missingRate) return showNotice(rateWarning);
   bookingSendLockRef.current = true;
   const { hotelQuoteSnapshots, payloads, routeCities, legs, transportSegments = [] } = plan;
   setSending(true);
@@ -2572,12 +2514,14 @@ const makeTransportLoader = (dateKey, allowedCategories = TRANSPORT_ALLOWED_ARR)
         </section>
 
         <div className="sticky bottom-2 z-30 sm:bottom-auto sm:top-16">
+          {missingRate ? <a className="block rounded-md border border-amber-300 bg-amber-50 p-3 text-center font-semibold text-amber-950" href="#tb-exchange-rate">{formatAmounts(costs.amounts, summaryCurrency, usdRate)} · {rateWarning}</a> : (
           <div className="ml-auto grid w-full grid-cols-2 gap-px overflow-hidden rounded-md border border-slate-200 bg-slate-200 shadow-lg sm:w-auto sm:min-w-[680px] sm:grid-cols-4 xl:min-w-[760px]">
             <div className="bg-white px-3 py-2"><span className="block text-[11px] text-slate-500">{t("tb.summary.net_cost")}</span><strong className="block truncate text-sm text-slate-950">{commercialTotals.net.toLocaleString(summaryCurrency === "USD" ? "en-US" : "ru-RU", { maximumFractionDigits: 2 })} {summaryCurrency}</strong></div>
             <div className="bg-white px-3 py-2"><span className="block text-[11px] text-slate-500">{t("tb.summary.markup")}</span><strong className="block truncate text-sm text-slate-950">{commercialTotals.markup.toLocaleString(summaryCurrency === "USD" ? "en-US" : "ru-RU", { maximumFractionDigits: 2 })} {summaryCurrency}</strong></div>
             <div className="bg-slate-950 px-3 py-2 text-white"><span className="block text-[11px] text-slate-400">{t("tb.summary.sale_price")}</span><strong className="block truncate text-sm">{commercialTotals.gross.toLocaleString(summaryCurrency === "USD" ? "en-US" : "ru-RU", { maximumFractionDigits: 2 })} {summaryCurrency}</strong></div>
             <div className="bg-orange-600 px-3 py-2 text-white"><span className="block text-[11px] text-orange-100">{t("tb.summary.per_person")}</span><strong className="block truncate text-sm">{commercialTotals.perPax.toLocaleString(summaryCurrency === "USD" ? "en-US" : "ru-RU", { maximumFractionDigits: 2 })} {summaryCurrency}</strong></div>
           </div>
+          )}
         </div>
 
         <section id="tb-step-dates" className="scroll-mt-24 grid min-w-0 gap-5 border-b border-slate-200 pb-5 lg:grid-cols-[minmax(0,2fr)_minmax(280px,1fr)] xl:grid-cols-[minmax(720px,2.35fr)_minmax(320px,1fr)]">
@@ -2688,12 +2632,8 @@ const makeTransportLoader = (dateKey, allowedCategories = TRANSPORT_ALLOWED_ARR)
             const st = byDay[k] || {};
             const cityChosen = Boolean(st.city);
             const selectedSchedule = normalizeScheduleItems(st.schedule).find((item) => item.id === st.selectedScheduleId) || null;
-            const dayTotal = calcGuideForDay(k)
-              + calcTransportForDay(k)
-              + calcHotelForDay(k)
-              + calcTransfersForDay(k)
-              + calcEntryForDay(k)
-              + calcMealsForDay(k);
+            const dayRows = costs.days[k] || [];
+            const dayTotal = costLabel(dayRows);
             const completedSections = [
               cityChosen,
               normalizeScheduleItems(st.schedule).length > 0,
@@ -2860,7 +2800,7 @@ const makeTransportLoader = (dateKey, allowedCategories = TRANSPORT_ALLOWED_ARR)
                     <div className="text-xs text-slate-500">{t("tb.ui.completed", { count: completedSections })}</div>
                     <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-slate-200"><div className="h-full rounded-full bg-emerald-500" style={{ width: `${completedSections * 20}%` }} /></div>
                   </div>
-                  <div className="col-start-3 row-start-1 min-w-0 text-right lg:col-start-auto lg:row-start-auto lg:min-w-[140px]"><div className="text-xs text-slate-500">{t("tb.day_total")}</div><strong className="whitespace-nowrap text-sm text-slate-950">{dayTotal.toLocaleString()} UZS</strong></div>
+                  <div className="col-start-3 row-start-1 min-w-0 text-right lg:col-start-auto lg:row-start-auto lg:min-w-[140px]"><div className="text-xs text-slate-500">{t("tb.day_total")}</div><strong className="whitespace-nowrap text-sm text-slate-950">{dayTotal}</strong></div>
                   <details className="relative col-start-3 row-start-2 justify-self-end lg:col-start-auto lg:row-start-auto">
                     <summary className="grid h-9 w-9 cursor-pointer list-none place-items-center rounded-md border border-slate-300 bg-white text-slate-700 hover:bg-slate-100" title={t("tb.ui.day_actions")}><MoreHorizontal size={18} /></summary>
                     <div className="absolute right-0 z-20 mt-1 w-48 overflow-hidden rounded-md border border-slate-200 bg-white py-1 shadow-xl">
@@ -2941,7 +2881,7 @@ const makeTransportLoader = (dateKey, allowedCategories = TRANSPORT_ALLOWED_ARR)
                     <ServiceOptions filter  value={rateFilters[k+'guide']} onChange={v=>setRateFilters(prev=>({...prev,[k+'guide']:v}))}/>
                     <OptionSummary value={activeGuideService?.raw?.details?.service_options} currency={activeGuideService?.currency}/>
                     <AsyncSelect
-                        key={`guide-${JSON.stringify(rateFilters[k+'guide'])}-${k}-${activeEventService}-${activeTourType.id}-${st.city}-${lang}-${st.selectedScheduleId || "none"}-${selectedSchedule?.start_time || ""}-${selectedSchedule?.end_time || ""}`}        // ⬅️ форс-ремаунт при смене условий
+                        key={`guide-${adt}-${chd}-${JSON.stringify(rateFilters[k+'guide'])}-${k}-${activeEventService}-${activeTourType.id}-${st.city}-${lang}-${st.selectedScheduleId || "none"}-${selectedSchedule?.start_time || ""}-${selectedSchedule?.end_time || ""}`}        // ⬅️ форс-ремаунт при смене условий
                         isDisabled={!cityChosen}
                         cacheOptions={false}                         // ⬅️ убираем кеш для надежности
                         defaultOptions
@@ -3291,7 +3231,7 @@ const makeTransportLoader = (dateKey, allowedCategories = TRANSPORT_ALLOWED_ARR)
                     <ServiceOptions filter transport value={rateFilters[k+'transport']} onChange={v=>setRateFilters(prev=>({...prev,[k+'transport']:v}))}/>
                     <OptionSummary value={activeTransportService?.raw?.details?.service_options} currency={activeTransportService?.currency}/>
                     <AsyncSelect
-                        key={`transport-${JSON.stringify(rateFilters[k+'transport'])}-${k}-${activeEventService === "tour" ? "city-tour" : activeTransportSubtype}-${st.city}-${activeIntercityRoute?.from || ""}-${activeIntercityRoute?.to || ""}-${lang}-${st.selectedScheduleId || "none"}-${selectedSchedule?.start_time || ""}-${selectedSchedule?.end_time || ""}`}
+                        key={`transport-${adt}-${chd}-${JSON.stringify(rateFilters[k+'transport'])}-${k}-${activeEventService === "tour" ? "city-tour" : activeTransportSubtype}-${st.city}-${activeIntercityRoute?.from || ""}-${activeIntercityRoute?.to || ""}-${lang}-${st.selectedScheduleId || "none"}-${selectedSchedule?.start_time || ""}-${selectedSchedule?.end_time || ""}`}
                         isDisabled={!cityChosen || (activeEventService === "transfer" && !activeTransportSubtype) || (activeTransportSubtype === "intercity" && (!activeIntercityRoute?.from || !activeIntercityRoute?.to))}
                         cacheOptions={false}                         // ⬅️ отключаем кеш
                         defaultOptions
@@ -3539,7 +3479,7 @@ const makeTransportLoader = (dateKey, allowedCategories = TRANSPORT_ALLOWED_ARR)
                         </div>
                       ) : null}
            
-                    {/* Валюта отображения: итог всегда в UZS; базовую валюту отеля показываем справочно */}
+                    {/* Сохраняем исходную валюту тарифа отеля. */}
                      <div className="mt-3 break-words text-xs text-slate-600">
                        {t('tb.price_per_night')}:{" "}
                        <b style={{ color: BRAND.primary }}>
@@ -3547,9 +3487,9 @@ const makeTransportLoader = (dateKey, allowedCategories = TRANSPORT_ALLOWED_ARR)
                        </b>
                        {(() => {
                          const baseCur = st.hotelOffer?.currency || st.hotelBrief?.currency || st.hotel?.currency;
-                         return baseCur && baseCur.toUpperCase() !== 'UZS'
+                         return baseCur?.toUpperCase() === "USD" && summaryCurrency === "UZS" && usdRate > 0
                            ? <span className="ml-1 text-[11px] text-gray-500">
-                               ({calcHotelForDay(k).toFixed(2)} UZS)
+                               ({costLabel(dayRows,"hotel")})
                              </span>
                            : null;
                        })()}
@@ -3648,7 +3588,7 @@ const makeTransportLoader = (dateKey, allowedCategories = TRANSPORT_ALLOWED_ARR)
                     />
                    <div className="mt-3 flex flex-wrap items-start justify-between gap-2 border-t border-slate-100 pt-3 text-xs text-slate-500">
                      <span className="min-w-0 flex-1 break-words">{(st.entrySelected || []).length ? t("tb.ui.selected_attractions", { count: (st.entrySelected || []).length }) : t("tb.ui.no_attractions")}</span>
-                     <strong className="shrink-0 whitespace-nowrap text-sm text-slate-950">{calcEntryForDay(k).toFixed(2)} UZS</strong>
+                     <strong className="shrink-0 whitespace-nowrap text-sm text-slate-950">{costLabel(dayRows,"entries")}</strong>
                    </div>
                    </div>
                   </div>
@@ -3781,7 +3721,7 @@ const makeTransportLoader = (dateKey, allowedCategories = TRANSPORT_ALLOWED_ARR)
                       + {t('tb.add_meal')}
                     </button>
                     <div className="text-xs text-gray-600 mt-1">
-                      {t('tb.meals_day_sum')}: <b style={{ color: BRAND.primary }}>{calcMealsForDay(k).toFixed(2)} UZS</b>
+                      {t('tb.meals_day_sum')}: <b style={{ color: BRAND.primary }}>{costLabel(dayRows,"meals")}</b>
                     </div>
                   </div>
                 </div>
@@ -3813,12 +3753,12 @@ const makeTransportLoader = (dateKey, allowedCategories = TRANSPORT_ALLOWED_ARR)
                 </div>}
 
                 <div className="flex flex-wrap items-center gap-x-5 gap-y-2 rounded-md bg-slate-50 px-3 py-2.5 text-xs text-slate-500">
-                  <span>{t('tb.guide')} <strong className="text-slate-900">{calcGuideForDay(k).toLocaleString("ru-RU")}</strong></span>
-                  <span>{t('tb.transport')} <strong className="text-slate-900">{(calcTransportForDay(k) + calcTransfersForDay(k)).toLocaleString("ru-RU")}</strong></span>
-                  <span>{t('tb.hotel_short')} <strong className="text-slate-900">{calcHotelForDay(k).toLocaleString("ru-RU")}</strong></span>
-                  <span>{t('tb.totals.entry')} <strong className="text-slate-900">{calcEntryForDay(k).toLocaleString("ru-RU")}</strong></span>
-                  <span>{t('tb.meals')} <strong className="text-slate-900">{calcMealsForDay(k).toLocaleString("ru-RU")}</strong></span>
-                  <span className="ml-auto text-sm font-bold text-slate-950">{dayTotal.toLocaleString("ru-RU")} UZS</span>
+                  <span>{t('tb.guide')} <strong className="text-slate-900">{costLabel(dayRows,"guide")}</strong></span>
+                  <span>{t('tb.transport')} <strong className="text-slate-900">{costLabel(dayRows,"transport")}</strong></span>
+                  <span>{t('tb.hotel_short')} <strong className="text-slate-900">{costLabel(dayRows,"hotel")}</strong></span>
+                  <span>{t('tb.totals.entry')} <strong className="text-slate-900">{costLabel(dayRows,"entries")}</strong></span>
+                  <span>{t('tb.meals')} <strong className="text-slate-900">{costLabel(dayRows,"meals")}</strong></span>
+                  <span className="ml-auto text-sm font-bold text-slate-950">{dayTotal}</span>
                 </div>
 
                 {/* Программа дня завершает карточку дня. */}
@@ -3904,8 +3844,8 @@ const makeTransportLoader = (dateKey, allowedCategories = TRANSPORT_ALLOWED_ARR)
               </div>
             </div>
 
-            {summaryCurrency === "USD" && (
-              <div className="mt-5 flex flex-col gap-2 rounded-md border border-amber-200 bg-amber-50 p-3 sm:flex-row sm:items-center sm:justify-between">
+            {(summaryCurrency === "USD" || codes.includes("USD")) && (
+              <div id="tb-exchange-rate" className="mt-5 scroll-mt-44 flex flex-col gap-2 rounded-md border border-amber-200 bg-amber-50 p-3 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                   <div className="text-sm font-semibold text-slate-900">{t("tb.summary.exchange_rate")}</div>
                   <div className="text-xs text-slate-500">{t("tb.summary.exchange_rate_hint")}</div>
@@ -3919,30 +3859,30 @@ const makeTransportLoader = (dateKey, allowedCategories = TRANSPORT_ALLOWED_ARR)
 
             <div className="mt-5 grid gap-x-8 sm:grid-cols-2">
               {[
-                { label: t("tb.totals.guide"), value: totals.guide, Icon: UserRound },
-                { label: t("tb.totals.transport"), value: totals.transport + totals.transfers, Icon: BusFront },
-                { label: t("tb.totals.hotels"), value: totals.hotel, Icon: BedDouble },
-                { label: t("tb.meals"), value: totals.meals, Icon: Utensils },
-                { label: t("tb.totals.entry"), value: totals.entries, Icon: Landmark },
-              ].map(({ label, value, Icon }) => {
-                const amount = summaryCurrency === "USD" ? toUSD(value) : value;
+                { label: t("tb.totals.guide"), kind: "guide", Icon: UserRound },
+                { label: t("tb.totals.transport"), kind: "transport", Icon: BusFront },
+                { label: t("tb.totals.hotels"), kind: "hotel", Icon: BedDouble },
+                { label: t("tb.meals"), kind: "meals", Icon: Utensils },
+                { label: t("tb.totals.entry"), kind: "entries", Icon: Landmark },
+              ].map(({ label, kind, Icon }) => {
                 return (
                   <div key={label} className="flex min-h-14 items-center justify-between gap-3 border-b border-slate-100 py-3">
                     <div className="flex min-w-0 items-center gap-3">
                       <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded bg-orange-50 text-orange-600"><Icon size={16} /></span>
                       <span className="truncate text-sm font-medium text-slate-600">{label}</span>
                     </div>
-                    <span className="whitespace-nowrap text-sm font-bold text-slate-950">{summaryCurrency === "USD" ? amount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : Math.round(amount).toLocaleString("ru-RU")} {summaryCurrency}</span>
+                    <span className="whitespace-nowrap text-sm font-bold text-slate-950">{costLabel(costs.rows, kind)}</span>
                   </div>
                 );
               })}
             </div>
-            {summaryCurrency === "USD" && Number(usdRate) <= 0 && <p className="mt-3 text-xs font-medium text-amber-700">{t("tb.usd_enter_valid_rate")}</p>}
+            {missingRate && <p className="mt-3 text-xs font-medium text-amber-700">{rateWarning}</p>}
           </div>
 
           <aside id="tb-step-price" className="scroll-mt-24 flex flex-col justify-between bg-slate-950 p-5 text-white sm:p-6">
             <div>
               <div className="flex items-center gap-2 text-xs font-bold uppercase text-orange-400"><ReceiptText size={16} />{t("tb.summary.sale_price")}</div>
+              {missingRate ? <p className="mt-3 text-amber-200">{rateWarning}</p> : <>
               <div className="mt-3 text-3xl font-bold">
                 {summaryCurrency === "USD" ? commercialTotals.gross.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : Math.round(commercialTotals.gross).toLocaleString("ru-RU")} <span className="text-base text-slate-400">{summaryCurrency}</span>
               </div>
@@ -3951,7 +3891,7 @@ const makeTransportLoader = (dateKey, allowedCategories = TRANSPORT_ALLOWED_ARR)
                 <div className="flex items-start justify-between gap-3"><span className="min-w-0 break-words text-slate-400">{t("tb.summary.markup")}</span><strong className="shrink-0 whitespace-nowrap">{commercialTotals.markup.toLocaleString(summaryCurrency === "USD" ? "en-US" : "ru-RU", { maximumFractionDigits: 2 })} {summaryCurrency}</strong></div>
               </div>
               <div className="mt-4 grid grid-cols-[minmax(0,110px)_minmax(0,1fr)] gap-2">
-                <select value={markupType} onChange={(event) => {setMarkupType(event.target.value);setCommissionPct(null)}} className="h-10 rounded border border-slate-700 bg-slate-900 px-2 text-sm text-white">
+                <select value={markupType} onChange={(event) => {if (event.target.value === "fixed") setSummaryCurrency(summaryCurrency); setMarkupType(event.target.value);setCommissionPct(null)}} className="h-10 rounded border border-slate-700 bg-slate-900 px-2 text-sm text-white">
                   <option value="percent">%</option>
                   <option value="fixed">{summaryCurrency}</option>
                 </select>
@@ -3962,10 +3902,11 @@ const makeTransportLoader = (dateKey, allowedCategories = TRANSPORT_ALLOWED_ARR)
                 <span className="min-w-0 break-words text-slate-400">{t("tb.summary.per_person")}</span>
                 <strong className="shrink-0 whitespace-nowrap">{summaryCurrency === "USD" ? commercialTotals.perPax.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : Math.round(commercialTotals.perPax).toLocaleString("ru-RU")} {summaryCurrency}</strong>
               </div>
+              </>}
             </div>
             <div className="mt-8">
               {!builderReadiness.ready && <div className="mb-3 rounded-md border border-amber-400/30 bg-amber-400/10 px-3 py-2 text-xs leading-5 text-amber-100">{t("tb.onboarding.missing", { count: builderReadiness.requiredCount - builderReadiness.completed })}</div>}
-              <button type="button" onClick={handleSendRequests} disabled={sending || !builderReadiness.ready || demoMode || (summaryCurrency === "USD" && Number(usdRate) <= 0)} className="flex h-12 w-full items-center justify-center gap-2 rounded-md bg-orange-600 px-4 font-bold text-white transition hover:bg-orange-500 disabled:cursor-not-allowed disabled:bg-slate-700 disabled:text-slate-400" title={demoMode ? t("tb.onboarding.demo_send_blocked") : builderReadiness.ready ? t("tourBuilder.book") : t("tb.onboarding.complete_first")}>
+              <button type="button" onClick={handleSendRequests} disabled={sending || !builderReadiness.ready || demoMode || missingRate} className="flex h-12 w-full items-center justify-center gap-2 rounded-md bg-orange-600 px-4 font-bold text-white transition hover:bg-orange-500 disabled:cursor-not-allowed disabled:bg-slate-700 disabled:text-slate-400" title={demoMode ? t("tb.onboarding.demo_send_blocked") : builderReadiness.ready ? t("tourBuilder.book") : t("tb.onboarding.complete_first")}>
                 {demoMode ? t("tb.onboarding.demo_cta") : sending ? t("tourBuilder.booking_in_progress") : t("tourBuilder.book")}
                 {!sending && <ArrowRight size={18} />}
               </button>

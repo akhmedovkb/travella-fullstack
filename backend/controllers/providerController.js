@@ -2690,7 +2690,13 @@ async function baseSearchFromServices({
   if (q) {
     vals.push(`%${q}%`);
     const i = vals.length;
-    whereProv.push(`(p.name ILIKE $${i} OR p.email ILIKE $${i} OR p.phone ILIKE $${i})`);
+    const conditions = [`p.name ILIKE $${i}`, `p.email ILIKE $${i}`, `p.phone ILIKE $${i}`];
+    // Only roles with access to supplier contacts may search by Telegram handle.
+    if (["provider", "admin"].includes(String(viewer?.role || "").toLowerCase()) && /^@?[a-z0-9_]{5,32}$/i.test(q)) {
+      vals.push(q.replace(/^@/, "").toLowerCase());
+      conditions.push(`lower(regexp_replace(trim(p.social), '^(@|(https?://)?t[.]me/)', '', 'i')) = $${vals.length}`);
+    }
+    whereProv.push(`(${conditions.join(" OR ")})`);
   }
 
   pushLangWhere(whereProv, vals, language);

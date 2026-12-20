@@ -1,5 +1,7 @@
 // frontend/src/utils/pickProviderService.ts
 
+import { cityKey } from "./tourServiceCity.mjs";
+
 export type ProviderService = {
   id: number;
   category: string;
@@ -41,16 +43,16 @@ const toNum = (v: any) => {
   const n = Number(v);
   return Number.isFinite(n) ? n : NaN;
 };
-const norm = (s?: string | null) => (s || "").trim().toLowerCase();
 
 function cityMatch(s: ProviderService, citySlug?: string) {
   if (!citySlug) return true;
-  const slug = norm(citySlug);
+  const slug = cityKey(citySlug);
   const det = s.details || {};
-  if (norm(det.city_slug) === slug) return true;
+  const suppliedCity = cityKey(det.city_slug);
+  if (suppliedCity) return suppliedCity === slug;
 
   // fallback: в названии (Samarkand, Bukhara, tashkent …)
-  const t = norm(s.title);
+  const t = cityKey(s.title);
   return !!(t && (t.includes(slug) || t.includes(slug.replace(/-/g, " "))));
 }
 
