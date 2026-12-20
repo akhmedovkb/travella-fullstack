@@ -97,4 +97,15 @@ test('group questions and Telegram receipts survive inbox cleanup, expire at day
   assert.equal((await rows('?language=ru')).length,0);
   await log.purge();
   assert.equal((await db.query('SELECT count(*)::int n FROM telegram_group_auto_replies')).rows[0].n,4);
+  assert.equal((await get('?reason=unrecognized')).status,400);
+  assert.equal((await get('?status=skipped&reason=unrecognized','provider')).status,403);
+  await log.skipped({...entry,message:101},'other_service');
+  for(let message=102;message<=123;message++) await log.skipped({...entry,message},'unrecognized');
+  const filter='?status=skipped&reason=unrecognized&language=ru';
+  const review=await (await get(filter)).json();
+  assert.equal(review.items.length,20);
+  assert.ok(review.items.every(row=>row.skip_reason==='unrecognized' && !row.reply_id && !row.answer));
+  assert.equal((await rows(filter+'&before='+review.next)).length,2);
+  assert.equal((await rows('?status=skipped&reason=other_service')).length,1);
+  assert.equal((await rows()).length,4);
 });

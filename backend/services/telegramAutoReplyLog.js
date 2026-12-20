@@ -1,9 +1,12 @@
 const { redactQuestion } = require('../ai/groupAssistantModel');
 
-const clean = value => redactQuestion(value).replace(/@[\w_]+/g, '[контакт]').replace(/\0/g, '');
+const clean = value => redactQuestion(value)
+  .replace(/(?:www\.|t\.me\/|tg:\/\/)\S+/gi, '[ссылка]')
+  .replace(/@[\w_]+/g, '[контакт]')
+  .replace(/\0/g, '');
 const period = "created_at > now() - interval '30 days'";
 const statuses = ['pending','confirmed','failed','unknown','skipped'];
-const languages = ['ru','uz','uzc','en'];
+const languages = ['ru','uz','uzc','en','und'];
 
 function createAutoReplyLog(pool) {
   let ready;
@@ -50,8 +53,9 @@ function createAutoReplyLog(pool) {
   }
 
   async function report(req,res) {
-    const {language='',status='',before=''}=req.query;
+    const {language='',status='',before='',reason=''}=req.query;
     if ((language && !languages.includes(language)) || (status && !statuses.includes(status)) ||
+        (reason && (status !== 'skipped' || typeof reason !== 'string' || !/^[a-z_]{1,40}$/.test(reason))) ||
         (before && (typeof before !== 'string' || !/^[1-9]\d{0,17}$/.test(before)))) {
       return res.status(400).json({error:'Некорректный фильтр'});
     }
@@ -69,7 +73,8 @@ function createAutoReplyLog(pool) {
         SELECT * FROM history WHERE ($1::text='' OR language=$1)
           AND (CASE WHEN $2::text='' THEN status<>'skipped' ELSE status=$2 END)
           AND ($3::bigint IS NULL OR id<$3)
-        ORDER BY id DESC LIMIT 21`,[language,status,before || null]);
+          AND ($4::text='' OR skip_reason=$4)
+        ORDER BY id DESC LIMIT 21`,[language,status,before || null,reason]);
       res.json({items:rows.slice(0,20),next:rows.length>20?String(rows[19].id):null});
     } catch {
       res.status(503).json({error:'Не удалось загрузить журнал автоответов'});

@@ -2,6 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { PGlite } = require('@electric-sql/pglite');
 const { inspectRequest, parse } = require('../ai/groupTourText');
+const { reviewQuestion } = require('../ai/groupQuestionReview');
 const { createPrivateGroupAssistant } = require('../telegram/handlers/groupAssistantPrivate');
 const { createAutoReplyLog } = require('../services/telegramAutoReplyLog');
 
@@ -30,13 +31,29 @@ test('short trip requests with mixed scripts, inflections and no question mark',
   assert.deepEqual(parse('Мисрга икки кишига эртага?',today).party, {total:2});
 });
 
-test('ads, non-travel chatter, contacts and links are not journaled as questions', () => {
+test('ads, non-travel chatter, contacts and links do not trigger the tour parser', () => {
   for (const s of ['Кому нужен тур в Египет на 28.12?', 'Продаю тур в Египет 28.12 2+2',
     'Misrga 2+2 28.12 sotiladi','Мисрга тур кимга керак?', 'Какая погода в Египте 28.12?',
     'Спасибо!', 'У кого есть зарядка?', 'Египет 28.12 2+2 2400 USD', 'Египет 28.12 2+2 2400$',
     'Есть тур в Египет? https://example.com', 'Дай туры в Шарм +998 99 999 99 99',
     'Я купил тур в Египет на двоих', 'В Египте кто был 28.12?',
   ]) assert.equal(inspectRequest(s,today),undefined,s);
+});
+
+test('independent review catches unfamiliar questions without requiring a recognized destination', () => {
+  for (const [text,lang] of [
+    ['Занзибар ещё остался?', 'ru'], ['У кого есть места на завтра', 'ru'],
+    ['А чё по ззнзбру❓','ru'], ['Нечпул бўлади', 'uzc'], ['Кимда жой бор', 'uzc'],
+    ['Kimda joy bor', 'uz'], ['Topsa bo‘ladimi', 'uz'], ['Any space left', 'en'],
+    ['ZXZ 2+1 05.01', 'und'], ['¿Sigue disponible?', 'und'],
+  ]) {
+    assert.equal(inspectRequest(text,today),undefined,text);
+    assert.deepEqual(reviewQuestion(text),{reason:'unrecognized',lang},text);
+  }
+  for (const text of ['Привет','Раҳмат','Спасибо, что помогли','Продаю 2+1 на завтра',
+    'Кому нужен тур?', 'Турция 2+2 1700 USD', 'https://example.org/?foo=1']) {
+    assert.equal(reviewQuestion(text),undefined,text);
+  }
 });
 
 test('unmentioned group messages, journal separation, anti-spam and Telegram redelivery',async t=>{
@@ -115,4 +132,22 @@ test('unmentioned group messages, journal separation, anti-spam and Telegram red
   assert.ok(missed.every(r=>!r.reply_id && !r.answer && !r.error_code && !r.confirmed_at));
   assert.equal((await read()).length,9);
   assert.equal((await read('confirmed')).length,9);
+  active=false;
+  await send('Кимда жой бор',41);
+  active=true;
+  await send('Занзибар остался?',42,-10077,7,{via_bot:{}});
+  await send('Занзибар остался?',43,-10077,7,{sender_chat:{}});
+  await send('Спасибо!',44);
+  const original = 'Кимда жой бор';
+  assert.deepEqual(await send(original,45),[]);
+  await send(original,45);
+  await send(undefined,46,-10077,7,{caption:'Кто может помочь? @sales_contact t.me/agent_test +998 (90) 123-45-67'});
+  const after=await read('skipped');
+  assert.equal(after.length,missed.length+2);
+  assert.equal(after[0].skip_reason,'unrecognized');
+  assert.doesNotMatch(after[0].question,/sales_contact|agent_test|998/);
+  assert.equal(after[1].question,original);
+  assert.equal(after[1].language,'uzc');
+  assert.equal((await read()).length,9);
+  assert.equal(searches,1);
 });

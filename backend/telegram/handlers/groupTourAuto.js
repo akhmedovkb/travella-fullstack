@@ -1,4 +1,5 @@
 const { inspectRequest, todayAt } = require('../../ai/groupTourText');
+const { reviewQuestion } = require('../../ai/groupQuestionReview');
 const { words, summary, clarification, find, cards } = require('../../ai/groupTourView');
 const { createTourInbox } = require('../../ai/groupTourInbox');
 const { createAutoReplyLog } = require('../../services/telegramAutoReplyLog');
@@ -14,10 +15,10 @@ function createTourAuto({ pool, store, search, now = Date.now, inbox = createTou
   const matches = (q) => find(q, search, today());
   async function group(ctx) {
     const msg = ctx.message,
-      text = msg?.text;
+      text = msg?.text || msg?.caption;
     if (
       !text ||
-      text.startsWith('/') ||
+      text.trimStart().startsWith('/') ||
       !ctx.from ||
       ctx.from.is_bot ||
       msg.sender_chat || msg.via_bot || msg.is_automatic_forward
@@ -33,7 +34,12 @@ function createTourAuto({ pool, store, search, now = Date.now, inbox = createTou
       prev = await inbox.previous(group, thread, reply.message_id);
     }
     const otherAuthor = prev && String(prev.owner_id) !== String(owner);
-    const decision = inspectRequest(text, today(), otherAuthor ? undefined : prev?.query);
+    // Only the original text parser can trigger a reply. Captions are review-only.
+    const parsed = msg.text && inspectRequest(text, today(), otherAuthor ? undefined : prev?.query);
+    // An addressed reply without an active tour conversation goes to the
+    // regular assistant. Do not mark it missed before it handles the question.
+    if (!parsed && !prev && reply?.from?.id && reply.from.id === ctx.botInfo?.id) return false;
+    const decision = parsed || reviewQuestion(text);
     if (!decision) return !!prev;
     if (!(await active(group))) return !!prev;
     const { query } = decision;
@@ -45,6 +51,7 @@ function createTourAuto({ pool, store, search, now = Date.now, inbox = createTou
       await log.skipped(context, reason).catch(logFailure);
       return true;
     }
+    if (!parsed) return skip(decision.reason);
     if (forwarded) return skip('forwarded');
     if (otherAuthor) return skip('other_author');
     if (!query) return skip(decision.reason);

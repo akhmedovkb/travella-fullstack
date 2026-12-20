@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { CheckCircle2, Clock3, ExternalLink, RefreshCw, TriangleAlert } from "lucide-react";
 import { apiGet } from "../../api";
 
-const languages = { ru: "Русский", uz: "Узбекский · латиница", uzc: "Узбекский · кириллица", en: "Английский" };
+const languages = { ru: "Русский", uz: "Узбекский · латиница", uzc: "Узбекский · кириллица", en: "Английский", und: "Язык не определён" };
 const kinds = { clarification: "Уточнение", matches: "Подборка", empty: "Нет совпадений", search_error: "Ошибка поиска" };
 const states = {
   confirmed: ["Подтверждено Telegram", CheckCircle2, "bg-emerald-50 text-emerald-800"],
@@ -14,6 +14,7 @@ const time = new Intl.DateTimeFormat("ru-RU", { timeZone: "Asia/Tashkent", dateS
 const control = "min-h-10 rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-800";
 const errors = { 400: "Некорректный запрос", 401: "Ошибка авторизации", 403: "Отправка запрещена", 429: "Превышен лимит Telegram" };
 const reasons = {
+  unrecognized: ["Не распознано", "Сообщение похоже на вопрос, но бот не распознал запрос на подбор тура. Проверьте контекст в группе."],
   unclear_intent: ["Неясный запрос", "Есть признаки вопроса о поездке, но неясно, нужна ли подборка туров."],
   insufficient_context: ["Мало данных", "Указано направление без других признаков поиска тура."],
   other_service: ["Другая услуга", "В вопросе есть признаки запроса на билеты, отель, трансфер, визу или поиск попутчика."],
@@ -85,6 +86,7 @@ function Entry({ row }) {
 export default function AdminAutoReplies({ missed = false }) {
   const [language, setLanguage] = useState("");
   const [status, setStatus] = useState("");
+  const [reason, setReason] = useState("");
   const [history, setHistory] = useState([]);
   const [revision, refresh] = useState(0);
   const [data, setData] = useState(null);
@@ -93,11 +95,12 @@ export default function AdminAutoReplies({ missed = false }) {
     const controller = new AbortController();
     setData(null);
     const query = new URLSearchParams({ language, status: missed ? "skipped" : status, before });
+    if (missed && reason) query.set("reason", reason);
     apiGet("/api/telegram-search/auto-replies?" + query, "admin", { signal: controller.signal })
       .then(result => { if (!controller.signal.aborted) setData(result); })
       .catch(err => { if (!controller.signal.aborted) setData({ error: err.status === 403 ? "Журнал доступен только администраторам." : "Не удалось загрузить журнал. Нажмите «Обновить»." }); });
     return () => controller.abort();
-  }, [language, status, missed, before, revision]);
+  }, [language, status, missed, reason, before, revision]);
 
   return (
     <section aria-label={missed ? "Пропущенные вопросы" : "Журнал автоответов"} className="space-y-3">
@@ -108,7 +111,12 @@ export default function AdminAutoReplies({ missed = false }) {
             {Object.entries(languages).map(([id, name]) => <option key={id} value={id}>{name}</option>)}
           </select>
         </label>
-        {!missed && <label className="grid gap-1 text-xs font-semibold">Отправка
+        {missed ? <label className="grid gap-1 text-xs font-semibold">Причина пропуска
+          <select className={control} value={reason} onChange={e => { setReason(e.target.value); setHistory([]); }}>
+            <option value="">Все причины</option>
+            {Object.entries(reasons).map(([id, [name]]) => <option key={id} value={id}>{name}</option>)}
+          </select>
+        </label> : <label className="grid gap-1 text-xs font-semibold">Отправка
           <select className={control} value={status} onChange={e => { setStatus(e.target.value); setHistory([]); }}>
             <option value="">Все статусы</option>
             {Object.entries(states).map(([id, [name]]) => <option key={id} value={id}>{name}</option>)}
@@ -116,12 +124,12 @@ export default function AdminAutoReplies({ missed = false }) {
         </label>}
         <button type="button" className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-slate-950 px-4 text-sm font-semibold text-white hover:bg-slate-800"
           onClick={() => { setHistory([]); refresh(n => n + 1); }}><RefreshCw size={15}/>Обновить</button>
-        <p className="ml-auto max-w-md self-center text-xs leading-relaxed text-slate-600">Время по Ташкенту. {missed ? "Ошибки отправки уже подготовленных ответов видны во вкладке «Автоответы Telegram»." : "Подтверждение означает, что Telegram принял сообщение. Прочтение участниками не отслеживается."}</p>
+        <p className="ml-auto max-w-md self-center text-xs leading-relaxed text-slate-600">Время по Ташкенту. {missed ? "Выберите «Не распознано», чтобы проверить возможные вопросы без автоответа. Среди них могут быть сообщения на другие темы." : "Подтверждение означает, что Telegram принял сообщение. Прочтение участниками не отслеживается."}</p>
       </div>
       {!data ? <p role="status">Загрузка журнала…</p> : data.error ? <p role="alert">{data.error}</p> :
         data.items?.length ? data.items.map(row => <Entry key={row.id} row={row} />) :
         <p role="status" className="rounded-xl bg-white p-8 text-center text-sm text-slate-600">
-          {language || status || before ? "Записей по этим условиям нет." : missed ? "За последние 30 дней пропусков не зарегистрировано." : "Пока нет автоответов. Когда бот ответит на вопрос в группе, переписка появится здесь."}
+          {language || status || reason || before ? "Записей по этим условиям нет." : missed ? "За последние 30 дней пропусков не зарегистрировано." : "Пока нет автоответов. Когда бот ответит на вопрос в группе, переписка появится здесь."}
         </p>}
       {(before || data?.next) && <div className="flex items-center justify-center gap-3">
         <button className={control + " disabled:opacity-40"} disabled={!before} onClick={() => setHistory(history.slice(0,-1))}>Назад</button>
