@@ -284,6 +284,7 @@
     "tariff_non_residents": "Тариф: для нерезидентов",
     "tariff_residents": "Тариф: для резидентов",
     "tb_empty": "Пакетов Tour Builder пока нет.",
+    "package_bookings": "Бронирования в пакете",
     "published_tour_builder_rate": "Опубликованный тариф Tour Builder: {{title}}",
     "published_tour_builder_rate_generic": "Опубликованный тариф Tour Builder",
     "fixed_tour_builder_rate": "Тариф Tour Builder зафиксирован",

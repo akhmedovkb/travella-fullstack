@@ -741,12 +741,12 @@ export default function ProviderBookings() {
     const componentsReady = componentCount > 0 && confirmedCount === componentCount;
     const formatMoney = (value) => Number(value || 0).toLocaleString(currency === "USD" ? "en-US" : "ru-RU", { maximumFractionDigits: 2 });
     return (
-      <div className="pb-package-overview border-b border-gray-200 bg-white px-5 py-4">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <div className="text-xs font-semibold text-orange-600">Tour Builder</div>
+      <div className="pb-package-overview">
+        <div className="pb-package-heading">
+          <div className="min-w-0">
+            <div className="pb-package-source">Tour Builder</div>
             <div className="mt-1 flex flex-wrap items-center gap-2">
-              {tourPackage ? <Link to={`/dashboard/tour-packages/${tourPackage.id}`} className="text-lg font-bold text-gray-950 hover:text-orange-700 hover:underline">{tourPackage.title}</Link> : <h2 className="text-lg font-bold text-gray-950">{`${t("bookings.request", { defaultValue: "Заявка" })} ${reference ? `№ ${reference}` : ""}`}</h2>}
+              <h2 className="pb-package-title">{tourPackage ? <Link to={`/dashboard/tour-packages/${tourPackage.id}`} className="hover:underline">{tourPackage.title}</Link> : `${t("bookings.request", { defaultValue: "Заявка" })} ${reference ? `№ ${reference}` : ""}`}</h2>
               <span className="rounded-full bg-sky-50 px-2 py-1 text-xs font-semibold text-sky-700 ring-1 ring-sky-200">
                 {packageStatusLabel}
               </span>
@@ -796,10 +796,12 @@ export default function ProviderBookings() {
         ) : null}
 
         {rows.length ? (
-          <div className="mt-4 grid gap-x-6 gap-y-2 border-t border-gray-100 pt-3 md:grid-cols-2">
+          <section className="pb-package-route">
+            <h3 className="pb-package-section-title">{t("tb.ui.route", { defaultValue: "Маршрут" })}</h3>
+            <div className="pb-route-days">
             {rows.map((row) => (
-              <div key={row.date} className="flex min-w-0 items-start gap-3 py-1.5">
-                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-gray-950 text-xs font-bold text-white">{row.label}</span>
+              <div key={row.date} className="pb-route-day">
+                  <span className="pb-route-day-index">{row.label}</span>
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-baseline gap-x-2">
                       <span className="font-semibold text-gray-950">{row.city || t("bookings.city_unknown", { defaultValue: "Город не указан" })}</span>
@@ -817,7 +819,8 @@ export default function ProviderBookings() {
                   </div>
               </div>
             ))}
-          </div>
+            </div>
+          </section>
         ) : null}
       </div>
     );
@@ -1134,11 +1137,12 @@ export default function ProviderBookings() {
     return (
       <div className="space-y-6">
         {groupedOutgoing.groups.map((g) => (
-          <div key={g.group_id} className="overflow-hidden rounded-lg border border-gray-200 bg-white">
+          <article key={g.group_id} className="pb-package">
             {renderPackageOverview(g)}
-            <div className="divide-y">
+            <section className="pb-package-bookings">
+              <h3 className="pb-package-section-title">{t("bookings.package_bookings")}</h3>
               {g.items.map((b) => (
-                <div key={b.id} className="p-4">
+                <div key={b.id} className="pb-package-booking">
                   <BookingRow
                     booking={b}
                     embedded
@@ -1171,8 +1175,8 @@ export default function ProviderBookings() {
                   )}
                 </div>
               ))}
-            </div>
-          </div>
+            </section>
+          </article>
         ))}
       </div>
     );
@@ -1186,7 +1190,7 @@ export default function ProviderBookings() {
     const renderRow = (b) => {
       const fixedPriceBooking = isTourBuilderHotel(b) || isFixedTourBuilderRate(b) || isFixedMarketplaceRate(b);
       return (
-      <div key={b.id} className="p-4">
+      <div key={b.id} className="pb-package-booking">
         <BookingRow
           booking={b}
           embedded
@@ -1210,10 +1214,13 @@ export default function ProviderBookings() {
     return (
       <div className="space-y-6">
         {groupedIncoming.map((g) => (
-          <div key={g.group_id} className="overflow-hidden rounded-lg border border-gray-200 bg-white">
+          <article key={g.group_id} className="pb-package">
             {renderPackageOverview(g)}
-            <div className="divide-y">{g.items.map(renderRow)}</div>
-          </div>
+            <section className="pb-package-bookings">
+              <h3 className="pb-package-section-title">{t("bookings.package_bookings")}</h3>
+              {g.items.map(renderRow)}
+            </section>
+          </article>
         ))}
       </div>
     );
