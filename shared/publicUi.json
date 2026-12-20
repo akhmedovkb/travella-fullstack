@@ -1,5 +1,9 @@
 {
   "ru": {
+    "includedShort": "Включено",
+    "notIncluded": "Не включено",
+    "onRequest": "По запросу",
+    "transportDuration": {"trip":"Одна поездка","hour":"Почасово","half_day":"Полдня","full_day":"Полный день"},
     "details": "Детали предложения",
     "supplier": "Поставщик",
     "supplierProfile": "Профиль поставщика",
@@ -70,6 +74,10 @@
     "unitUnknown": "за кого указана цена — уточните"
   },
   "uz": {
+    "includedShort": "Kiritilgan",
+    "notIncluded": "Kiritilmagan",
+    "onRequest": "So‘rov bo‘yicha",
+    "transportDuration": {"trip":"Bitta safar","hour":"Soatbay","half_day":"Yarim kun","full_day":"To‘liq kun"},
     "details": "Taklif tafsilotlari",
     "supplier": "Ta’minotchi",
     "supplierProfile": "Ta’minotchi profili",
@@ -140,6 +148,10 @@
     "unitUnknown": "narx kim uchun ekanini aniqlang"
   },
   "en": {
+    "includedShort": "Included",
+    "notIncluded": "Not included",
+    "onRequest": "On request",
+    "transportDuration": {"trip":"One trip","hour":"Hourly","half_day":"Half day","full_day":"Full day"},
     "details": "Offer details",
     "supplier": "Supplier",
     "supplierProfile": "Supplier profile",

@@ -1,5 +1,8 @@
 {
   "public_resale": {
+    "close_details": "Закрыть",
+    "previous_photo": "Предыдущее фото",
+    "next_photo": "Следующее фото",
     "no_photo": "Фото пока нет",
     "supplier_price": "Цена поставщика",
     "enquire": "Уточнить наличие",

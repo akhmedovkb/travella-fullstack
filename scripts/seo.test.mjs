@@ -63,6 +63,20 @@ test('a temporary service refresh failure preserves valid content; only confirme
 
 test('offer presentation localizes known codes and never duplicates the current service',async()=>{
  const {displayValue,relatedOffers,destinationKey}=await import('../shared/offerPresentation.js');
+ for(const [lang,included,excluded,privateTransfer] of [
+  ['ru','Включено','Не включено','Индивидуальный'],
+  ['uz','Kiritilgan','Kiritilmagan','Individual'],
+  ['en','Included','Not included','Private'],
+ ]){
+  assert.equal(displayValue('included',lang,'transfer'),included);
+  assert.equal(displayValue(true,lang,'transfer'),included);
+  assert.equal(displayValue('not included',lang,'transfer'),excluded);
+  assert.equal(displayValue('none',lang,'transfer'),excluded);
+  assert.equal(displayValue('private_transfer',lang,'transfer'),privateTransfer);
+ }
+ assert.equal(displayValue('Airport pickup by sedan','ru','transfer'),'Airport pickup by sedan');
+ assert.equal(displayValue('half_day','ru','duration'),'Полдня');
+ assert.equal(displayValue('TRIPLE','en','accommodation'),'TRPL · Triple');
  assert.equal(displayValue('group','en','format'),'Group');assert.equal(displayValue('group','uz','format'),'Guruhli');assert.match(displayValue('BB','ru','food'),/Завтраки/);assert.match(displayValue('DBL','en','accommodation'),/Double/);assert.equal(displayValue('Custom','en','food'),'Custom');
  assert.equal(destinationKey({destination:'ФУКУОК'}),'phu-quoc');
  const related=relatedOffers({...item,destination:'Phu Quoc'},[{...item,destination:'Phu Quoc'},{...item,id:1238,destination:'PQC'},{...item,id:1239,destination:'Dubai'}]);assert.deepEqual(related.map(s=>s.id),[1238]);

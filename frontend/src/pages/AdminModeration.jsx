@@ -1,3 +1,4 @@
+import { displayValue } from '../../../shared/offerPresentation';
 import {QueueImage,QueueViewer} from "../components/ModerationMedia";
 import {useDelivery,DeliverySummary,BroadcastDialog} from "../components/BroadcastReview";
 import {SupplierBadge,useQueueRatings,SupplierHistory,QueueTools,DuplicateNotice,useChecks,activity} from "../components/ModerationTools";
@@ -25,7 +26,7 @@ import { CorrectionRequestDialog, CorrectionReview } from "../components/Service
 import {CorrectionTrackingPanel} from "../components/CorrectionTracking";
 import ServiceProofComparison from "../components/ServiceProofComparison";
 import { BadgeCheck } from "lucide-react";
-import { useTranslation } from "react-i18next";
+import { useTranslation, getI18n } from "react-i18next";
 import { tSuccess, tError, tInfo } from "../shared/toast";
 import { getServiceUrgency } from "../utils/serviceUrgency";
 
@@ -813,7 +814,7 @@ function Card({
               <span className="text-gray-500">
                 {t("moderation.food", { defaultValue: mc("Питание") })}:{" "}
               </span>
-              <span className="font-medium">{d.food}</span>
+              <span className="font-medium">{displayValue(d.food, getI18n()?.resolvedLanguage || "ru", "food")}</span>
             </div>
           )}
 
@@ -822,7 +823,7 @@ function Card({
               <span className="text-gray-500">
                 {t("moderation.transfer", { defaultValue: "Трансфер" })}:{" "}
               </span>
-              <span className="font-medium">{d.transfer}</span>
+              <span className="font-medium">{displayValue(d.transfer, getI18n()?.resolvedLanguage || "ru", "transfer")}</span>
             </div>
           )}
 

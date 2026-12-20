@@ -1,5 +1,8 @@
 {
   "public_resale": {
+    "close_details": "Yopish",
+    "previous_photo": "Oldingi surat",
+    "next_photo": "Keyingi surat",
     "no_photo": "Hozircha surat yo‘q",
     "supplier_price": "Yetkazib beruvchi narxi",
     "enquire": "Mavjudligini so‘rash",

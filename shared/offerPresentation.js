@@ -1,12 +1,42 @@
 import ui from './publicUi.json' with {type:'json'};
 export const offerCopy=lang=>ui[lang]||ui.ru;
+const transferAliases = {
+ included: 'included', yes: 'included', true: 'included', 1: 'included',
+ 'включено': 'included', 'включён': 'included', 'включен': 'included', 'да': 'included',
+ none: 'notIncluded', excluded: 'notIncluded', not_included: 'notIncluded', no: 'notIncluded', false: 'notIncluded', 0: 'notIncluded',
+ 'нет': 'notIncluded', 'не включено': 'notIncluded', 'не включён': 'notIncluded',
+ private: 'individual', individual: 'individual', private_transfer: 'individual', individual_transfer: 'individual',
+ group: 'group', shared: 'group', group_transfer: 'group', shared_transfer: 'group',
+ on_request: 'onRequest', upon_request: 'onRequest', on_demand: 'onRequest', 'по запросу': 'onRequest',
+};
+export function transferStatus(value){
+ const normalized=String(value ?? '').trim().toLowerCase().replace(/[\s-]+/g,'_');
+ const raw=String(value ?? '').trim().toLowerCase();
+ if(Object.hasOwn(transferAliases,raw)) return transferAliases[raw];
+ return Object.hasOwn(transferAliases,normalized) ? transferAliases[normalized] : null;
+}
 export function displayValue(value,lang='ru',kind=''){
- const raw=String(value||'').trim(),key=raw.toLowerCase(),c=offerCopy(lang);
- if(kind==='format')return ({group:c.group,private:c.individual,individual:c.individual})[key]||raw;
+ lang=lang.toLowerCase().split('-')[0];
+ if (!Object.hasOwn(ui,lang)) lang='ru';
+ const raw=String(value ?? '').trim(),key=raw.toLowerCase(),c=offerCopy(lang);
+ if(kind==='transfer'){
+  const status=transferStatus(value);
+  return status==='included' ? c.includedShort : status ? c[status] : raw;
+ }
+ if(kind==='duration')return Object.hasOwn(c.transportDuration,key)?c.transportDuration[key]:raw;
+ if(kind==='format'){
+  const status=transferStatus(raw);
+  return ['individual','group'].includes(status) ? c[status] : raw;
+ }
  const meals={BB:['Завтраки','Nonushta','Breakfast'],HB:['Завтрак и ужин','Nonushta va kechki ovqat','Breakfast and dinner'],FB:['Полный пансион','To‘liq pansion','Full board'],AI:['Всё включено','Barchasi kiritilgan','All inclusive'],UAI:['Ультра всё включено','Ultra barchasi kiritilgan','Ultra all inclusive'],RO:['Без питания','Ovqatlanishsiz','Room only']};
  if(kind==='food'&&meals[raw.toUpperCase()])return raw.toUpperCase()+' · '+meals[raw.toUpperCase()][['ru','uz','en'].indexOf(lang)];
- const rooms={SGL:['Одноместное','Bir kishilik','Single'],DBL:['Двухместное','Ikki kishilik','Double'],TWN:['Две отдельные кровати','Ikkita alohida karavot','Twin'],TRPL:['Трёхместное','Uch kishilik','Triple']};
- if(kind==='accommodation'&&rooms[raw.toUpperCase()])return raw.toUpperCase()+' · '+rooms[raw.toUpperCase()][['ru','uz','en'].indexOf(lang)];
+ const rooms={SGL:['Одноместное','Bir kishilik','Single'],DBL:['Двухместное','Ikki kishilik','Double'],TWN:['Две отдельные кровати','Ikkita alohida karavot','Twin'],TRPL:['Трёхместное','Uch kishilik','Triple'],QDPL:['Четырёхместное','To‘rt kishilik','Quadruple']};
+ if(kind==='accommodation'){
+  const upper=raw.toUpperCase();
+  const aliases={SINGLE:'SGL',DOUBLE:'DBL',TWIN:'TWN',TRIPLE:'TRPL',TPL:'TRPL',QUAD:'QDPL',QUADRUPLE:'QDPL'};
+  const code=Object.hasOwn(aliases,upper)?aliases[upper]:upper;
+  if(Object.hasOwn(rooms,code))return code+' · '+rooms[code][['ru','uz','en'].indexOf(lang)];
+ }
  const codes={ru:'ru',russian:'ru',русский:'ru',uz:'uz',uzbek:'uz',"o‘zbekcha":'uz',en:'en',english:'en',английский:'en'};
  if(kind==='languages')return raw.split(/[,;]+/).map(v=>{const code=codes[v.trim().toLowerCase()];if(!code)return v.trim();return ({ru:{ru:'Русский',uz:'Узбекский',en:'Английский'},uz:{ru:'Ruscha',uz:'O‘zbekcha',en:'Inglizcha'},en:{ru:'Russian',uz:'Uzbek',en:'English'}})[lang]?.[code]||v.trim();}).join(', ');
  return raw;

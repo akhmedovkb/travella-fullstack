@@ -75,19 +75,6 @@ const firstNonEmpty = (...vals) => {
   return null;
 };
 
-const accommodationLabel = (value) => {
-  const raw = String(value || "").trim();
-  if (!raw) return "";
-  const upper = raw.toUpperCase();
-  const map = {
-    SGL: "одноместное размещение",
-    DBL: "двухместное размещение",
-    TRIPLE: "трёхместное размещение",
-    QUADRUPLE: "четырёхместное размещение",
-  };
-  return map[upper] ? `${upper} (${map[upper]})` : raw;
-};
-
 const parseMoneyNumber = (value) => {
   if (typeof value === "number" && Number.isFinite(value)) return value;
   const raw = String(value ?? "").trim();
@@ -523,6 +510,7 @@ function TooltipPortal({ visible, x, y, children }) {
 
 /* ======== premium popup с деталями тура / mobile sheet ======== */
 function DetailsPopup({ open, onClose, children }) {
+  const { t } = useTranslation();
   useEffect(() => {
     if (!open) return;
 
@@ -556,7 +544,7 @@ function DetailsPopup({ open, onClose, children }) {
           type="button"
           onClick={() => onClose?.()}
           className="absolute right-3 top-3 z-30 inline-flex h-9 w-9 items-center justify-center rounded-full bg-black/35 text-lg font-black text-white shadow-lg ring-1 ring-white/20 backdrop-blur-md transition hover:bg-black/50"
-          aria-label="Close"
+          aria-label={t("public_resale.close_details")}
         >
           ×
         </button>
@@ -1818,6 +1806,10 @@ async function openUnlockIntro() {
   
 const cardLang = (i18n.resolvedLanguage || 'ru').split('-')[0];
 const compactPackage = horizontal && isResalePackage;
+const transferLabel = displayValue(transfer ?? (details.transferIncluded === true ? 'included' : ''), cardLang, 'transfer');
+const accommodationLabel = displayValue(accommodation, cardLang, 'accommodation');
+const formatLabel = displayValue(authorFormat, cardLang, 'format');
+const guideLanguageLabel = displayValue(authorGuideLang, cardLang, 'languages');
 const declaredUnit = String(details.priceBasis ?? details.priceFor ?? details.pricePer ?? '').trim().toLowerCase();
 const compactPricing = resaleCopy(cardLang);
 const priceBasisLabel = Object.hasOwn(publicPriceBasis, declaredUnit)
@@ -1924,7 +1916,7 @@ return (
                 <>
                   <button
                     type="button"
-                    aria-label="Previous"
+                    aria-label={t("public_resale.previous_photo")}
                     onClick={(e) => {
                       e.stopPropagation();
                       prev();
@@ -1935,7 +1927,7 @@ return (
                   </button>
                   <button
                     type="button"
-                    aria-label="Next"
+                    aria-label={t("public_resale.next_photo")}
                     onClick={(e) => {
                       e.stopPropagation();
                       next();
@@ -2180,7 +2172,7 @@ return (
               )}
               {authorFormat && (
                 <span className="inline-flex items-center rounded-full bg-cyan-50/80 px-2 py-0.5 text-[10px] font-bold text-cyan-800 ring-1 ring-cyan-100">
-                  🧭 {authorFormat}
+                  🧭 {formatLabel}
                 </span>
               )}
               {authorDuration && (
@@ -2195,7 +2187,7 @@ return (
               )}
               {authorGuideLang && (
                 <span className="inline-flex items-center rounded-full bg-slate-50 px-2 py-0.5 text-[10px] font-bold text-slate-700 ring-1 ring-slate-100">
-                  🌐 {authorGuideLang}
+                  🌐 {guideLanguageLabel}
                 </span>
               )}
               {authorFlexibleDates && (
@@ -2601,14 +2593,14 @@ return (
                   </div>
                   <div className="mt-0.5 text-xs font-black text-white/85">
                     {currency}
-                    {priceDisplay?.totalLabel ? ` · ${priceDisplay.totalLabel}` : ""}
+                    {isResalePackage ? ` · ${compactPriceTerms}` : priceDisplay?.totalLabel ? ` · ${priceDisplay.totalLabel}` : ""}
                   </div>
                   {priceDisplay?.note && (
                     <div className="mt-0.5 text-[11px] font-black text-white/80">
                       {priceDisplay.note}
                     </div>
                   )}
-                  {priceDisplay?.perUnit && (
+                  {!isResalePackage && priceDisplay?.perUnit && (
                     <div className="mt-1 rounded-full bg-white/18 px-2 py-1 text-[11px] font-black text-white">
                       {priceDisplay.perLabel}: {priceDisplay.perUnit} {currency}
                     </div>
@@ -2617,7 +2609,7 @@ return (
               )}
             </div>
 
-            {((!isRefusedHotel && placeText) || accommodation || transfer || authorFormat || authorDuration || authorPax || authorGuideLang || authorMeetingPoint || details.insuranceIncluded || details.earlyCheckIn || (!isRefusedHotel && details.arrivalFastTrack)) && (
+            {((!isRefusedHotel && placeText) || accommodationLabel || transferLabel || authorFormat || authorDuration || authorPax || authorGuideLang || authorMeetingPoint || details.insuranceIncluded || details.earlyCheckIn || (!isRefusedHotel && details.arrivalFastTrack)) && (
               <div className="rounded-3xl border border-slate-200/80 bg-white p-4 shadow-[0_16px_40px_rgba(15,23,42,0.06)]">
                 <div className="mb-3 flex items-center justify-between gap-3">
                   <div>
@@ -2642,7 +2634,7 @@ return (
                   {isTransfer && (maxGuests > 0 || details?.duration) && (
                     <div className="rounded-2xl bg-slate-50 px-3 py-2.5 text-sm font-semibold text-slate-900 ring-1 ring-slate-100">
                       {maxGuests > 0 && <div>{t('marketplace_travelers.max', {count: maxGuests})}</div>}
-                      {details?.duration && <div>{t('marketplace.author_duration', {defaultValue: 'Длительность'})} · {String(details.duration)}</div>}
+                      {details?.duration && <div>{t('marketplace.author_duration', {defaultValue: 'Длительность'})} · {displayValue(details.duration, cardLang, "duration")}</div>}
                     </div>
                   )}
                   {isAuthorTour && authorFormat && (
@@ -2650,7 +2642,7 @@ return (
                       <div className="text-[10px] font-black uppercase tracking-wide text-cyan-600/70">
                         {t("marketplace.author_format", { defaultValue: "Формат" })}
                       </div>
-                      <div className="mt-1 text-sm font-black">🧭 {authorFormat}</div>
+                      <div className="mt-1 text-sm font-black">🧭 {formatLabel}</div>
                     </div>
                   )}
                   {isAuthorTour && authorDuration && (
@@ -2674,7 +2666,7 @@ return (
                       <div className="text-[10px] font-black uppercase tracking-wide text-slate-400">
                         {t("marketplace.author_guide_language", { defaultValue: "Язык" })}
                       </div>
-                      <div className="mt-1 text-sm font-black text-slate-900">🌐 {authorGuideLang}</div>
+                      <div className="mt-1 text-sm font-black text-slate-900">🌐 {guideLanguageLabel}</div>
                     </div>
                   )}
                   {isAuthorTour && authorMeetingPoint && (
@@ -2685,20 +2677,20 @@ return (
                       <div className="mt-1 text-sm font-black text-slate-900">📍 {authorMeetingPoint}</div>
                     </div>
                   )}
-                  {accommodation && (
+                  {accommodationLabel && (
                     <div className="rounded-2xl bg-slate-50 px-3 py-2.5 ring-1 ring-slate-100">
                       <div className="text-[10px] font-black uppercase tracking-wide text-slate-400">
                         {t("marketplace.accommodation", { defaultValue: "Размещение" })}
                       </div>
-                      <div className="mt-1 text-sm font-black text-slate-900">🛏 {accommodationLabel(accommodation)}</div>
+                      <div className="mt-1 text-sm font-black text-slate-900">🛏 {accommodationLabel}</div>
                     </div>
                   )}
-                  {transfer && (
+                  {transferLabel && (
                     <div className="rounded-2xl bg-slate-50 px-3 py-2.5 ring-1 ring-slate-100">
                       <div className="text-[10px] font-black uppercase tracking-wide text-slate-400">
                         {t("marketplace.transfer", { defaultValue: "Трансфер" })}
                       </div>
-                      <div className="mt-1 text-sm font-black text-slate-900">🚐 {transfer}</div>
+                      <div className="mt-1 text-sm font-black text-slate-900">🚐 {transferLabel}</div>
                     </div>
                   )}
                   {details.insuranceIncluded && (

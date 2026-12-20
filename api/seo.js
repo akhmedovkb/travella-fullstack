@@ -24,7 +24,7 @@ function sendHtml(res,{status=200,lang='ru',page='/',item=null,items=[],provider
 }
 function sendTikkaHtml(res, page){
  const title='DONA’S TIKKA · Indian Fire Grill';
- let source=htmlTemplate().replace('<link rel="icon" type="image/svg+xml" sizes="any" href="/travella-favicon.svg" />','<link rel="icon" type="image/png" sizes="192x192" href="/travella-icon.png" />').replace(/<html\s+lang="[^"]*"/,'<html lang="ru"').replace(/<title>[\s\S]*?<\/title>/,'');
+ let source=htmlTemplate().replace('<link rel="icon" type="image/png" sizes="96x96" href="/travella-search-icon.png" />','<link rel="icon" type="image/png" sizes="192x192" href="/travella-icon.png" />').replace(/<html\s+lang="[^"]*"/,'<html lang="ru"').replace(/<title>[\s\S]*?<\/title>/,'');
  source=source.replace('</head>', '<title>'+title+'</title><meta name="description" content="DONA’S TIKKA. Четыре мира индийского вкуса. Готовимся к открытию в Ташкенте."><meta name="robots" content="noindex, nofollow"><link rel="manifest" href="/tikka/manifest.webmanifest"><link rel="apple-touch-icon" href="/tikka/icon-192.png"><meta name="theme-color" content="#1e211d"></head>');
  source=source.replace('<div id="root"></div>','<div id="root"><main style="min-height:100vh;background:#f6f2e8;color:#1e211d;padding:48px 24px;font-family:system-ui"><strong>DONA’S TIKKA</strong><p>Indian Fire Grill</p><p>Открываем приложение…</p></main></div>');
  res.status(knownSpa(page)?200:404).setHeader('Content-Type','text/html; charset=utf-8');res.setHeader('Cache-Control','no-store');res.setHeader('X-Robots-Tag','noindex, nofollow');res.send(source);

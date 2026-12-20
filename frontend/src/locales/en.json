@@ -1,5 +1,8 @@
 {
   "public_resale": {
+    "close_details": "Close",
+    "previous_photo": "Previous photo",
+    "next_photo": "Next photo",
     "no_photo": "No photo available",
     "supplier_price": "Supplier price",
     "enquire": "Check availability",
