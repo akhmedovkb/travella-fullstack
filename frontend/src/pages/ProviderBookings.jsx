@@ -36,8 +36,10 @@ const isFixedTourBuilderRate = (booking) =>
     || /^Опубликованный тариф Tour Builder:/i.test(String(booking?.provider_note || "").trim())
   )
   && Number(booking?.provider_price) > 0;
+const isMarketplaceBooking = (booking) =>
+  String(booking?.source || "").trim().toLowerCase() === "marketplace";
 const isFixedMarketplaceRate = (booking) =>
-  String(booking?.source || "").toLowerCase() === "marketplace"
+  isMarketplaceBooking(booking)
   && Boolean(
     booking?.details?.fixed_marketplace_rate
     || booking?.attachments?.fixed_marketplace_rate
@@ -211,11 +213,11 @@ function PriceAgreementCard({ booking, onSent, onReject }) {
 export default function ProviderBookings() {
   const { t, i18n } = useTranslation();
   // под-вкладки
-  const [inSubTab, setInSubTab] = useState("tb");  // tb | rest  (для входящих)
+  const [inSubTab, setInSubTab] = useState("tb");
   const [tab, setTab] = useState(() => new URLSearchParams(window.location.search).get("tab") === "outgoing" ? "outgoing" : "incoming"); // incoming | outgoing
   
   // под-вкладки только для исходящих
-  const [outSubTab, setOutSubTab] = useState("tb"); // tb | rest
+  const [outSubTab, setOutSubTab] = useState("tb");
   const [filter, setFilter] = useState("all"); // all | pending | quoted | payment | confirmed | rejected
   const [incoming, setIncoming] = useState([]);
   const [outgoing, setOutgoing] = useState([]);
@@ -526,7 +528,7 @@ export default function ProviderBookings() {
     [incoming]
   );
   const incomingRest = useMemo(
-    () => incoming.filter((b) => !(String(b?.source) === "tour_builder" && !!b?.group_id)),
+    () => incoming.filter((b) => !isMarketplaceBooking(b) && !(String(b?.source) === "tour_builder" && !!b?.group_id)),
     [incoming]
   );
   // сгруппировать входящие TB по group_id
@@ -548,9 +550,11 @@ export default function ProviderBookings() {
     [outgoing]
   );
   const outgoingRest = useMemo(
-    () => outgoing.filter((b) => !(String(b?.source) === "tour_builder" && !!b?.group_id)),
+    () => outgoing.filter((b) => !isMarketplaceBooking(b) && !(String(b?.source) === "tour_builder" && !!b?.group_id)),
     [outgoing]
   );
+  const incomingMarketplace = useMemo(() => incoming.filter(isMarketplaceBooking), [incoming]);
+  const outgoingMarketplace = useMemo(() => outgoing.filter(isMarketplaceBooking), [outgoing]);
   // сгруппировать TB по group_id
   const tbGroups = useMemo(() => {
     const map = new Map();
@@ -565,10 +569,12 @@ export default function ProviderBookings() {
       .sort((a, b) => (a.items[0]?.id > b.items[0]?.id ? -1 : 1));
   }, [outgoingTB]);
 
-  const baseList =
-    tab === "incoming"
-      ? (inSubTab === "rest" ? incomingRest : incomingTB)
-      : (outSubTab === "rest" ? outgoingRest : outgoingTB);
+  const activeSubTab = tab === "incoming" ? inSubTab : outSubTab;
+  const marketplaceList = tab === "incoming" ? incomingMarketplace : outgoingMarketplace;
+  const lists = tab === "incoming"
+    ? { tb: incomingTB, marketplace: marketplaceList, rest: incomingRest }
+    : { tb: outgoingTB, marketplace: marketplaceList, rest: outgoingRest };
+  const baseList = lists[activeSubTab];
 
   /* ===== helpers для отображения маршрута пакета (даты + города) ===== */
   const firstDateTs = (b) => {
@@ -1041,7 +1047,7 @@ export default function ProviderBookings() {
     };
 
     // Для вкладки ВХОДЯЩИЕ/ОСТАЛЬНЫЕ — плоский список
-    if (tab === "incoming") {
+    if (tab === "incoming" || activeSubTab === "marketplace") {
       return <div className="space-y-4">{filtered.map((b) => renderRow(b))}</div>;
     }
 
@@ -1117,7 +1123,7 @@ export default function ProviderBookings() {
         </div>
       </div>
     );
-  }, [filtered, loading, tab, t]);
+  }, [filtered, loading, tab, activeSubTab, t]);
 
   // контент для «Пакеты TourBuilder»
   const tbPackagesContent = useMemo(() => {
@@ -1220,7 +1226,6 @@ export default function ProviderBookings() {
     () => outgoing.filter((b) => ["quoted", "awaiting_payment"].includes(String(b?.status || "").toLowerCase())).length,
     [outgoing]
   );
-  const activeSubTab = tab === "incoming" ? inSubTab : outSubTab;
   const setActiveSubTab = tab === "incoming" ? setInSubTab : setOutSubTab;
   const tourBuilderCount = tab === "incoming" ? incTbGroups.length : tbGroups.length;
   const otherCount = tab === "incoming" ? incomingRest.length : outgoingRest.length;
@@ -1312,6 +1317,7 @@ export default function ProviderBookings() {
         </span>
         <button
           type="button"
+          aria-pressed={activeSubTab === "tb"}
           onClick={() => { setActiveSubTab("tb"); setFilter("all"); }}
           className={`border-b-2 px-1 py-3 text-sm font-semibold ${activeSubTab === "tb" ? "border-orange-500 text-gray-950" : "border-transparent text-gray-500 hover:text-gray-800"}`}
         >
@@ -1319,6 +1325,15 @@ export default function ProviderBookings() {
         </button>
         <button
           type="button"
+          aria-pressed={activeSubTab === "marketplace"}
+          onClick={() => { setActiveSubTab("marketplace"); setFilter("all"); }}
+          className={`border-b-2 px-1 py-3 text-sm font-semibold ${activeSubTab === "marketplace" ? "border-orange-500 text-gray-950" : "border-transparent text-gray-500 hover:text-gray-800"}`}
+        >
+          Marketplace <span className="ml-1 opacity-75">{marketplaceList.length}</span>
+        </button>
+        <button
+          type="button"
+          aria-pressed={activeSubTab === "rest"}
           onClick={() => { setActiveSubTab("rest"); setFilter("all"); }}
           className={`border-b-2 px-1 py-3 text-sm font-semibold ${activeSubTab === "rest" ? "border-orange-500 text-gray-950" : "border-transparent text-gray-500 hover:text-gray-800"}`}
         >
