@@ -310,4 +310,5 @@ function destinationNames(text) {
   const i = places(name).destination;
   return i == null ? [name] : aliases(i);
 }
-module.exports = { destinationNames, parse, inspectRequest, city, label, aliases, todayAt, language };
+const knownDestination = name => places(norm(name)).destination != null;
+module.exports = { knownDestination, destinationNames, parse, inspectRequest, city, label, aliases, todayAt, language };

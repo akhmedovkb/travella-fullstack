@@ -29,7 +29,7 @@ function createPrivateGroupAssistant({ pool, env=process.env, store=createGroupA
     return ctx.reply(text,{...extra,...(topic(ctx)?{message_thread_id:topic(ctx)}:{})});
   }
   const prompts = new Map();
-  const { destinationNames } = require('../../ai/groupTourText');
+  const { destinationNames, knownDestination } = require('../../ai/groupTourText');
   const { words } = require('../../ai/groupTourView');
   function remember(ctx, message, intent) {
     if (!message?.message_id) return;
@@ -62,6 +62,9 @@ function createPrivateGroupAssistant({ pool, env=process.env, store=createGroupA
       if(intent.kind!=='search'||(!intent.filters?.destination?.length&&!intent.filters?.anyDestination))return await entryLink(ctx,question,false,'✏️ Нужно уточнить условия поиска.\n\nПродолжите в личном чате — запрос уже перенесён.');
       const offers=await search(intent.filters);
       if(!await store.enabled(ctx.chat.id))return;
+      // Search first so destinations outside the dictionary can still return real offers.
+      if (!offers.length && !intent.filters.anyDestination &&
+          !intent.filters.destination.some(knownDestination)) return await askPlace(ctx,intent);
       const token=await handoffs.create({ownerId:ctx.from.id,groupId:ctx.chat.id,topicId:topic(ctx),title:ctx.chat.title,question,intent});
       const url=`https://t.me/${username(ctx)}?start=pick_${token}`;
       for(const [key,value] of catalogues)if(value.expires<=now())catalogues.delete(key);

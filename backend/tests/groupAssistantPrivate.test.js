@@ -238,3 +238,20 @@ test('empty catalogue allows a spelling correction in the same group',async()=>{
  await f.send({text:'Дубай',replyTo:prompt.id});
  assert.equal(f.calls.filter(x=>x.kind==='search').at(-1).filters.destination[0],'Дубай');
 });
+
+test('unrecognized literal place asks directly for correction and preserves filters',async()=>{
+ const model={ready:()=>true,interpret:async()=>normalizeIntent({kind:'search',language:'ru',filters:{...output.filters,destination:['Фккк']}})};
+ const f=fixture({groupPreview:true,model});
+ const offers=f.state.offers;
+ f.state.offers=[];
+ await f.send({text:'Отказбот, дай все отказные туры из Ташкента в Фккк на ближайшие даты'});
+ assert.equal(f.replies.length,1);
+ const prompt=f.replies[0];
+ assert.match(prompt.text,/точным названием города или страны/);
+ assert.doesNotMatch(prompt.text,/вариантов нет|вариантов сейчас нет|личном чате/i);
+ f.state.offers=offers;
+ await f.send({text:'Фукуок',replyTo:prompt.id});
+ const corrected=f.calls.filter(x=>x.kind==='search').at(-1).filters;
+ assert.equal(corrected.destination[0],'Фукуок');
+ for(const key of ['start','end','origin','guests','category'])assert.deepEqual(corrected[key],output.filters[key]);
+});
