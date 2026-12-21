@@ -28,14 +28,37 @@ function createPrivateGroupAssistant({ pool, env=process.env, store=createGroupA
     if(edit&&ctx.editMessageText)return ctx.editMessageText(text,extra).catch(()=>{});
     return ctx.reply(text,{...extra,...(topic(ctx)?{message_thread_id:topic(ctx)}:{})});
   }
-  async function preview(ctx,question){
+  const prompts = new Map();
+  const { destinationNames } = require('../../ai/groupTourText');
+  const { words } = require('../../ai/groupTourView');
+  function remember(ctx, message, intent) {
+    if (!message?.message_id) return;
+    for (const [key, item] of prompts) if (item.expires <= now()) prompts.delete(key);
+    if (prompts.size >= 1000) prompts.delete(prompts.keys().next().value);
+    prompts.set([ctx.chat.id,topic(ctx),message.message_id].join(':'), {
+      owner:ctx.from.id, intent, expires:now()+15*60000
+    });
+  }
+  async function askPlace(ctx,intent) {
+    const message = await ctx.reply(words(intent.language || 'ru').where, {
+      reply_parameters:{message_id:ctx.message.message_id},
+      ...(topic(ctx)?{message_thread_id:topic(ctx)}:{})
+    });
+    remember(ctx,message,intent);
+    return message;
+  }
+  async function preview(ctx,question,corrected){
     const key=String(ctx.chat.id)+':'+ctx.from.id;
     if(previewBusy.has(key))return entryLink(ctx,question,false,'⏳ Предыдущий поиск ещё выполняется.\n\nЭтот запрос можно продолжить в личном чате.');
     previewBusy.add(key);
     try{
       if(!previewModel.ready())return await entryLink(ctx,question,false,'⏳ Поиск временно недоступен. Попробуйте позже в личном чате.');
       if(!await store.reserve(ctx.chat.id))return await entryLink(ctx,question,false,'⏳ Лимит поиска в группе на сегодня исчерпан. Попробуйте завтра.');
-      const intent=await previewModel.interpret(question);
+      const intent=corrected || await previewModel.interpret(question);
+      if (['search','clarify'].includes(intent.kind) && intent.filters &&
+          !intent.filters.anyDestination && !intent.filters.destination?.length &&
+          (intent.filters.budget==null || (intent.filters.currency && intent.filters.priceBasis)))
+        return askPlace(ctx,intent);
       if(intent.kind!=='search'||(!intent.filters?.destination?.length&&!intent.filters?.anyDestination))return await entryLink(ctx,question,false,'✏️ Нужно уточнить условия поиска.\n\nПродолжите в личном чате — запрос уже перенесён.');
       const offers=await search(intent.filters);
       if(!await store.enabled(ctx.chat.id))return;
@@ -45,8 +68,16 @@ function createPrivateGroupAssistant({ pool, env=process.env, store=createGroupA
       const listToken=randomBytes(8).toString('hex');
       const state={ownerId:ctx.from.id,groupId:ctx.chat.id,groupTitle:ctx.chat.title,destination:intent.filters.destination[0]||'Все направления',topicId:topic(ctx),filters:intent.filters,language:intent.language||'ru',url,expires:now()+15*60000,page:0,ids:chronologicalOffers(offers).map(o=>o.id)};
       let view=groupCatalogueView(offers,{...state,token:listToken,formatOffers});
+      const retry = !offers.length && intent.filters.destination.length && !intent.filters.anyDestination;
+      if (retry) {
+        const hint = {ru:'📍 Проверьте направление. Если в названии ошибка, ответьте на это сообщение правильным названием города или страны. Например, Фукуок.',
+          uz:'📍 Nomda xato bo‘lsa, shu xabarga shahar yoki mamlakat nomini yozib javob bering.',
+          en:'📍 Check the spelling. Reply with the correct city or country to try again.'};
+        view.text += '\n\n' + (hint[state.language] || hint.ru);
+      }
       if(analytics){await analytics.record({...state,kind:'search',key:'search:'+ctx.chat.id+':'+ctx.message?.message_id}).catch(()=>{});view=await analytics.decorate(view,state);}
       const message=await ctx.reply(view.text,{...view.extra,...(topic(ctx)?{message_thread_id:topic(ctx)}:{})});
+      if(retry) remember(ctx,message,intent);
       if(message?.message_id){state.messageId=message.message_id;if(catalogues.size>=1000)catalogues.delete(catalogues.keys().next().value);catalogues.set(listToken,state);}
       return message;
     }catch{return await entryLink(ctx,question,false,'⚠️ Не удалось выполнить поиск.\n\nПовторите запрос или продолжите в личном чате.');}finally{previewBusy.delete(key);}
@@ -111,6 +142,21 @@ function createPrivateGroupAssistant({ pool, env=process.env, store=createGroupA
       }
       const command=String(ctx.message?.text||'').match(/^\/(travella_on|travella_off|travella_auto_on|travella_auto_off)(?:@[a-z0-9_]+)?(?:\s|$)/i);
       if(command&&addressed(ctx))return core(ctx,next);
+      const parent=ctx.message?.reply_to_message;
+      if (groupPreview && parent?.from?.id===ctx.botInfo?.id && parent?.message_id && ctx.message.text) {
+        const key=[ctx.chat.id,topic(ctx),parent.message_id].join(':');
+        const pending=prompts.get(key);
+        if (pending && pending.expires>now()) {
+          if (pending.owner!==ctx.from.id || ctx.message.forward_origin || ctx.message.via_bot) return;
+          if (!await store.enabled(ctx.chat.id)) return;
+          const destination=destinationNames(ctx.message.text);
+          if (!destination.length) return askPlace(ctx,pending.intent);
+          const intent={...pending.intent,kind:'search',clarification:'',filters:{
+            ...pending.intent.filters,destination,anyDestination:false
+          }};
+          return preview(ctx,ctx.message.text,intent);
+        }
+      }
       if(automatic && (!addressed(ctx)||ctx.message?.reply_to_message?.from?.id===ctx.botInfo?.id)){
         try{if(await automatic.group(ctx))return;}catch{outcome(ctx,'handler_error','error');console.warn('[group-tour] automatic response unavailable');return;}
         if(!addressed(ctx))return;

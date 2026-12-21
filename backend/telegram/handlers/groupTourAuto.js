@@ -36,7 +36,11 @@ function createTourAuto({ pool, store, search, now = Date.now, inbox = createTou
     }
     const otherAuthor = prev && String(prev.owner_id) !== String(owner);
     // Only the original text parser can trigger a reply. Captions are review-only.
-    const parsed = msg.text && inspectRequest(text, today(), otherAuthor ? undefined : prev?.query);
+    let parsed = msg.text && inspectRequest(text, today(), otherAuthor ? undefined : prev?.query);
+    if (!parsed && prev?.query && prev.query.destination == null && !otherAuthor &&
+        msg.text && /^[\p{L}][\p{L} -]{1,50}$/u.test(text.trim())) {
+      parsed = { query: prev.query };
+    }
     // An addressed reply without an active tour conversation goes to the
     // regular assistant. Do not mark it missed before it handles the question.
     if (!parsed && !prev && reply?.from?.id && reply.from.id === ctx.botInfo?.id) return false;

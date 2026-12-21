@@ -2,7 +2,7 @@ const { city, label, aliases } = require('./groupTourText');
 const copy = {
   uzc: [
     'Ва алайкум ассалом!',
-    'Қайси йўналишга тур керак?',
+    '📍 Йўналишни аниқлай олмадим.\n✍️ Шу хабарга шаҳар ёки мамлакат номини аниқ ёзиб жавоб беринг. Масалан, Фукуок ёки Вьетнам.',
     'Қайси санада учмоқчисиз? Масалан, 28.12.',
     'Нечта катта ва нечта бола боради?',
     'киши',
@@ -36,7 +36,7 @@ const copy = {
   ],
   uz: [
     'Va alaykum assalom!',
-    'Qaysi yo‘nalishga tur kerak?',
+    '📍 Yo‘nalishni aniqlay olmadim.\n✍️ Shu xabarga shahar yoki mamlakat nomini aniq yozib javob bering. Masalan, Fukuok yoki Vyetnam.',
     'Qaysi sanada uchmoqchisiz? Masalan, 28.12.',
     'Nechta katta va nechta bola boradi?',
     'kishi',
@@ -70,7 +70,7 @@ const copy = {
   ],
   ru: [
     'Здравствуйте!',
-    'Куда хотите поехать?',
+    '📍 Не удалось определить направление.\n✍️ Ответьте на это сообщение точным названием города или страны. Например, Фукуок или Вьетнам.',
     'Когда хотите вылететь? Например, 28.12.',
     'Сколько взрослых и детей поедет?',
     'чел.',
@@ -104,7 +104,7 @@ const copy = {
   ],
   en: [
     'Hello!',
-    'Where would you like to go?',
+    '📍 I couldn’t identify the destination.\n✍️ Reply with the city or country name, for example Phu Quoc or Vietnam.',
     'When would you like to depart? For example, 28.12.',
     'How many adults and children are travelling?',
     'travellers',

@@ -19,3 +19,13 @@ test('nearest Phu Quoc departures have no cutoff but exact dates remain strict',
  assert.equal(buildSearch(filters).args.filter(x=>x===today).length,1);
  assert.equal(buildSearch({...filters,nearest:false}).args.filter(x=>x===today).length,2);
 });
+
+test('unknown destination keeps holiday and six guests when corrected',()=>{
+ const q=parse('Есть ли у кого Фккк на Новый год отказной на 6 человек',today);
+ assert.match(clarification(q),/Ответьте на это сообщение/);
+ const fixed=parse('Фукуок',today,q);
+ assert.match(summary(fixed),/Фукуок/);
+ assert.equal(fixed.party.total,6);
+ assert.equal(fixed.newYear,'2026-12-31');
+ assert.match(clarification(fixed),/взрослых/);
+});

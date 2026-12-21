@@ -14,10 +14,10 @@ function fixture(extra={}){
  let flow=createPrivateGroupAssistant(options);
  function record(chat,text,extra,id=++sequence){const item={chat,text,extra,id};if(extra?.reply_markup?.inline_keyboard)panels.set(chat,item);return {message_id:id};}
  const telegram={getChat:async()=>({permissions:{can_send_messages:state.groupCanSend!==false}}),getChatMember:async()=>({status:state.member?(state.memberRole||'member'):'left',is_member:state.member,can_send_messages:state.canSend!==false}),editMessageText:async(chat,id,_inline,text,extra)=>record(chat,text,extra,id),editMessageReplyMarkup:async()=>{},sendMessage:async(chat,text,extra)=>{posts.push({chat,text,extra});return {message_id:++sequence};}};
- async function send({text,chat=-100,actor=7,data,messageId,topic}={}){
+ async function send({text,chat=-100,actor=7,data,messageId,topic,replyTo}={}){
   const ctx={chat:{id:chat,type:chat>0?'private':'supergroup',title:chat<0?'Коллеги '+chat:undefined},from:{id:actor},botInfo:{id:99,username:'TravellaBot'},telegram,
-   message:data?undefined:{text,message_id:++sequence,...(topic?{is_topic_message:true,message_thread_id:topic}:{})},callbackQuery:data?{data,message:{message_id:messageId||panels.get(chat)?.id,...(topic?{is_topic_message:true,message_thread_id:topic}:{})}}:undefined,
-   reply:async(text,extra)=>{replies.push({chat,text,extra});return record(chat,text,extra);},answerCbQuery:async text=>{calls.push({kind:'ack',text});},editMessageText:async(text,extra)=>record(chat,text,extra,messageId||panels.get(chat)?.id),editMessageReplyMarkup:async()=>{},sendChatAction:async()=>{},
+   message:data?undefined:{text,message_id:++sequence,...(replyTo?{reply_to_message:{message_id:replyTo,from:{id:99}}}:{}),...(topic?{is_topic_message:true,message_thread_id:topic}:{})},callbackQuery:data?{data,message:{message_id:messageId||panels.get(chat)?.id,...(topic?{is_topic_message:true,message_thread_id:topic}:{})}}:undefined,
+   reply:async(text,extra)=>{const result=record(chat,text,extra);replies.push({chat,text,extra,id:result.message_id});return result;},answerCbQuery:async text=>{calls.push({kind:'ack',text});},editMessageText:async(text,extra)=>record(chat,text,extra,messageId||panels.get(chat)?.id),editMessageReplyMarkup:async()=>{},sendChatAction:async()=>{},
   };
   let passed=false;await flow(ctx,()=>{passed=true;});return {passed,ctx};
  }
@@ -215,4 +215,26 @@ test('analytics counts successful group requests, real page changes and private 
  await f.press('1',{chat:-100});assert.equal(events.filter(e=>e.kind==='page').length,1);
  const url=f.panels.get(-100).extra.reply_markup.inline_keyboard.flat().at(-1).url;
  await f.send({chat:7,text:'/start '+new URL(url).searchParams.get('start')});assert.equal(starts.length,1);
+});
+
+test('only the requester can correct an unknown destination without resetting the trip',async()=>{
+ const model={ready:()=>true,interpret:async()=>normalizeIntent({kind:'clarify',language:'ru',filters:{...output.filters,destination:[]}})};
+ const f=fixture({groupPreview:true,model});
+ await f.send({text:'Отказбот найди тур в Фккк на двоих в декабре'});
+ const prompt=f.replies.at(-1);
+ assert.match(prompt.text,/точным названием города или страны/);
+ await f.send({actor:8,text:'Дубай',replyTo:prompt.id});
+ assert.equal(f.calls.filter(x=>x.kind==='search').length,0);
+ await f.send({text:'Фукуок',replyTo:prompt.id});
+ const filters=f.calls.find(x=>x.kind==='search').filters;
+ assert.equal(filters.destination[0],'Фукуок');
+ for(const key of ['start','end','origin','guests','category'])assert.deepEqual(filters[key],output.filters[key]);
+});
+test('empty catalogue allows a spelling correction in the same group',async()=>{
+ const f=fixture({groupPreview:true});f.state.offers=[];
+ await f.send({text:'Отказбот найди Вьетнам'});
+ const prompt=f.replies.at(-1);
+ assert.match(prompt.text,/правильным названием/);
+ await f.send({text:'Дубай',replyTo:prompt.id});
+ assert.equal(f.calls.filter(x=>x.kind==='search').at(-1).filters.destination[0],'Дубай');
 });

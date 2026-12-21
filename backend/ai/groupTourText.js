@@ -256,7 +256,7 @@ function inspectRequest(text, today, previous) {
     const hint = /вариант|variant|отказ|otkaz|нарх|narx|пакет|пут[её]в|горящ|цен[аы]|почем|қанча|qancha/.test(s);
     const availability = /бо[рp]\s*м[иі]|bo[rр]\s*mi|керак|kerak|кер[еа]|kere|mavjudmi/.test(s) ||
       (compact && /есть|у кого/.test(s));
-    const travel = tour || (hasPlace && (details || hint || availability));
+    const travel = tour || (details && /отказ(?:ы|а)? (?:в|на) /u.test(s)) || (hasPlace && (details || hint || availability));
     if (!request || !travel) {
       if ((tour || (hasPlace && (details || hint))) && (question || seek || colloquial))
         return skip('unclear_intent');
@@ -304,4 +304,10 @@ function parse(text, today, previous) {
   return inspectRequest(text, today, previous)?.query;
 }
 const todayAt = (ms) => new Date(ms + 18000000).toISOString().slice(0, 10);
-module.exports = { parse, inspectRequest, city, label, aliases, todayAt, language };
+function destinationNames(text) {
+  const name = norm(text).replace(/^(?:в|на|to) /u,'').replace(/[.!?]+$/u,'');
+  if (!/^[\p{L}][\p{L} -]{1,58}$/u.test(name)) return [];
+  const i = places(name).destination;
+  return i == null ? [name] : aliases(i);
+}
+module.exports = { destinationNames, parse, inspectRequest, city, label, aliases, todayAt, language };

@@ -54,7 +54,7 @@ function createTourInbox(pool) {
           [group, owner, thread, JSON.stringify(query), message],
         );
         if (r.redelivery) return;
-        if (r.repeated) return { reason: 'repeat' };
+        if (r.repeated && !(follow && query.destination == null)) return { reason: 'repeat' };
         if (Number(r.personal) >= (follow ? 5 : 2)) return { reason: 'user_rate' };
         if (Number(r.recent) >= (follow ? 6 : 3)) return { reason: 'group_rate' };
         const token = randomBytes(12).toString('hex');
