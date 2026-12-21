@@ -8,6 +8,7 @@ const multer = require("multer");
 const router = express.Router();
 const pool = require("../db");
 const { readModerationQueue } = require("../utils/adminModerationQueue");
+const { reviewServiceRevision } = require("../utils/serviceRevisions");
 const { normalizeReasonItems, correctionNotificationParts, correctionSnapshot, normalizeReasonCodes, readCorrectionReview } = require("../utils/serviceCorrections");
 const { writeServiceEditHistory } = require("../utils/serviceEditHistory");
 const authenticateToken = require("../middleware/authenticateToken");
@@ -45,6 +46,49 @@ const adminImageUpload = multer({
 });
 
 /* ---------- СПИСКИ (идут первыми) ---------- */
+
+router.get("/service-revisions", authenticateToken, requireAdmin, async (req, res, next) => {
+  const before = req.query.before;
+  if (before != null && !/^\d{1,16}$/.test(before)) return res.sendStatus(400);
+  try {
+    const { rows } = await pool.query(`SELECT r.id,r.service_id,r.provider_id,r.created_at,r.updated_at,
+      r.proposed_content->>'title' AS title,p.name AS provider_name
+      FROM service_revisions r LEFT JOIN providers p ON p.id=r.provider_id
+      WHERE r.status='pending' AND ($1::bigint IS NULL OR r.id<$1) ORDER BY r.id DESC LIMIT 31`, [before ?? null]);
+    res.set("Cache-Control", "private, no-store").json({ items: rows.slice(0, 30), nextBefore: rows.length > 30 ? rows[29].id : null });
+  } catch (error) { next(error); }
+});
+router.get("/service-revisions/:id", authenticateToken, requireAdmin, async (req, res, next) => {
+  if (!/^\d{1,16}$/.test(req.params.id)) return res.sendStatus(400);
+  try {
+    const { rows } = await pool.query(`SELECT id,service_id,provider_id,status,base_content,proposed_content,updated_at
+      FROM service_revisions WHERE id=$1`, [req.params.id]);
+    if (!rows.length) return res.sendStatus(404);
+    res.set("Cache-Control", "private, no-store").json(rows[0]);
+  } catch (error) { next(error); }
+});
+router.post("/service-revisions/:id/:action", authenticateToken, requireAdmin, async (req, res, next) => {
+  const { id, action } = req.params;
+  const reason = String(req.body?.reason || "").trim();
+  if (!/^\d{1,16}$/.test(id) || !["approve","reject"].includes(action) || (action === "reject" && (!reason || reason.length > 1000))) {
+    return res.status(400).json({ message: "Для отклонения укажите причину до 1000 знаков." });
+  }
+  try {
+    const revision = await reviewServiceRevision(pool, id, req.user.id, action, reason);
+    await logServiceModerationEvent(pool, {
+      serviceId: revision.service_id, actorId:req.user.id, actorRole:"admin",
+      action: action === "approve" ? "revision_approved" : "revision_rejected", reason,
+      meta: { revisionId: revision.id },
+    });
+    res.json({ revision });
+  } catch (error) {
+    if (error.status >= 400 && error.status < 500) {
+      const labels = error.blockerDetails?.map(item => item.label).filter(Boolean);
+      return res.status(error.status).json({ code:error.code, message:labels?.length ? labels.join(" · ") : error.message });
+    }
+    next(error);
+  }
+});
 
 const {workspace,ensureWorkspace,recordPrevious} = require("../utils/moderationWorkspace");
 router.post("/services/:id(\\d+)/workspace", authenticateToken, requireAdmin, workspace(pool));

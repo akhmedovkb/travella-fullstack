@@ -1,3 +1,4 @@
+const { published, versionSql, saveServiceRevision } = require('../utils/serviceRevisions');
 const {requirementFor,supplierMatches,loadSuppliers,searchSuppliers}=require('../utils/authorTourSupplierMatching');
 const {recordContent}=require('../utils/authorTourContentHistory');
 const {validKey:validContentKey}=require('../ai/authorTourTranslation');
@@ -135,7 +136,7 @@ function createAuthorTourRouter({pool, authenticate, translate=createAuthorTourT
       const validity=calc.valid_until;
       const snapshot=calc.ready&&p.images.length?{title:p.title,country:p.country,currency:p.currency,pax:p.pax,days:p.days,images:p.images,included:p.included,excluded:p.excluded,price:calc.per_person,price_basis:'person',valid_until:validity,translations:cardDetails.authorTranslations||null,programDays}:null;
       const program=p.days.map((d,i)=>`Day ${i+1}: ${d.city}\nDaytime: ${d.daytime}\nEvening: ${d.evening}`).join('\n\n');
-      const oldService=p.marketplace_service_id?(await db.query('SELECT title,description,details FROM services WHERE id=$1 AND provider_id=$2',[p.marketplace_service_id,ownerId])).rows[0]:null;
+      const oldService=p.marketplace_service_id?(await db.query(`SELECT *, ${versionSql} AS edit_version FROM services WHERE id=$1 AND provider_id=$2 AND deleted_at IS NULL FOR UPDATE`,[p.marketplace_service_id,ownerId])).rows[0]:null;
       const oldDetails=oldService?.details||{};
       if(oldService)await recordContent(db,p,oldService,ownerId,{baseline:true});
       const sourceDescription=typeof cardDetails.authorRootDescription==='string'?cardDetails.authorRootDescription:program;
@@ -143,6 +144,13 @@ function createAuthorTourRouter({pool, authenticate, translate=createAuthorTourT
         directionCountry:p.country,directionFrom:cardDetails.directionFrom||oldDetails?.directionFrom||p.days[0]?.city||'',directionTo:cardDetails.directionTo||oldDetails?.directionTo||p.days[p.days.length-1]?.city||'',flexibleDates:cardDetails?.flexibleDates??oldDetails?.flexibleDates??true,durationDays:p.days.length,pax:p.pax,currency:p.currency,expire_at:validity?`${validity}T23:59:59Z`:null,
         // Marketplace NET is the organiser's supplier-facing selling tariff, not its private component costs.
         authorContentRestore:undefined,authorPriceStatus:calc.ready?'complete':'preliminary',authorMissingPriceCount:calc.missing.length,netPrice:calc.per_person,grossPrice:calc.per_person,price:calc.per_person,priceBasis:'person',includedText:p.included,notIncludedText:p.excluded};
+      if (published(oldService)) {
+        const serviceRevision = await saveServiceRevision(db, oldService, {
+          ...oldService, title:p.title, description:sourceDescription, images:p.images, details,
+        }, { draft:true, authorPublication:{ id:p.id, revision:p.revision, snapshot } });
+        await recordContent(db,p,{title:p.title,description:sourceDescription,details},ownerId,{restore:cardDetails.authorContentRestore});
+        return {service_id:oldService.id,status:oldService.status,revision:p.revision,service_revision:serviceRevision};
+      }
       let serviceId=p.marketplace_service_id;
       if(serviceId){
         const updated=await db.query(`UPDATE services SET title=$3,description=$4,images=$5::jsonb,details=$6::jsonb,status='draft',moderation_status='draft',submitted_at=NULL,updated_at=NOW() WHERE id=$1 AND provider_id=$2 AND deleted_at IS NULL RETURNING id`,[serviceId,ownerId,p.title,sourceDescription,JSON.stringify(p.images),JSON.stringify(details)]);

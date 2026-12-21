@@ -1,3 +1,4 @@
+import { AdminServiceRevisions } from "../components/ServiceRevisionPanels";
 import { displayValue } from '../../../shared/offerPresentation';
 import {QueueImage,QueueViewer} from "../components/ModerationMedia";
 import {useDelivery,DeliverySummary,BroadcastDialog} from "../components/BroadcastReview";
@@ -3455,6 +3456,7 @@ export default function AdminModeration({ embedded = false }) {
   return (
     <>
       <div className={embedded ? "w-full" : "max-w-6xl mx-auto p-4"}>
+        <AdminServiceRevisions />
         {!embedded && <h1 className="mb-4 text-2xl font-bold">{t("moderation.title", {defaultValue:"Модерация услуг"})}</h1>}
         <div className="mb-4 flex w-full min-w-0 flex-wrap items-center gap-1 rounded-xl border border-slate-200 bg-white p-1">
           <button

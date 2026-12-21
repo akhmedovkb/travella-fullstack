@@ -143,13 +143,14 @@ function pricingLabel(service, w, language="ru") {
     const label=labels[details.price_unit]?.[language.startsWith("ru")?0:language.startsWith("uz")?2:1]||details.price_unit;
     return `${money(service.price)} ${service.currency} / ${label}`;
   }
+  const currency = service?.currency || details.currency || "UZS";
   const vat = Math.max(0, number(details.vat_percent));
   const suffix = vat > 0 ? ` · ${w("vat_short", { percent: vat })}` : "";
-  if (details.pricing_mode === "hourly") return `${w("pricing_hourly_summary", { price: money(service.price), hours: details.minimum_hours || 1 })}${suffix}`;
+  if (details.pricing_mode === "hourly") return `${w("pricing_hourly_summary", { currency, price: money(service.price), hours: details.minimum_hours || 1 })}${suffix}`;
   if (details.pricing_mode === "packages") {
-    return `${w("pricing_packages_summary", { halfHours: details.half_day_hours || 4, halfPrice: money(details.half_day_price), fullHours: details.full_day_hours || 8, fullPrice: money(details.full_day_price) })}${suffix}`;
+    return `${w("pricing_packages_summary", { currency, halfHours: details.half_day_hours || 4, halfPrice: money(details.half_day_price), fullHours: details.full_day_hours || 8, fullPrice: money(details.full_day_price) })}${suffix}`;
   }
-  return `${w("pricing_fixed_summary", { price: money(service?.price) })}${suffix}`;
+  return `${w("pricing_fixed_summary", { currency, price: money(service?.price) })}${suffix}`;
 }
 
 function rateConditionsSummary(service, w) {

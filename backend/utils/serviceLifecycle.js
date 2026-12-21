@@ -33,6 +33,7 @@ const SERVICE_LIFECYCLE_ACTIONS = new Set([
   "submit",
   "extend7",
   "unpublish",
+  "withdraw_review",
   "archive",
   "restore_active",
   "delete",
@@ -120,6 +121,9 @@ async function applyServiceLifecycleAction(pool, { providerId, serviceId, action
   }
 
   if (['submit', 'restore_active', 'extend7'].includes(act)) {
+    if (act === 'extend7' && (before.status === 'pending' || (before.status !== 'archived' && before.moderation_status === 'pending'))) {
+      throw Object.assign(new Error('Сначала отзовите услугу с модерации.'), { code: 'SERVICE_PENDING', status: 409 });
+    }
     const { marketplaceAllowed } = require('./marketplaceAccess');
     const { rows } = await pool.query('SELECT type FROM providers WHERE id=$1', [pid]);
     if (!marketplaceAllowed(rows[0]?.type, before.category)) {
@@ -160,6 +164,22 @@ async function applyServiceLifecycleAction(pool, { providerId, serviceId, action
       err.status = 409;
       throw err;
     }
+  } else if (act === "withdraw_review") {
+    result = await pool.query(
+      `UPDATE services
+          SET status = 'draft', moderation_status = 'draft',
+              submitted_at = NULL, updated_at = NOW()
+        WHERE id = $1 AND provider_id = $2 AND deleted_at IS NULL
+          AND status = 'pending'
+          AND ($3::text IS NULL OR to_char(updated_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"')=$3)
+        RETURNING ${DEFAULT_RETURNING}`,
+      [sid, pid, expectedEditVersion || null]
+    );
+    if (!result.rowCount) {
+      throw Object.assign(new Error("Услуга уже не на модерации или её статус изменился."), {
+        code: "SERVICE_REVIEW_STATE_CHANGED", status: 409,
+      });
+    }
   } else if (act === "unpublish") {
     result = await pool.query(
       `UPDATE services
@@ -174,8 +194,10 @@ async function applyServiceLifecycleAction(pool, { providerId, serviceId, action
         WHERE id = $1
           AND provider_id = $2
           AND deleted_at IS NULL
+          AND status IN ('published', 'active', 'approved')
+          AND ($3::text IS NULL OR to_char(updated_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"')=$3)
         RETURNING ${DEFAULT_RETURNING}`,
-      [sid, pid]
+      [sid, pid, expectedEditVersion || null]
     );
   } else if (act === "extend7") {
     result = await pool.query(
@@ -213,10 +235,15 @@ async function applyServiceLifecycleAction(pool, { providerId, serviceId, action
         WHERE id = $1
           AND provider_id = $2
           AND deleted_at IS NULL
+          AND COALESCE(status,'draft') <> 'pending'
+          AND ($3::text IS NULL OR to_char(updated_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"')=$3)
         RETURNING ${DEFAULT_RETURNING}`,
-      [sid, pid]
+      [sid, pid, expectedEditVersion || null]
     );
   } else if (act === "archive") {
+    if (before.status === "pending" || (before.status !== "archived" && before.moderation_status === "pending")) {
+      throw Object.assign(new Error("Сначала отзовите услугу с модерации."), { code: "SERVICE_PENDING", status: 409 });
+    }
     result = await pool.query(
       `UPDATE services
           SET status = 'archived',
@@ -228,7 +255,8 @@ async function applyServiceLifecycleAction(pool, { providerId, serviceId, action
           AND provider_id = $2
           AND deleted_at IS NULL
           AND ($3::text IS NULL OR to_char(updated_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"')=$3)
-          AND ($3::text IS NULL OR status NOT IN ('archived','pending','deleted'))
+          AND COALESCE(status,'draft') NOT IN ('archived','pending','deleted')
+          AND COALESCE(moderation_status,'draft') <> 'pending'
         RETURNING ${DEFAULT_RETURNING}`,
       [sid, pid, expectedEditVersion || null]
     );
@@ -267,7 +295,7 @@ async function applyServiceLifecycleAction(pool, { providerId, serviceId, action
           AND provider_id = $2
           AND deleted_at IS NULL
           AND ($3::text IS NULL OR to_char(updated_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"')=$3)
-          AND ($3::text IS NULL OR status='archived')
+          AND status='archived'
         RETURNING ${DEFAULT_RETURNING}`,
       [sid, pid, expectedEditVersion || null]
     );
@@ -358,6 +386,9 @@ async function applyServiceLifecycleAction(pool, { providerId, serviceId, action
     };
   }
 
+  if (!result?.rowCount && expectedEditVersion) {
+    throw Object.assign(new Error("Статус услуги изменился. Обновите список и повторите действие."), { code: "SERVICE_VERSION_CONFLICT", status: 409 });
+  }
   if (!result?.rowCount) {
     const err = new Error("SERVICE_NOT_FOUND_OR_DELETED");
     err.code = "SERVICE_NOT_FOUND_OR_DELETED";

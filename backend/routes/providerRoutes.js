@@ -56,6 +56,7 @@ const { logProviderServiceAction } = require("../utils/serviceAuditLog");
 const { readProviderCorrection, submitProviderService } = require("../utils/providerCorrections");
 const { ensureServiceModerationEvents } = require("../utils/serviceModerationEvents");
 const { applyServiceLifecycleAction } = require("../utils/serviceLifecycle");
+const { providerRevisionAction } = require("../utils/serviceRevisions");
 const { logProviderFunnelEvent } = require("../utils/providerFunnel");
 const { buildRefusedQuality } = require("../utils/refusedQuality");
 const { ensureProviderLeadCrmTable } = require("../utils/providerLeadCrm");
@@ -614,6 +615,30 @@ router.get("/services/:id/corrections",authenticateToken,requireProvider,async(r
 });
 
 const { validateServiceOptions } = require("../utils/serviceOptions");
+router.get("/services/:id/revision", authenticateToken, requireProvider, async (req, res, next) => {
+  if (!/^\d{1,16}$/.test(req.params.id)) return res.sendStatus(400);
+  try {
+    const { rows } = await pool.query(`SELECT r.id,r.status,r.reason,r.updated_at,r.proposed_content
+      FROM service_revisions r JOIN services s ON s.id=r.service_id AND s.provider_id=r.provider_id
+      WHERE r.service_id=$1 AND r.provider_id=$2 AND s.deleted_at IS NULL ORDER BY r.id DESC LIMIT 1`,
+    [req.params.id, req.user.id]);
+    res.set("Cache-Control", "private, no-store").json({ revision: rows[0] || null });
+  } catch (error) { next(error); }
+});
+router.post("/services/:id/revision/:revisionId/:action", authenticateToken, requireProvider, async (req, res, next) => {
+  const { id, revisionId, action } = req.params;
+  if (!/^\d{1,16}$/.test(id) || !/^\d{1,16}$/.test(revisionId) || !["submit","withdraw"].includes(action)) return res.sendStatus(400);
+  try {
+    const revision = await providerRevisionAction(pool, id, req.user.id, revisionId, action);
+    res.json({ revision });
+  } catch (error) {
+    if (error.status >= 400 && error.status < 500) {
+      const labels = error.blockerDetails?.map(item => item.label).filter(Boolean);
+      return res.status(error.status).json({ code:error.code, message:labels?.length ? labels.join(" · ") : error.message });
+    }
+    next(error);
+  }
+});
 router.get("/services", authenticateToken, requireProvider, getServices);
 router.post("/services", authenticateToken, requireProvider, validateGalaBody, validateCompanionBody, validateServiceOptions, addService);
 router.put("/services/:id", authenticateToken, requireProvider, validateGalaBody, validateCompanionBody, validateServiceOptions, updateService);

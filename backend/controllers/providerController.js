@@ -1,3 +1,4 @@
+const { published, versionSql, saveServiceRevision } = require('../utils/serviceRevisions');
 const { applyServiceExpiry } = require('../utils/applyServiceExpiry');
 const {validateAuthorServiceProfile}=require('../utils/authorTourSupplierMatching');
 // backend/controllers/providerController.js
@@ -1195,7 +1196,7 @@ const getServices = async (req, res) => {
         return res.status(400).json({ message: "Invalid service page" });
       }
       const { rows } = await pool.query(
-        `SELECT * FROM services
+        `SELECT *, to_char(updated_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS edit_version FROM services
          WHERE provider_id = $1 AND ($2::bigint IS NULL OR id < $2)
          ORDER BY id DESC LIMIT $3`,
         [providerId, before, limit + 1]
@@ -1203,7 +1204,7 @@ const getServices = async (req, res) => {
       const items = rows.slice(0, limit);
       return res.json({ items, nextBefore: rows.length > limit ? String(items[items.length - 1].id) : null });
     }
-    const r = await pool.query("SELECT * FROM services WHERE provider_id=$1 ORDER BY id DESC", [
+    const r = await pool.query(`SELECT *, to_char(updated_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS edit_version FROM services WHERE provider_id=$1 ORDER BY id DESC`, [
       providerId,
     ]);
     res.json(r.rows);
@@ -1222,7 +1223,7 @@ const updateService = async (req, res) => {
 
     // 1) Узнаём текущий статус и владение
     const cur = await db.query(
-      `SELECT *
+      `SELECT *, ${versionSql} AS edit_version
          FROM services
         WHERE id=$1 AND provider_id=$2 FOR UPDATE`,
       [serviceId, providerId]
@@ -1254,22 +1255,6 @@ const updateService = async (req, res) => {
         message: "Услуга на модерации. Дождитесь решения или снимите с модерации.",
         code: "SERVICE_PENDING",
       });
-    }
-
-    if (currentStatus === "published" || currentStatus === "approved" || currentStatus === "active" || currentStatus === "rejected" || currentModerationStatus === "approved" || currentModerationStatus === "rejected") {
-      await db.query(
-        `UPDATE services
-            SET status='draft',
-                moderation_status='draft',
-                submitted_at=NULL,
-                published_at=NULL,
-                approved_at=NULL,
-                rejected_at=CASE WHEN status='rejected' OR moderation_status='rejected' THEN rejected_at ELSE NULL END,
-                rejected_reason=CASE WHEN status='rejected' OR moderation_status='rejected' THEN rejected_reason ELSE NULL END
-          WHERE id=$1 AND provider_id=$2
-          RETURNING *`,
-        [serviceId, providerId]
-      );
     }
 
     // 3) Нормализуем вход
@@ -1320,6 +1305,35 @@ const updateService = async (req, res) => {
         code: "EXPIRY_BEFORE_START",
         message: "Expiration must not be earlier than start date",
       });
+    }
+
+    if (published(prevSvcRow)) {
+      if (req.body.expected_edit_version && req.body.expected_edit_version !== prevSvcRow.edit_version) {
+        return res.status(409).json({ code: "SERVICE_REVISION_STALE", message: "Карточка изменилась. Откройте актуальную версию перед отправкой." });
+      }
+      const revision = await saveServiceRevision(db, prevSvcRow, {
+        title, category, description: extended ? null : descriptionStr, price: extended ? null : priceNum,
+        images: imagesArr, availability: extended ? [] : availabilityArr, details: normalizedDetailsObj,
+        vehicle_model: vehicleModelStr,
+      });
+      await db.query("COMMIT"); transactionOpen = false;
+      return res.status(202).json({ ...prevSvcRow, service_revision: revision });
+    }
+
+    if (currentStatus === "rejected" || currentModerationStatus === "approved" || currentModerationStatus === "rejected") {
+      await db.query(
+        `UPDATE services
+            SET status='draft',
+                moderation_status='draft',
+                submitted_at=NULL,
+                published_at=NULL,
+                approved_at=NULL,
+                rejected_at=CASE WHEN status='rejected' OR moderation_status='rejected' THEN rejected_at ELSE NULL END,
+                rejected_reason=CASE WHEN status='rejected' OR moderation_status='rejected' THEN rejected_reason ELSE NULL END
+          WHERE id=$1 AND provider_id=$2
+          RETURNING *`,
+        [serviceId, providerId]
+      );
     }
 
     // 4) Обновляем основное содержимое
@@ -1398,6 +1412,10 @@ const updateService = async (req, res) => {
 
     return res.json(upd.rows[0]);
   } catch (err) {
+    if (err?.status >= 400 && err.status < 500) {
+      const labels = err.blockerDetails?.map(item => item.label).filter(Boolean);
+      return res.status(err.status).json({ code: err.code, message: labels?.length ? labels.join(" · ") : err.message });
+    }
     console.error("❌ Ошибка обновления услуги:", err);
     // дружелюбный маппинг pg: time zone displacement out of range (22009)
     const msg = (err && err.message) || "";
@@ -1425,7 +1443,7 @@ const serviceAction = async (req, res) => {
     const serviceId = Number(req.params.id);
     const action = String(req.body?.action || "").trim();
 
-    const allowed = new Set(["extend7", "unpublish", "archive", "restore_active"]);
+    const allowed = new Set(["extend7", "unpublish", "archive", "restore_active", "withdraw_review"]);
     if (!Number.isFinite(serviceId) || !allowed.has(action)) {
       return res.status(400).json({ message: "Некорректное действие" });
     }
@@ -1443,6 +1461,7 @@ const serviceAction = async (req, res) => {
       providerId,
       serviceId,
       action,
+      expectedEditVersion: req.body?.expected_edit_version,
     });
 
     if (!applied.rowCount || !applied.service) {
@@ -1454,6 +1473,7 @@ const serviceAction = async (req, res) => {
       unpublish: "service_unpublished",
       archive: "service_archived",
       restore_active: "service_restored_active",
+      withdraw_review: "service_review_withdrawn",
     };
 
     await logProviderServiceAction({
@@ -1470,7 +1490,8 @@ const serviceAction = async (req, res) => {
       extend7: "published",
       unpublish: "archived",
       archive: "archived",
-      restore_active: "published",
+      restore_active: applied.service.status,
+      withdraw_review: "wizard_saved_draft",
     };
 
     await logProviderFunnelEvent({
@@ -1630,21 +1651,24 @@ const purgeService = async (req, res) => {
 
 // Только обновление картинок
 const updateServiceImagesOnly = async (req, res) => {
+  let db, transactionOpen = false;
   try {
+    db = await pool.connect();
+    await db.query("BEGIN"); transactionOpen = true;
     const providerId = req.user.id;
     const serviceId = req.params.id;
     const imagesArr = sanitizeImages(req.body.images);
 
-    const cur = await pool.query(
-      `SELECT id, category, status, moderation_status, deleted_at
+    const cur = await db.query(
+      `SELECT *, ${versionSql} AS edit_version
          FROM services
-        WHERE id=$1 AND provider_id=$2`,
+        WHERE id=$1 AND provider_id=$2 FOR UPDATE`,
       [serviceId, providerId]
     );
     if (!cur.rowCount) return res.status(404).json({ message: "Услуга не найдена" });
 
     const row = cur.rows[0];
-    if (!marketplaceAllowed(await getProviderType(providerId), row.category)) return categoryDenied(res, row.category);
+    if (!marketplaceAllowed(await getProviderType(providerId, db), row.category)) return categoryDenied(res, row.category);
     const status = String(row.status || "").toLowerCase();
     const moderationStatus = String(row.moderation_status || "").toLowerCase();
 
@@ -1662,9 +1686,15 @@ const updateServiceImagesOnly = async (req, res) => {
       });
     }
 
+    if (published(row)) {
+      const revision = await saveServiceRevision(db, row, { ...row, images:imagesArr });
+      await db.query("COMMIT"); transactionOpen = false;
+      return res.status(202).json({ ...row, service_revision:revision });
+    }
+
     const shouldResetToDraft = ["published", "approved", "active", "rejected"].includes(status) || ["approved", "rejected"].includes(moderationStatus);
 
-    const upd = await pool.query(
+    const upd = await db.query(
       `UPDATE services
           SET images=$1::jsonb,
               status = CASE WHEN $4::boolean THEN 'draft' ELSE status END,
@@ -1682,6 +1712,8 @@ const updateServiceImagesOnly = async (req, res) => {
     );
     if (!upd.rowCount) return res.status(409).json({ message: "Статус услуги изменился. Обновите страницу перед редактированием.", code:"SERVICE_EDIT_CONFLICT" });
 
+    await db.query("COMMIT"); transactionOpen = false;
+
     await logProviderFunnelEvent({
       source: "web_provider_dashboard",
       actorRole: "provider",
@@ -1696,8 +1728,11 @@ const updateServiceImagesOnly = async (req, res) => {
 
     res.json(upd.rows[0]);
   } catch (err) {
+    if (err?.status >= 400 && err.status < 500) return res.status(err.status).json({ code:err.code, message:err.message });
     console.error("❌ Ошибка обновления картинок:", err);
     res.status(500).json({ message: "Ошибка сервера" });
+  } finally {
+    try { if (transactionOpen) await db.query("ROLLBACK"); } finally { db?.release(); }
   }
 };
 

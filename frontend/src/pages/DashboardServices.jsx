@@ -1,4 +1,5 @@
-import {hasVehicleOptions} from '../config/providerServiceCatalog';
+import { ProviderServiceRevision } from "../components/ServiceRevisionPanels";
+import {canonicalServiceCategory, GUIDE_CATEGORY_IDS, TRANSPORT_CATEGORY_IDS, hasVehicleOptions} from '../config/providerServiceCatalog';
 import ServiceOptions from '../components/ServiceOptions';
 import {editorText,fillEditorText} from "../utils/refusalEditorCopy";
 import LinkedDatesNotice from "../components/LinkedDatesNotice";
@@ -449,7 +450,7 @@ function isPendingService(service) {
 
 function isPublishedService(service) {
   const status = getServiceStatus(service);
-  return !isDeletedService(service) && !isArchivedService(service) && (status === "published" || status === "approved");
+  return !isDeletedService(service) && !isArchivedService(service) && (status === "published" || status === "approved" || status === "active");
 }
 
 function isDraftService(service) {
@@ -1701,7 +1702,10 @@ export default function DashboardServices({ viewMode = "create" }) {
   const isAgent = ["agent","tour_agent"].includes(profile?.type);
   const category = requestedCategory === "author_tour" && !isAgent ? "" : requestedCategory;
   const isGuide = profile?.type === "guide";
-  const isTransport = profile?.type === "transport";
+  const canonicalCategory = canonicalServiceCategory(category);
+  const guideService = GUIDE_CATEGORY_IDS.some(id => canonicalServiceCategory(id) === canonicalCategory) || ["city_tour_guide", "city_tour_guide_with_transport"].includes(canonicalCategory);
+  const transportService = TRANSPORT_CATEGORY_IDS.includes(canonicalCategory) || TRANSPORT_CATEGORY_IDS.some(id => canonicalServiceCategory(id) === canonicalCategory);
+  const hotelService = canonicalCategory === canonicalServiceCategory("hotel_room");
 
   const isExtended = isAgent && EXTENDED_AGENT_CATEGORIES.includes(category);
 
@@ -2091,6 +2095,7 @@ export default function DashboardServices({ viewMode = "create" }) {
     value:{category,title,description,price,images,details,step,privateDraft},
     restore:v=>{setTitle(v.title||'');setDescription(v.description||'');setPrice(v.price??'');setImages(v.images||[]);setDetails({...DEFAULT_DETAILS,...v.details});setStep(v.step||1);setRecoveredPrivate(v.privateDraft||null);}
   });
+  const [revisionRefresh, refreshRevision] = useState(0);
   const saveService = async () => {
     if(providerRecovery.offer)return tWarn("Сначала восстановите правки или оставьте данные с сервера.");
     const wasEditing = !!selectedService?.id;
@@ -2110,10 +2115,15 @@ export default function DashboardServices({ viewMode = "create" }) {
     try {
       setSaving(true);
       const res = selectedService?.id
-        ? await api.put(`/api/providers/services/${selectedService.id}`, payload)
+        ? await api.put(`/api/providers/services/${selectedService.id}`, { ...payload, expected_edit_version: selectedService.edit_version })
         : await api.post("/api/providers/services", payload);
       const saved = res.data;
       providerRecovery.clear();
+      if (saved.service_revision) {
+        refreshRevision(value => value + 1);
+        tSuccess(t("service_revision.pending"));
+        return;
+      }
       if(createdCategory === "author_tour" && details.authorProjectId && saved?.id) await api.post(`/api/author-tour-projects/for-service/${saved.id}`,{project_id:details.authorProjectId});
       setServices((prev) => {
         if (selectedService?.id) return prev.map((s) => (s.id === selectedService.id ? saved : s));
@@ -2251,12 +2261,14 @@ export default function DashboardServices({ viewMode = "create" }) {
     }
   };
 
+  const serviceActionPending = useRef(false);
   const performServiceAction = async (service, action, event) => {
     event?.stopPropagation?.();
-    if (!service?.id || !action) return;
+    if (!service?.id || !action || serviceActionPending.current) return;
+    serviceActionPending.current = true;
 
     try {
-      const res = await api.post(`/api/providers/services/${service.id}/action`, { action });
+      const res = await api.post(`/api/providers/services/${service.id}/action`, { action, expected_edit_version: service.edit_version });
       const updated = res.data || service;
 
       setServices((prev) => prev.map((s) => (s.id === service.id ? updated : s)));
@@ -2269,12 +2281,15 @@ export default function DashboardServices({ viewMode = "create" }) {
         extend7: t("service_action.extended", { defaultValue: "Услуга продлена на 7 дней" }),
         unpublish: t("service_action.unpublished", { defaultValue: "Услуга снята с актуальных" }),
         archive: t("service_action.archived", { defaultValue: "Услуга перенесена в архив" }),
-        restore_active: t("service_action.restored_active", { defaultValue: "Услуга возвращена в актуальные" }),
+        restore_active: isPublishedService(updated) ? t("service_action.restored_active", { defaultValue: "Услуга возвращена в актуальные" }) : t("service_lifecycle_product.restored_draft"),
+        withdraw_review: t("service_lifecycle_product.withdrawn"),
       };
       tSuccess(messages[action] || t("service_updated", { defaultValue: "Услуга обновлена" }));
     } catch (err) {
       console.error(err);
       tError(err?.response?.data?.message || t("service_action.error", { defaultValue: "Не удалось выполнить действие" }));
+    } finally {
+      serviceActionPending.current = false;
     }
   };
 
@@ -2423,7 +2438,7 @@ export default function DashboardServices({ viewMode = "create" }) {
 
   const serviceListTabs = useMemo(
     () => [
-      { id: "active", label: t("service_list_filter.active", { defaultValue: "Активные" }), count: serviceListStats.active },
+      { id: "active", label: t("service_lifecycle_product.in_progress"), count: serviceListStats.active },
       { id: "draft", label: t("service_list_filter.draft", { defaultValue: "Черновики" }), count: serviceListStats.draft },
       { id: "pending", label: t("service_list_filter.pending", { defaultValue: "На модерации" }), count: serviceListStats.pending },
       { id: "published", label: t("service_list_filter.published", { defaultValue: "Опубликованные" }), count: serviceListStats.published },
@@ -2499,7 +2514,7 @@ export default function DashboardServices({ viewMode = "create" }) {
               {viewMode === "manage" && <div className="grid grid-cols-3 gap-2 text-center">
                 <button type="button" onClick={() => setServiceListFilter("active")} className={cx("min-w-[88px] rounded-lg px-3 py-2 ring-1 transition", serviceListFilter === "active" ? "bg-slate-900 text-white ring-slate-900" : "bg-slate-50 text-slate-950 ring-slate-200 hover:bg-slate-100")}>
                   <div className={cx("text-lg font-black", serviceListFilter === "active" ? "text-white" : "text-slate-950")}>{serviceListStats.active}</div>
-                  <div className={cx("text-[10px] font-bold", serviceListFilter === "active" ? "text-white/70" : "text-slate-500")}>{t("service_list_filter.active", { defaultValue: "Активные" })}</div>
+                  <div className={cx("text-[10px] font-bold", serviceListFilter === "active" ? "text-white/70" : "text-slate-500")}>{t("service_lifecycle_product.in_progress")}</div>
                 </button>
                 <button type="button" onClick={() => setServiceListFilter("pending")} className={cx("min-w-[88px] rounded-lg px-3 py-2 ring-1 transition", serviceListFilter === "pending" ? "bg-amber-500 text-white ring-amber-500" : "bg-amber-50 text-amber-700 ring-amber-100 hover:bg-amber-100")}>
                   <div className={cx("text-lg font-black", serviceListFilter === "pending" ? "text-white" : "text-amber-700")}>{serviceListStats.pending}</div>
@@ -2613,8 +2628,9 @@ export default function DashboardServices({ viewMode = "create" }) {
                       const isSelected = selectedService?.id === service.id;
                       const isTrashOrArchive = isDeletedService(service) || isArchivedService(service);
                       const status = getServiceStatus(service);
-                      const canArchive = !isDeletedService(service) && status !== "archived";
-                      const canRestoreActive = !isDeletedService(service) && isArchivedService(service);
+                      const canWithdraw = isPendingService(service) && !isArchivedService(service) && !isDeletedService(service);
+                      const canArchive = !isDeletedService(service) && !isArchivedService(service) && !canWithdraw && !isPublishedService(service);
+                      const canRestoreActive = !isDeletedService(service) && status === "archived";
                       const canExtend = !isDeletedService(service) && (status === "published" || status === "archived" || isArchivedService(service));
                       const canUnpublish = !isDeletedService(service) && !isArchivedService(service) && status === "published";
 
@@ -2729,7 +2745,7 @@ export default function DashboardServices({ viewMode = "create" }) {
                             </div>
                           )}
 
-                          {!isDeletedService(service) && (canExtend || canUnpublish || canArchive || canRestoreActive) && (
+                          {!isDeletedService(service) && (canExtend || canUnpublish || canArchive || canRestoreActive || canWithdraw) && (
                             <div className="border-t border-slate-100 bg-white px-3 py-2">
                               <div className="grid grid-cols-2 gap-2">
                                 {canRestoreActive && (
@@ -2756,7 +2772,12 @@ export default function DashboardServices({ viewMode = "create" }) {
                                     onClick={(e) => performServiceAction(service, "unpublish", e)}
                                     className="rounded-2xl bg-slate-700 px-3 py-2 text-xs font-black text-white shadow-sm transition hover:bg-slate-800"
                                   >
-                                    {t("service_action.unpublish", { defaultValue: "Снять" })}
+                                    {t("service_lifecycle_product.unpublish")}
+                                  </button>
+                                )}
+                                {canWithdraw && (
+                                  <button type="button" className="min-h-11 rounded-lg border border-[#FFAD7A] px-3 font-bold text-[#8C2C15]" onClick={(event) => performServiceAction(service, "withdraw_review", event)}>
+                                    {t("service_lifecycle_product.withdraw")}
                                   </button>
                                 )}
                                 {canArchive && (
@@ -2841,6 +2862,7 @@ export default function DashboardServices({ viewMode = "create" }) {
             <EditorRecoveryNotice recovery={providerRecovery}/>
             {Object.entries(providerErrors).length>0&&<div role="alert" className="mb-4 rounded-xl bg-rose-50 p-4 text-sm text-rose-800"><p className="font-bold">⚠️ Проверьте поля</p>{Object.entries(providerErrors).map(([field,error])=><button type="button" key={field} className="mt-2 block text-left underline" onClick={()=>goToProviderField(field)}>{error} →</button>)}</div>}
             {selectedService && <ProviderCorrectionPanel state={providerCorrection} dirty={providerCorrectionDirty} saving={saving} onSave={saveService} onNavigate={navigateCorrectionFields} onSubmit={correction=>submitForModeration(selectedService,null,correction)}/>}
+            {selectedService && isPublishedService(selectedService) && <ProviderServiceRevision key={selectedService.id} serviceId={selectedService.id} refreshKey={revisionRefresh + (draftSavedAt?.getTime() || 0)} onRestore={proposed => loadServiceToEdit({ ...selectedService, ...proposed }, { stayOnPage: true })}/>}
             {selectedService && <CorrectionTimeline key={selectedService.id} api={api} url={`/api/providers/services/${selectedService.id}/correction-history`}/>}
 
 
@@ -2969,7 +2991,7 @@ export default function DashboardServices({ viewMode = "create" }) {
 
                 <div className="min-w-0">
                 <div className="space-y-5">
-                  {category === "author_tour" && <AuthorTourInlineWorkflow onProjectChange={setAuthorProgrammeProject} ref={authorWorkflowRef} onDraftChange={setPrivateDraft} localDraft={recoveredPrivate} key={selectedService?.id || 'new-author-tour'} step={step} service={selectedService} seed={{title,country:details.directionCountry||'',currency:details.currency||profile?.currency||'USD',pax:Number(details.maxPax||details.pax||14),days:normalizeAuthorProgramDays(details.programDays?.length?details.programDays:parseAuthorProgramDays(authorProgramText(details))).map(d=>({city:d.location||details.directionFrom||'',daytime:d.items.filter(Boolean).join('\n')||(d.services||[]).map(s=>s.label).join('\n'),evening:''})),images,included:normalizeAuthorTourDetailsForSave(details).includedText||'',excluded:normalizeAuthorTourDetailsForSave(details).notIncludedText||''}} cardDetails={{...normalizeAuthorTourDetailsForSave(details),authorRootDescription:description}} onCurrencyChange={currency=>patchDetails({currency})} onPaxChange={pax=>patchDetails({pax})} onProjectCreated={id=>patchDetails({authorProjectId:id})} onCardSaved={async id=>{const res=await api.get('/api/providers/services/'+id);const saved=res.data;if(!saved)throw new Error('Saved tour card could not be loaded');setServices(previous=>[saved,...previous.filter(s=>Number(s.id)!==Number(id))]);loadServiceToEdit(saved,{stayOnPage:true});setStep(4);navigate('/dashboard/services/marketplace?service='+id,{replace:true});}}/>}
+                  {category === "author_tour" && <AuthorTourInlineWorkflow onProjectChange={setAuthorProgrammeProject} ref={authorWorkflowRef} onDraftChange={setPrivateDraft} localDraft={recoveredPrivate} key={selectedService?.id || 'new-author-tour'} step={step} service={selectedService} seed={{title,country:details.directionCountry||'',currency:details.currency||profile?.currency||'USD',pax:Number(details.maxPax||details.pax||14),days:normalizeAuthorProgramDays(details.programDays?.length?details.programDays:parseAuthorProgramDays(authorProgramText(details))).map(d=>({city:d.location||details.directionFrom||'',daytime:d.items.filter(Boolean).join('\n')||(d.services||[]).map(s=>s.label).join('\n'),evening:''})),images,included:normalizeAuthorTourDetailsForSave(details).includedText||'',excluded:normalizeAuthorTourDetailsForSave(details).notIncludedText||''}} cardDetails={{...normalizeAuthorTourDetailsForSave(details),authorRootDescription:description}} onCurrencyChange={currency=>patchDetails({currency})} onPaxChange={pax=>patchDetails({pax})} onProjectCreated={id=>patchDetails({authorProjectId:id})} onCardSaved={async id=>{refreshRevision(value=>value+1);const res=await api.get('/api/providers/services/'+id);const saved=res.data;if(!saved)throw new Error('Saved tour card could not be loaded');setServices(previous=>[saved,...previous.filter(s=>Number(s.id)!==Number(id))]);loadServiceToEdit(saved,{stayOnPage:true});setStep(4);navigate('/dashboard/services/marketplace?service='+id,{replace:true});}}/>}
                   {!isExtended ? (
                     <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
                       <div className="flex items-center gap-3 border-b border-slate-100 px-5 py-4">
@@ -3019,9 +3041,9 @@ export default function DashboardServices({ viewMode = "create" }) {
                           </div>
                         </Field>
 
-                        {(isGuide || isTransport) && (
+                        {(guideService || transportService) && (
                           <Field
-                            label={isTransport ? t("marketplace_form.pickup_point", { defaultValue: "Место подачи" }) : t("marketplace_form.meeting_point", { defaultValue: "Место встречи" })}
+                            label={transportService ? t("marketplace_form.pickup_point", { defaultValue: "Место подачи" }) : t("marketplace_form.meeting_point", { defaultValue: "Место встречи" })}
                             hint={t("marketplace_form.meeting_point_hint", { defaultValue: "Выберите вариант из списка или укажите точный адрес" })}
                           >
                             <OptionTextInput
@@ -3034,7 +3056,7 @@ export default function DashboardServices({ viewMode = "create" }) {
                           </Field>
                         )}
 
-                        {isGuide && (
+                        {guideService && (
                           <Field
                             label={t("marketplace_form.languages", { defaultValue: "Языки проведения" })}
                             hint={t("marketplace_form.languages_hint", { defaultValue: "Выберите один или несколько языков. Языки профиля показаны первыми" })}
@@ -3053,14 +3075,14 @@ export default function DashboardServices({ viewMode = "create" }) {
                           </Field>
                         )}
 
-                        <Field label={isTransport ? t("marketplace_form.seats", { defaultValue: "Количество мест" }) : t("marketplace_form.max_guests", { defaultValue: "Максимум гостей" })}>
+                        <Field label={transportService ? t("marketplace_form.seats", { defaultValue: "Количество мест" }) : t("marketplace_form.max_guests", { defaultValue: "Максимум гостей" })}>
                           <div className="relative">
                             <Users aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                             <TextInput className="pl-9" type="number" min="1" value={details.maxPax} onChange={(e) => patchDetails({ maxPax: e.target.value })} placeholder={t("marketplace_form.guests_placeholder", { defaultValue: "Например, 8" })} />
                           </div>
                         </Field>
 
-                        <Field correctionGroup="price" label={`${t("marketplace_form.price", { defaultValue: "Цена за услугу" })}${profile?.currency ? `, ${profile.currency}` : ""}`} hint={t("marketplace_form.price_hint", { defaultValue: "Итоговая стоимость, которую увидит клиент" })}>
+                        <Field correctionGroup="price" label={`${hotelService ? t("service_lifecycle_product.room_price") : t("marketplace_form.price", { defaultValue: "Цена за услугу" })}${profile?.currency ? `, ${profile.currency}` : ""}`} hint={t("marketplace_form.price_hint", { defaultValue: "Итоговая стоимость, которую увидит клиент" })}>
                           <div className="relative">
                             <BadgeDollarSign aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                             <TextInput className="pl-9" inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="0" />
@@ -3572,14 +3594,14 @@ export default function DashboardServices({ viewMode = "create" }) {
                       </button>
                     )}
                     {category === "author_tour" && step < 5 && <button type="button" onClick={saveAuthorDraft} disabled={saving||!autoDraftStatus.canSave} className="shrink-0 rounded-lg border border-[#FF5722] bg-white px-4 py-3 text-sm font-bold text-[#FF5722] disabled:opacity-50">{t('author_draft.save')}</button>}
-                    {selectedService && isExtended && category !== "author_tour" && step < 5 && <button type="button" onClick={saveService} disabled={saving} className="shrink-0 rounded-lg bg-orange-500 px-4 py-3 text-sm font-bold text-white disabled:opacity-60">{saving ? t("saving",{defaultValue:"Сохраняем…"}) : t("common.save",{defaultValue:"💾 Сохранить"})}</button>}
+                    {selectedService && isExtended && category !== "author_tour" && step < 5 && <button type="button" onClick={saveService} disabled={saving} className="min-h-11 shrink-0 rounded-lg bg-[#FF5722] px-4 py-3 text-sm font-bold text-[#21140E] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8C2C15] disabled:opacity-60">{saving ? t("saving",{defaultValue:"Сохраняем…"}) : isPublishedService(selectedService) ? t("service_revision.send") : t("common.save",{defaultValue:"Сохранить"})}</button>}
                     {isExtended && step < 5 ? (
                       <button type="button" onClick={() => setStep((v) => Math.min(steps.length, v + 1))} className="w-full rounded-lg bg-slate-950 py-3 text-sm font-black text-white shadow-sm hover:bg-slate-800">
                         {t("service_form.next_step", { defaultValue: "Следующий шаг" })}
                       </button>
                     ) : (
-                      <button type="button" onClick={category === "author_tour" ? saveAuthorDraft : saveService} disabled={saving||(category === "author_tour"&&!autoDraftStatus.canSave)} className="w-full rounded-lg bg-orange-500 py-3 text-sm font-black text-white shadow-sm transition hover:bg-orange-600 disabled:opacity-60">
-                        {saving ? t("saving", { defaultValue: "Сохраняю…" }) : category === "author_tour" && (!selectedService || getServiceStatus(selectedService) === "draft") ? t('author_draft.save') : t("save_service", { defaultValue: "Сохранить услугу" })}
+                      <button type="button" onClick={category === "author_tour" ? saveAuthorDraft : saveService} disabled={saving||(category === "author_tour"&&!autoDraftStatus.canSave)} className="min-h-11 w-full rounded-xl bg-[#FF5722] px-4 py-3 text-sm font-bold text-[#21140E] shadow-sm transition hover:bg-[#FFAD7A] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8C2C15] disabled:opacity-60">
+                        {saving ? t("saving", { defaultValue: "Сохраняю…" }) : category === "author_tour" && (!selectedService || getServiceStatus(selectedService) === "draft") ? t('author_draft.save') : isPublishedService(selectedService || {}) && category !== "author_tour" ? t("service_revision.send") : t("save_service", { defaultValue: "Сохранить услугу" })}
                       </button>
                     )}
                     {selectedService?.id && isDeletedService(selectedService) && (
@@ -3595,11 +3617,15 @@ export default function DashboardServices({ viewMode = "create" }) {
 
                     {selectedService?.id && !isDeletedService(selectedService) && (
                       <>
-                        {isArchivedService(selectedService) ? (
+                        {getServiceStatus(selectedService) === "archived" ? (
                           <button type="button" onClick={(e) => performServiceAction(selectedService, "restore_active", e)} className="rounded-2xl bg-emerald-600 px-4 py-3 text-sm font-black text-white">
                             {t("service_action.restore_active", { defaultValue: "Вернуть" })}
                           </button>
-                        ) : (
+                        ) : isPendingService(selectedService) ? (
+                          <button type="button" onClick={(e) => performServiceAction(selectedService, "withdraw_review", e)} className="min-h-11 rounded-xl border border-[#FFAD7A] px-4 font-bold text-[#8C2C15]">
+                            {t("service_lifecycle_product.withdraw")}
+                          </button>
+                        ) : !isPublishedService(selectedService) && !isArchivedService(selectedService) && (
                           <button type="button" onClick={(e) => performServiceAction(selectedService, "archive", e)} className="rounded-2xl bg-blue-600 px-4 py-3 text-sm font-black text-white">
                             {t("service_action.archive", { defaultValue: "В архив" })}
                           </button>
@@ -3607,7 +3633,7 @@ export default function DashboardServices({ viewMode = "create" }) {
 
                         {(getServiceStatus(selectedService) === "published" || getServiceStatus(selectedService) === "approved") && !isArchivedService(selectedService) && (
                           <button type="button" onClick={(e) => performServiceAction(selectedService, "unpublish", e)} className="rounded-2xl bg-slate-700 px-4 py-3 text-sm font-black text-white">
-                            {t("service_action.unpublish", { defaultValue: "Снять" })}
+                            {t("service_lifecycle_product.unpublish")}
                           </button>
                         )}
 
@@ -3618,7 +3644,7 @@ export default function DashboardServices({ viewMode = "create" }) {
                         )}
                       </>
                     )}
-                    {selectedService?.id && !isDeletedService(selectedService) && <button type="button" onClick={() => deleteService(selectedService)} className="rounded-2xl bg-rose-600 px-4 py-3 text-sm font-black text-white">{t("delete", { defaultValue: "Удалить" })}</button>}
+                    {selectedService?.id && !isDeletedService(selectedService) && <button type="button" onClick={() => deleteService(selectedService)} className="rounded-2xl bg-rose-600 px-4 py-3 text-sm font-black text-white">{t("service_lifecycle_product.trash")}</button>}
                   </div>
                 </div>
 
