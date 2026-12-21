@@ -32,7 +32,7 @@ const destinations = [
     /та[ий]ланд|tailand|thailand/,
     'Тайланд|Phuket|Пхукет|Pattaya',
   ],
-  ['Фукуок', 'Фукуок', 'Fukuok', 'Phu Quoc', /фукуок|fukuok|phuquoc/, 'Фукуок|Phu Quoc|Phuquoc'],
+  ['Фукуок', 'Фукуок', 'Fukuok', 'Phu Quoc', /фукуок|фукок|fukuok|phuquoc|^pqc$/, 'Фукуок|Phu Quoc|Phuquoc|Фукок|PQC'],
   [
     'Вьетнам',
     'Вьетнам',
@@ -278,6 +278,12 @@ function inspectRequest(text, today, previous) {
   if (place.destination != null) q.destination = place.destination;
   if (place.origin != null) q.origin = place.origin;
   if (range.length || !q.windows) q.windows = range;
+  if (range.length) delete q.newYear;
+  if (!range.length && /(?:^| )на новый год(?![а-я])/u.test(s) && !/\d{4}/.test(s)) {
+    const year = Number(today.slice(0,4));
+    q.newYear = year + '-12-31';
+    q.windows = [[today, q.newYear]];
+  }
   if (pax) q.party = pax;
   else if (q.party?.total && /все взрослые|[ҳх]аммаси катта|hammasi katta|all adults/.test(s))
     q.party = { adults: q.party.total, children: 0, infants: 0 };

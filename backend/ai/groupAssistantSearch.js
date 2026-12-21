@@ -21,7 +21,7 @@ function buildSearch(filters) {
   const param = value => { args.push(value); return `$${args.length}`; };
   const where = ["s.deleted_at IS NULL", "LOWER(s.status) IN ('published','active','approved')", "LOWER(COALESCE(s.moderation_status,'')) IN ('published','active','approved')", "COALESCE(LOWER(s.details->>'isActive'),'true') NOT IN ('false','0','no')", "(s.expiration_at IS NULL OR s.expiration_at>NOW())", `s.category=ANY(${param(f.category ? [f.category] : CATEGORIES)}::text[])`];
   const patterns = values => values.map(value => `%${value.replace(/[\\%_]/g, '\\$&')}%`);
-  if (f.destination.length) where.push(`CONCAT_WS(' ',s.details->>'directionCountry',s.details->>'country',s.details->>'directionTo',s.details->>'toCity',s.details->>'city',s.details->>'location') ILIKE ANY(${param(patterns(f.destination))}::text[])`);
+  if (f.destination.length) where.push(`CONCAT_WS(' ',s.details->>'directionCountry',s.details->>'country',s.details->>'directionTo',s.details->>'toCity',s.details->>'city',s.details->>'location') ILIKE ANY(${param(patterns([...new Set(f.destination.flatMap(v=>/^(фук(?:у)?ок|phu *quoc|pqc|fukuok)$/i.test(v)?['Фукуок','Фукок','Phu Quoc','Phuquoc','PQC','Fukuok']:[v]))]))}::text[])`);
   if (f.origin.length) where.push(`CONCAT_WS(' ',s.details->>'directionFrom',s.details->>'fromCity') ILIKE ANY(${param(patterns(f.origin))}::text[])`);
   const excluded = excludedCountries(f.excludedCountries, f.excludeArab);
   if (excluded.length) {
@@ -32,7 +32,7 @@ function buildSearch(filters) {
   }
   if (f.guests !== null) where.push(`${ADULTS}=${param(f.guests)}`, `${CHILDREN}=0`, `${INFANTS}=0`);
   if (f.start) where.push(`${START}>=${param(f.start)}`);
-  if (f.end || f.start) where.push(`${START}<=${param(f.end || f.start)}`);
+  if (f.end || (f.start && !f.nearest)) where.push(`${START}<=${param(f.end || f.start)}`);
   if (f.companion) where.push("s.details->'companion'->>'enabled'='true'");
   if (f.gender && f.gender !== 'any') where.push(`s.details->'companion'->>'gender' IN (${param(f.gender)},'any')`);
   if (f.budget !== null) {

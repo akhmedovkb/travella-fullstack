@@ -212,7 +212,7 @@ function summary(q) {
   const w = words(q.lang),
     p = q.party;
   const route = [label(q.origin, q.lang), label(q.destination, q.lang)].filter(Boolean).join(' → ');
-  const dates = q.windows.map(([a, b]) => (a === b ? fmt(a) : fmt(a) + '–' + fmt(b))).join(' / ');
+  const dates = q.newYear ? 'Новый год ' + (Number(q.newYear.slice(0,4))+1) : q.windows.map(([a, b]) => (a === b ? fmt(a) : fmt(a) + '–' + fmt(b))).join(' / ');
   const people = !p
     ? ''
     : p.total
@@ -299,6 +299,7 @@ async function find(q, search, today) {
   return offers.filter(
     (o) =>
       o.start >= today &&
+      (!q.newYear || o.end > q.newYear) &&
       q.windows.some(([a, b]) => o.start >= a && o.start <= b) &&
       (o.adults ?? o.guests) === p.adults &&
       (o.children || 0) === p.children &&
