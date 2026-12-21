@@ -11451,7 +11451,7 @@ bot.action(/^svc_unpublish:(\d+)$/, async (ctx) => {
 
     await safeReply(ctx, "⛔ Услуга снята с публикации.");
 
-    await replyProviderSupportPrompt(ctx, serviceId);
+    await replyUnpaidPublicationReminder(ctx, serviceId);
   } catch (e) {
     console.error("[tg-bot] svc_unpublish error:", e?.response?.data || e);
     await safeReply(ctx, "⚠️ Не удалось снять услугу.");
@@ -14499,6 +14499,47 @@ async function recentlySupportedProject(providerId) {
   }
 }
 
+const publicationReceiptStore = require("./handlers/publicationReceiptFlow").createReceiptStore(pool);
+
+async function replyUnpaidPublicationReminder(ctx, serviceId) {
+  try {
+    if (!pool || ctx.chat?.type !== "private") return;
+    const settings = await getProviderSupportSettings(pool);
+    if (!settings?.enabled) return;
+
+    const providerId = await resolveProviderIdByTelegramChatId(getActorId(ctx));
+    if (!providerId) return;
+
+    await publicationReceiptStore.initialize();
+    const { rows } = await pool.query(
+      `SELECT
+         EXISTS (
+           SELECT 1 FROM provider_support_donations
+           WHERE provider_id = $1 AND service_id = $2 AND status IN ('paid', 'succeeded')
+         ) AS paid,
+         EXISTS (
+           SELECT 1 FROM telegram_publication_receipts
+           WHERE provider_id = $1 AND service_id = $2 AND status = 'pending'
+         ) AS pending`,
+      [providerId, serviceId]
+    );
+    if (rows[0].paid || rows[0].pending) return;
+
+    const intro = `🤝 <b>Закроем взнос за объявление #${serviceId}</b>
+
+Travella помогла показать ваше предложение тем, кто ищет тур. Если мы договорились, что вы оплатите взнос после снятия объявления, пожалуйста, сдержите слово. Для одного объявления это небольшой взнос. Из таких взносов складывается работа сервиса: мы проверяем предложения, поддерживаем базу и помогаем поставщикам находить покупателей.`;
+
+    if (getProviderSupportPaymentMode(settings) === PROVIDER_SUPPORT_PAYMENT_MODE_PAYME_CLICK) {
+      await replyProviderSupportPaymeClickPrompt(ctx, settings, serviceId, intro);
+      return;
+    }
+
+    await replyProviderSupportCardDetails(ctx, settings, serviceId, intro);
+  } catch (e) {
+    console.error("[tg-bot] unpaid publication reminder error:", e?.message || e);
+  }
+}
+
 async function replyProviderSupportPrompt(ctx, serviceId = null) {
   try {
     if (!pool) return;
@@ -14543,7 +14584,7 @@ async function getProviderSupportPaymentModeFromDb() {
   }
 }
 
-async function replyProviderSupportPaymeClickPrompt(ctx, settings, serviceId = null) {
+async function replyProviderSupportPaymeClickPrompt(ctx, settings, serviceId = null, intro = null) {
   const amounts = [PROVIDER_SUPPORT_FIXED_AMOUNT_SUM];
 
   const rows = amounts
@@ -14576,9 +14617,9 @@ async function replyProviderSupportPaymeClickPrompt(ctx, settings, serviceId = n
   rows.push([{ text: "📈 Спрос и клиенты", url: `${SITE_URL}/dashboard/finance` }]);
 
   const amountLabel = Math.trunc(Number(amounts?.[0] || PROVIDER_SUPPORT_FIXED_AMOUNT_SUM)).toLocaleString("ru-RU");
-  const text = `💳 <b>Сервисный взнос Travella</b>
+  const text = `${intro || `💳 <b>Сервисный взнос Travella</b>
 
-Чтобы мы обработали объявление и держали базу актуальной, оплатите фиксированный сервисный взнос:
+Чтобы мы обработали объявление и держали базу актуальной, оплатите фиксированный сервисный взнос:`}
 
 <b>${amountLabel} сум за объявление</b>
 
@@ -14590,10 +14631,10 @@ async function replyProviderSupportPaymeClickPrompt(ctx, settings, serviceId = n
   });
 }
 
-function buildProviderSupportCardKeyboard(serviceId=null) {
+function buildProviderSupportCardKeyboard(serviceId=null, afterUnpublish = false) {
   return {
     inline_keyboard: [
-      [{ text: "✅ Оплатил / отправлю чек", callback_data: `support_project:receipt_hint:${Number(serviceId||0)}` }],
+      [{ text: afterUnpublish ? "📎 Отправить чек" : "✅ Оплатил / отправлю чек", callback_data: `support_project:receipt_hint:${Number(serviceId||0)}` }],
       [
         { text: "📋 Мои услуги", callback_data: "prov_services:list" },
         { text: "🗄 Архив", callback_data: "archive:open" },
@@ -14603,7 +14644,7 @@ function buildProviderSupportCardKeyboard(serviceId=null) {
   };
 }
 
-function buildProviderSupportCardText() {
+function buildProviderSupportCardText(intro = null) {
   const cardNumber = escapeHtml(PROVIDER_SUPPORT_CARD_NUMBER);
   const cardOwner = escapeHtml(PROVIDER_SUPPORT_CARD_OWNER);
   const cardBank = escapeHtml(PROVIDER_SUPPORT_CARD_BANK);
@@ -14611,9 +14652,9 @@ function buildProviderSupportCardText() {
   const amount = PROVIDER_SUPPORT_FIXED_AMOUNT_SUM;
   const amountLabel = escapeHtml(amount.toLocaleString("ru-RU"));
 
-  return `💳 <b>Сервисный взнос Travella</b>
+  return `${intro || `💳 <b>Сервисный взнос Travella</b>
 
-Чтобы мы обработали объявление и держали базу отказных предложений актуальной, оплатите фиксированный сервисный взнос:
+Чтобы мы обработали объявление и держали базу отказных предложений актуальной, оплатите фиксированный сервисный взнос:`}
 
 <b>${amountLabel} сум за 1 объявление</b>
 
@@ -14621,13 +14662,13 @@ function buildProviderSupportCardText() {
 
 <code>${cardNumber}</code>
 ${cardOwner ? `👤 Получатель: <b>${cardOwner}</b>\n` : ""}${cardBank ? `🏦 Банк: <b>${cardBank}</b>\n` : ""}
-${cardNote}`;
+${intro ? "📎 Уже перевели? Нажмите «Отправить чек» и прикрепите фото или PDF. Администратор проверит поступление и подтвердит оплату здесь, в боте." : cardNote}`;
 }
 
-async function replyProviderSupportCardDetails(ctx, settings = null, serviceId=null) {
-  await safeReply(ctx, buildProviderSupportCardText(), {
+async function replyProviderSupportCardDetails(ctx, settings = null, serviceId=null, intro = null) {
+  await safeReply(ctx, buildProviderSupportCardText(intro), {
     parse_mode: "HTML",
-    reply_markup: buildProviderSupportCardKeyboard(serviceId),
+    reply_markup: buildProviderSupportCardKeyboard(serviceId, Boolean(intro)),
   });
 }
 
