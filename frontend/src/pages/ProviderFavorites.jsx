@@ -6,6 +6,7 @@ import { apiProviderFavorites, apiToggleProviderFavorite } from "../api/provider
 import ServiceCard from "../components/ServiceCard";
 import QuickRequestModal from "../components/QuickRequestModal";
 import { tSuccess, tInfo, tError } from "../shared/toast";
+import "./ProviderFavorites.css";
 
 // роль здесь всегда провайдер
 const __viewerRole = "provider";
@@ -122,12 +123,12 @@ export default function ProviderFavorites() {
   };
 
   return (
-    <div className="max-w-7xl mx-auto p-4 md:p-6">
+    <div className="provider-favorites mx-auto min-w-0 max-w-7xl py-3 sm:p-4 md:p-6">
       <h2 className="text-xl font-semibold mb-4">
         {t("nav.favorites", { defaultValue: "Избранное" })}
       </h2>
 
-      <div className="bg-white rounded-xl shadow p-6 border">
+      <div className="rounded-xl border bg-white p-2 shadow sm:p-6">
         {loading && <div className="text-gray-500">{t("common.loading", { defaultValue: "Загрузка…" })}</div>}
 
         {!loading && !items.length && (
@@ -135,7 +136,7 @@ export default function ProviderFavorites() {
         )}
 
         {!loading && !!items.length && (
-          <div className="grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {items.map((it) => {
               const id = String(it?.service_id ?? it?.service?.id ?? it?.id);
               return (

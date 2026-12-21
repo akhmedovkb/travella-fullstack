@@ -1,0 +1,34 @@
+.provider-favorites [data-track="service_card"] {
+  min-width: 0;
+}
+
+.provider-favorites .mp-offer-price-inner,
+.provider-favorites .mp-offer-amount {
+  flex-wrap: wrap;
+}
+
+.provider-favorites .mp-offer-number,
+.provider-favorites .mp-offer-proof-label {
+  overflow: visible;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  text-overflow: clip;
+}
+
+@media (max-width: 360px) {
+  .provider-favorites .mp-offer-actions .grid-cols-2 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .provider-favorites .mp-offer-actions :is(button, a[href^="tel:"], a[href*="t.me/"]) {
+    min-height: 44px;
+    overflow-wrap: anywhere;
+    text-align: center;
+    white-space: normal;
+  }
+
+  .provider-favorites .mp-offer-actions :is(button, a):focus-visible {
+    outline: 2px solid #FF5722;
+    outline-offset: 2px;
+  }
+}
