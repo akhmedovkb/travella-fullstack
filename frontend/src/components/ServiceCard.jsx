@@ -10,7 +10,7 @@ import {localizedTourDetails,translatedTourText} from '../utils/authorTourConten
 import publicPriceBasis from '../../../backend/utils/publicPriceBasis.json';
 import { resaleCopy } from '../../../shared/refusedToursPresentation';
 import { displayValue } from '../../../shared/offerPresentation';
-import { CalendarDays, MapPin, PlaneTakeoff, Phone, Send } from 'lucide-react';
+import { CalendarDays, Expand, MapPin, PlaneTakeoff, Phone, Send } from 'lucide-react';
 import { localized, servicePath } from "../../../shared/seo";
 import { CompanionSummary } from "./Companion";
 import { GalaDinnerSummary } from "./GalaDinner";
@@ -20,6 +20,7 @@ import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import GuestAvailabilityRequest from './GuestAvailabilityRequest';
 import ServicePhotoPlaceholder from './ServicePhotoPlaceholder';
+import MarketplacePhotoGallery from './MarketplacePhotoGallery';
 import { useTranslation } from "react-i18next";
 import { apiGet, apiPost } from "../api";
 import { tSuccess } from "../shared/toast";
@@ -1111,11 +1112,13 @@ export default function ServiceCard({
   const [photoIndex, setIdx] = useState(0);
   const idx = Math.min(photoIndex, Math.max(0, images.length - 1));
   const activeImage = images[idx];
+  const [photoGalleryOpen, setPhotoGalleryOpen] = useState(false);
   const [selectedProofImage, setSelectedProofImage] = useState(null);
 
   useEffect(() => {
     setIdx(0);
     setFailedImageUrls([]);
+    setPhotoGalleryOpen(false);
   }, [id]);
 
   const go = (step) => {
@@ -1841,6 +1844,20 @@ return (
                 draggable={false}
               />
               <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/35 via-black/5 to-black/10 opacity-45 transition-opacity duration-500 group-hover:opacity-65" />
+              <button
+                type="button"
+                aria-label={t("public_resale.enlarge_photo")}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  event.currentTarget.focus({ preventScroll: true });
+                  setPhotoGalleryOpen(true);
+                }}
+                className="absolute inset-0 z-10 cursor-zoom-in rounded-[inherit] focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#FFAD7A]"
+              >
+                <span className="absolute bottom-2 right-2 grid h-8 w-8 place-items-center rounded-full bg-black/65 text-white ring-1 ring-white/30">
+                  <Expand size={15} aria-hidden="true" />
+                </span>
+              </button>
 
               {images.length > 1 && (
                 <>
@@ -3634,6 +3651,21 @@ return (
           }
         `}
       </style>
+
+      {photoGalleryOpen && activeImage && (
+        <MarketplacePhotoGallery
+          image={activeImage}
+          title={title}
+          index={idx}
+          count={images.length}
+          onNavigate={go}
+          onImageError={() => {
+            if (images.length === 1) setPhotoGalleryOpen(false);
+            onImgError();
+          }}
+          onClose={() => setPhotoGalleryOpen(false)}
+        />
+      )}
 
       {selectedProofImage &&
         createPortal(

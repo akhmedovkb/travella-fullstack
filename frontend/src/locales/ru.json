@@ -1,5 +1,8 @@
 {
   "public_resale": {
+    "enlarge_photo": "Увеличить фото",
+    "photo_gallery": "Фотографии предложения",
+    "photo_position": "Фото {{current}} из {{total}}",
     "close_details": "Закрыть",
     "previous_photo": "Предыдущее фото",
     "next_photo": "Следующее фото",

@@ -1,5 +1,8 @@
 {
   "public_resale": {
+    "enlarge_photo": "Suratni kattalashtirish",
+    "photo_gallery": "Taklif suratlari",
+    "photo_position": "{{total}} ta suratdan {{current}}-surat",
     "close_details": "Yopish",
     "previous_photo": "Oldingi surat",
     "next_photo": "Keyingi surat",

@@ -1,5 +1,8 @@
 {
   "public_resale": {
+    "enlarge_photo": "Enlarge photo",
+    "photo_gallery": "Offer photos",
+    "photo_position": "Photo {{current}} of {{total}}",
     "close_details": "Close",
     "previous_photo": "Previous photo",
     "next_photo": "Next photo",
