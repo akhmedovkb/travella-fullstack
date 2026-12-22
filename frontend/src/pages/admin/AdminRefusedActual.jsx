@@ -1,4 +1,5 @@
 import {useNavigate,useLocation} from "react-router-dom";
+import "./RefusedQueue.css";
 import {moderationEditorLink} from "../../utils/moderationEditor";
 // frontend/src/pages/admin/AdminRefusedActual.jsx
 import React, { useEffect, useMemo, useState } from "react";
@@ -442,21 +443,7 @@ function clearStoredRefusedUi() {
   }
 }
 
-function SortBadge({ active, dir }) {
-  if (!active) return null;
-  return (
-    <span
-      className={classNames(
-        "ml-2 inline-flex items-center rounded-md border px-1.5 py-0.5 text-[10px] font-semibold leading-none",
-        dir === "asc"
-          ? "border-blue-200 bg-blue-50 text-blue-700"
-          : "border-indigo-200 bg-indigo-50 text-indigo-700"
-      )}
-    >
-      {dir === "asc" ? "ASC" : "DESC"}
-    </span>
-  );
-}
+
 
 function Badge({ children, tone = "gray" }) {
   const tones = {
@@ -613,7 +600,7 @@ function servicePriceSummary(it) {
 
   return {
     primary: `${packageText} ${unit}`,
-    secondary: perPerson ? `за 1 человека: ${perPerson}` : "за 1 человека: не рассчитывается",
+    secondary: perPerson ? `за 1 человека: ${perPerson}` : "",
     tone: "green",
   };
 }
@@ -764,7 +751,7 @@ function getServiceQualityFlags(it, tgOk) {
   if (!hasServicePrice(it)) flags.push({ key: "price", label: "нет цены", tone: "amber", action: "details" });
   if (!hasServiceImages(it)) flags.push({ key: "photo", label: "нет фото", tone: "amber", action: "images" });
   if (!hasProviderContact(it)) flags.push({ key: "contact", label: "нет контакта", tone: "red", action: "provider" });
-  if (!tgOk) flags.push({ key: "tg", label: "нет TG", tone: "red", action: "tg" });
+  if (!tgOk) flags.push({ key: "tg", label: "нет Telegram", tone: "red", action: "tg" });
   const proof = getProofReviewMeta(it);
   if (proof.status === "pending") flags.push({ key: "proof_pending", label: "подтверждение не проверено", tone: "amber", action: "proof" });
   if (proof.status === "rejected") flags.push({ key: "proof_rejected", label: "подтверждение отклонено", tone: "red", action: "proof" });
@@ -838,83 +825,15 @@ function hasFixNoResponse(it) {
   return Boolean(getFixRequestMeta(it).noResponseAt);
 }
 
-function QualityFlagButton({ flag, onClick }) {
-  const tones = {
-    amber: "border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100",
-    red: "border-red-200 bg-red-50 text-red-700 hover:bg-red-100",
-    green: "border-green-200 bg-green-50 text-green-700 hover:bg-green-100",
-  };
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={classNames(
-        "inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-medium transition",
-        tones[flag?.tone] || tones.amber
-      )}
-      title="Открыть место исправления"
-    >
-      {flag?.label || "проверить"}
-    </button>
-  );
-}
-
-function ReadinessCell({ qualityFlags = [], deleted = false, onFix }) {
-  const firstFlag = qualityFlags[0] || null;
-  const hasCritical = qualityFlags.some((flag) => flag?.tone === "red");
-
-  if (deleted) {
-    return (
-      <div className="min-w-[190px] rounded-2xl border border-amber-200 bg-amber-50 px-3 py-2">
-        <div className="text-xs font-black uppercase tracking-[0.12em] text-amber-700">В архиве</div>
-        <div className="mt-1 text-sm font-bold text-amber-950">Удалено из активных</div>
-      </div>
-    );
-  }
-
-  if (!qualityFlags.length) {
-    return (
-      <div className="min-w-[190px] rounded-2xl border border-emerald-200 bg-emerald-50 px-3 py-2">
-        <div className="text-xs font-black uppercase tracking-[0.12em] text-emerald-700">Готово</div>
-        <div className="mt-1 text-sm font-bold text-emerald-950">Можно публиковать</div>
-      </div>
-    );
-  }
-
-  return (
-    <div
-      className={classNames(
-        "min-w-[220px] rounded-2xl border px-3 py-2",
-        hasCritical ? "border-red-200 bg-red-50" : "border-amber-200 bg-amber-50"
-      )}
-    >
-      <div className={classNames("text-xs font-black uppercase tracking-[0.12em]", hasCritical ? "text-red-700" : "text-amber-700")}>
-        Нужно исправить
-      </div>
-      <div className={classNames("mt-1 text-sm font-bold", hasCritical ? "text-red-950" : "text-amber-950")}>
-        {qualityFlags.length === 1 ? firstFlag.label : `${qualityFlags.length} проблемы`}
-      </div>
-      <div className="mt-2 flex flex-wrap gap-1">
-        {qualityFlags.map((flag) => (
-          <QualityFlagButton key={flag.key} flag={flag} onClick={() => onFix?.(flag)} />
-        ))}
-      </div>
-      {firstFlag ? (
-        <button
-          type="button"
-          onClick={() => onFix?.(firstFlag)}
-          className={classNames(
-            "mt-2 rounded-xl border px-3 py-1.5 text-xs font-bold",
-            hasCritical
-              ? "border-red-200 bg-white text-red-700 hover:bg-red-100"
-              : "border-amber-200 bg-white text-amber-800 hover:bg-amber-100"
-          )}
-        >
-          Исправить
-        </button>
-      ) : null}
-    </div>
-  );
+function ReadinessCell({qualityFlags = [],deleted,onFix}) {
+  if (deleted) return <span className="text-slate-500">В архиве</span>;
+  if (!qualityFlags.length) return <span className="font-semibold text-emerald-700">Готово к публикации</span>;
+  return <div className="rq-flags">
+    {qualityFlags.map(flag => <button key={flag.key} type="button" onClick={() => onFix(flag)}
+      className={flag.tone === "red" ? "text-red-700" : "text-amber-800"}>
+      {flag.label}
+    </button>)}
+  </div>;
 }
 
 function daysUntilText(dateValue) {
@@ -944,23 +863,6 @@ function StatCard({ label, value, hint, tone = "slate" }) {
       <div className="mt-2 text-2xl font-black tracking-[-0.04em]">{value}</div>
       {hint ? <div className="mt-1 text-xs font-medium text-slate-500">{hint}</div> : null}
     </div>
-  );
-}
-
-function QuickChip({ active, children, onClick }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={classNames(
-        "rounded-full border px-3 py-1.5 text-xs font-bold transition",
-        active
-          ? "border-orange-200 bg-orange-50 text-orange-700 shadow-sm"
-          : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50"
-      )}
-    >
-      {children}
-    </button>
   );
 }
 
@@ -1900,6 +1802,7 @@ export default function AdminRefusedActual() {
   const [category, setCategory] = useState(initialUi.category);
   const [status, setStatus] = useState(initialUi.status);
   const [q, setQ] = useState("");
+  const [appliedQuery, setAppliedQuery] = useState("");
   const [actuality, setActuality] = useState(initialUi.actuality);
   const [visibility, setVisibility] = useState(initialUi.visibility);
 
@@ -2156,7 +2059,7 @@ export default function AdminRefusedActual() {
       { key: "price", label: "нет цены", value: stats.price, filter: "no_price" },
       { key: "photo", label: "нет фото", value: stats.photo, filter: "no_photo" },
       { key: "contact", label: "нет контакта", value: stats.contact, filter: "no_contact" },
-      { key: "tg", label: "нет TG", value: stats.tg, filter: "no_tg" },
+      { key: "tg", label: "нет Telegram", value: stats.tg, filter: "no_tg" },
       { key: "proof_pending", label: "подтверждение не проверено", value: stats.proof_pending, filter: "proof_pending" },
       { key: "proof_rejected", label: "подтверждение отклонено", value: stats.proof_rejected, filter: "proof_rejected" },
     ].filter((x) => x.value > 0);
@@ -2345,6 +2248,7 @@ export default function AdminRefusedActual() {
     return data;
   }
 
+  const [settingsUnavailable,setSettingsUnavailable] = useState(false);
   async function loadContactUnlockSettings() {
     setUnlockCfgLoading(true);
     try {
@@ -2355,12 +2259,12 @@ export default function AdminRefusedActual() {
         throw new Error(data?.message || "Не удалось загрузить настройки");
       }
 
+      setSettingsUnavailable(false);
       setUnlockIsPaid(Boolean(data.is_paid));
       setUnlockPrice(String(Math.round(Number(data.price ?? 0) / 100)));
       setUnlockUpdatedAt(data.updated_at || null);
     } catch (e) {
-      const info = extractAxiosError(e);
-      setError(info.msg || "Ошибка загрузки настроек открытия контактов");
+      setSettingsUnavailable(true);
     } finally {
       setUnlockCfgLoading(false);
     }
@@ -2408,35 +2312,16 @@ export default function AdminRefusedActual() {
     }
   }
 
-  const thClass = (field) =>
-    classNames(
-      "px-3 py-2 text-left font-medium select-none",
-      "cursor-pointer hover:text-blue-700",
-      sortBy === field ? "bg-blue-50/60 text-blue-900" : ""
-    );
-
-  const tdClass = (field) =>
-    classNames("px-3 py-2", sortBy === field ? "bg-blue-50/30" : "");
-
-  const iconClass = (field) =>
-    classNames(sortBy === field ? "text-blue-700" : "text-gray-400", "ml-1");
-
-  function toggleSort(field) {
+  const listRequest = React.useRef(0);
+  const [listError,setListError] = useState("");
+  function submitSearch() {
+    if (page === 1 && appliedQuery === q.trim()) return loadList(1);
+    setAppliedQuery(q.trim());
     setPage(1);
-    setSortBy((prev) => {
-      const nextBy = field;
-      const nextOrder =
-        prev === nextBy ? (sortOrder === "asc" ? "desc" : "asc") : "asc";
-      setSortOrder(nextOrder);
-      writeUrlSort(nextBy, nextOrder);
-      return nextBy;
-    });
   }
-
-  const sortIcon = (field) =>
-    sortBy === field ? (sortOrder === "asc" ? "▲" : "▼") : "";
-
   async function loadList(nextPage = page) {
+    const request = ++listRequest.current;
+    setListError("");
     setLoading(true);
     setError("");
     try {
@@ -2447,7 +2332,7 @@ export default function AdminRefusedActual() {
         params: {
           category: category || "",
           status: effectiveStatus,
-          q: q || "",
+          q: appliedQuery,
           page: nextPage,
           limit,
           actuality,
@@ -2457,30 +2342,22 @@ export default function AdminRefusedActual() {
         },
       });
 
+      if (request !== listRequest.current) return;
       const data = ensureJsonOrThrow(resp, "loadList");
       if (!data?.success) throw new Error(data?.message || "Bad response");
 
       setItems(Array.isArray(data.items) ? data.items : []);
       setTotal(Number(data.total || 0));
     } catch (e) {
-      const info = extractAxiosError(e);
-      const resp = e?.__resp;
-      const ct = resp?.headers?.["content-type"];
-      const data = resp?.data;
-
-      let msg = info.msg;
-      if (isProbablyHtmlPayload(data, ct)) {
-        msg +=
-          " → Настрой API_BASE: VITE_API_BASE_URL или window.frontend.API_BASE.";
-      } else if (info.snippet) {
-        msg = `${msg}. Ответ: ${info.snippet}`;
-      }
-
-      setError(msg);
+      if (request !== listRequest.current) return;
+      const status = e?.response?.status ?? e?.__resp?.status;
+      setListError(status === 401 || status === 403
+        ? "Проверьте права доступа или войдите заново."
+        : "Не удалось загрузить предложения. Проверьте соединение и повторите попытку.");
       setItems([]);
       setTotal(0);
     } finally {
-      setLoading(false);
+      if (request === listRequest.current) setLoading(false);
     }
   }
 
@@ -2503,17 +2380,13 @@ export default function AdminRefusedActual() {
   }, [category, status, actuality, visibility, limit, sortBy, sortOrder, viewMode, quickFilter]);
 
   useEffect(() => {
-    if (!canUse) return;
-    loadList(1);
-    loadContactUnlockSettings();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [canUse, category, status, actuality, visibility, limit, sortBy, sortOrder]);
+    if (canUse) loadContactUnlockSettings();
+  }, [canUse]);
 
   useEffect(() => {
-    if (!canUse) return;
-    loadList(page);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page]);
+    if (canUse) loadList(page);
+    return () => { ++listRequest.current; };
+  }, [canUse, page, appliedQuery, category, status, actuality, visibility, limit, sortBy, sortOrder]);
 
 
   useEffect(() => {
@@ -3188,6 +3061,7 @@ async function saveInlineEdit(item) {
     setCategory(REFUSED_FILTER_DEFAULTS.category);
     setStatus(REFUSED_FILTER_DEFAULTS.status);
     setQ("");
+    setAppliedQuery("");
     setActuality(REFUSED_FILTER_DEFAULTS.actuality);
     setVisibility(REFUSED_FILTER_DEFAULTS.visibility);
     setLimit(REFUSED_FILTER_DEFAULTS.limit);
@@ -3662,15 +3536,6 @@ async function saveInlineEdit(item) {
     }
   }
 
-  const categories = [
-    { value: "", label: "Все отказные и авторские" },
-    { value: "refused_tour", label: "Отказной тур" },
-    { value: "author_tour", label: "Авторский тур" },
-    { value: "refused_hotel", label: "Отказной отель" },
-    { value: "refused_flight", label: "Отказной авиабилет" },
-    { value: "refused_event_ticket", label: "Отказной билет на мероприятие" },
-  ];
-
   const categoryQuickActions = [
     { value: "", label: "Все", count: pageStats.shown },
     { value: "refused_tour", label: "Туры", count: pageStats.tourCount },
@@ -3682,13 +3547,13 @@ async function saveInlineEdit(item) {
 
   const statuses = [
     { value: "all", label: "Все статусы" },
-    { value: "showcase", label: "На витрине (published/approved)" },
-    { value: "published", label: "published" },
-    { value: "approved", label: "approved" },
-    { value: "draft", label: "draft" },
-    { value: "pending", label: "pending" },
-    { value: "rejected", label: "rejected" },
-    { value: "archived", label: "archived" },
+    { value: "showcase", label: "На витрине" },
+    { value: "published", label: "Опубликовано" },
+    { value: "approved", label: "Одобрено" },
+    { value: "draft", label: "Черновик" },
+    { value: "pending", label: "На проверке" },
+    { value: "rejected", label: "Отклонено" },
+    { value: "archived", label: "В архиве" },
   ];
 
   const actualityOptions = [
@@ -3703,27 +3568,14 @@ async function saveInlineEdit(item) {
     { value: "all", label: "Все" },
   ];
 
-const sortLabel = useMemo(() => {
-  const name =
-    sortBy === "id"
-      ? "ID"
-      : sortBy === "created_at"
-      ? "Дата создания"
-      : sortBy === "provider"
-      ? "Провайдер"
-      : "Дата (сорт)";
-    const arrow = sortOrder === "asc" ? "↑" : "↓";
-    return `${name} ${arrow}`;
-  }, [sortBy, sortOrder]);
+
 
   return (
-    <div className="p-4 md:p-6">
+    <div className="rq-root p-3 md:p-6">
       <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
         <div>
-          <h1 className="text-xl font-semibold text-gray-900">Контроль отказных предложений</h1>
-          <p className="mt-1 text-sm text-gray-600">
-            Рабочая очередь для проверки актуальности, продления, публикации и редактирования отказных услуг.
-          </p>
+          <h1 className="text-2xl font-bold tracking-tight text-slate-950">Отказные услуги</h1>
+          <p className="mt-1 text-sm text-slate-600">Проверка предложений и управление публикациями</p>
         </div>
 
         {toast ? (
@@ -3742,7 +3594,7 @@ const sortLabel = useMemo(() => {
 
       {!canUse ? (
         <div className="mt-4 rounded-2xl border border-red-200 bg-red-50 p-4 text-red-800">
-          Не найден JWT токен в localStorage/sessionStorage. Админ-страница требует авторизацию.
+          Войдите в аккаунт администратора.
         </div>
       ) : null}
 
@@ -3758,119 +3610,21 @@ const sortLabel = useMemo(() => {
         </div>
       ) : null}
 
-      <div className="mt-5 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-        <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
-          <div>
-            <div className="text-sm font-black uppercase tracking-[0.14em] text-slate-500">Что сделать сейчас</div>
-            <div className="mt-1 text-sm text-slate-600">
-              Сначала неготовые, срочные и без ответа, потом проверьте очередь правок и услуги без контактов, Telegram, цены или фото.
-            </div>
-          </div>
-          <div className="grid grid-cols-2 gap-2 md:grid-cols-4 xl:grid-cols-12">
-            <button
-              type="button"
-              onClick={() => setQuickFilter("ready")}
-              className="rounded-2xl border border-emerald-100 bg-emerald-50 px-4 py-3 text-left hover:bg-emerald-100"
-            >
-              <div className="text-2xl font-black text-emerald-950">{pageStats.readyCount}</div>
-              <div className="text-xs font-bold text-emerald-700">готовые</div>
-            </button>
-            <button
-              type="button"
-              onClick={() => setQuickFilter("not_ready")}
-              className="rounded-2xl border border-amber-100 bg-amber-50 px-4 py-3 text-left hover:bg-amber-100"
-            >
-              <div className="text-2xl font-black text-amber-950">{pageStats.notReadyCount}</div>
-              <div className="text-xs font-bold text-amber-700">не готовые</div>
-            </button>
-            <button
-              type="button"
-              onClick={() => setQuickFilter("urgent")}
-              className="rounded-2xl border border-red-100 bg-red-50 px-4 py-3 text-left hover:bg-red-100"
-            >
-              <div className="text-2xl font-black text-red-950">{pageStats.urgentCount}</div>
-              <div className="text-xs font-bold text-red-700">срочные</div>
-            </button>
-            <button
-              type="button"
-              onClick={() => setQuickFilter("no_answer")}
-              className="rounded-2xl border border-amber-100 bg-amber-50 px-4 py-3 text-left hover:bg-amber-100"
-            >
-              <div className="text-2xl font-black text-amber-950">{pageStats.noAnswerCount}</div>
-              <div className="text-xs font-bold text-amber-700">без ответа</div>
-            </button>
-            <button
-              type="button"
-              onClick={() => setQuickFilter("fix_requested")}
-              className="rounded-2xl border border-amber-100 bg-amber-50 px-4 py-3 text-left hover:bg-amber-100"
-            >
-              <div className="text-2xl font-black text-amber-950">{pageStats.fixRequestedCount}</div>
-              <div className="text-xs font-bold text-amber-700">ждём правки</div>
-            </button>
-            <button
-              type="button"
-              onClick={() => setQuickFilter("fix_overdue")}
-              className="rounded-2xl border border-red-100 bg-red-50 px-4 py-3 text-left hover:bg-red-100"
-            >
-              <div className="text-2xl font-black text-red-950">{pageStats.fixOverdueCount}</div>
-              <div className="text-xs font-bold text-red-700">ждём 24ч+</div>
-            </button>
-            <button
-              type="button"
-              onClick={() => setQuickFilter("fix_no_response")}
-              className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-left hover:bg-red-100"
-            >
-              <div className="text-2xl font-black text-red-950">{pageStats.fixNoResponseCount}</div>
-              <div className="text-xs font-bold text-red-700">не отвечает</div>
-            </button>
-            <button
-              type="button"
-              onClick={() => setQuickFilter("no_contact")}
-              className="rounded-2xl border border-rose-100 bg-rose-50 px-4 py-3 text-left hover:bg-rose-100"
-            >
-              <div className="text-2xl font-black text-rose-950">{pageStats.contactMissingCount}</div>
-              <div className="text-xs font-bold text-rose-700">без контакта</div>
-            </button>
-            <button
-              type="button"
-              onClick={() => setQuickFilter("no_tg")}
-              className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-left hover:bg-slate-100"
-            >
-              <div className="text-2xl font-black text-slate-950">{pageStats.tgMissingCount}</div>
-              <div className="text-xs font-bold text-slate-600">без Telegram</div>
-            </button>
-            <button
-              type="button"
-              onClick={() => setQuickFilter("no_price")}
-              className="rounded-2xl border border-orange-100 bg-orange-50 px-4 py-3 text-left hover:bg-orange-100"
-            >
-              <div className="text-2xl font-black text-orange-950">{pageStats.noPriceCount}</div>
-              <div className="text-xs font-bold text-orange-700">без цены</div>
-            </button>
-            <button
-              type="button"
-              onClick={() => setQuickFilter("no_photo")}
-              className="rounded-2xl border border-violet-100 bg-violet-50 px-4 py-3 text-left hover:bg-violet-100"
-            >
-              <div className="text-2xl font-black text-violet-950">{pageStats.noPhotoCount}</div>
-              <div className="text-xs font-bold text-violet-700">без фото</div>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setQuickFilter("all");
-                setActuality("inactive");
-              }}
-              className="rounded-2xl border border-blue-100 bg-blue-50 px-4 py-3 text-left hover:bg-blue-100"
-            >
-              <div className="text-2xl font-black text-blue-950">{pageStats.inactiveCount}</div>
-              <div className="text-xs font-bold text-blue-700">неактуальные</div>
-            </button>
-          </div>
-        </div>
+      <div className="rq-summary">
+        {[
+          ["all","На странице",pageStats.shown],
+          ["ready","Готовы",pageStats.readyCount],
+          ["not_ready","Требуют правок",pageStats.notReadyCount],
+          ["urgent","Срочные",pageStats.urgentCount],
+          ["no_answer","Без ответа",pageStats.noAnswerCount]
+        ].map(([key,label,value]) => <button key={key} type="button"
+          aria-pressed={quickFilter === key} onClick={()=>setQuickFilter(key)}>
+          <span>{label}</span><strong>{loading || listError ? "—" : value}</strong>
+        </button>)}
       </div>
-
-      <details className="mt-4 rounded-2xl border border-gray-200 bg-white p-4 shadow-sm">
+      <details className="rq-options">
+        <summary>Статистика и настройки</summary>
+              <details className="mt-4 rounded-2xl border border-gray-200 bg-white p-4 shadow-sm">
         <summary className="cursor-pointer select-none text-sm font-semibold text-gray-900">
           Диагностика подключения
           <span className={classNames(
@@ -3901,12 +3655,11 @@ const sortLabel = useMemo(() => {
           </div>
         </div>
       </details>
-
       <details className="mt-5 rounded-2xl border border-gray-200 bg-white p-4 shadow-sm">
         <summary className="cursor-pointer select-none text-sm font-semibold text-gray-900">
           Инструменты: открытие контактов
           <span className="ml-2 text-xs font-normal text-gray-500">
-            {unlockIsPaid ? `платно • ${unlockPrice || 0} сум` : "бесплатно"}
+            {settingsUnavailable ? "Не удалось загрузить настройки" : unlockCfgLoading ? "Загрузка…" : unlockIsPaid ? `платно • ${unlockPrice || 0} сум` : "бесплатно"}
             {unlockUpdatedAt ? ` • обновлено: ${formatDate(unlockUpdatedAt)}` : ""}
           </span>
         </summary>
@@ -3926,7 +3679,7 @@ const sortLabel = useMemo(() => {
                 className="mt-1 w-full rounded-xl border border-gray-200 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-gray-200"
                 value={unlockIsPaid ? "paid" : "free"}
                 onChange={(e) => setUnlockIsPaid(e.target.value === "paid")}
-                disabled={unlockCfgLoading || unlockCfgSaving}
+                disabled={settingsUnavailable || unlockCfgLoading || unlockCfgSaving}
               >
                 <option value="paid">Платно</option>
                 <option value="free">Бесплатно</option>
@@ -3939,7 +3692,7 @@ const sortLabel = useMemo(() => {
                 className="mt-1 w-full rounded-xl border border-gray-200 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-gray-200 disabled:cursor-not-allowed disabled:bg-gray-50 disabled:text-gray-400"
                 value={unlockPrice}
                 onChange={(e) => setUnlockPrice(e.target.value)}
-                disabled={!unlockIsPaid || unlockCfgLoading || unlockCfgSaving}
+                disabled={!unlockIsPaid || settingsUnavailable || unlockCfgLoading || unlockCfgSaving}
                 placeholder="10000"
               />
             </div>
@@ -3955,7 +3708,7 @@ const sortLabel = useMemo(() => {
 
               <button
                 onClick={saveContactUnlockSettings}
-                disabled={unlockCfgLoading || unlockCfgSaving}
+                disabled={settingsUnavailable || unlockCfgLoading || unlockCfgSaving}
                 className="rounded-xl border border-blue-200 bg-blue-50 px-3 py-2 text-sm text-blue-700 hover:bg-blue-100 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {unlockCfgSaving ? "Сохранение…" : "Сохранить"}
@@ -3965,14 +3718,14 @@ const sortLabel = useMemo(() => {
         </div>
       </details>
 
-      <div className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-5 xl:grid-cols-10">
+        <div className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
         <StatCard label="Всего по фильтру" value={total} hint={`на странице: ${pageStats.shown}`} tone="blue" />
         <StatCard label="Готовые" value={pageStats.readyCount} hint="можно публиковать" tone={pageStats.readyCount ? "green" : "slate"} />
         <StatCard label="Не готовые" value={pageStats.notReadyCount} hint="надо исправить" tone={pageStats.notReadyCount ? "amber" : "slate"} />
         <StatCard label="Актуальные" value={pageStats.actualCount} hint="в текущей выдаче" tone="green" />
         <StatCard label="Неактуальные" value={pageStats.inactiveCount} hint="нужно проверить" tone={pageStats.inactiveCount ? "amber" : "slate"} />
         <StatCard label="Срочные" value={pageStats.urgentCount} hint="сегодня / до 5 дней" tone={pageStats.urgentCount ? "red" : "slate"} />
-        <StatCard label="Не отвечает" value={pageStats.fixNoResponseCount} hint="после авто-дожима" tone={pageStats.fixNoResponseCount ? "red" : "slate"} />
+        <StatCard label="Не отвечает" value={pageStats.fixNoResponseCount} hint="после напоминания" tone={pageStats.fixNoResponseCount ? "red" : "slate"} />
         <StatCard label="Без контакта" value={pageStats.contactMissingCount} hint="нет телефона/email/TG" tone={pageStats.contactMissingCount ? "red" : "slate"} />
         <StatCard label="Без TG" value={pageStats.tgMissingCount} hint="нельзя спросить" tone={pageStats.tgMissingCount ? "red" : "slate"} />
         <StatCard label="Без ответа" value={pageStats.noAnswerCount} hint="после запроса" tone={pageStats.noAnswerCount ? "amber" : "slate"} />
@@ -3980,31 +3733,28 @@ const sortLabel = useMemo(() => {
         <StatCard label="Подтверждение ждёт" value={pageStats.proofPendingCount} hint="нужна проверка" tone={pageStats.proofPendingCount ? "amber" : "slate"} />
         <StatCard label="Подтверждение отклонено" value={pageStats.proofRejectedCount} hint="нужна замена" tone={pageStats.proofRejectedCount ? "red" : "slate"} />
       </div>
-
-      <div className="mt-4 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
-        <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
+      </details>
+      <div className="mt-3 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
+        <div className="rq-controls">
           <div>
-            <div className="flex flex-wrap gap-2">
-              <QuickChip active={quickFilter === "all"} onClick={() => setQuickFilter("all")}>Все на странице</QuickChip>
-              <QuickChip active={quickFilter === "ready"} onClick={() => setQuickFilter("ready")}>Готовые</QuickChip>
-              <QuickChip active={quickFilter === "not_ready"} onClick={() => setQuickFilter("not_ready")}>Не готовые</QuickChip>
-              <QuickChip active={quickFilter === "urgent"} onClick={() => setQuickFilter("urgent")}>Срочные</QuickChip>
-              <QuickChip active={quickFilter === "no_answer"} onClick={() => setQuickFilter("no_answer")}>Без ответа</QuickChip>
-              <QuickChip active={quickFilter === "fix_requested"} onClick={() => setQuickFilter("fix_requested")}>Ждём правки</QuickChip>
-              <QuickChip active={quickFilter === "fix_overdue"} onClick={() => setQuickFilter("fix_overdue")}>Ждём 24ч+</QuickChip>
-              <QuickChip active={quickFilter === "fix_no_response"} onClick={() => setQuickFilter("fix_no_response")}>Не отвечает</QuickChip>
-              <QuickChip active={quickFilter === "no_contact"} onClick={() => setQuickFilter("no_contact")}>Без контактов</QuickChip>
-              <QuickChip active={quickFilter === "no_tg"} onClick={() => setQuickFilter("no_tg")}>Без Telegram</QuickChip>
-              <QuickChip active={quickFilter === "no_price"} onClick={() => setQuickFilter("no_price")}>Без цены</QuickChip>
-              <QuickChip active={quickFilter === "no_photo"} onClick={() => setQuickFilter("no_photo")}>Без фото</QuickChip>
-              <QuickChip active={quickFilter === "proof_pending"} onClick={() => setQuickFilter("proof_pending")}>Подтверждение ждёт проверки</QuickChip>
-              <QuickChip active={quickFilter === "proof_rejected"} onClick={() => setQuickFilter("proof_rejected")}>Подтверждение отклонено</QuickChip>
-            </div>
-            <div className="mt-2 text-xs font-medium text-slate-500">
-              Показано после быстрых фильтров: <span className="font-bold text-slate-900">{visibleItems.length}</span> из {pageStats.shown}
-              {quickFilter !== "all" ? <span className="ml-2 text-orange-700">активен быстрый фильтр</span> : null}
-              <span className="ml-2 text-slate-400">вид сохраняется на этом устройстве</span>
-            </div>
+            <label className="text-sm font-semibold">На этой странице
+              <select value={quickFilter} onChange={e=>setQuickFilter(e.target.value)}>
+                <option value="all">Все предложения</option>
+                <option value="ready">Готовые</option>
+                <option value="not_ready">Не готовые</option>
+                <option value="urgent">Срочные</option>
+                <option value="no_answer">Без ответа</option>
+                <option value="fix_requested">Ждём правки</option>
+                <option value="fix_overdue">Ждём 24ч+</option>
+                <option value="fix_no_response">Не отвечает</option>
+                <option value="no_contact">Без контактов</option>
+                <option value="no_tg">Без Telegram</option>
+                <option value="no_price">Без цены</option>
+                <option value="no_photo">Без фото</option>
+                <option value="proof_pending">Подтверждение ждёт проверки</option>
+                <option value="proof_rejected">Подтверждение отклонено</option>
+              </select>
+            </label>
             {visibleQualityStats.length ? (
               <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
                 <span className="font-bold text-slate-500">Мешает публикации:</span>
@@ -4020,11 +3770,11 @@ const sortLabel = useMemo(() => {
                 ))}
               </div>
             ) : visibleItems.length ? (
-              <div className="mt-2 text-xs font-bold text-emerald-700">Видимая выдача готова к публикации.</div>
+              <div className="mt-2 text-xs font-bold text-emerald-700">Нет замечаний к заполнению.</div>
             ) : null}
           </div>
 
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+          <div className="rq-exports">
             <button
               type="button"
               onClick={copyVisibleBlockers}
@@ -4036,7 +3786,7 @@ const sortLabel = useMemo(() => {
                   : "border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100"
               )}
             >
-              Копировать проблемы
+              Скопировать замечания
             </button>
             <button
               type="button"
@@ -4067,7 +3817,7 @@ const sortLabel = useMemo(() => {
                   viewMode === "table" ? "bg-white text-slate-950 shadow-sm" : "text-slate-500 hover:text-slate-900"
                 )}
               >
-                Таблица
+                Список
               </button>
               <button
                 type="button"
@@ -4084,8 +3834,8 @@ const sortLabel = useMemo(() => {
         </div>
       </div>
 
-      <div className="mt-5 rounded-2xl border border-gray-200 bg-white p-4 shadow-sm">
-        <div className="mb-4 flex flex-wrap items-center gap-2">
+      <div className="mt-3 rounded-2xl border border-gray-200 bg-white p-4 shadow-sm">
+        <div className="mb-3 flex flex-wrap items-center gap-2">
           {categoryQuickActions.map((item) => (
             <button
               key={item.value || "all"}
@@ -4101,27 +3851,31 @@ const sortLabel = useMemo(() => {
                   : "border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
               )}
             >
-              {item.label} · {item.count}
+              {item.label}{!category && !listError && !loading ? " · " + item.count : ""}
             </button>
           ))}
         </div>
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-12 md:items-end">
-          <div className="md:col-span-3">
-            <label className="text-xs font-medium text-gray-600">Категория</label>
-            <select
-              className="mt-1 w-full rounded-xl border border-gray-200 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-gray-200"
-              value={category}
-              onChange={(e) => {
-                setCategory(e.target.value);
-                setPage(1);
-              }}
-            >
-              {categories.map((c) => (
-                <option key={c.value || "all"} value={c.value}>
-                  {c.label}
-                </option>
-              ))}
-            </select>
+        <div className="rq-filters">
+          <div className="md:col-span-8">
+            <label className="text-xs font-medium text-gray-600">Поиск</label>
+            <div className="mt-1 flex gap-2">
+              <input
+                className="w-full rounded-xl border border-gray-200 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-gray-200"
+                value={q}
+                onChange={(e) => {
+                  setQ(e.target.value);
+
+                }}
+                aria-label="Поиск предложений" onKeyDown={e => { if (e.key === "Enter" && !loading) submitSearch(); }} placeholder="Отель, направление, поставщик, телефон или имя в Telegram"
+              />
+              <button
+                onClick={submitSearch}
+                className="shrink-0 rounded-xl bg-slate-900 px-5 py-2 text-sm font-semibold text-white hover:bg-slate-700"
+                disabled={loading}
+              >
+                Найти
+              </button>
+            </div>
           </div>
 
           <div className="md:col-span-3">
@@ -4179,35 +3933,25 @@ const sortLabel = useMemo(() => {
             </select>
           </div>
 
-          <div className="md:col-span-8">
-            <label className="text-xs font-medium text-gray-600">Поиск</label>
-            <div className="mt-1 flex gap-2">
-              <input
-                className="w-full rounded-xl border border-gray-200 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-gray-200"
-                value={q}
-                onChange={(e) => {
-                  setQ(e.target.value);
-                  setPage(1);
-                }}
-                placeholder="hotel, direction, provider, phone, username..."
-              />
-              <button
-                onClick={() => {
-                  setPage(1);
-                  loadList(1);
-                }}
-                className="rounded-xl border border-gray-200 px-3 py-2 text-sm hover:bg-gray-50"
-                disabled={loading}
-              >
-                Найти
-              </button>
-            </div>
+          <div className="md:col-span-2 flex items-center justify-end gap-3 pt-1">
+            <button
+              onClick={() => loadList(page)}
+              className="rounded-xl border border-gray-200 px-3 py-2 text-sm hover:bg-gray-50"
+              disabled={loading}
+            >
+              Обновить
+            </button>
           </div>
+        </div>
 
-          <div className="md:col-span-2">
-            <label className="text-xs font-medium text-gray-600">Лимит</label>
+        {error && <div role="alert" className="mt-4 rounded-xl bg-red-50 p-3 text-sm text-red-800">
+          {error === "Network Error" ? "Соединение прервалось. Проверьте результат операции перед повтором." : error}
+        </div>}
+        <div className="rq-sort">
+          <strong>{loading ? "Загрузка…" : listError ? "Список недоступен" : "Показано " + visibleItems.length + " из " + pageStats.shown}</strong>
+<label>На странице
             <select
-              className="mt-1 w-full rounded-xl border border-gray-200 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-gray-200"
+              aria-label="На странице"
               value={String(limit)}
               onChange={(e) => {
                 setLimit(Number(e.target.value));
@@ -4220,35 +3964,21 @@ const sortLabel = useMemo(() => {
                 </option>
               ))}
             </select>
-          </div>
-
-          <div className="md:col-span-2 flex items-center justify-end gap-3 pt-1">
-            <button
-              onClick={() => loadList(page)}
-              className="rounded-xl border border-gray-200 px-3 py-2 text-sm hover:bg-gray-50"
-              disabled={loading}
-            >
-              Обновить
-            </button>
-          </div>
+</label>
+          <label>Сортировка
+            <select value={sortBy} onChange={e=>{setPage(1);setSortBy(e.target.value);writeUrlSort(e.target.value,sortOrder)}}>
+              <option value="id">По номеру</option><option value="created_at">По дате создания</option>
+              <option value="sort_date">По дате услуги</option><option value="provider">По поставщику</option>
+            </select>
+          </label>
+          <button onClick={()=>{const order=sortOrder==="asc"?"desc":"asc";setPage(1);setSortOrder(order);writeUrlSort(sortBy,order)}}>
+            {sortOrder==="asc"?"↑ По возрастанию":"↓ По убыванию"}
+          </button>
         </div>
+        {listError ? <div role="alert" className="rq-error">{listError}
+          <button onClick={()=>loadList(page)}>Повторить</button></div> :
 
-        {error ? (
-          <div className="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
-            {error}
-          </div>
-        ) : null}
-
-        <div className="mt-4 flex items-center justify-between gap-3">
-          <div className="text-xs text-gray-600">
-            Сортировка:{" "}
-            <span className="inline-flex items-center rounded-lg border border-gray-200 bg-gray-50 px-2 py-1 font-mono text-gray-800">
-              {sortLabel}
-            </span>
-          </div>
-        </div>
-
-        {viewMode === "cards" ? (
+        viewMode === "cards" ? (
           <div className="mt-4 grid grid-cols-1 gap-3 lg:grid-cols-2 2xl:grid-cols-3">
             {loading ? (
               <div className="rounded-2xl border border-slate-200 bg-white p-4 text-sm text-slate-600">Загрузка…</div>
@@ -4270,7 +4000,7 @@ const sortLabel = useMemo(() => {
                 const fixNoResponse = hasFixNoResponse(it);
                 const price = servicePriceSummary(it);
                 const qualityFlags = getServiceQualityFlags(it, tgOk);
-                const proofReview = getProofReviewMeta(it);
+
                 const readyForPublish = !deleted && isServiceReadyForPublishing(it);
                 const canRequestFix = !deleted && tgOk && qualityFlags.length > 0;
                 return (
@@ -4311,22 +4041,15 @@ const sortLabel = useMemo(() => {
 
                       <div className="flex flex-wrap gap-2">
                         <Badge tone={urgency.tone}>{urgency.text}</Badge>
-                        {tgOk ? <Badge tone="green">TG OK</Badge> : null}
-                        {proofReview.count ? <Badge tone={proofReview.tone}>{proofReview.label} · {proofReview.count}</Badge> : null}
-                        {qualityFlags.map((flag) => (
-                          <QualityFlagButton
-                            key={flag.key}
-                            flag={flag}
-                            onClick={() => handleQualityFlagClick(it, flag)}
-                          />
-                        ))}
+                        {tgOk ? <Badge tone="green">Telegram подключён</Badge> : null}
+
                         {meta.lastSentAt ? <Badge tone="blue">спросили</Badge> : null}
                         {meta.lastAnswer ? <Badge tone="green">ответ: {String(meta.lastAnswer)}</Badge> : null}
                         {alreadyPublished ? <Badge tone="green">в канале</Badge> : null}
                         {fixRequested ? <Badge tone="amber">просили исправить</Badge> : null}
                         {fixOverdue ? <Badge tone="red">ждём 24ч+</Badge> : null}
                         {fixNoResponse ? <Badge tone="red">не отвечает</Badge> : null}
-                        {deleted ? <Badge tone="amber">deleted</Badge> : null}
+                        {deleted ? <Badge tone="amber">В архиве</Badge> : null}
                       </div>
                       {alreadyPublished ? (
                         <div className="rounded-2xl border border-emerald-100 bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-800">
@@ -4418,7 +4141,7 @@ const sortLabel = useMemo(() => {
           </div>
         ) : (
           <>
-            <div className="mt-4 flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-sm md:flex-row md:items-center md:justify-between">
+            <div className="rq-select">
               <label className="inline-flex items-center gap-2 text-sm font-bold text-slate-800">
                 <input
                   type="checkbox"
@@ -4446,7 +4169,7 @@ const sortLabel = useMemo(() => {
                 Выбрать проблемные ({problemVisibleIds.length})
               </button>
 
-              <div className="flex flex-wrap items-center gap-2">
+              {!!selectedIds.length && <div className="flex flex-wrap items-center gap-2">
                 <span
                   className="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-700"
                   title={
@@ -4469,7 +4192,7 @@ const sortLabel = useMemo(() => {
                   )}
                   title={!askableSelectedIds.length ? "Среди выбранных нет услуг с Telegram chatId" : "Спросить актуальность выбранных услуг"}
                 >
-                  {bulkSending ? "Отправка…" : `Спросить с TG (${askableSelectedIds.length})`}
+                  {bulkSending ? "Отправка…" : `Запросить актуальность (${askableSelectedIds.length})`}
                 </button>
                 <button
                   type="button"
@@ -4585,86 +4308,16 @@ const sortLabel = useMemo(() => {
                 >
                   Снять на странице
                 </button>
-              </div>
+              </div>}
             </div>
 
-          <div className="mt-4 overflow-x-auto rounded-xl border border-gray-200">
-          <table className="min-w-[1480px] w-full table-fixed text-sm">
-            <thead className="sticky top-0 z-10 bg-gray-50 text-gray-700">
-              <tr>
-                <th className="w-12 px-3 py-2 text-left font-medium">
-                  <input
-                    type="checkbox"
-                    checked={allVisibleSelected}
-                    ref={(el) => {
-                      if (el) el.indeterminate = someVisibleSelected;
-                    }}
-                    onChange={toggleSelectVisible}
-                    disabled={!selectableVisibleIds.length || bulkSending}
-                    className="h-4 w-4 rounded border-slate-300"
-                    title="Выбрать все на странице"
-                  />
-                </th>
-                <th
-                  className={thClass("id")}
-                  onClick={() => toggleSort("id")}
-                  title="Сортировать по ID"
-                >
-                  ID
-                  <span className={iconClass("id")}>{sortIcon("id")}</span>
-                  <SortBadge active={sortBy === "id"} dir={sortOrder} />
-                </th>
-                <th className="px-3 py-2 text-left font-medium">Категория</th>
-                <th className="px-3 py-2 text-left font-medium">Готовность</th>
-                <th className="px-3 py-2 text-left font-medium">Название</th>
-                <th className="px-3 py-2 text-left font-medium">Цена</th>
-                <th
-                  className={thClass("created_at")}
-                  onClick={() => toggleSort("created_at")}
-                  title="Сортировать по дате создания"
-                >
-                  Дата создания
-                  <span className={iconClass("created_at")}>{sortIcon("created_at")}</span>
-                  <SortBadge active={sortBy === "created_at"} dir={sortOrder} />
-                </th>
-                <th
-                  className={thClass("sort_date")}
-                  onClick={() => toggleSort("sort_date")}
-                  title="Сортировать по ближайшей дате услуги"
-                >
-                  Дата (сорт)
-                  <span className={iconClass("sort_date")}>{sortIcon("sort_date")}</span>
-                  <SortBadge active={sortBy === "sort_date"} dir={sortOrder} />
-                </th>
-                <th
-                  className={thClass("provider")}
-                  onClick={() => toggleSort("provider")}
-                  title="Сортировать по провайдеру"
-                >
-                  Провайдер
-                  <span className={iconClass("provider")}>{sortIcon("provider")}</span>
-                  <SortBadge active={sortBy === "provider"} dir={sortOrder} />
-                </th>
-                <th className="px-3 py-2 text-left font-medium">TG</th>
-                <th className="px-3 py-2 text-left font-medium">Проверка</th>
-                <th className="px-3 py-2 text-left font-medium">Meta</th>
-                <th className="px-3 py-2 text-left font-medium">Действия</th>
-              </tr>
-            </thead>
-
-            <tbody className="divide-y divide-gray-200">
-              {loading ? (
-                <tr>
-                  <td className="px-3 py-3 text-gray-600" colSpan={13}>
-                    Загрузка…
-                  </td>
-                </tr>
-              ) : visibleItems.length ? (
+          <div className="rq-list">
+            {loading ? <div role="status" className="p-6 text-slate-500">Загружаем предложения…</div>
+              : visibleItems.length ? (
                 visibleItems.map((it) => {
                   const effectiveTg = serviceTelegramId(it);
 
                   const tgOk = !!effectiveTg;
-                  const actual = !!it.isActual;
                   const deleted =
                     !!it.deletedAt || String(it.status || "").toLowerCase() === "deleted";
 
@@ -4682,26 +4335,27 @@ const sortLabel = useMemo(() => {
                   const lastSentBy = String(meta.lastSentBy || "").toLowerCase();
                   const price = servicePriceSummary(it);
                   const qualityFlags = getServiceQualityFlags(it, tgOk);
-                  const proofReview = getProofReviewMeta(it);
+
                   const readyForPublish = !deleted && isServiceReadyForPublishing(it);
                   const canRequestFix = !deleted && tgOk && qualityFlags.length > 0;
 
                   const sentBadge =
                     lastSentBy === "job"
                       ? {
-                          text: "AUTO",
+                          text: "Автоматически",
                           cls: "border-violet-200 bg-violet-50 text-violet-700",
                         }
                       : lastSentBy === "admin"
                       ? {
-                          text: "ADMIN",
+                          text: "Администратор",
                           cls: "border-sky-200 bg-sky-50 text-sky-700",
                         }
                       : null;
 
                   return (
-                    <tr key={it.id} className="bg-white hover:bg-gray-50">
-                      <td className="px-3 py-2 align-top">
+                  <article key={it.id} className="rq-row" data-selected={selectedIds.includes(Number(it.id))}>
+                    <div className="rq-main">
+                      <div className="rq-service">
                         <input
                           type="checkbox"
                           checked={selectedIds.includes(Number(it.id))}
@@ -4710,257 +4364,43 @@ const sortLabel = useMemo(() => {
                           className="h-4 w-4 rounded border-slate-300 disabled:cursor-not-allowed disabled:opacity-40"
                           title={deleted ? "Удалённые не выбираются" : "Выбрать услугу"}
                         />
-                      </td>
-                      <td className="whitespace-nowrap px-3 py-2 text-gray-900">{it.id}</td>
-
-                      <td className="whitespace-nowrap px-3 py-2">
-                        <Badge tone="blue">{categoryHumanLabel(it.category)}</Badge>
-                        <div className="mt-1 font-mono text-[11px] text-slate-500">{it.category || "—"}</div>
-                        <div className="mt-1 flex flex-wrap gap-1">
-                          <Badge tone={actual ? "green" : "red"}>{actual ? "срок актуален" : "неактуален"}</Badge>
+                        <div>
+                          <div className="rq-caption">№ {it.id} · {categoryHumanLabel(it.category)}</div>
+                          <button className="rq-title" onClick={()=>openDetails(it.id)}>{it.title || it.details?.hotel || it.details?.hotelName || "Без названия"}</button>
+                          <div className="rq-route">{[serviceRouteText(it), serviceDateText(it)].filter(v => v && v !== "—").join(" · ")}</div>
+                        </div>
+                      </div>
+                      <div>
+                        <span className="rq-label">Цена</span>
+                        <strong className={price.tone === "amber" ? "text-amber-800" : ""}>{price.primary}</strong>
+                        {price.secondary && <div className="rq-note">{price.secondary}</div>}
+                      </div>
+                      <div>
+                        <span className="rq-label">Поставщик</span>
+                        <strong>{it.provider?.companyName || it.provider?.name || "Без названия"}</strong>
+                        <div className="rq-note">{it.provider?.telegramUsername ? "@"+it.provider.telegramUsername.replace(/^@/,"") : it.provider?.phone || (tgOk ? "Telegram подключён" : "Нет контактов")}</div>
+                      </div>
+                      <div>
+                        <div className="rq-status">
                           <Badge tone={publicationState.tone}>{publicationState.label}</Badge>
-                          {proofReview.count ? <Badge tone={proofReview.tone}>{proofReview.label} · {proofReview.count}</Badge> : null}
-                          {deleted ? <Badge tone="amber">deleted</Badge> : null}
+                          {fixOverdue && <Badge tone="amber">Ждём более суток</Badge>}
                         </div>
-                      </td>
-
-                      <td className="px-3 py-2 align-top">
-                        <ReadinessCell
-                          qualityFlags={qualityFlags}
-                          deleted={deleted}
-                          onFix={(flag) => handleQualityFlagClick(it, flag)}
-                        />
-                      </td>
-
-                      <td className="px-3 py-2">
-                        <div className="font-medium text-gray-900">
-                          {short(it.title || it.details?.hotel || it.details?.hotelName || "—", 70)}
-                        </div>
-                        <div className="mt-0.5 text-xs text-gray-600">
-                          status: <span className="font-mono">{it.status}</span>
-                        </div>
-                        <div className="mt-1 text-xs font-medium text-slate-600">
-                          {serviceRouteText(it)} · {serviceDateText(it)}
-                        </div>
-                      </td>
-
-                      <td className="px-3 py-2 align-top">
-                        <div className={classNames(
-                          "rounded-xl border px-2 py-1 text-xs",
-                          price.tone === "amber"
-                            ? "border-amber-100 bg-amber-50 text-amber-950"
-                            : "border-emerald-100 bg-emerald-50 text-emerald-950"
-                        )}>
-                          <span className="font-bold">{price.primary}</span>
-                          <span className={classNames("ml-1", price.tone === "amber" ? "text-amber-700" : "text-emerald-700")}>{price.secondary}</span>
-                        </div>
-                      </td>
-
-                      <td className={classNames(tdClass("created_at"), "whitespace-nowrap")}>
-                        {it.createdAt ? (
-                          <div className="text-gray-900">{formatDate(it.createdAt)}</div>
-                        ) : (
-                          <div className="text-gray-500">—</div>
-                        )}
-                      </td>
-
-                      <td className={classNames(tdClass("sort_date"), "whitespace-nowrap")}>
-                        {it.startDateForSort ? (
-                          <div className="text-gray-900">{formatDate(it.startDateForSort)}</div>
-                        ) : (
-                          <div className="text-gray-500">—</div>
-                        )}
-                      </td>
-
-                      <td className={tdClass("provider")}>
-                        <div className="flex flex-wrap items-center gap-2">
-                          <div className="font-medium text-gray-900">
-                            {it?.provider?.companyName || it?.provider?.name || "—"}
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => copyProviderContact(it)}
-                            className="rounded-full border border-slate-200 px-2 py-0.5 text-[11px] font-bold text-slate-600 hover:bg-slate-50"
-                          >
-                            Контакты
-                          </button>
-                        </div>
-                        <div className="mt-0.5 text-xs text-gray-600">
-                          {it?.provider?.phone ? `📞 ${it.provider.phone}` : ""}
-                          {it?.provider?.telegramUsername ? ` • @${it.provider.telegramUsername}` : ""}
-                          {!hasProviderContact(it) ? "контакты не указаны" : ""}
-                        </div>
-                      </td>
-
-                      <td className="px-3 py-2 align-top">
-                        {inlineEditId === it.id ? (
-                          <div className="min-w-[320px] space-y-2">
-                            <div>
-                              <div className="text-[11px] text-gray-500">refused</div>
-                              <input
-                                className={classNames(
-                                  "mt-1 w-full rounded-lg border px-2 py-1.5 font-mono text-xs outline-none focus:ring-2",
-                                  !isValidChatId(inlineForm.telegram_refused_chat_id)
-                                    ? "border-red-300 bg-red-50/40 focus:ring-red-100"
-                                    : "border-gray-200 focus:ring-gray-200"
-                                )}
-                                value={inlineForm.telegram_refused_chat_id}
-                                onChange={(e) =>
-                                  changeInlineField("telegram_refused_chat_id", e.target.value)
-                                }
-                                placeholder="telegram_refused_chat_id"
-                                disabled={inlineSaving}
-                              />
-                            </div>
-
-                            <div>
-                              <div className="text-[11px] text-gray-500">web</div>
-                              <input
-                                className={classNames(
-                                  "mt-1 w-full rounded-lg border px-2 py-1.5 font-mono text-xs outline-none focus:ring-2",
-                                  !isValidChatId(inlineForm.telegram_web_chat_id)
-                                    ? "border-red-300 bg-red-50/40 focus:ring-red-100"
-                                    : "border-gray-200 focus:ring-gray-200"
-                                )}
-                                value={inlineForm.telegram_web_chat_id}
-                                onChange={(e) =>
-                                  changeInlineField("telegram_web_chat_id", e.target.value)
-                                }
-                                placeholder="telegram_web_chat_id"
-                                disabled={inlineSaving}
-                              />
-                            </div>
-
-                            <div>
-                              <div className="text-[11px] text-gray-500">default</div>
-                              <input
-                                className={classNames(
-                                  "mt-1 w-full rounded-lg border px-2 py-1.5 font-mono text-xs outline-none focus:ring-2",
-                                  !isValidChatId(inlineForm.telegram_chat_id)
-                                    ? "border-red-300 bg-red-50/40 focus:ring-red-100"
-                                    : "border-gray-200 focus:ring-gray-200"
-                                )}
-                                value={inlineForm.telegram_chat_id}
-                                onChange={(e) => changeInlineField("telegram_chat_id", e.target.value)}
-                                placeholder="telegram_chat_id"
-                                disabled={inlineSaving}
-                              />
-                            </div>
-
-                            <div className="rounded-lg border border-gray-200 bg-gray-50 px-2 py-2 text-[11px] text-gray-700">
-                              Effective:{" "}
-                              <span className="font-mono">
-                                {getEffectiveProviderChatId(inlineForm) || "—"}
-                              </span>
-                            </div>
-
-                            {inlineError ? (
-                              <div className="text-[11px] text-red-600">{inlineError}</div>
-                            ) : null}
-
-                            <div className="flex flex-wrap gap-2">
-                              <button
-                                onClick={() => saveInlineEdit(it)}
-                                disabled={inlineSaving}
-                                className="rounded-lg border border-green-200 bg-green-50 px-2.5 py-1 text-xs text-green-700 hover:bg-green-100 disabled:opacity-60"
-                              >
-                                {inlineSaving ? "..." : "Сохранить"}
-                              </button>
-                              <button
-                                onClick={cancelInlineEdit}
-                                disabled={inlineSaving}
-                                className="rounded-lg border border-gray-200 px-2.5 py-1 text-xs hover:bg-gray-50 disabled:opacity-60"
-                              >
-                                Отмена
-                              </button>
-                            </div>
-                          </div>
-                        ) : (
-                          <div>
-                            <Badge tone={tgOk ? "green" : "red"}>
-                              {tgOk ? "chatId OK" : "нет chatId"}
-                            </Badge>
-
-                            <div className="mt-1 font-mono text-xs text-gray-600">
-                              {effectiveTg || "—"}
-                            </div>
-
-                            <button
-                              onClick={() => openInlineEdit(it)}
-                              className="mt-2 rounded-lg border border-sky-200 bg-sky-50 px-2.5 py-1 text-xs text-sky-700 hover:bg-sky-100"
-                            >
-                              TG inline edit
-                            </button>
-                          </div>
-                        )}
-                      </td>
-
-                      <td className="px-3 py-2">
-                        <div className="text-xs text-gray-700">
-                          sent:{" "}
-                          <span className="font-mono">{lastSentAt ? formatDate(lastSentAt) : "—"}</span>
-                          {lastSentAt && sentBadge ? (
-                            <span
-                              className={classNames(
-                                "ml-1 inline-flex items-center rounded-full border px-1.5 py-0.5 text-[10px] font-semibold leading-none",
-                                sentBadge.cls
-                              )}
-                            >
-                              {sentBadge.text}
-                            </span>
-                          ) : null}
-                        </div>
-                        <div className="text-xs text-gray-700">
-                          answer: <span className="font-mono">{lastAnswer ? String(lastAnswer) : "—"}</span>
-                        </div>
-                        <div className="text-xs text-gray-700">
-                          lock: <span className="font-mono">{lockUntil ? formatDate(lockUntil) : "—"}</span>
-                        </div>
-                        {alreadyPublished ? (
-                          <div className="mt-1 rounded-lg border border-emerald-100 bg-emerald-50 px-2 py-1 text-[11px] font-bold text-emerald-800">
-                            в канале: <span className="font-mono">{formatDate(publication.publishedAt)}</span>
-                            {publication.messageId ? <span className="ml-1 font-mono">#{publication.messageId}</span> : null}
-                          </div>
-                        ) : (
-                          <div className="mt-1 text-[11px] text-slate-500">в канал ещё не отправляли</div>
-                        )}
-                        {fixRequested ? (
-                          <div className={classNames(
-                            "mt-1 rounded-lg border px-2 py-1 text-[11px] font-bold",
-                            fixOverdue ? "border-red-100 bg-red-50 text-red-900" : "border-amber-100 bg-amber-50 text-amber-900"
-                          )}>
-                            исправления: <span className="font-mono">{formatDate(fixMeta.requestedAt)}</span>
-                            <span className={classNames("ml-1", fixOverdue ? "text-red-700" : "text-amber-700")}>ждём {elapsedShort(fixMeta.requestedAt)}</span>
-                            {fixMeta.followUpCount ? <span className={classNames("ml-1", fixOverdue ? "text-red-700" : "text-amber-700")}>авто: {fixMeta.followUpCount}</span> : null}
-                            {fixNoResponse ? <span className="ml-1 text-red-700">не отвечает с {formatDate(fixMeta.noResponseAt)}</span> : null}
-                            {fixMeta.flags.length ? <span className={classNames("ml-1", fixOverdue ? "text-red-700" : "text-amber-700")}>{fixMeta.flags.join(", ")}</span> : null}
-                          </div>
-                        ) : null}
-                      </td>
-
-                      <td className="whitespace-nowrap px-3 py-2">
-                        <div className="flex flex-wrap gap-2">
-                          <button
-                            onClick={() => openDetails(it.id)}
-                            className="rounded-lg border border-gray-200 px-3 py-1.5 text-xs hover:bg-gray-50"
-                          >
-                            Детали
-                          </button>
-
+                        <ReadinessCell qualityFlags={qualityFlags} deleted={deleted} onFix={flag=>handleQualityFlagClick(it,flag)}/>
+                      </div>
+                      <div className="rq-actions">
+                        <button className="rq-edit" onClick={()=>openEdit(it.id)}>Редактировать</button>
+                        <button onClick={()=>openDetails(it.id)}>Подробнее</button>
+                      </div>
+                    </div>
+                    <details className="rq-more">
+                      <summary>Действия и история</summary>
+                      <div className="rq-tools">
                           <button
                             onClick={() => copyServiceSummary(it)}
                             className="rounded-lg border border-gray-200 px-3 py-1.5 text-xs hover:bg-gray-50"
                           >
                             Копировать
                           </button>
-
-                          <button
-                            onClick={() => openEdit(it.id)}
-                            className="rounded-lg border border-violet-200 bg-violet-50 px-3 py-1.5 text-xs text-violet-700 hover:bg-violet-100"
-                          >
-                            Редактировать
-                          </button>
-
                           {!deleted ? (
                             <>
                               <button
@@ -4986,9 +4426,9 @@ const sortLabel = useMemo(() => {
                                     ? "cursor-not-allowed border-gray-200 bg-gray-50 text-gray-400"
                                     : "border-amber-200 bg-amber-50 text-amber-900 hover:bg-amber-100"
                                 )}
-                                title="Принудительно, даже если lockUntil не прошёл"
+                                title="Повторить запрос до окончания срока ожидания"
                               >
-                                Force
+                                Спросить повторно
                               </button>
 
                               <button
@@ -5071,20 +4511,167 @@ const sortLabel = useMemo(() => {
                               Восстановить
                             </button>
                           )}
+                      </div>
+                      <div className="rq-info">
+                        <div>
+                          <strong>Предложение</strong>
+                          <p>Создано · {it.createdAt ? formatDate(it.createdAt) : "—"}</p>
+                          <p>Дата услуги · {it.startDateForSort ? formatDate(it.startDateForSort) : "—"}</p>
+                          <p>{it.provider?.phone}</p>
+                          {hasProviderContact(it) && <button onClick={()=>copyProviderContact(it)}>Скопировать контакты</button>}
                         </div>
-                      </td>
-                    </tr>
+                        <div><strong>Telegram</strong>
+                        {inlineEditId === it.id ? (
+                          <div className="min-w-0 space-y-2">
+                            <div>
+                              <div className="text-[11px] text-gray-500">Для отказных услуг</div>
+                              <input
+                                className={classNames(
+                                  "mt-1 w-full rounded-lg border px-2 py-1.5 font-mono text-xs outline-none focus:ring-2",
+                                  !isValidChatId(inlineForm.telegram_refused_chat_id)
+                                    ? "border-red-300 bg-red-50/40 focus:ring-red-100"
+                                    : "border-gray-200 focus:ring-gray-200"
+                                )}
+                                value={inlineForm.telegram_refused_chat_id}
+                                onChange={(e) =>
+                                  changeInlineField("telegram_refused_chat_id", e.target.value)
+                                }
+                                placeholder="telegram_refused_chat_id"
+                                disabled={inlineSaving}
+                              />
+                            </div>
+
+                            <div>
+                              <div className="text-[11px] text-gray-500">Для сайта</div>
+                              <input
+                                className={classNames(
+                                  "mt-1 w-full rounded-lg border px-2 py-1.5 font-mono text-xs outline-none focus:ring-2",
+                                  !isValidChatId(inlineForm.telegram_web_chat_id)
+                                    ? "border-red-300 bg-red-50/40 focus:ring-red-100"
+                                    : "border-gray-200 focus:ring-gray-200"
+                                )}
+                                value={inlineForm.telegram_web_chat_id}
+                                onChange={(e) =>
+                                  changeInlineField("telegram_web_chat_id", e.target.value)
+                                }
+                                placeholder="telegram_web_chat_id"
+                                disabled={inlineSaving}
+                              />
+                            </div>
+
+                            <div>
+                              <div className="text-[11px] text-gray-500">Основной чат</div>
+                              <input
+                                className={classNames(
+                                  "mt-1 w-full rounded-lg border px-2 py-1.5 font-mono text-xs outline-none focus:ring-2",
+                                  !isValidChatId(inlineForm.telegram_chat_id)
+                                    ? "border-red-300 bg-red-50/40 focus:ring-red-100"
+                                    : "border-gray-200 focus:ring-gray-200"
+                                )}
+                                value={inlineForm.telegram_chat_id}
+                                onChange={(e) => changeInlineField("telegram_chat_id", e.target.value)}
+                                placeholder="telegram_chat_id"
+                                disabled={inlineSaving}
+                              />
+                            </div>
+
+                            <div className="rounded-lg border border-gray-200 bg-gray-50 px-2 py-2 text-[11px] text-gray-700">
+                              Effective:{" "}
+                              <span className="font-mono">
+                                {getEffectiveProviderChatId(inlineForm) || "—"}
+                              </span>
+                            </div>
+
+                            {inlineError ? (
+                              <div className="text-[11px] text-red-600">{inlineError}</div>
+                            ) : null}
+
+                            <div className="flex flex-wrap gap-2">
+                              <button
+                                onClick={() => saveInlineEdit(it)}
+                                disabled={inlineSaving}
+                                className="rounded-lg border border-green-200 bg-green-50 px-2.5 py-1 text-xs text-green-700 hover:bg-green-100 disabled:opacity-60"
+                              >
+                                {inlineSaving ? "..." : "Сохранить"}
+                              </button>
+                              <button
+                                onClick={cancelInlineEdit}
+                                disabled={inlineSaving}
+                                className="rounded-lg border border-gray-200 px-2.5 py-1 text-xs hover:bg-gray-50 disabled:opacity-60"
+                              >
+                                Отмена
+                              </button>
+                            </div>
+                          </div>
+                        ) : (
+                          <div>
+                            <Badge tone={tgOk ? "green" : "red"}>
+                              {tgOk ? "Подключён" : "Нет привязки"}
+                            </Badge>
+
+                            <div className="mt-1 font-mono text-xs text-gray-600">
+                              {effectiveTg || "—"}
+                            </div>
+
+                            <button
+                              onClick={() => openInlineEdit(it)}
+                              className="mt-2 rounded-lg border border-sky-200 bg-sky-50 px-2.5 py-1 text-xs text-sky-700 hover:bg-sky-100"
+                            >
+                              Изменить привязку
+                            </button>
+                          </div>
+                        )}
+                        </div>
+                        <div><strong>Проверка актуальности</strong>
+                        <div className="text-xs text-gray-700">
+                          Запрос · {" "}
+                          <span className="font-mono">{lastSentAt ? formatDate(lastSentAt) : "—"}</span>
+                          {lastSentAt && sentBadge ? (
+                            <span
+                              className={classNames(
+                                "ml-1 inline-flex items-center rounded-full border px-1.5 py-0.5 text-[10px] font-semibold leading-none",
+                                sentBadge.cls
+                              )}
+                            >
+                              {sentBadge.text}
+                            </span>
+                          ) : null}
+                        </div>
+                        <div className="text-xs text-gray-700">
+                          Ответ · <span className="font-mono">{lastAnswer ? String(lastAnswer) : "—"}</span>
+                        </div>
+                        <div className="text-xs text-gray-700">
+                          Следующий запрос · <span className="font-mono">{lockUntil ? formatDate(lockUntil) : "—"}</span>
+                        </div>
+                        {alreadyPublished ? (
+                          <div className="mt-1 rounded-lg border border-emerald-100 bg-emerald-50 px-2 py-1 text-[11px] font-bold text-emerald-800">
+                            в канале: <span className="font-mono">{formatDate(publication.publishedAt)}</span>
+                            {publication.messageId ? <span className="ml-1 font-mono">#{publication.messageId}</span> : null}
+                          </div>
+                        ) : (
+                          <div className="mt-1 text-[11px] text-slate-500">в канал ещё не отправляли</div>
+                        )}
+                        {fixRequested ? (
+                          <div className={classNames(
+                            "mt-1 rounded-lg border px-2 py-1 text-[11px] font-bold",
+                            fixOverdue ? "border-red-100 bg-red-50 text-red-900" : "border-amber-100 bg-amber-50 text-amber-900"
+                          )}>
+                            исправления: <span className="font-mono">{formatDate(fixMeta.requestedAt)}</span>
+                            <span className={classNames("ml-1", fixOverdue ? "text-red-700" : "text-amber-700")}>ждём {elapsedShort(fixMeta.requestedAt)}</span>
+                            {fixMeta.followUpCount ? <span className={classNames("ml-1", fixOverdue ? "text-red-700" : "text-amber-700")}>авто: {fixMeta.followUpCount}</span> : null}
+                            {fixNoResponse ? <span className="ml-1 text-red-700">не отвечает с {formatDate(fixMeta.noResponseAt)}</span> : null}
+                            {fixMeta.flags.length ? <span className={classNames("ml-1", fixOverdue ? "text-red-700" : "text-amber-700")}>{fixMeta.flags.join(", ")}</span> : null}
+                          </div>
+                        ) : null}
+                        </div>
+                      </div>
+                    </details>
+                  </article>
                   );
                 })
               ) : (
-                <tr>
-                  <td className="px-3 py-3 text-gray-600" colSpan={13}>
-                    <RefusedEmptyState quickFilter={quickFilter} onReset={resetFilters} />
-                  </td>
-                </tr>
+                <RefusedEmptyState quickFilter={quickFilter} onReset={resetFilters} />
               )}
-            </tbody>
-          </table>
         </div>
           </>
         )}
