@@ -1,3 +1,7 @@
+import {createPortal} from "react-dom";
+import {editorServiceDate} from "../../utils/moderationEditor";
+import {GalaDinnerSummary} from "../../components/GalaDinner";
+import "./OfferWorkspace.css";
 import {useNavigate,useLocation} from "react-router-dom";
 import "./RefusedQueue.css";
 import {moderationEditorLink} from "../../utils/moderationEditor";
@@ -297,9 +301,9 @@ function validateEditForm(form) {
 
   const tg = getProviderTelegramFields(form);
   for (const [key, label] of [
-    ["telegram_refused_chat_id", "TG refused chat id"],
-    ["telegram_web_chat_id", "TG web chat id"],
-    ["telegram_chat_id", "TG default chat id"],
+    ["telegram_refused_chat_id", "Чат для отказов"],
+    ["telegram_web_chat_id", "Чат сайта"],
+    ["telegram_chat_id", "Основной чат"],
   ]) {
     if (!isValidChatId(tg[key])) add("provider", key, `${label}: только цифры и optional минус спереди.`);
   }
@@ -911,6 +915,111 @@ function RefusedEmptyState({ quickFilter, onReset }) {
   );
 }
 
+function Facts({ title, rows, children }) {
+  const filled = rows.filter(([,v]) => ["string","number"].includes(typeof v) && String(v).trim() && v !== "—");
+  if (!filled.length && !children) return null;
+  return <section className="offer-panel">
+    <h3>{title}</h3>
+    <dl>{filled.map(([label,value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+    {children}
+  </section>;
+}
+
+function tripDay(value) {
+  const match = String(value || "").match(/^(\d{4})-(\d{2})-(\d{2})/);
+  return match ? [match[3],match[2],match[1]].join(".") : value;
+}
+
+function OfferPhotos({ images, title, onPreview }) {
+  if (!images.length) return null;
+  return <div className="offer-photos">
+    {images.map((src,i) => <button key={i} type="button" aria-label={title + " " + (i+1)}
+      onClick={()=>onPreview(images,i,title)}>
+      <img src={src} alt={title + " " + (i+1)} loading="lazy" onError={e=>{e.currentTarget.hidden=true}} />
+      <span>{i+1}</span>
+    </button>)}
+  </div>;
+}
+
+function OfferDetails({ item, onPreview, onCopy, children }) {
+  const d = item.details || {};
+  const provider = item.provider || {};
+  const meta = item.meta || {};
+  const proof = getProofReviewMeta(item);
+  const archived = item.deletedAt || item.status === "deleted";
+  const status = archived ? "Удалено" : ({
+    published:"Опубликовано",approved:"Одобрено",pending:"На проверке",rejected:"Отклонено",
+    draft:"Черновик",archived:"В архиве"
+  })[item.status] || "Статус не указан";
+  const photos = [...new Set([item.images,d.images,d.photos,d.photoUrls,[d.image,d.imageUrl,d.photo,d.photoUrl]]
+    .flatMap(normalizeImagesArray))];
+  const money = n => formatMoney(n,d.currency || item.currency || "USD");
+  const gross = money(d.grossPrice ?? d.gross_price);
+  const net = money(d.netPrice ?? d.net_price);
+  const base = money(item.price);
+  const hotel = item.category === "refused_hotel";
+  const dateFrom = editorServiceDate(d,item.category,"start") || d.eventDate || d.dateFrom || d.checkin;
+  const dateTo = editorServiceDate(d,item.category,"end") || d.dateTo || d.checkout;
+  const title = serviceMainTitle(item);
+  const route = serviceRouteText(item);
+  const priceBasis = {total:"За всё предложение",person:"За человека",room:"За номер"}[d.priceBasis];
+  const lodging = d.hotel || d.hotelName || d.eventName;
+  return <div className="offer-sheet">
+    <section className="offer-banner">
+      <div>
+        <span>{categoryHumanLabel(item.category)} · {status}</span>
+        <h2>{title}</h2>
+        {route !== "—" && route !== title && <p>{route}</p>}
+      </div>
+      <div className="offer-price">
+        <span>{gross ? "Цена для туристов" : "Цена предложения"}</span>
+        <strong>{gross || base || "Не указана"}</strong>
+        {priceBasis && <p>{priceBasis}</p>}
+        {net && <p>Для коллег · {net}</p>}
+      </div>
+    </section>
+    <div className="offer-columns">
+      <div>
+        <Facts title="Условия предложения" rows={[
+          [hotel?"Заезд":"Начало",tripDay(dateFrom)],[hotel?"Выезд":"Окончание",tripDay(dateTo)],
+          ["Ночей",d.nights || d.nightsCount],["Страна",d.directionCountry || d.country],
+          [d.eventName?"Мероприятие":"Отель",lodging !== title ? lodging : ""],
+          ["Номер",d.roomCategory || d.roomType || d.room],["Размещение",d.accommodation || d.placement],
+          ["Питание",d.food || d.mealPlan],["Рейс",d.flightNumber || d.flightName],["Багаж",d.baggage],
+          ["Детали рейса",d.flightDetails],["Описание",item.description !== title ? item.description : ""]
+        ]}>
+          <GalaDinnerSummary category={item.category} value={d.galaDinner}/>
+          <OfferPhotos images={photos} title="Фото услуги" onPreview={onPreview}/>
+        </Facts>
+        <Facts title="Проверка предложения" rows={[
+          ["Подтверждение",proof.label],["Комментарий",d.proofReviewNote],
+          ["Запрос актуальности",formatDate(meta.lastSentAt)],["Ответ",meta.lastAnswer],
+          ["Подтверждено",formatDate(meta.lastConfirmedAt)],["Запрошены правки",formatDate(meta.fixRequestedAt)]
+        ]}>
+          <OfferPhotos images={normalizeImagesArray(d.proofImages)} title="Подтверждение" onPreview={onPreview}/>
+        </Facts>
+      </div>
+      <div>
+        <Facts title="Поставщик" rows={[
+          ["Название",provider.companyName || provider.name],["Телефон",provider.phone],
+          ["Telegram",provider.telegramUsername && "@"+String(provider.telegramUsername).replace(/^@/,"")]
+        ]}>
+          {hasProviderContact(item) && <button type="button" className="offer-link" onClick={()=>onCopy(item)}>Скопировать контакты</button>}
+        </Facts>
+        <Facts title="Публикация" rows={[
+          ["Продажа до",formatDate(item.expiration)],["Создано",formatDate(item.createdAt)],
+          ["Обновлено",formatDate(item.updatedAt)],["В канале",formatDate(meta.publicChannelPublishedAt)],
+          ["Удалено",formatDate(item.deletedAt)]
+        ]}/>
+        {children}
+      </div>
+    </div>
+    <details className="offer-panel"><summary>Технические данные</summary>
+      <pre>{JSON.stringify({category:item.category,status:item.status,price:item.price,chatId:serviceTelegramId(item),details:d},null,2)}</pre>
+    </details>
+  </div>;
+}
+
 function Modal({
   open,
   title,
@@ -921,10 +1030,27 @@ function Modal({
   fullscreen = false,
   headerExtra = null,
 }) {
+  const panel = React.useRef(null);
+  useEffect(() => {
+    if (!open) return;
+    const previous = document.activeElement;
+    const old = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    panel.current?.focus();
+    return () => { document.body.style.overflow = old; previous?.focus?.({preventScroll:true}); };
+  },[open]);
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-50">
+    <div className={fullscreen ? "offer-modal offer-edit" : "offer-modal"} role="dialog" aria-modal="true"
+      aria-label={title} ref={panel} tabIndex={-1} onKeyDown={event=>{
+        if(event.key === "Escape" && !event.defaultPrevented) {event.stopPropagation();onClose();}
+        if(event.key !== "Tab") return;
+        const controls = [...panel.current.querySelectorAll("button,input,textarea,select,summary,a[href]")].filter(el=>!el.disabled && el.getClientRects().length);
+        const first=controls[0],last=controls.at(-1);
+        if(event.shiftKey && [panel.current,first].includes(document.activeElement)){event.preventDefault();last?.focus();}
+        else if(!event.shiftKey && document.activeElement===last){event.preventDefault();first?.focus();}
+      }}>
       <div
         className="absolute inset-0 bg-slate-950/55 backdrop-blur-[2px]"
         onClick={onClose}
@@ -2393,7 +2519,16 @@ export default function AdminRefusedActual() {
     setSelectedIds((prev) => prev.filter((id) => visibleItemIds.includes(id)));
   }, [visibleItemIds]);
 
+  const activeDetails = React.useRef(0);
+  const [detailsId,setDetailsId] = useState(null);
+  function closeDetails() {
+    ++activeDetails.current;
+    setDetailsOpen(false);
+    setDetailsItem(null);
+  }
   async function openDetails(id) {
+    const request = ++activeDetails.current;
+    setDetailsId(id);
     setDetailsOpen(true);
     setDetailsLoading(true);
     setDetailsItem(null);
@@ -2402,13 +2537,11 @@ export default function AdminRefusedActual() {
       const resp = await http.get(apiPath(`/admin/refused/${id}`));
       const data = ensureJsonOrThrow(resp, "openDetails");
       if (!data?.success) throw new Error(data?.message || "Bad response");
-      setDetailsItem(data.item || null);
-    } catch (e) {
-      const info = extractAxiosError(e);
-      setError(info.msg || "Ошибка загрузки деталей");
-      setDetailsItem(null);
+      if (request === activeDetails.current) setDetailsItem(data.item || null);
+    } catch {
+      if (request === activeDetails.current) setDetailsItem(null);
     } finally {
-      setDetailsLoading(false);
+      if (request === activeDetails.current) setDetailsLoading(false);
     }
   }
 
@@ -4734,35 +4867,23 @@ async function saveInlineEdit(item) {
         </div>
       </div>
 
+      {createPortal(<>
       <Modal
         open={detailsOpen}
-        title={detailsItem ? `Отказ #${detailsItem.id} — ${detailsItem.category}` : "Детали отказа"}
-        onClose={() => setDetailsOpen(false)}
-        footer={
-          detailsItem ? (
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="text-sm text-gray-600">
-                Провайдер:{" "}
-                <span className="font-medium text-gray-900">
-                  {detailsItem?.provider?.companyName || detailsItem?.provider?.name || "—"}
-                </span>
-                {(
-                  detailsItem?.provider?.telegram_refused_chat_id ||
-                  detailsItem?.provider?.telegram_web_chat_id ||
-                  detailsItem?.provider?.telegram_chat_id ||
-                  detailsItem?.provider?.chatId
-                ) ? (
-                  <span className="ml-2 font-mono text-xs text-gray-600">
-                    chatId: {
-                      detailsItem?.provider?.telegram_refused_chat_id ||
-                      detailsItem?.provider?.telegram_web_chat_id ||
-                      detailsItem?.provider?.telegram_chat_id ||
-                      detailsItem?.provider?.chatId
-                    }
-                  </span>
-                ) : null}
-              </div>
-
+        title={"Предложение № " + detailsId}
+        onClose={closeDetails}
+        footer={detailsItem && <div className="offer-footer">
+          {toast?.text && <span role="status">{toast.text}</span>}
+          <button onClick={closeDetails}>Закрыть</button>
+          {!detailsItem.deletedAt && detailsItem.status !== "deleted" &&
+            <button className="offer-primary" onClick={()=>{closeDetails();openEdit(detailsItem.id)}}>Редактировать</button>}
+        </div>}
+      >
+        {detailsLoading ? <div role="status" className="offer-panel">Загружаем предложение…</div> :
+          detailsItem ? <OfferDetails item={detailsItem} onPreview={openPreview} onCopy={copyProviderContact}>
+            <section className="offer-panel offer-commands">
+              <h3>Действия</h3>
+              {error && <p role="alert">{error==="Network Error"?"Нет связи с сервером. Проверьте результат действия.":error}</p>}
               {String(detailsItem?.status || "").toLowerCase() === "deleted" || detailsItem?.deletedAt ? (
                 <div className="flex flex-wrap gap-2">
                   <button
@@ -4776,13 +4897,6 @@ async function saveInlineEdit(item) {
               ) : (
                 <div className="flex flex-wrap gap-2">
                   <button
-                    onClick={() => openEdit(detailsItem.id)}
-                    className="rounded-xl border border-violet-200 bg-violet-50 px-4 py-2 text-sm text-violet-700 hover:bg-violet-100"
-                  >
-                    Редактировать
-                  </button>
-
-                  <button
                     onClick={() => askActual(detailsItem.id, false)}
                     className="rounded-xl border border-blue-200 bg-blue-50 px-4 py-2 text-sm text-blue-700 hover:bg-blue-100"
                     disabled={
@@ -4794,7 +4908,7 @@ async function saveInlineEdit(item) {
                       ) || sendingId === detailsItem.id
                     }
                   >
-                    Спросить
+                    Уточнить актуальность
                   </button>
 
                   <button
@@ -4809,7 +4923,7 @@ async function saveInlineEdit(item) {
                       ) || sendingId === detailsItem.id
                     }
                   >
-                    Force
+                    Повторить запрос
                   </button>
 
                   <button
@@ -4829,125 +4943,14 @@ async function saveInlineEdit(item) {
                   </button>
                 </div>
               )}
-            </div>
-          ) : null
-        }
-      >
-        {detailsLoading ? (
-          <div className="text-sm text-gray-600">Загрузка…</div>
-        ) : detailsItem ? (
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-12">
-            <div className="rounded-2xl border border-gray-200 p-4 md:col-span-5">
-              <div className="text-sm font-semibold text-gray-900">Основное</div>
-              <div className="mt-3 space-y-2 text-sm text-gray-800">
-                <div>
-                  <span className="text-gray-600">ID:</span>{" "}
-                  <span className="font-mono">{detailsItem.id}</span>
-                </div>
-                <div>
-                  <span className="text-gray-600">Категория:</span>{" "}
-                  <span className="font-mono">{detailsItem.category}</span>
-                </div>
-                <div>
-                  <span className="text-gray-600">Статус:</span>{" "}
-                  <span className="font-mono">{detailsItem.status}</span>
-                </div>
-                <div>
-                  <span className="text-gray-600">Удалена:</span>{" "}
-                  <Badge
-                    tone={
-                      String(detailsItem?.status || "").toLowerCase() === "deleted" ||
-                      detailsItem?.deletedAt
-                        ? "amber"
-                        : "green"
-                    }
-                  >
-                    {String(detailsItem?.status || "").toLowerCase() === "deleted" || detailsItem?.deletedAt
-                      ? "да"
-                      : "нет"}
-                  </Badge>
-                </div>
-                <div>
-                  <span className="text-gray-600">Актуален:</span>{" "}
-                  <Badge tone={detailsItem.isActual ? "green" : "red"}>
-                    {detailsItem.isActual ? "да" : "нет"}
-                  </Badge>
-                </div>
-                <div>
-                  <span className="text-gray-600">Дата (сорт):</span>{" "}
-                  <span className="font-mono">
-                    {detailsItem.startDateForSort ? formatDate(detailsItem.startDateForSort) : "—"}
-                  </span>
-                </div>
-                <div>
-                  <span className="text-gray-600">Title:</span>{" "}
-                  <span>{detailsItem.title || "—"}</span>
-                </div>
-                <div>
-                  <span className="text-gray-600">Deleted at:</span>{" "}
-                  <span className="font-mono">
-                    {detailsItem.deletedAt ? formatDate(detailsItem.deletedAt) : "—"}
-                  </span>
-                </div>
-              </div>
-
-              <div className="mt-4 border-t border-gray-200 pt-4">
-                <div className="text-sm font-semibold text-gray-900">Провайдер</div>
-                <div className="mt-3 space-y-2 text-sm text-gray-800">
-                  <div>
-                    <span className="text-gray-600">Компания/имя:</span>{" "}
-                    <span>
-                      {detailsItem?.provider?.companyName || detailsItem?.provider?.name || "—"}
-                    </span>
-                  </div>
-                  <div>
-                    <span className="text-gray-600">Телефон:</span>{" "}
-                    <span className="font-mono">{detailsItem?.provider?.phone || "—"}</span>
-                  </div>
-                  <div>
-                    <span className="text-gray-600">Username:</span>{" "}
-                    <span className="font-mono">
-                      {detailsItem?.provider?.telegramUsername
-                        ? `@${detailsItem.provider.telegramUsername}`
-                        : "—"}
-                    </span>
-                  </div>
-                  <div>
-                    <span className="text-gray-600">chatId:</span>{" "}
-                    <span className="font-mono">
-                      {detailsItem?.provider?.telegram_refused_chat_id ||
-                        detailsItem?.provider?.telegram_web_chat_id ||
-                        detailsItem?.provider?.telegram_chat_id ||
-                        detailsItem?.provider?.chatId ||
-                        "—"}
-                    </span>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div className="rounded-2xl border border-gray-200 p-4 md:col-span-7">
-              <div className="flex items-center justify-between gap-3">
-                <div className="text-sm font-semibold text-gray-900">details (JSON)</div>
-                <button
-                  onClick={() => openEdit(detailsItem.id)}
-                  className="rounded-lg border border-violet-200 bg-violet-50 px-3 py-1.5 text-xs text-violet-700 hover:bg-violet-100"
-                >
-                  Открыть редактор
-                </button>
-              </div>
-              <pre className="mt-3 whitespace-pre-wrap break-words rounded-xl border border-gray-200 bg-gray-50 p-3 text-xs text-gray-800">
-                {JSON.stringify(detailsItem.details || {}, null, 2)}
-              </pre>
-            </div>
-          </div>
-        ) : (
-          <div className="text-sm text-gray-600">Нет данных.</div>
-        )}
+            </section>
+          </OfferDetails> : <div className="offer-panel" role="alert">
+            Не удалось открыть предложение. <button className="offer-link" onClick={()=>openDetails(detailsId)}>Повторить</button>
+          </div>}
       </Modal>
 
       {Boolean(previewImageSrc) ? (
-        <div className="fixed inset-0 z-[120]">
+        <div className="fixed inset-0 z-[900]">
           <div className="absolute inset-0 bg-black/75" onClick={closePreview} aria-hidden="true" />
           <div className="absolute inset-0 flex items-center justify-center p-4">
             <div className="w-full max-w-6xl overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-2xl">
@@ -5137,7 +5140,7 @@ async function saveInlineEdit(item) {
         {editLoading ? (
           <div className="text-sm text-gray-600">Загрузка…</div>
       ) : editForm ? (
-        <div className="mx-auto max-w-[1600px] space-y-5">
+        <div className="mx-auto max-w-5xl space-y-5">
             {editError ? (
               <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
                 {editError}
@@ -5146,7 +5149,7 @@ async function saveInlineEdit(item) {
 
             {!editError && !editValidation.valid ? (
               <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-                <div className="font-semibold">Проверь поля перед сохранением</div>
+                <div className="font-semibold">Проверьте поля перед сохранением</div>
                 <ul className="mt-2 list-disc pl-5">
                   {editValidation.summary.slice(0, 8).map((msg, idx) => (
                     <li key={`edit-warning-${idx}`}>{msg}</li>
@@ -5155,7 +5158,7 @@ async function saveInlineEdit(item) {
               </div>
             ) : null}
 
-            <div className="sticky top-0 z-20 -mx-5 -mt-5 border-b border-slate-200 bg-slate-50/95 px-5 py-3 backdrop-blur">
+            <div className="offer-tabs">
               <div className="mx-auto flex max-w-[1600px] gap-2 overflow-x-auto">
                 {editorTabs.map((tab) => {
                   const active = editTab === tab.id;
@@ -5165,7 +5168,7 @@ async function saveInlineEdit(item) {
                     <button
                       key={tab.id}
                       type="button"
-                      onClick={() => setEditTab(tab.id)}
+                      aria-current={active ? "page" : undefined} onClick={e=>{setEditTab(tab.id);e.currentTarget.closest(".offer-tabs").parentElement.parentElement.scrollTop=0;}}
                       className={classNames(
                         "inline-flex shrink-0 items-center gap-2 rounded-xl border px-3.5 py-2 text-sm font-bold transition",
                         active
@@ -5173,7 +5176,7 @@ async function saveInlineEdit(item) {
                           : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:text-slate-950"
                       )}
                     >
-                      <span>{tab.icon}</span>
+
                       <span>{tab.label}</span>
 
                       {hasErrors ? (
@@ -5215,10 +5218,10 @@ async function saveInlineEdit(item) {
                 </Field>
 
                 <Field label="Категория">
-                  <TextInput value={editForm.category} onChange={() => {}} disabled />
+                  <TextInput value={categoryHumanLabel(editForm.category)} onChange={() => {}} disabled />
                 </Field>
 
-                <Field label="Цена (services.price)" error={editValidation.root?.price}>
+                <Field label="Цена предложения" error={editValidation.root?.price}>
                   <TextInput
                     value={editForm.price}
                     onChange={(e) => updateEditRoot("price", e.target.value)}
@@ -5249,15 +5252,15 @@ async function saveInlineEdit(item) {
                   </Field>
                 </div>
 
-                <div className="md:col-span-3">
-                  <Field label="Модель транспорта / vehicle_model">
+                <details className="md:col-span-3"><summary className="cursor-pointer text-sm font-semibold">Транспорт</summary>
+                  <Field label="Модель транспорта">
                     <TextInput
                       value={editForm.vehicle_model}
                       onChange={(e) => updateEditRoot("vehicle_model", e.target.value)}
-                      placeholder="Для transport-услуг, если используется"
+                      placeholder="Модель транспорта"
                     />
                   </Field>
-                </div>
+                </details>
               </div>
             </div>
               </>
@@ -5267,14 +5270,12 @@ async function saveInlineEdit(item) {
               <>
             <div className="rounded-2xl border border-gray-200 p-4">
               <div className="flex items-center justify-between gap-3">
-                <div className="text-sm font-semibold text-gray-900">TG / chat id провайдера</div>
-                <div className="text-xs text-gray-500">
-                  Приоритет: <span className="font-mono">telegram_refused_chat_id</span> → <span className="font-mono">telegram_web_chat_id</span> → <span className="font-mono">telegram_chat_id</span>
-                </div>
+                <div className="text-sm font-semibold text-gray-900">Привязка Telegram</div>
+                <div className="text-xs text-gray-500">Сначала используется чат для отказов, затем чат сайта и основной чат.</div>
               </div>
 
               <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-3">
-                <Field label="TG refused chat id" error={editValidation.provider?.telegram_refused_chat_id}>
+                <Field label="Чат для отказов" error={editValidation.provider?.telegram_refused_chat_id}>
                   <TextInput
                     value={editForm.telegram_refused_chat_id || ""}
                     onChange={(e) => updateEditRoot("telegram_refused_chat_id", e.target.value)}
@@ -5283,7 +5284,7 @@ async function saveInlineEdit(item) {
                   />
                 </Field>
 
-                <Field label="TG web chat id" error={editValidation.provider?.telegram_web_chat_id}>
+                <Field label="Чат сайта" error={editValidation.provider?.telegram_web_chat_id}>
                   <TextInput
                     value={editForm.telegram_web_chat_id || ""}
                     onChange={(e) => updateEditRoot("telegram_web_chat_id", e.target.value)}
@@ -5292,7 +5293,7 @@ async function saveInlineEdit(item) {
                   />
                 </Field>
 
-                <Field label="TG default chat id" error={editValidation.provider?.telegram_chat_id}>
+                <Field label="Основной чат" error={editValidation.provider?.telegram_chat_id}>
                   <TextInput
                     value={editForm.telegram_chat_id || ""}
                     onChange={(e) => updateEditRoot("telegram_chat_id", e.target.value)}
@@ -5539,8 +5540,8 @@ async function saveInlineEdit(item) {
                   </div>
                 )}
 
-                <div className="mt-4">
-                  <div className="text-xs font-medium text-gray-700">images (JSON array)</div>
+                      <details className="mt-4" open={editValidation.raw?.images ? true : undefined}>
+                        <summary className="text-sm font-medium cursor-pointer">Список изображений в формате JSON</summary>
                   <textarea
                     rows={8}
                     className={classNames(
@@ -5552,7 +5553,7 @@ async function saveInlineEdit(item) {
                     value={editForm.rawImagesText || "[]"}
                     onChange={(e) => handleRawImagesChange(e.target.value)}
                   />
-                </div>
+                      </details>
               </div>
               </>
             ) : null}
@@ -5716,7 +5717,7 @@ async function saveInlineEdit(item) {
               <div className="rounded-2xl border border-gray-200 p-4">
                 <div className="text-sm font-semibold text-gray-900">availability (JSON array)</div>
                 <div className={classNames("mt-3 text-xs", editValidation.raw?.availability ? "text-red-600" : "text-gray-500")}>
-                  {editValidation.raw?.availability || "Пока редактируется как сырой JSON-массив."}
+                  {editValidation.raw?.availability || "Дополнительные даты и интервалы в формате JSON."}
                 </div>
                 <textarea
                   rows={10}
@@ -5775,6 +5776,7 @@ async function saveInlineEdit(item) {
         onClose={() => closeConfirmation(false)}
         onConfirm={() => closeConfirmation(true)}
       />
+      </>, document.body)}
     </div>
   );
 }

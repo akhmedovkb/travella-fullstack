@@ -1,3 +1,4 @@
+import "./admin/OfferWorkspace.css";
 import { AdminServiceRevisions } from "../components/ServiceRevisionPanels";
 import { displayValue } from '../../../shared/offerPresentation';
 import {QueueImage,QueueViewer} from "../components/ModerationMedia";
@@ -1208,7 +1209,7 @@ function collectEditorImages(images, draft) {
 function EditSection({ title, children, id, hidden }) {
   return (
     <div id={id} hidden={hidden} style={{display: hidden ? "none" : undefined}} className="min-w-0 scroll-mt-4 rounded-2xl border border-gray-200 bg-white p-4 shadow-sm">
-      <div className="mb-3 text-sm font-semibold text-gray-900">{title}</div>
+      <div className="mb-3 text-sm font-semibold text-gray-900">{cleanEditorLabel(title)}</div>
       <div className="space-y-3">{children}</div>
     </div>
   );
@@ -2086,6 +2087,10 @@ function TelegramPreviewModal({ serviceId, form, details, images, onClose, onPub
   );
 }
 
+function cleanEditorLabel(label) {
+  return typeof label === "string" ? label.replace(/^[^\p{L}\p{N}]+/u,"") : label;
+}
+
 function ModerationPreview({ serviceId, form, details, images }) {
   const [audience,setAudience]=useState("tourist");
   const isFlight = form.category === "refused_flight";
@@ -2148,7 +2153,7 @@ function ModerationPreview({ serviceId, form, details, images }) {
   ).badge;
 
   return (
-    <div className="sticky top-4 rounded-2xl border border-slate-200 bg-slate-950 p-4 text-white shadow-xl">
+    <div className="studio-preview sticky top-4 rounded-2xl border border-slate-200 bg-slate-950 p-4 text-white shadow-xl">
       <div className="mb-3 flex items-center justify-between gap-2">
         <div>
           <div className="text-xs uppercase tracking-wide text-slate-400">{mc("Предпросмотр сайта")}</div>
@@ -2157,7 +2162,7 @@ function ModerationPreview({ serviceId, form, details, images }) {
         <span className="rounded-full bg-white/10 px-2.5 py-1 text-xs">#{serviceId || "new"}</span>
       </div>
 
-      <div role="group" aria-label={mc("Кому видна карточка")} className="mb-3 flex flex-wrap gap-2">{[["tourist",mc("👤 Турист")],["colleague",mc("🤝 Коллега")]].map(([key,label])=><button type="button" key={key} aria-pressed={audience===key} onClick={()=>setAudience(key)} className={`rounded-lg px-3 py-2 text-xs font-bold ${audience===key?"bg-white text-slate-950":"bg-slate-800 text-white"}`}>{label}</button>)}</div><p className="mb-3 text-xs text-slate-300">{audience==="tourist"?mc("Только цена для туристов. Цена для коллег скрыта."):mc("Цена для коллег. Аккаунт с обеими ролями получает эту цену.")}</p><div className="overflow-hidden rounded-2xl bg-[#e9ffd9] text-black">
+      <div role="group" aria-label={mc("Кому видна карточка")} className="mb-3 flex flex-wrap gap-2">{[["tourist",mc("👤 Турист")],["colleague",mc("🤝 Коллега")]].map(([key,label])=><button type="button" key={key} aria-pressed={audience===key} onClick={()=>setAudience(key)} className={`rounded-lg px-3 py-2 text-xs font-bold ${audience===key?"bg-white text-slate-950":"bg-slate-800 text-white"}`}>{label}</button>)}</div><p className="mb-3 text-xs text-slate-300">{audience==="tourist"?mc("Только цена для туристов. Цена для коллег скрыта."):mc("Цена для коллег. Аккаунт с обеими ролями получает эту цену.")}</p><div className="studio-paper overflow-hidden rounded-2xl bg-[#e9ffd9] text-black">
         {cover && <img src={cover} alt="" className="h-44 w-full object-cover bg-white" />}
         <div className="space-y-2 p-4 text-sm leading-snug">
 
@@ -3656,7 +3661,7 @@ export default function AdminModeration({ embedded = false }) {
 
       {editOpen &&
         createPortal(
-          <div role="dialog" aria-modal="true" aria-label={mc("Редактирование услуги")} onKeyDown={(event) => { if (event.key === "Escape") { event.stopPropagation(); requestCloseEditor(); } }} className="fixed inset-0 z-[5000] bg-slate-950/70 flex items-center justify-center p-3 md:p-6">
+          <div role="dialog" aria-modal="true" aria-label={mc("Редактирование услуги")} onKeyDown={(event) => { if (event.key === "Escape") { event.stopPropagation(); requestCloseEditor(); } }} className={`${isRefusedCategory(editForm.category) && !quickMode ? "offer-studio" : ""} fixed inset-0 z-[5000] bg-slate-950/70 flex items-center justify-center p-3 md:p-6`}>
             <div className={`flex w-full ${quickMode?"max-w-md":proofComparison ? "max-w-7xl" : "max-w-6xl"} max-h-[94dvh] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-slate-50 shadow-2xl`}>
               {quickMode&&<section className="space-y-4 overflow-auto bg-white p-5">
                 <h2 className="text-lg font-bold">{mc("Быстрая правка")} · #{editItemId}</h2>
@@ -3678,15 +3683,18 @@ export default function AdminModeration({ embedded = false }) {
                 </div>
               </section>}
               <div style={{display:quickMode?"none":"contents"}}>
-              <div className="flex shrink-0 items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 py-3 md:px-6 md:py-4">
+              <div className="studio-head flex shrink-0 items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 py-3 md:px-6 md:py-4">
                 <div>
                 <div className="text-lg font-bold text-slate-950">
                   {t("moderation.edit_service", {
                     defaultValue: mc("Редактирование услуги"),
                   })}
                 </div>
-                <div className="hidden text-xs font-normal text-slate-500 md:block">Ctrl/⌘ S · {mc("Сохранить")}　 Alt ← → · {mc("Карточки")}　 Esc · {mc("Закрыть")}</div>
-                <div className="mt-0.5 text-sm text-slate-500">#{editItemId} {mc("· Проверьте данные и подтверждение перед публикацией")}</div>
+                <div className="studio-context">
+                  <strong>№ {editItemId}</strong>
+                  {!editLoading && <span>{editForm.title}</span>}
+                </div>
+                <div className="hidden text-xs text-slate-500 xl:block">Ctrl/⌘ S · {mc("Сохранить")}　 Alt ← → · {mc("Карточки")}　 Esc · {mc("Закрыть")}</div>
                 </div>
                 <button
                   type="button"
@@ -3699,9 +3707,9 @@ export default function AdminModeration({ embedded = false }) {
                 </button>
               </div>
 
-              {!editLoading && ["pending","returned"].includes(tab) && <p className="hidden border-b bg-orange-50 px-4 py-2 text-xs font-semibold text-orange-900 sm:block">{mc("📋 Осталось проверить в выбранной очереди:")} {queueMeta?.pagination?.total ?? items.length}{mc(". Фильтры и позиция сохраняются.")}</p>}
-              {!editLoading && ["pending","returned"].includes(tab) && <label className="hidden shrink-0 items-center gap-2 border-b bg-white px-4 py-2 text-xs text-slate-600 sm:flex"><input type="checkbox" checked={autoNext} onChange={e=>setAutoNext(e.target.checked)}/>{mc("Открывать следующую после решения")}</label>}
-              {!editLoading&&<div className="flex shrink-0 flex-wrap items-center gap-3 border-b bg-slate-50 px-4 py-2 text-xs">
+              {!editLoading && searchParams.get("m_direct") !== "1" && ["pending","returned"].includes(tab) && <p className="hidden border-b bg-orange-50 px-4 py-2 text-xs font-semibold text-orange-900 sm:block">{mc("📋 Осталось проверить в выбранной очереди:")} {queueMeta?.pagination?.total ?? items.length}{mc(". Фильтры и позиция сохраняются.")}</p>}
+              {!editLoading && searchParams.get("m_direct") !== "1" && ["pending","returned"].includes(tab) && <label className="hidden shrink-0 items-center gap-2 border-b bg-white px-4 py-2 text-xs text-slate-600 sm:flex"><input type="checkbox" checked={autoNext} onChange={e=>setAutoNext(e.target.checked)}/>{mc("Открывать следующую после решения")}</label>}
+              {!editLoading&&<div className="studio-tools flex shrink-0 flex-wrap items-center gap-3 border-b bg-slate-50 px-4 py-2 text-xs">
                 <button type="button" className="font-semibold disabled:opacity-40" disabled={!undoEdit||editSaving||proofUploadBusy||imageUploadBusy}
                   onClick={undoLast}>↶ {mc("Отменить правку")}</button>
                 {problemFields.length>0&&<>
@@ -3710,12 +3718,12 @@ export default function AdminModeration({ embedded = false }) {
                 </>}
               </div>}
               {!editLoading && <nav aria-label={mc("Разделы редактора")} className="flex shrink-0 gap-1 overflow-x-auto border-b border-slate-200 bg-white px-4 py-2 [&>button]:shrink-0 [&>button]:whitespace-nowrap">
-                {[["main", mc("📝 Основное")], ["details", mc("🧳 Поездка")], ["pricing", mc("💰 Цены и доплаты")], ["photos", mc("🖼️ Фото")], ["proof", mc("📎 Подтверждения")], ["history", mc("🕘 История")]].map(([key, label]) => <button key={key} type="button" aria-current={editorSection === key ? "location" : undefined} onClick={() => navigateEditor(key)} className={`rounded-lg px-3 py-2 text-xs font-bold ${editorSection === key ? "bg-slate-900 text-white" : "text-slate-600 hover:bg-slate-100"}`}>{label}</button>)}
-                <button type="button" aria-pressed={proofComparison} onClick={toggleProofComparison} className={`rounded-lg px-3 py-2 text-xs font-bold ${proofComparison ? "bg-violet-700 text-white" : "bg-violet-50 text-violet-800 hover:bg-violet-100"}`}>{mc("🔍 Сверить с бронью")}</button>
+                {[["main", mc("📝 Основное")], ["details", mc("🧳 Поездка")], ["pricing", mc("💰 Цены и доплаты")], ["photos", mc("🖼️ Фото")], ["proof", mc("📎 Подтверждения")], ["history", mc("🕘 История")]].map(([key, label]) => <button key={key} type="button" aria-current={editorSection === key ? "location" : undefined} onClick={() => navigateEditor(key)} className={`rounded-lg px-3 py-2 text-xs font-bold ${editorSection === key ? "bg-slate-900 text-white" : "text-slate-600 hover:bg-slate-100"}`}>{cleanEditorLabel(label)}</button>)}
+                <button type="button" aria-pressed={proofComparison} onClick={toggleProofComparison} className={`rounded-lg px-3 py-2 text-xs font-bold ${proofComparison ? "bg-violet-700 text-white" : "bg-violet-50 text-violet-800 hover:bg-violet-100"}`}>{cleanEditorLabel(mc("🔍 Сверить с бронью"))}</button>
               </nav>}
-              {!editLoading && <div role="status" aria-live="polite" className="flex flex-wrap items-center justify-between gap-2 border-b bg-slate-50 px-4 py-3 text-sm"><span className="font-semibold">{({main:mc("📝 Название и срок продажи"),details:mc("🧳 Маршрут и условия поездки"),pricing:mc("💰 Цены, доплаты и итоговая сумма"),photos:mc("🖼️ Фото для сайта и Telegram"),proof:mc("📎 Проверка цены и доступности"),history:mc("🕘 Сохранённые изменения")})[editorSection]}</span><span className={hasUnsavedChanges ? "text-amber-800" : "text-emerald-700"}>{editSaving ? mc("⏳ Сохраняем…") : hasUnsavedChanges ? mc("● Есть несохранённые изменения") : mc("✓ Изменений нет")}</span></div>}
+              {!editLoading && <div role="status" aria-live="polite" className="studio-status flex flex-wrap items-center justify-between gap-2 border-b bg-slate-50 px-4 py-3 text-sm"><span className="font-semibold">{cleanEditorLabel(({main:mc("📝 Название и срок продажи"),details:mc("🧳 Маршрут и условия поездки"),pricing:mc("💰 Цены, доплаты и итоговая сумма"),photos:mc("🖼️ Фото для сайта и Telegram"),proof:mc("📎 Проверка цены и доступности"),history:mc("🕘 Сохранённые изменения")})[editorSection])}</span><span className={hasUnsavedChanges ? "text-amber-800" : "text-emerald-700"}>{editSaving ? mc("⏳ Сохраняем…") : hasUnsavedChanges ? mc("● Есть несохранённые изменения") : mc("✓ Изменений нет")}</span></div>}
               {editLoading && <div role="status" className="flex min-h-48 items-center justify-center gap-3 p-8 text-slate-600"><span className="h-5 w-5 animate-spin rounded-full border-2 border-slate-200 border-t-violet-600" aria-hidden="true" />{mc("Загружаем услугу #")}{editItemId}…</div>}
-              <div aria-busy={editLoading} className={`min-h-0 flex-1 overflow-y-auto p-4 md:p-6 ${editLoading ? "hidden" : ""}`}>
+              <div aria-busy={editLoading} className={`studio-body min-h-0 flex-1 overflow-y-auto p-4 md:p-6 ${editLoading ? "hidden" : ""}`}>
               <div className={proofComparison ? "flex flex-col gap-5 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(320px,0.85fr)]" : "grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_340px]"}>
                 <div onKeyDown={advanceProblem} onBlur={advanceProblem} className="space-y-4 min-w-0">
                   <DuplicateNotice check={checks.data?.[editItemId]}/>
@@ -3734,6 +3742,8 @@ export default function AdminModeration({ embedded = false }) {
                         applyCopy({form,rows:detailsToRows(details),images:getPublicServiceImages(images,details)});
                       }}/>}
                   {!editLoading&&["refused_tour","refused_hotel","refused_flight"].includes(editForm.category)&&
+                  <details key={editItemId} className="studio-check rounded-xl border border-slate-200 bg-white p-3">
+                    <summary className="cursor-pointer text-sm font-bold">{mc("Готовность карточки")}</summary>
                     <BookingReview category={editForm.category} confidence={booking?.key===bookingKey?booking.confidence:{}} key={bookingKey} images={editProofImages} rows={matches} issues={reviewIssues}
                       checks={readinessItems.filter(c=>c.required)} jump={goToEditorField}
                       boxes={booking?.key===bookingKey?booking.boxes:[]}
@@ -3742,7 +3752,8 @@ export default function AdminModeration({ embedded = false }) {
                         if(field==="startDate"||field==="endDate")return setServiceDate(field==="startDate"?"start":"end",value);
                         if(field==="roomCategory")setDetailValue("accommodationCategory",value);
                         setDetailValue(field==="hotel"?detailKey(["hotel","eventName"],"hotel"):field,value);
-                      }}/>}
+                      }}/>
+                  </details>}
                   {(matches.some(r=>r.field==="party")||["total","person"].includes(editDetails.priceBasis))&&<div data-editor-field="party" className="grid grid-cols-2 gap-2">
                     <TextField label={mc("Взрослых")} value={editDetails.adt??editDetails.adults??editDetails.accommodationADT??""} onChange={v=>{if(/^[1-9]?\d?$/.test(v))setDetailValue(detailKey(["adt","adults","accommodationADT"],"adt"),v)}}/>
                     <TextField label={mc("Детей")} value={editDetails.chd??editDetails.children??editDetails.accommodationCHD??""} onChange={v=>{if(/^\d{0,2}$/.test(v))setDetailValue(detailKey(["chd","children","accommodationCHD"],"chd"),v)}}/>
@@ -4340,7 +4351,7 @@ export default function AdminModeration({ embedded = false }) {
               </div>
               </div>
 
-              <div className="grid shrink-0 grid-cols-2 gap-2 border-t border-slate-200 bg-white px-3 py-2 text-xs [&>button]:px-2 [&>button]:py-2 sm:flex sm:flex-wrap sm:items-center sm:justify-end sm:text-sm md:px-6 md:py-3">
+              <div className="studio-footer grid shrink-0 grid-cols-2 gap-2 border-t border-slate-200 bg-white px-3 py-2 text-xs [&>button]:px-2 [&>button]:py-2 sm:flex sm:flex-wrap sm:items-center sm:justify-end sm:text-sm md:px-6 md:py-3">
                 <button
                   type="button"
                   onClick={requestCloseEditor}
@@ -4357,7 +4368,7 @@ export default function AdminModeration({ embedded = false }) {
                 >
                   {editSaving
                     ? t("common.saving", { defaultValue: mc("Сохранение...") })
-                    : mc("💾 Сохранить изменения")}
+                    : cleanEditorLabel(mc("💾 Сохранить изменения"))}
                 </button>
                 <button
                   type="button"
