@@ -984,7 +984,7 @@ function OfferDetails({ item, onPreview, onCopy, children }) {
           [hotel?"Заезд":"Начало",tripDay(dateFrom)],[hotel?"Выезд":"Окончание",tripDay(dateTo)],
           ["Ночей",d.nights || d.nightsCount],["Страна",d.directionCountry || d.country],
           [d.eventName?"Мероприятие":"Отель",lodging !== title ? lodging : ""],
-          ["Номер",d.roomCategory || d.roomType || d.room],["Размещение",d.accommodation || d.placement],
+          ["Номер",d.roomCategory || d.accommodationCategory || d.roomType || d.room],["Размещение",d.accommodation || d.placement],
           ["Питание",d.food || d.mealPlan],["Рейс",d.flightNumber || d.flightName],["Багаж",d.baggage],
           ["Детали рейса",d.flightDetails],["Описание",item.description !== title ? item.description : ""]
         ]}>
