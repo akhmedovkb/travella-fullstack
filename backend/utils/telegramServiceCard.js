@@ -503,6 +503,8 @@ function guessRefusedCategory(details) {
   return "refused_tour";
 }
 
+const { refusedRoomPackageGuests } = require("../../shared/refusedRoomPackage.mjs");
+
 function buildServiceMessage(svc, category, role = "client", options = {}) {
   // 🛡 hardening: запрещаем “магические роли”, роль НЕ должна давать доступ к контактам
   const r0 = String(role || "client").toLowerCase();
@@ -1244,7 +1246,21 @@ const priceKind =
     return cleaned.slice(0, maxItems).join(" • ");
   };
 
+  const packageGuests = refusedRoomPackageGuests(d, category);
+  const packagePrice = packageGuests ? parseMoneyNumber(d.grossPrice ?? d.gross_price ?? d.clientPrice) : 0;
   const priceHeroLine = () => {
+    if (packagePrice > 0) {
+      const amount = formatPriceWithCurrency(packagePrice);
+      const currency = extractCurrencyLabel(amount);
+      return [
+        "💰 <b>Цена для туристов</b>",
+        `💵 <b>${escapeHtml(amount)}</b> за пакет на ${packageGuests} туристов`,
+        `👤 <b>В среднем на человека:</b> ${escapeHtml(formatMoneyCompact(packagePrice / packageGuests))} ${escapeHtml(currency)}`,
+        ...(privatePriceView && Number(priceRaw) > 0 && Number(priceRaw) !== packagePrice
+          ? [`🤝 <b>Цена для коллег:</b> ${escapeHtml(String(priceWithCur))}`]
+          : []),
+      ].join("\n");
+    }
     if (priceWithCur == null || !String(priceWithCur).trim()) return "💰 <b>Цена для туристов:</b> уточните";
     const explicitPerPerson = d.priceBasis === "person" ? "" : formatPriceWithCurrency(firstValue(
       d.pricePerPerson,
@@ -2167,7 +2183,9 @@ const priceKind =
     parts.push(`🍽 <b>Питание:</b> ${escapeHtml(meal)}`);
   }
 
-  if (priceWithCur != null && String(priceWithCur).trim()) {
+  if (packagePrice > 0) {
+    parts.push(priceHeroLine());
+  } else if (priceWithCur != null && String(priceWithCur).trim()) {
     const kind = privatePriceView ? "цена для коллег" : "цена для туристов";
     parts.push(`💸 <b>Цена</b>: ${escapeHtml(String(priceWithCur))} <i>(${escapeHtml(kind)})</i>`);
   }

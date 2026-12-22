@@ -147,8 +147,8 @@ export default function ServiceDetails() {
        <h2>{c.price}</h2>
        <PreliminaryTourPrice details={item} category={item.category}/>
        <strong>{item.price!=null?money(item.price,item.currency,lang):c.unknown}</strong>
-       {basis&&<p>{basis}</p>}{quote?.party&&<p>{quote.party}</p>}
-       {tour&&item.priceBasis==='total'&&item.price>0&&item.adults>1&&item.children===0&&<p>{money((quote.base?item.total:item.price)/item.adults,item.currency,lang)} · {c.perPerson}</p>}
+       {item.roomPackageGuests > 1 && item.price > 0 ? <><p>{tr(lang)(`за пакет на ${item.roomPackageGuests} туристов`,`${item.roomPackageGuests} sayohatchi uchun paket`,`package for ${item.roomPackageGuests} travellers`)}</p><p>{money(item.price / item.roomPackageGuests,item.currency,lang)} · {tr(lang)("в среднем на человека","bir kishi uchun o‘rtacha","average per person")}</p></> : <>{basis&&<p>{basis}</p>}{quote?.party&&<p>{quote.party}</p>}</>}
+       {tour&&!item.roomPackageGuests&&item.priceBasis==='total'&&item.price>0&&item.adults>1&&item.children===0&&<p>{money((quote.base?item.total:item.price)/item.adults,item.currency,lang)} · {c.perPerson}</p>}
        {item.total!=null&&<p>{u.total} · <b>{priceText({...item,price:item.total,pricePeriod:'full'},lang)}</b></p>}
        {guestTour ? <div id="tour-availability"><GuestAvailabilityRequest key={item.id} serviceId={item.id} paidPath={offerPath} paidState={offerState}/></div> : <Link data-track="seo_offer_open" to={offerPath} state={offerState}>{contactsLabel}<ArrowRight size={19} aria-hidden="true"/></Link>}
       </section>

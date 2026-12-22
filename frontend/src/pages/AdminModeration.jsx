@@ -1,3 +1,4 @@
+import { refusedRoomPackageGuests } from "../../../shared/refusedRoomPackage.mjs";
 import "./admin/OfferWorkspace.css";
 import { AdminServiceRevisions } from "../components/ServiceRevisionPanels";
 import { displayValue } from '../../../shared/offerPresentation';
@@ -2145,6 +2146,7 @@ function ModerationPreview({ serviceId, form, details, images }) {
   const priceAudience = pickFirst(details.priceFor, details.pricePer, details.priceType);
   const guestsCount = isHotel ? hotelGuestCount(details) : 0;
   const grossPriceNumber = parseMoneyNumber(grossPrice);
+  const roomPackageGuests = audience === "tourist" ? refusedRoomPackageGuests(details, form.category) : 0;
   const hotelPerPerson = isHotel && canSuggestPerPerson(details) && guestsCount > 1 && grossPriceNumber
     ? `${fmt(grossPriceNumber / guestsCount)} USD`
     : "";
@@ -2193,7 +2195,9 @@ function ModerationPreview({ serviceId, form, details, images }) {
           {grossPrice && (
             <div>
               💵 <b>{fmt(grossPrice)} {form.currency||"USD"}</b>
-              {isHotel || details.priceBasis ? (
+              {roomPackageGuests ? (
+                <span className="text-xs"> · за пакет на {roomPackageGuests} туристов</span>
+              ) : isHotel || details.priceBasis ? (
                 <span className="text-xs"> · {({total:mc("за всё предложение"),person:mc("за человека"),room:mc("за номер")})[details.priceBasis] || mc("единицу цены уточните")} · {details.pricePeriod === "night" ? mc("за ночь") : details.pricePeriod === "full" ? mc("за весь срок") : mc("период уточните")}</span>
               ) : priceAudience ? (
                 <span className="text-xs"> · {mc(priceAudience)}</span>
@@ -2202,7 +2206,10 @@ function ModerationPreview({ serviceId, form, details, images }) {
             </div>
           )}
           <GalaDinnerSummary category={form.category} value={details.galaDinner}/>
-          {grossPrice && audience === "tourist" && details.pricePeriod !== "night" && (details.pricePerPerson || hotelPerPerson) && (
+          {grossPriceNumber > 0 && roomPackageGuests > 1 && (
+            <div>В среднем на человека: {fmt(grossPriceNumber / roomPackageGuests)} {form.currency || "USD"}</div>
+          )}
+          {!roomPackageGuests && grossPrice && audience === "tourist" && details.pricePeriod !== "night" && (details.pricePerPerson || hotelPerPerson) && (
             <div>{mc("👤 за 1 человека:")} {pickFirst(details.pricePerPerson, hotelPerPerson)}</div>
           )}
           {included.length > 0 && (

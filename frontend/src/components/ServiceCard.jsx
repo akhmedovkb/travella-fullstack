@@ -8,6 +8,7 @@ import {bookingKind, searchContext} from '../utils/marketplaceBookingDates.mjs';
 import PreliminaryTourPrice from './PreliminaryTourPrice';
 import {localizedTourDetails,translatedTourText} from '../utils/authorTourContent';
 import publicPriceBasis from '../../../backend/utils/publicPriceBasis.json';
+import { refusedRoomPackageGuests } from '../../../shared/refusedRoomPackage.mjs';
 import { resaleCopy } from '../../../shared/refusedToursPresentation';
 import { displayValue } from '../../../shared/offerPresentation';
 import { CalendarDays, Expand, MapPin, PlaneTakeoff, Phone, Send } from 'lucide-react';
@@ -621,9 +622,17 @@ function extractServiceFields(item, viewerRole, t,language="ru") {
   const categoryRaw = String(firstNonEmpty(svc.category, item.category, details?.category, details?.type) || "").toLowerCase();
   const isRefusedHotel = categoryRaw === "refused_hotel";
   // A matched departure quotes one traveller even when bookings are sold in pairs.
-  const priceDisplay = categoryRaw === "author_tour" && details?.matchedDeparture?.unit_price
+  let priceDisplay = categoryRaw === "author_tour" && details?.matchedDeparture?.unit_price
     ? { total: formatMoneyCompact(details.matchedDeparture.unit_price) }
     : buildPriceDisplay({ rawPrice, details, categoryRaw });
+  const roomPackageGuests = refusedRoomPackageGuests(details, categoryRaw);
+  const roomPackagePrice = roomPackageGuests ? parseMoneyNumber(details.grossPrice ?? details.gross_price ?? details.clientPrice) : 0;
+  if (roomPackagePrice) {
+    priceDisplay = { ...priceDisplay, total: formatMoneyCompact(roomPackagePrice) };
+    priceDisplay.totalLabel = t("refused_room_package.total", { count: roomPackageGuests });
+    priceDisplay.perLabel = t("refused_room_package.average");
+    priceDisplay.perUnit = formatMoneyCompact(roomPackagePrice / roomPackageGuests);
+  }
   const prettyPrice = priceDisplay?.total || null;
   const isAuthorTour = categoryRaw === "author_tour";
 
@@ -897,6 +906,7 @@ const dates =
     prettyPrice,
     rawPrice,
     priceDisplay,
+    roomPackagePrice,
     currency,
     maxGuests,
     inlineProvider,
@@ -956,6 +966,7 @@ export default function ServiceCard({
     prettyPrice,
     rawPrice,
     priceDisplay,
+    roomPackagePrice,
     currency,
     maxGuests,
     inlineProvider,
@@ -1772,7 +1783,7 @@ const compactPricing = resaleCopy(cardLang);
 const priceBasisLabel = Object.hasOwn(publicPriceBasis, declaredUnit)
   ? compactPricing.basis[publicPriceBasis[declaredUnit]]
   : '';
-const compactPriceTerms = [
+const compactPriceTerms = roomPackagePrice ? priceDisplay.totalLabel : [
   priceBasisLabel || compactPricing.missingBasis,
   Object.hasOwn(compactPricing.period, details.pricePeriod) ? compactPricing.period[details.pricePeriod] : null,
 ].filter(Boolean).join(' · ');
@@ -1814,7 +1825,7 @@ const priceBlock = <>
               {priceDisplay.note}
             </div>
           )}
-          {!compactPackage && priceDisplay?.perUnit && (
+          {(!compactPackage || roomPackagePrice > 0) && priceDisplay?.perUnit && (
             <div className="mt-1 inline-flex rounded-full bg-white/10 px-2 py-1 text-[11px] font-black text-emerald-100 ring-1 ring-white/15">
               {priceDisplay.perLabel}: {priceDisplay.perUnit} {currency}
             </div>
@@ -2536,7 +2547,7 @@ return (
                       {priceDisplay.note}
                     </div>
                   )}
-                  {!isResalePackage && priceDisplay?.perUnit && (
+                  {(!isResalePackage || roomPackagePrice > 0) && priceDisplay?.perUnit && (
                     <div className="mt-1 rounded-full bg-white/18 px-2 py-1 text-[11px] font-black text-white">
                       {priceDisplay.perLabel}: {priceDisplay.perUnit} {currency}
                     </div>
