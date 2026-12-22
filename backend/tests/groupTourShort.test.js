@@ -13,7 +13,7 @@ const cases = [
   ['Misrga 2 kishiga 28 dekabr bormi?', 'uz', /Nechta katta/],
   ['Египет на двоих 28 декабря?', 'ru', /2 чел\.[\s\S]*Сколько взрослых/],
   ['Египет 28.12 2+2?', 'ru', /2 взр\. \+ 2 дет\./],
-  ['Дай туры в Вьетнам', 'ru', /Вьетнам[\s\S]*Когда хотите вылететь/],
+  ['Дай туры в Вьетнам', 'ru', /Вьетнам[\s\S]*Уважаемый коллега, отправьте, пожалуйста, диапазон дат заезда/],
 ];
 
 test('short trip requests with mixed scripts, inflections and no question mark', () => {
@@ -26,6 +26,10 @@ test('short trip requests with mixed scripts, inflections and no question mark',
     ['Dubayga 2+1 28.12?', 'uz'], ['Misrga ikki kishiga 28 dekabr?', 'uz'],
     ['Misrga tur topib bering', 'uz'], ['Шармга тур кк', 'uzc'],
   ]) assert.equal(parse(text,today)?.lang,lang,text);
+  for (const dash of ['-', '–']) {
+    assert.deepEqual(parse('24.12'+dash+'26.12',today,{destination:['Пхукет']}).windows, [['2026-12-24','2026-12-26']]);
+  }
+  assert.deepEqual(parse('30.12–03.01',today,{destination:['Пхукет']}).windows, [['2026-12-30','2027-01-03']]);
   assert.deepEqual(parse('Египет 28.12 2+2?',today).party, {adults:2, children:2, infants:0});
   assert.deepEqual(parse('Египет на двоих 28 декабря?',today).party, {total:2});
   assert.deepEqual(parse('Мисрга икки кишига эртага?',today).party, {total:2});

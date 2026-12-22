@@ -157,21 +157,25 @@ function dates(s, today) {
       .slice(0, 10);
     windows.push([d, d]);
   }
-  const add = (m, d, y, to = d) => {
+  const add = (m, d, y, to = d, endMonth = m, explicitEndYear) => {
     const md = String(m).padStart(2, '0') + '-' + String(d).padStart(2, '0');
-    if (!y && m === +today.slice(5, 7) && to < +today.slice(8)) return;
+    if (!y && endMonth === m && m === +today.slice(5, 7) && to < +today.slice(8)) return;
     const year = y
       ? Number(y)
       : Number(today.slice(0, 4)) +
-        Number(md < today.slice(5) && !(to > d && +today.slice(5, 7) === m && +today.slice(8) <= to));
+        Number(md < today.slice(5) && !((endMonth > m || (to > d && +today.slice(8) <= to)) && +today.slice(5, 7) === m));
+    const endYear = explicitEndYear ? Number(explicitEndYear) : year + Number(endMonth < m);
     const start = year + '-' + md,
-      end = start.slice(0, 8) + String(to).padStart(2, '0');
+      end = endYear + '-' + String(endMonth).padStart(2, '0') + '-' + String(to).padStart(2, '0');
     if (
       !m ||
       m > 12 ||
       d < 1 ||
       to > 31 ||
-      to < d ||
+      !endMonth ||
+      endMonth > 12 ||
+      to < 1 ||
+      end < start ||
       end < today ||
       Date.parse(end) > Date.parse(today) + 367 * 86400000
     )
@@ -180,8 +184,10 @@ function dates(s, today) {
       return;
     windows.push([start < today ? today : start, end]);
   };
-  for (const a of s.matchAll(/(?:^|[^\d])(\d{1,2})[./](\d{1,2})(?:[./](20\d\d))?(?!\d)/g))
-    add(+a[2], +a[1], a[3]);
+  for (const a of s.matchAll(/(?<!\d)(\d{1,2})[./](\d{1,2})(?:[./](20\d\d))?(?!\d)(?:\s*[-–—]\s*(\d{1,2})[./](\d{1,2})(?:[./](20\d\d))?(?!\d))?/g)) {
+    if (a[4]) add(+a[2], +a[1], a[3], +a[4], +a[5], a[6]);
+    else add(+a[2], +a[1], a[3]);
+  }
   for (const [i, p] of months.entries()) {
     const re = new RegExp('(?<![\\p{L}])(?:' + p + ')[\\p{L}]*', 'gu');
     for (const a of s.matchAll(re)) {
