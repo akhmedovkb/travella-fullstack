@@ -1,4 +1,4 @@
-import { refusedRoomPackageGuests } from "../../../shared/refusedRoomPackage.mjs";
+import { refusedRoomPackageGuests } from "../../../backend/utils/refusedRoomPackage.mjs";
 import "./admin/OfferWorkspace.css";
 import { AdminServiceRevisions } from "../components/ServiceRevisionPanels";
 import { displayValue } from '../../../shared/offerPresentation';

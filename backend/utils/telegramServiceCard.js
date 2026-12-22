@@ -503,7 +503,7 @@ function guessRefusedCategory(details) {
   return "refused_tour";
 }
 
-const { refusedRoomPackageGuests } = require("../../shared/refusedRoomPackage.mjs");
+const { refusedRoomPackageGuests } = require("./refusedRoomPackage.mjs");
 
 function buildServiceMessage(svc, category, role = "client", options = {}) {
   // 🛡 hardening: запрещаем “магические роли”, роль НЕ должна давать доступ к контактам

@@ -8,7 +8,7 @@ import {bookingKind, searchContext} from '../utils/marketplaceBookingDates.mjs';
 import PreliminaryTourPrice from './PreliminaryTourPrice';
 import {localizedTourDetails,translatedTourText} from '../utils/authorTourContent';
 import publicPriceBasis from '../../../backend/utils/publicPriceBasis.json';
-import { refusedRoomPackageGuests } from '../../../shared/refusedRoomPackage.mjs';
+import { refusedRoomPackageGuests } from '../../../backend/utils/refusedRoomPackage.mjs';
 import { resaleCopy } from '../../../shared/refusedToursPresentation';
 import { displayValue } from '../../../shared/offerPresentation';
 import { CalendarDays, Expand, MapPin, PlaneTakeoff, Phone, Send } from 'lucide-react';

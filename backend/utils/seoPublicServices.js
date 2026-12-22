@@ -1,5 +1,5 @@
 const {calculate}=require('../ai/bookingPricing');
-const {refusedRoomPackageGuests}=require('../../shared/refusedRoomPackage.mjs');
+const {refusedRoomPackageGuests}=require('./refusedRoomPackage.mjs');
 const {publicPriceTerms}=require('./publicPriceTerms');
 const {isServiceActual}=require('../telegram/helpers/serviceActual');
 const text=(v,max=160)=>String(v??'').replace(/[<>\u0000-\u001f]/g,' ').replace(/\s+/g,' ').trim().slice(0,max);
