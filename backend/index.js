@@ -257,6 +257,7 @@ app.use("/api/meta", metaRoutes);
 // Модерация админом
 const adminRoutes = require("./routes/adminRoutes");
 app.use("/api/admin", adminRoutes);
+app.use("/api/admin/cloud", require("./routes/cloudPanel").createRouter(pool, require("./middleware/authenticateToken")));
 const seoPanel = require("./services/seoPanel").createSeoPanel(pool);
 app.use("/api/admin/seo", require("./routes/seoPanelRoutes").createRouter(
   seoPanel, { authenticateToken: require("./middleware/authenticateToken"), requireAdmin: require("./middleware/requireAdmin") }));

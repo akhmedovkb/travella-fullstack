@@ -2,6 +2,7 @@
 import { useMemo } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
+  Cloud,
   Activity,
   BadgeCheck,
   ClipboardCheck,
@@ -25,6 +26,7 @@ import AdminProviderFunnel from "./AdminProviderFunnel";
 
 import AdminSearchAnalytics from './AdminSearchAnalytics';
 import AdminAutoReplies from './AdminAutoReplies';
+import AdminCloud from './AdminCloud';
 import AdminSeo from './AdminSeo';
 
 const TABS = [
@@ -52,6 +54,7 @@ const TABS = [
     icon: MessageSquareOff,
     hint: "За последние 30 дней. Здесь видны похожие на запросы сообщения, которые бот получил и оставил без ответа.",
   },
+  {id:'cloud',label:'Инфраструктура',title:'Railway и Vercel',group:'Аналитика',icon:Cloud,hint:'Доступ к проектам и последние развёртывания.'},
   {id:'seo',label:'SEO · Google / Яндекс',title:'SEO · Google и Яндекс',group:'Аналитика',icon:Activity,hint:'Индексация, отправка URL, техническая проверка и история.'},
   {id:'search_analytics',label:'Аналитика подбора',title:'Аналитика Telegram-подбора',group:'Аналитика',icon:Activity,hint:'Запросы, переходы в карточки и запуски личного подбора.'},
   {
@@ -187,6 +190,7 @@ export default function AdminOperations() {
           {activeTab === "auto_replies" && <AdminAutoReplies />}
           {activeTab === "missed_questions" && <AdminAutoReplies missed />}
           {activeTab === 'search_analytics' && <AdminSearchAnalytics />}
+          {activeTab === 'cloud' && <AdminCloud />}
           {activeTab === 'seo' && <AdminSeo />}
           {activeTab === "moderation" && <AdminModeration embedded />}
           {activeTab === "hotel_inspections" && <AdminHotelInspections embedded />}
