@@ -109,8 +109,10 @@ function start(pool,env=process.env) {
       }));
     } catch {console.warn('Cloud monitor storage unavailable');}
   }
-  setTimeout(tick,10000).unref();
-  setInterval(tick,interval).unref();
+  setTimeout(()=>{
+    tick();
+    setInterval(tick,interval).unref();
+  },10000).unref();
 }
 
 // Separate keys and synthetic readings. Repeating the test on the same UTC day is safe.
