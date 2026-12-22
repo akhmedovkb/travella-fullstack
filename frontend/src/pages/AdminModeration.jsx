@@ -3920,6 +3920,19 @@ export default function AdminModeration({ embedded = false }) {
                     />
                   </div>
 
+                  {String(editForm.category || "").startsWith("refused_") && (
+                    <label className="min-w-0 md:col-span-2">
+                      <span className="mb-1 block text-sm font-bold text-slate-900">{t("refused_additional_contact.label")}</span>
+                      <textarea
+                        className="w-full min-w-0 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FF5722]"
+                        value={typeof editDetails.additionalContact === "string" ? editDetails.additionalContact : ""}
+                        onChange={(event) => setDetailValue("additionalContact", event.target.value)}
+                        rows={2}
+                        maxLength={500}
+                      />
+                    </label>
+                  )}
+
                   <details className="md:col-span-2 rounded-xl border border-slate-200 bg-slate-50 p-3">
                     <summary className="cursor-pointer text-sm font-semibold text-slate-600">{mc("Технические контакты Telegram")}</summary>
                     <div className="mt-3 grid grid-cols-1 md:grid-cols-3 gap-3">

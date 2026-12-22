@@ -7,7 +7,7 @@ const statuses = { approved: 'Подтверждено', rejected: 'Отклон
 export function reviewFacts(form = {}, d = {}) {
   const q=calculate({...d,price:d.netPrice??d.net_price??form.net_price,category:form.category});
   return [
-    ['Название', form.title], ['Категория', form.category], ['Описание', form.description],
+    ['Название', form.title], ['Категория', form.category], ['Описание', form.description], ['Дополнительный контакт', d.additionalContact],
     ['Вылет из', first(d.directionFrom,d.fromCity)], ['Направление', first(d.directionTo,d.direction,d.toCity)],
     ['Начало', editorServiceDate(d,form.category,'start')], ['Окончание', editorServiceDate(d,form.category,'end')], ['Ночей', d.nights],
     ['Отель / объект',first(d.hotel,d.hotelName,d.eventName)], ['Номер',first(d.roomCategory,d.accommodationCategory)], ['Размещение',d.accommodation], ['Питание',first(d.food,d.meal)],
@@ -25,7 +25,7 @@ export function reviewFacts(form = {}, d = {}) {
 export function moderationChanges(before = {}, after = {}) {
   const result = [], oldFacts = new Map(reviewFacts(before.form,before.details));
   for(const [label,value] of reviewFacts(after.form,after.details)) if(text(value)!==text(oldFacts.get(label))) result.push({label,before:text(oldFacts.get(label)),after:text(value)});
-  const ignored = new Set(['priceBasis','pricePeriod','surchargesStatus','surcharges','galaDinner','title','hotelName','hotel','eventName','roomCategory','accommodationCategory','accommodation','food','meal','directionFrom','fromCity','directionTo','direction','toCity','startDate','endDate','checkIn','checkInDate','checkOut','checkOutDate','arrivalDate','departureDate','returnDate','departureFlightDate','returnFlightDate','startFlightDate','endFlightDate','nights','netPrice','net_price','grossPrice','gross_price','price','adt','adults','chd','children','inf','pricePerPerson','perPersonPrice','expiration','proofReviewStatus','proofReviewNote','proofImages']);
+  const ignored = new Set(['additionalContact','priceBasis','pricePeriod','surchargesStatus','surcharges','galaDinner','title','hotelName','hotel','eventName','roomCategory','accommodationCategory','accommodation','food','meal','directionFrom','fromCity','directionTo','direction','toCity','startDate','endDate','checkIn','checkInDate','checkOut','checkOutDate','arrivalDate','departureDate','returnDate','departureFlightDate','returnFlightDate','startFlightDate','endFlightDate','nights','netPrice','net_price','grossPrice','gross_price','price','adt','adults','chd','children','inf','pricePerPerson','perPersonPrice','expiration','proofReviewStatus','proofReviewNote','proofImages']);
   for(const key of new Set([...Object.keys(before.details||{}),...Object.keys(after.details||{})])) if(!ignored.has(key) && text(before.details?.[key])!==text(after.details?.[key])) result.push({label:key,before:text(before.details?.[key]),after:text(after.details?.[key])});
   for(const [label,a,b] of [['Фото карточки',before.images||[],after.images||[]],['Подтверждения',before.details?.proofImages||[],after.details?.proofImages||[]]]) if(JSON.stringify(a)!==JSON.stringify(b)) result.push({label,before:`${a.length} файлов`,after:`${b.length} файлов · состав изменён`});
   return result;

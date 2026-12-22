@@ -501,6 +501,16 @@ router.put("/services/:id(\\d+)", authenticateToken, requireAdmin, validateGalaB
       typeof body.description === "undefined" ? row.description : body.description;
     const nextCategory =
       typeof body.category === "undefined" ? row.category : body.category;
+    if (nextDetails && typeof nextDetails === "object" && !Array.isArray(nextDetails)) {
+      const additionalContact = typeof nextDetails.additionalContact === "string"
+        ? nextDetails.additionalContact.trim().slice(0, 500)
+        : "";
+      if (String(nextCategory || "").startsWith("refused_") && additionalContact) {
+        nextDetails.additionalContact = additionalContact;
+      } else {
+        delete nextDetails.additionalContact;
+      }
+    }
     const normalizePrice = (value, fallback) => {
       if (typeof value === "undefined") return fallback;
       if (value === null) return null;
