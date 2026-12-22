@@ -3234,7 +3234,7 @@ function firstNonEmptyValue(...values) {
   return "";
 }
 
-function buildProviderCompactManageCardHtml(svc, category, details = {}) {
+function buildProviderCompactManageCardHtml(svc, category, details = {}, additionalContact = "") {
   const status = String(svc?.status || "draft").toLowerCase();
   const isPending = status === "pending" || svc?.moderation_status === "pending";
   const isRejected = status === "rejected" || svc?.moderation_status === "rejected";
@@ -3322,6 +3322,8 @@ function buildProviderCompactManageCardHtml(svc, category, details = {}) {
   if (price !== null && price !== undefined && String(price).trim() !== "") {
     lines.push(`💰 ${escapeHtml(price)} ${escapeHtml(currency)}`);
   }
+
+  if (additionalContact) lines.push(`📝 <b>Дополнительный контакт</b>: ${escapeHtml(additionalContact)}`);
 
   lines.push("", "💡 Выберите действие ниже.");
 
@@ -11308,7 +11310,10 @@ bot.action(/^prov_services:list_cards(?::more)?$/, async (ctx) => {
       const details = parseDetailsAny(svc.details);
 
       const { photoUrl, serviceUrl } = buildServiceMessage(svc, category, "provider", { forceRefused: true });
-      const msg = buildProviderCompactManageCardHtml(svc, category, details);
+      const additionalContact = ctx.chat?.type === "private" && String(category).startsWith("refused_")
+        ? await getPublishedAdditionalContact(svc.id)
+        : "";
+      const msg = buildProviderCompactManageCardHtml(svc, category, details, additionalContact);
       const manageUrl = `${SITE_URL}/dashboard?from=tg&service=${svc.id}`;
       const detailsUrl = serviceUrl || buildServiceUrl(svc.id);
 
@@ -20410,7 +20415,13 @@ bot.on("inline_query", async (ctx) => {
     const apiKey = `${baseKey}:api`;
 
     // ✅ resKey теперь зависит от unlockStamp, иначе после оплаты липнет старый текст/markup
-    const resKey = `${baseKey}:res:v7:u${unlockStamp}:o${offset}`;
+    const unlockSettings = await getContactUnlockSettings(pool);
+    const unlockPrice = tiyinToSum(unlockSettings.effective_price || 0);
+    const isFreeMode = unlockPrice <= 0;
+    const inlineChatType = ctx.inlineQuery?.chat_type;
+    const canShowInlineAdditionalContact = (roleForInline === "provider" || roleForInline === "admin") &&
+      (inlineChatType === "sender" || (inlineChatType === "private" && isFreeMode));
+    const resKey = `${baseKey}:res:v8:u${unlockStamp}:o${offset}:p${unlockPrice}:c${Number(canShowInlineAdditionalContact)}`;
 
     // ✅ Для client-search results-cache можно использовать только если stamp учтён (мы учли)
 const cachedRes = cacheGet(resKey);
@@ -20568,10 +20579,6 @@ const data = await getOrFetchCached(
           ? { forceRefused: true }
           : {};
       
-      const unlockSettings = await getContactUnlockSettings(pool);
-      const unlockPrice = tiyinToSum(unlockSettings.effective_price || 0);
-      const isFreeMode = unlockPrice <= 0;
-
       const contactDeepLink = buildOperatorContactDeepLink(svc.id);
       const unlockDeepLink =
         BOT_USERNAME
@@ -20587,6 +20594,9 @@ const data = await getOrFetchCached(
         // Поставщики и админы в личном боте/поиске видят контакты всегда.
         {
           ...cardOptions,
+          additionalContact: canShowInlineAdditionalContact && String(svcCategory).startsWith("refused_")
+            ? await getPublishedAdditionalContact(svc.id)
+            : "",
           priceAudience: "tourist",
           isInline: true,
           unlocked: roleForInline === "client" ? false : true,

@@ -1349,7 +1349,9 @@ const priceKind =
     return arr.join('\n');
   };
 
-  const additionalContactLine = labelLine("📝", "Дополнительный контакт", options.additionalContact);
+  const additionalContactLine = typeof options.additionalContact === "string"
+    ? labelLine("📝", "Дополнительный контакт", options.additionalContact.slice(0, 500))
+    : "";
   const providerCompactBlock = (parts) => {
     pushDivider(parts);
     if (shouldShowProviderContacts(role, unlocked, options)) {

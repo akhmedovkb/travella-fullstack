@@ -169,3 +169,16 @@ test("inline list cards have exactly one publish action for admins and none for 
     }
   }
 });
+
+test("additional contacts appear only on the authorized refusal card", () => {
+  const service = { id: 42, title: "TEST", category: "refused_tour", details: { grossPrice: 3100 } };
+  const additionalContact = "Отдел продаж <QA> & @travella";
+  const render = (role, options) => buildServiceMessage(service, service.category, role, {
+    additionalContact, unlockPrice: 10000, ...options,
+  }).text;
+
+  assert.match(render("provider", { forceShowProviderContacts: true }), /Дополнительный контакт.*&lt;QA&gt; &amp; @travella/);
+  assert.match(render("client", { unlocked: true }), /Дополнительный контакт/);
+  assert.doesNotMatch(render("client", { unlocked: false }), /Дополнительный контакт|@travella/);
+  assert.doesNotMatch(render("provider", { audience: "public" }), /Дополнительный контакт|@travella/);
+});

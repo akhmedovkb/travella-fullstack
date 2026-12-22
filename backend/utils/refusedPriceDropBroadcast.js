@@ -93,6 +93,7 @@ ${publicCard.text}`;
   const providerCard = buildServiceMessage(svc, cat, "provider", {
     unlocked: true,
     forceShowProviderContacts: true,
+    additionalContact: typeof svc.details === "object" ? svc.details?.additionalContact : "",
   });
   const providerMsg = `${prefixHtml}
 
@@ -162,7 +163,7 @@ ${providerCard.text}`;
 
     const results = await Promise.allSettled(
       batch.map((job) => {
-        if (job.photoUrl) {
+        if (job.photoUrl && !(job.msg.includes("<b>Дополнительный контакт</b>") && job.msg.length > 1024)) {
           return tgSendPhoto(job.chatId, job.photoUrl, job.msg, { parse_mode: "HTML", reply_markup: job.kb }, tokenOverrideAll);
         }
         return tgSend(job.chatId, job.msg, { parse_mode: "HTML", reply_markup: job.kb }, tokenOverrideAll);

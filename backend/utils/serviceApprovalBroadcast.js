@@ -82,7 +82,7 @@ async function getClientBotAudience(db = pool, category = 'refused_tour') {
 }
 
 async function sendCardToChat(chatId, { text, photoUrl, replyMarkup, token }) {
-  if (photoUrl) {
+  if (photoUrl && !(text.includes("<b>Дополнительный контакт</b>") && text.length > 1024)) {
     try {
       const data = await tgSendPhoto(
         chatId,
@@ -175,6 +175,7 @@ async function broadcastApprovedService(serviceId, options = {}) {
     newBadge: needNewBadgeOnce,
     unlocked: true,
     forceShowProviderContacts: true,
+    additionalContact: isRefused(cat) ? detailsObj?.additionalContact : "",
   });
 
   const publicText = String(publicCard?.text || "").trim();
