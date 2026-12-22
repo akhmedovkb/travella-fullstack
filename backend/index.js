@@ -1055,6 +1055,7 @@ async function startWithOptionalSso() {
     require('./services/offerWishes').start();
     require('./jobs/tourBuyerNotices').start(require('./db'));
     seoPanel.startScheduler();
+    require('./services/cloudMonitor').start(pool);
     console.log("[CORS] allowed:", Array.from(WHITELIST));
     console.log(`🚀 Сервер запущен на порту ${PORT}`);
   });

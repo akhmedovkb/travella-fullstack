@@ -11,6 +11,7 @@ const status = {READY:'Готово',SUCCESS:'Готово',FAILED:'Ошибка
 
 function Connection({provider,initial,ready}) {
   const [item,setItem] = useState(initial);
+  useEffect(()=>{setItem(initial)},[initial]);
   const [mode,setMode] = useState('');
   const [busy,setBusy] = useState(false);
   const [error,setError] = useState('');
@@ -44,6 +45,11 @@ function Connection({provider,initial,ready}) {
         <p className="mt-1 text-sm">{date(snap.created)}</p>
         <div className="mt-2 break-all font-mono text-xs text-slate-500">{snap.id}</div>
       </div>
+      {snap.monitor?.at && <div className="mb-4 text-sm">
+        <p>Автопроверка · {date(snap.monitor.at)}</p>
+        {snap.monitor.errors>0 && <p className="text-amber-800">API не ответил. Показаны последние доступные данные.</p>}
+        {snap.monitor.deploy && <p className="text-rose-700">Сбой развёртывания с {date(snap.monitor.deploy.since)}</p>}
+      </div>}
       <details className="text-sm"><summary className="cursor-pointer font-medium">Параметры проекта</summary>
         {Object.entries(item.target).map(([key,v])=><div key={key} className="mt-2 break-all">{labels[key]} · {v}</div>)}
       </details>
@@ -82,19 +88,34 @@ function Connection({provider,initial,ready}) {
 export default function AdminCloud() {
   const [data,setData]=useState(null);
   const [error,setError]=useState('');
+  const [report,setReport]=useState('');
+  const [testing,setTesting]=useState(false);
+  async function test(){
+    setTesting(true);
+    try{
+      const r=await apiPost(root+'/test-alerts',{},'admin');
+      setReport(r.results.map(x=>(x.name==='railway'?'Railway':'Vercel')+' · Telegram принял '+x.sent+' из 2').join(' / '));
+    }catch(e){setReport(e.message);}
+    finally{setTesting(false);}
+  }
   const [attempt,retry]=useState(0);
   useEffect(()=>{
     let active=true;
     apiGet(root,'admin').then(r=>{if(active)setData(r)}).catch(e=>{if(active)setError(e.message)});
-    return ()=>{active=false};
+    const timer=setInterval(async()=>{
+      if(document.hidden)return;
+      try {const r=await apiGet(root,'admin');if(active)setData(r);}catch { /* Keep last dated results */ }
+    },30000);
+    return ()=>{active=false;clearInterval(timer)};
   },[attempt]);
   if(error) return <div role="alert" className="rounded-xl border bg-white p-5">{error} <button className={button} onClick={()=>{setError('');retry(attempt+1)}}>Повторить</button></div>;
   if(!data) return <p role="status">Загрузка подключений…</p>;
   return <section className="space-y-4 text-slate-950">
     <div className="flex items-start gap-3 rounded-2xl bg-slate-950 p-5 text-sm text-white">
       <LockKeyhole size={20} className="shrink-0 text-[#FF5722]"/>
-      <div><strong>Доступ владельца</strong><p className="mt-1 text-slate-300">Проверка выполняется по запросу. Она не запускает сборку и не меняет работающие сервисы.</p></div>
+      <div><strong>Доступ владельца</strong><p className="mt-1 text-slate-300">Сервер проверяет развёртывания каждые 2 минуты. {data.alerts?'Уведомления о сбоях и восстановлении в Telegram включены.':'Получатель Telegram не настроен.'}</p></div>
     </div>
+    {data.alerts && <div className="flex flex-wrap gap-3 items-center"><button disabled={testing} className={button} onClick={test}>{testing?'Проверяем…':'Отправить 4 тестовых уведомления'}</button><span role="status" className="text-sm">{report||'Один тест в сутки по UTC'}</span></div>}
     {!data.ready && <p className="rounded-xl bg-amber-50 p-4">Для подключения настройте CLOUD_CONNECTION_KEY на сервере.</p>}
     <div className="grid items-start gap-4 lg:grid-cols-2">{['railway','vercel'].map(p=><Connection key={p} provider={p} ready={data.ready} initial={data.connections.find(c=>c.provider===p)}/>)}</div>
   </section>;

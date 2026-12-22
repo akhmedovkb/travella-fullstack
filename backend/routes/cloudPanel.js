@@ -103,8 +103,13 @@ function createRouter(pool, auth, env = process.env, request = fetch) {
   router.get("/", async (req,res) => {
     try {
       const {rows} = await pool.query("SELECT " + fields + " FROM admin_cloud_connections");
-      res.json({ready:key.length === 32, connections:rows});
+      res.json({alerts:!!require('../services/cloudMonitor').destination(env),ready:key.length === 32, connections:rows});
     } catch { res.status(503).json({message:"Не удалось загрузить подключения."}); }
+  });
+  router.post("/test-alerts",async(req,res)=>{
+    if(!req.is("application/json")) return res.sendStatus(415);
+    try {res.json({results:await require('../services/cloudMonitor').testAlerts(pool,env)});}
+    catch {res.status(503).json({message:"Проверьте настройки Telegram и доступ к базе."});}
   });
   router.post("/:provider/:action", async (req,res) => {
     const {provider,action} = req.params;
@@ -126,12 +131,13 @@ function createRouter(pool, auth, env = process.env, request = fetch) {
       if (typeof token !== "string" || !/^[!-~]{8,2048}$/.test(token))
         throw new PanelError("Введите токен без пробелов.");
       const snapshot = await probe(provider,target,token,request);
+      if (old?.snapshot?.monitor && action === 'check') snapshot.monitor = old.snapshot.monitor;
       const args = [provider,target,seal(key,provider,token),snapshot,crypto.randomUUID(),req.user.id];
       const sql = old ? `UPDATE admin_cloud_connections SET target=$2,sealed=$3,snapshot=$4,
-        revision=$5,updated_by=$6 WHERE provider=$1 AND revision=$7` :
+        revision=$5,updated_by=$6 WHERE provider=$1 AND revision=$7 AND snapshot=$8::jsonb` :
         `INSERT INTO admin_cloud_connections (provider,target,sealed,snapshot,revision,updated_by)
         VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT DO NOTHING`;
-      if (old) args.push(old.revision);
+      if (old) args.push(old.revision,old.snapshot);
       const result = await pool.query(sql+" RETURNING "+fields,args);
       return result.rows.length ? res.json(result.rows[0]) : conflict();
     } catch (e) {
