@@ -513,6 +513,12 @@ function normalizeServicePayload(body = {}) {
 
   if (detailsObj) {
     detailsObj = normalizeIncludedOptions(detailsObj);
+    const additionalContact = typeof detailsObj.additionalContact === "string" ? detailsObj.additionalContact.trim().slice(0, 500) : "";
+    if (String(category || "").startsWith("refused_") && additionalContact) {
+      detailsObj.additionalContact = additionalContact;
+    } else {
+      delete detailsObj.additionalContact;
+    }
     if (String(catStr).trim().toLowerCase() === "author_tour") {
       detailsObj = normalizeAuthorTourDetails(detailsObj);
     }

@@ -1083,6 +1083,21 @@ async function showOfferGate(ctx, serviceId) {
   return { ok: false, reason: "offer_required" };
 }
 
+async function getPublishedAdditionalContact(serviceId) {
+  try {
+    const { rows } = await pool.query(`
+      SELECT details->>'additionalContact' AS contact
+      FROM services
+      WHERE id=$1 AND deleted_at IS NULL
+        AND left(category, 8) = 'refused_' AND status IN ('published','approved','active')
+        AND (moderation_status = 'approved' OR (status = 'approved' AND moderation_status IS NULL))
+    `, [serviceId]);
+    return rows[0]?.contact || "";
+  } catch {
+    return "";
+  }
+}
+
 // обновление карточки после unlock
 async function refreshUnlockedCard(ctx, serviceId) {
   const { data } = await axios.get(
@@ -1098,7 +1113,7 @@ async function refreshUnlockedCard(ctx, serviceId) {
   const isUnlocked = data?.unlocked === true;
   
   const { text, photoUrl, serviceUrl, kbExtra } =
-    buildServiceMessage(svc, category, "client", { unlocked: isUnlocked });
+    buildServiceMessage(svc, category, "client", { unlocked: isUnlocked, additionalContact: isUnlocked && ctx.chat?.type === "private" ? await getPublishedAdditionalContact(serviceId) : "" });
   
 let kb = {
   inline_keyboard: [
@@ -1189,7 +1204,7 @@ async function sendUnlockedCardToPrivate(ctx, serviceId) {
     svc,
     category,
     "client",
-    { unlocked: true }
+    { unlocked: true, additionalContact: await getPublishedAdditionalContact(serviceId) }
   );
   const kb = buildUnlockedCardKeyboard(serviceUrl, serviceId, kbExtra, svc);
 
@@ -3789,6 +3804,9 @@ function compactTelegramCaption(input, maxLen = 950) {
 // Нельзя резать HTML на 1024 вслепую: можно разорвать <b>/<a>/<code> и получить raw HTML в чате.
 async function safeReplyWithPhoto(ctx, photo, caption, extra = {}) {
   const cap = compactTelegramCaption(caption, 950);
+  if (ctx.chat?.type === "private" && caption?.includes("<b>Дополнительный контакт</b>") && cap !== caption) {
+    return safeReply(ctx, caption, { parse_mode: "HTML", ...extra });
+  }
 
   const send = async (opts) => {
     // ВАЖНО: не используем ctx.replyWithPhoto (middleware глотает ошибки).
@@ -10009,6 +10027,7 @@ bot.start(async (ctx) => {
 
         const { text, photoUrl, serviceUrl, kbExtra } =
           buildServiceMessage(svc, category, cardRole, {
+            additionalContact: unlocked && ctx.chat?.type === "private" ? await getPublishedAdditionalContact(serviceId) : "",
             unlocked,
             unlockPrice,
             isInline: false,
@@ -13941,7 +13960,10 @@ async function sendPrivilegedProviderContacts(ctx, serviceId, audience = {}) {
   if (contacts.phone) lines.push(`☎️ <b>Телефон:</b> <code>${escapeHtml(contacts.phone)}</code>`);
   if (contacts.whatsapp && contacts.whatsapp !== contacts.phone) lines.push(`🟢 <b>WhatsApp:</b> <code>${escapeHtml(contacts.whatsapp)}</code>`);
 
-  if (!contacts.telegram && !contacts.phone && !contacts.whatsapp) {
+  const additionalContact = data.unlocked === true ? await getPublishedAdditionalContact(sid) : "";
+  if (additionalContact) lines.push(`📝 <b>Дополнительный контакт:</b> ${escapeHtml(additionalContact)}`);
+
+  if (!contacts.telegram && !contacts.phone && !contacts.whatsapp && !additionalContact) {
     lines.push(``, `⚠️ В карточке не указаны отдельные контактные поля. Проверьте профиль поставщика.`);
   }
 
@@ -15339,6 +15361,7 @@ async function sendUnlockedServiceCard(ctx, serviceId) {
     const svc = data.service;
     const category = String(svc.category || svc.type || "refused_tour").trim().toLowerCase();
     const { text, photoUrl, serviceUrl, kbExtra } = buildServiceMessage(svc, category, "client", {
+      additionalContact: ctx.chat?.type === "private" ? await getPublishedAdditionalContact(serviceId) : "",
       unlocked: true,
       isInline: false,
       forceRefused: String(category || "").startsWith("refused_") || category === "author_tour",

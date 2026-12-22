@@ -731,7 +731,7 @@ async function searchCategory(req, res) {
           s.title,
           s.category,
           s.price,
-          s.details,
+          (s.details::jsonb - 'additionalContact') AS details,
           s.images,
           p.name AS provider_name
         FROM services s
@@ -787,7 +787,7 @@ async function searchClientServices(req, res) {
           s.category,
           s.status,
           s.price,
-          s.details,
+          (s.details::jsonb - 'additionalContact') AS details,
           s.images,
           s.expiration_at,
           s.created_at,

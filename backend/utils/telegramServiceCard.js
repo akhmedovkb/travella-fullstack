@@ -1349,11 +1349,13 @@ const priceKind =
     return arr.join('\n');
   };
 
+  const additionalContactLine = labelLine("📝", "Дополнительный контакт", options.additionalContact);
   const providerCompactBlock = (parts) => {
     pushDivider(parts);
     if (shouldShowProviderContacts(role, unlocked, options)) {
       parts.push(`🤝 <b>${escapeHtml(providerNameRaw)}</b>`);
       if (telegramLine) parts.push(telegramLine);
+      if (additionalContactLine) parts.push(additionalContactLine);
     } else {
       parts.push(`🤝 <b>Проверенный поставщик платформы Travella.uz</b>`);
     }
@@ -2174,6 +2176,7 @@ const priceKind =
   if (shouldShowProviderContacts(role, unlocked, options)) {
     parts.push(providerLine);
     if (telegramLine) parts.push(telegramLine);
+    if (additionalContactLine) parts.push(additionalContactLine);
   } else {
     parts.push("🤝 <b>Проверенный поставщик платформы Travella.uz</b>");
   }

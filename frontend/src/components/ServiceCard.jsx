@@ -994,6 +994,16 @@ export default function ServiceCard({
 
   // provider profile
   const [provider, setProvider] = useState(null);
+  const [openedContact, setOpenedContact] = useState(null);
+  const additionalContact = categoryRaw.startsWith("refused_")
+    ? String((openedContact?.id === id ? openedContact.text : details?.additionalContact) || "").trim()
+    : "";
+  const additionalContactBlock = additionalContact && (
+    <div className="min-w-0 rounded-lg bg-[#F1F1F1] px-3 py-2 text-sm text-slate-900">
+      <div className="font-bold">{t("refused_additional_contact.label")}</div>
+      <div className="whitespace-pre-wrap break-words [overflow-wrap:anywhere]">{additionalContact}</div>
+    </div>
+  );
   useEffect(() => {
     let alive = true;
     (async () => {
@@ -1031,6 +1041,20 @@ export default function ServiceCard({
 
   const [unlocked, setUnlocked] = useState(initialUnlocked);
   const [unlockLoading, setUnlockLoading] = useState(false);
+
+  useEffect(() => {
+    if (!id || !details?.hasAdditionalContact || details?.additionalContact ||
+        !(viewerRole === "client" || isProviderViewer || isAdminViewer)) return;
+    let current = true;
+    apiGet(`/api/marketplace/services/${id}`, viewerRole).then(result => {
+      const service = result?.item;
+      if (current) setOpenedContact({
+        id,
+        text: service?.contacts_unlocked ? service.details?.additionalContact : "",
+      });
+    }).catch(() => {});
+    return () => { current = false; };
+  }, [id, details?.hasAdditionalContact, details?.additionalContact, unlocked, viewerRole, isProviderViewer, isAdminViewer]);
 
   useEffect(() => {
     const localUnlocked =
@@ -2187,8 +2211,9 @@ return (
           {/* Contact / paywall area */}
           <div className="mt-auto pt-2.5 space-y-1.5">
             {(unlocked || isProviderViewer || isAdminViewer) &&
-              (supplierName || supplierPhone || supplierTg?.label) && (
+              (supplierName || supplierPhone || supplierTg?.label || additionalContact) && (
                 <div className="space-y-1 border-t border-gray-100/80 pt-2">
+                  {additionalContactBlock}
                   {supplierName && (
                     <div className="flex items-center justify-between gap-3">
                       <div className="text-[10px] font-black uppercase tracking-wide text-gray-400">
@@ -3155,6 +3180,7 @@ return (
                 )}
 
                 <div className="space-y-2.5">
+                  {additionalContactBlock}
                   {supplierPhone && (
                     <div className="rounded-2xl border border-emerald-200 bg-gradient-to-br from-emerald-50 via-white to-white px-3 py-3 shadow-sm transition-all duration-300 hover:scale-[1.01] hover:shadow-md">
                       <div className="flex items-center justify-between gap-3">

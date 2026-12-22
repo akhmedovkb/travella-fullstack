@@ -147,7 +147,12 @@ async function runSection({ orderBy, page, limit, category }) {
   `;
   const { rows } = await q(dataSql, [...params, limit, offset]);
 
-  return { items: rows.map(r => ({ service: applyTrip(r) })), total, page };
+  return { items: rows.map(row => {
+    const service = applyTrip(row);
+    if (!service.details || typeof service.details !== "object") return { service };
+    const { additionalContact, ...details } = service.details;
+    return { service: { ...service, details: { ...details, ...(additionalContact ? { hasAdditionalContact: true } : {}) } } };
+  }), total, page };
 }
 
 // routes

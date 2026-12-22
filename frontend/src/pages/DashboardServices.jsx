@@ -3143,6 +3143,18 @@ export default function DashboardServices({ viewMode = "create" }) {
                                 </div>
                               </Field>
                             </div>
+                            {category.startsWith("refused_") && (
+                              <div className="min-w-0 sm:col-span-2">
+                                <Field label={t("refused_additional_contact.label")} hint={t("refused_additional_contact.hint")}>
+                                  <TextArea
+                                    value={details.additionalContact || ""}
+                                    onChange={(event) => patchDetails({ additionalContact: event.target.value })}
+                                    rows={2}
+                                    maxLength={500}
+                                  />
+                                </Field>
+                              </div>
+                            )}
 
                             {category === "refused_hotel" && (
                               <>

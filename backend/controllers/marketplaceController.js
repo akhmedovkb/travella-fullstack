@@ -200,6 +200,11 @@ async function redactMarketplaceRow(row, viewer) {
     supplier_social: null,
   };
 
+  if (safe.details && typeof safe.details === "object") {
+    const { additionalContact, ...details } = safe.details;
+    safe.details = { ...details, ...(additionalContact ? { hasAdditionalContact: true } : {}) };
+  }
+
   if (safe.provider) safe.provider = redactProviderIdentity(safe.provider);
   if (safe.supplier) safe.supplier = redactProviderIdentity(safe.supplier);
   if (safe.vendor) safe.vendor = redactProviderIdentity(safe.vendor);
@@ -389,7 +394,7 @@ module.exports.getById = async (req, res, next) => {
     const viewer = getOptionalUserFromReq(req);
     const safeRow = await redactMarketplaceRow(row, viewer);
 
-    return res.json({ ok: true, item: safeRow });
+    return res.set("Cache-Control", "private, no-store").json({ ok: true, item: safeRow });
   } catch (err) {
     console.error("[MP:getById ERR]", err?.message || err);
     next(err);
@@ -501,7 +506,7 @@ module.exports.search = async (req, res, next) => {
       where.push(`(${withTours?"CASE WHEN trip.mode='interest' THEN (trip.preview - 'images')::text ILIKE ANY("+ph+") ELSE (":""}
         s.title ILIKE ANY(${ph})
         OR s.description ILIKE ANY(${ph})
-        OR s.details::text ILIKE ANY(${ph})
+        OR (s.details - 'additionalContact')::text ILIKE ANY(${ph})
         OR EXISTS (
          SELECT 1 FROM providers pp
          WHERE pp.id = s.provider_id
@@ -578,7 +583,7 @@ module.exports.search = async (req, res, next) => {
   
   tr.done();
   
-  return res.json({ items: safeRows, limit, offset, has_more:rows.length===limit, next_offset:offset+limit });
+  return res.set("Cache-Control", "private, no-store").json({ items: safeRows, limit, offset, has_more:rows.length===limit, next_offset:offset+limit });
   } catch (err) {
     console.error("[MP:search ERR]", err?.message || err);
     next(err);

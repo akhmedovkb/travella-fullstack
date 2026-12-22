@@ -643,6 +643,10 @@ router.get("/service/:serviceId", async (req, res) => {
     }
 
       const serviceRow = { ...r.rows[0] };
+      if (serviceRow.details && typeof serviceRow.details === "object") {
+        const { additionalContact, ...details } = serviceRow.details;
+        serviceRow.details = details;
+      }
       
       if (!unlocked) {
         serviceRow.provider_phone = null;
