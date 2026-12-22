@@ -157,6 +157,7 @@ function okByContractKey(key, service, d) {
     case "grossPrice": return priceGrossOk(service, d);
     case "grossPriceNotBelowNet": return grossNotBelowNet(service, d);
     case "expiration": return hasFilled(d.expiration, d.expiration_at, service.expiration_at);
+    case "additionalContact": return hasFilled(d.additionalContact);
     case "photo": return getImages(service.images).length > 0 || hasFilled(d.telegramPhotoFileId);
     case "proof": return proofOk(service, d);
     default: return false;

@@ -6464,6 +6464,7 @@ async function replyProviderDraftResumePrompt(ctx, row) {
     svc_create_price: "Цена для коллег",
     svc_create_grossPrice: "Цена для туристов",
     svc_create_expiration: "Срок актуальности",
+    svc_create_additional_contact: "Дополнительный контакт",
     svc_create_photo: "Фото услуги",
   };
 
@@ -7965,7 +7966,7 @@ function getCalendarConfig(state, draft = {}) {
     case "svc_ticket_event_date":
       return { title: "🎫 Выберите дату мероприятия / билета", field: "eventDate", next: "svc_create_price", kind: "date", required: true };
     case "svc_create_expiration":
-      return { title: "⏳ Выберите дату окончания актуальности", field: "expiration", next: "svc_create_photo", kind: "datetime", required: false };
+      return { title: "⏳ Выберите дату окончания актуальности", field: "expiration", next: getNextWizardStep(draft.category, state, draft) || "svc_create_photo", kind: "datetime", required: false };
     default:
       return null;
   }
@@ -8275,6 +8276,7 @@ function wizardCurrentPreview(ctx, state) {
     svc_create_price: ["Цена для коллег", d.price || d.netPrice],
     svc_create_grossPrice: ["Цена для туристов", d.grossPrice],
     svc_create_expiration: ["Актуально до", d.expiration],
+    svc_create_additional_contact: ["Дополнительный контакт", d.additionalContact],
     svc_create_photo: ["Фото", Array.isArray(d.images) ? `${d.images.length} шт.` : ""],
   };
 
@@ -8899,6 +8901,10 @@ async function promptWizardState(ctx, state) {
       await replyWizardCalendar(ctx, "svc_create_expiration");
       return;
 
+    case "svc_create_additional_contact":
+      await ctx.reply("📝 Дополнительный контакт\nУкажите имя, телефон или Telegram для связи по этой услуге. До 500 символов.", wizNavKeyboard());
+      return;
+
     case "svc_create_photo": {
       const photos = Array.isArray(ctx.session.serviceDraft?.images)
         ? ctx.session.serviceDraft.images
@@ -9028,6 +9034,10 @@ async function finishCreateServiceFromWizard(ctx) {
         draft.title && draft.title.trim()
           ? draft.title.trim()
           : autoTitleRefusedHotel(draft);
+    }
+
+    if (category.startsWith("refused_") && typeof draft.additionalContact === "string") {
+      details.additionalContact = draft.additionalContact;
     }
 
     if(draft.bookingCompact){
@@ -12654,6 +12664,9 @@ bot.action("svc_wiz:skip", async (ctx) => {
       }
       if (state === "svc_create_expiration") {
         draft.expiration = null;
+      }
+      if (state === "svc_create_additional_contact") {
+        delete draft.additionalContact;
       }
       if (state === "svc_create_flight_type") {
         draft.flightType = "one_way";
@@ -19733,7 +19746,22 @@ bot.on("text", async (ctx, next) => {
           }
 
           draft.expiration = normExp;
-          pushWizardState(ctx, "svc_create_expiration");
+          await advanceAfterCalendarDate(ctx, "svc_create_expiration");
+          return;
+        }
+
+        case "svc_create_additional_contact": {
+          const contact = text.trim();
+          if (/^пропустить$/iu.test(contact)) {
+            delete draft.additionalContact;
+          } else {
+            if (contact.length > 500) {
+              await ctx.reply("Укажите дополнительный контакт длиной до 500 символов или нажмите «Пропустить».", wizNavKeyboard());
+              return;
+            }
+            draft.additionalContact = contact;
+          }
+          pushWizardState(ctx, "svc_create_additional_contact");
           ctx.session.state = "svc_create_photo";
           await promptWizardState(ctx, "svc_create_photo");
           return;

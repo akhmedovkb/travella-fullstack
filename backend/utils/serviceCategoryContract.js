@@ -47,6 +47,7 @@ const STEP = Object.freeze({
   PRICE: "svc_create_price",
   GROSS_PRICE: "svc_create_grossPrice",
   EXPIRATION: "svc_create_expiration",
+  ADDITIONAL_CONTACT: "svc_create_additional_contact",
   PHOTO: "svc_create_photo",
 });
 
@@ -118,6 +119,12 @@ const COMMERCIAL_FIELDS = Object.freeze([
   f("proof", "Proof / подтверждение", null, { code: "PROOF_IMAGES_REQUIRED", weight: 3 }),
 ]);
 
+const REFUSED_COMMERCIAL_FIELDS = Object.freeze(COMMERCIAL_FIELDS.flatMap(field =>
+  field.createStep === STEP.PHOTO
+    ? [f("additionalContact", "Дополнительный контакт", STEP.ADDITIONAL_CONTACT, { required: false, editStep: null }), field]
+    : [field]
+));
+
 const CONTRACTS = Object.freeze({
   marketplace_service: Object.freeze([
     f("title", "Название", null, { code: "TITLE_REQUIRED", weight: 2 }),
@@ -143,7 +150,7 @@ const CONTRACTS = Object.freeze({
     f("visa", "Виза", STEP.TOUR_VISA, { required: false, recommended: true, weight: 1 }),
     f("earlyCheckIn", "Раннее заселение", STEP.TOUR_EARLY_CHECKIN, { required: false, recommended: true, weight: 1 }),
     f("arrivalFastTrack", "Fast Track", STEP.TOUR_FAST_TRACK, { required: false, recommended: true, weight: 1 }),
-    ...COMMERCIAL_FIELDS,
+    ...REFUSED_COMMERCIAL_FIELDS,
   ]),
 
   refused_hotel: Object.freeze([
@@ -163,7 +170,7 @@ const CONTRACTS = Object.freeze({
     f("insurance", "Страховка", STEP.HOTEL_INSURANCE, { required: false, recommended: true, weight: 1 }),
     f("earlyCheckIn", "Раннее заселение", STEP.HOTEL_EARLY_CHECKIN, { required: false, recommended: true, weight: 1 }),
     f("arrivalFastTrack", "Fast Track", STEP.HOTEL_FAST_TRACK, { required: false, recommended: true, weight: 1 }),
-    ...COMMERCIAL_FIELDS,
+    ...REFUSED_COMMERCIAL_FIELDS,
   ]),
 
   refused_flight: Object.freeze([
@@ -174,7 +181,7 @@ const CONTRACTS = Object.freeze({
     f("departureDate", "Дата вылета", STEP.FLIGHT_DEPARTURE, { code: "DEPARTURE_DATE_REQUIRED", weight: 3 }),
     f("returnDate", "Дата обратного рейса", STEP.FLIGHT_RETURN, { code: "RETURN_DATE_REQUIRED", weight: 2, skipWhen: "one_way" }),
     f("flightDetails", "Номер/время рейса", STEP.FLIGHT_DETAILS, { code: "FLIGHT_DETAILS_REQUIRED", weight: 2 }),
-    ...COMMERCIAL_FIELDS,
+    ...REFUSED_COMMERCIAL_FIELDS,
   ]),
 
   refused_ticket: Object.freeze([
@@ -184,7 +191,7 @@ const CONTRACTS = Object.freeze({
     f("eventDate", "Дата мероприятия", STEP.TICKET_EVENT_DATE, { code: "EVENT_DATE_REQUIRED", weight: 3 }),
     f("ticketDetails", "Сектор/ряд/место или тип билета", null, { required: false, recommended: true, code: "TICKET_DETAILS_RECOMMENDED", weight: 1 }),
     f("quantity", "Количество билетов", null, { required: false, recommended: true, weight: 1 }),
-    ...COMMERCIAL_FIELDS,
+    ...REFUSED_COMMERCIAL_FIELDS,
   ]),
 
   refused_event_ticket: Object.freeze([
@@ -194,7 +201,7 @@ const CONTRACTS = Object.freeze({
     f("eventDate", "Дата мероприятия", STEP.TICKET_EVENT_DATE, { code: "EVENT_DATE_REQUIRED", weight: 3 }),
     f("ticketDetails", "Сектор/ряд/место или тип билета", null, { required: false, recommended: true, code: "TICKET_DETAILS_RECOMMENDED", weight: 1 }),
     f("quantity", "Количество билетов", null, { required: false, recommended: true, weight: 1 }),
-    ...COMMERCIAL_FIELDS,
+    ...REFUSED_COMMERCIAL_FIELDS,
   ]),
 
   author_tour: Object.freeze([

@@ -1155,6 +1155,12 @@ async function createServiceFromBot(req, res) {
         : {};
 
     safeDetails = normalizeRefusedBotDetails(category, safeDetails);
+    const additionalContact = typeof safeDetails.additionalContact === "string" ? safeDetails.additionalContact.trim() : "";
+    if (category.startsWith("refused_") && additionalContact) {
+      safeDetails.additionalContact = additionalContact.slice(0, 500);
+    } else {
+      delete safeDetails.additionalContact;
+    }
 
     const safeImagesArr = Array.isArray(images) ? images : [];
     const normalizedImages = await normalizeImagesForDb(safeImagesArr);
